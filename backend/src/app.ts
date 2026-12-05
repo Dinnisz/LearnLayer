@@ -30,6 +30,9 @@ import type { Env, PlanId, Repo, Subscription, User } from "./types";
 
 const mailbox = new Map<string, string>();
 
+/** How long a rotated refresh token may come back (a retry of a lost reply) before it counts as stolen. */
+const REFRESH_REUSE_GRACE_MS = 30_000;
+
 export function resetMailbox(): void {
   mailbox.clear();
 }
@@ -47,6 +50,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (headers) {
       for (const [key, value] of Object.entries(headers)) c.res.headers.set(key, value);
     }
+    applySecurityHeaders(c.res.headers, c.req.url);
     if (c.req.path.startsWith("/health")) return;
     log("http", { method: c.req.method, path: c.req.path, status: c.res.status, ms: Date.now() - started });
   });
@@ -144,11 +148,12 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const now = new Date();
     const row = await repo.latestLiveCode(email, now);
     const hash = await sha256Hex(`${secret}:code:${email}:${code}`);
-    if (!row || row.attempts >= config.codeMaxAttempts || !safeEqual(row.codeHash, hash)) {
-      if (row && !safeEqual(row.codeHash, hash)) await repo.incrementCodeAttempts(row.id);
+    // The attempt is spent before the code is compared, in one atomic step: parallel guesses can't share an attempt,
+    // and the right code still only opens one session.
+    if (!row || !(await repo.takeCodeAttempt(row.id, config.codeMaxAttempts)) || !safeEqual(row.codeHash, hash)) {
       return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     }
-    await repo.consumeCode(row.id, now);
+    if (!(await repo.consumeCodeOnce(row.id, now))) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
     if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const user = linked.user;
@@ -167,10 +172,20 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const repo = repoFor(c.env);
     const now = new Date();
     const session = await repo.findSessionByHash(await sha256Hex(`${secret}:refresh:${refreshToken}`));
-    if (!session || session.revokedAt || session.expiresAt <= now) return fail(c, 401, "unauthorized", "Sign in again.");
+    if (!session || session.expiresAt <= now) return fail(c, 401, "unauthorized", "Sign in again.");
+    if (session.revokedAt) {
+      // A rotated token came back. Within a short grace it is a retry of a reply that got lost; later, someone else
+      // holds a copy of it, so the whole device is signed out (the real app signs in again).
+      if (now.getTime() - session.revokedAt.getTime() > REFRESH_REUSE_GRACE_MS) {
+        await repo.revokeDevice(session.userId, session.deviceId, now);
+        log("auth.refresh_reused", { userId: session.userId });
+      }
+      return fail(c, 401, "unauthorized", "Sign in again.");
+    }
     const user = await repo.findUserById(session.userId);
     if (!user) return fail(c, 401, "unauthorized", "Sign in again.");
-    await repo.revokeSession(session.id, now);
+    // Atomic: of two refreshes racing with one token, only one gets new tokens.
+    if (!(await repo.revokeSessionOnce(session.id, now))) return fail(c, 401, "unauthorized", "Sign in again.");
     await repo.touchDevice(session.deviceId, now);
     const config = loadConfig(c.env);
     const tokens = await issueTokens(repo, user, session.deviceId, secret, config.accessTtlSeconds, config.refreshTtlSeconds, now);
@@ -250,11 +265,12 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const now = new Date();
     const row = await repo.latestLiveCode(email, now);
     const hash = await sha256Hex(`${secret}:code:${email}:${code}`);
-    if (!row || row.attempts >= config.codeMaxAttempts || !safeEqual(row.codeHash, hash)) {
-      if (row && !safeEqual(row.codeHash, hash)) await repo.incrementCodeAttempts(row.id);
+    // The attempt is spent before the code is compared, in one atomic step: parallel guesses can't share an attempt,
+    // and the right code still only opens one session.
+    if (!row || !(await repo.takeCodeAttempt(row.id, config.codeMaxAttempts)) || !safeEqual(row.codeHash, hash)) {
       return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     }
-    await repo.consumeCode(row.id, now);
+    if (!(await repo.consumeCodeOnce(row.id, now))) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
     if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const web = await createWebSession(repo, linked.user.id, secret, now);
@@ -519,10 +535,27 @@ function nextUtcMonth(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
 }
 
+/**
+ * On every answer of the Worker (the API and the HTML it serves): no sniffing, no framing, no referrer beyond the
+ * origin, and HSTS over HTTPS. JSON answers also get a CSP that allows nothing to load.
+ */
+export function applySecurityHeaders(headers: Headers, requestUrl: string): void {
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "DENY");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
+  if (requestUrl.startsWith("https://")) headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  const type = headers.get("content-type") ?? "";
+  if (!headers.has("content-security-policy") && !type.includes("text/html")) {
+    headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  }
+}
+
 export function effectivePlan(sub: Subscription | null, plans: Record<PlanId, PlanConfig>, now: Date): PlanConfig {
   if (!sub || sub.plan === "free") return plans.free;
   const paid = plans[sub.plan] ?? plans.plus;
-  if (sub.status === "active" || sub.status === "trialing") return paid;
+  // "active" stays paid between renewals only for a real Paddle subscription, which Paddle itself ends with a
+  // later event. Anything else (comped time, past_due, a row without a subscription id) needs a running period.
+  if ((sub.status === "active" || sub.status === "trialing") && sub.paddleSubscriptionId) return paid;
   if (sub.currentPeriodEnd && sub.currentPeriodEnd > now) return paid;
   return plans.free;
 }
@@ -541,7 +574,14 @@ export async function openAccount(c: AuthContext) {
   if (!user) return fail(c, 401, "unauthorized", "Sign in again.");
   const config = loadConfig(c.env);
   const plan = effectivePlan(await repo.getSubscription(user.id), config.plans, new Date());
-  return { repo, user, plan, userId: user.id, deviceId: auth.viaCookie ? null : auth.deviceId };
+  return {
+    repo,
+    user,
+    plan,
+    userId: user.id,
+    deviceId: auth.viaCookie ? null : auth.deviceId,
+    webSessionStartedAt: auth.viaCookie ? auth.startedAt : null,
+  };
 }
 
 async function issueTokens(repo: Repo, user: User, deviceId: string, secret: string, accessTtl: number, refreshTtl: number, now: Date) {
@@ -568,7 +608,7 @@ type AuthContext = Context<{ Bindings: Env }>;
 
 type Principal =
   | { userId: string; deviceId: string; viaCookie: false }
-  | { userId: string; viaCookie: true; csrf: string; sessionId: string };
+  | { userId: string; viaCookie: true; csrf: string; sessionId: string; startedAt: Date };
 
 async function readAuth(c: AuthContext, secret: string): Promise<Principal | Response> {
   const header = c.req.header("authorization") ?? "";
@@ -584,7 +624,7 @@ async function readAuth(c: AuthContext, secret: string): Promise<Principal | Res
   if (!raw) return fail(c, 401, "unauthorized", "Sign in again.");
   const session = await repoFor(c.env).findWebSessionByHash(await sha256Hex(`${secret}:web:${raw}`));
   if (!session || session.revokedAt || session.expiresAt <= new Date()) return fail(c, 401, "unauthorized", "Sign in again.");
-  return { userId: session.userId, viaCookie: true, csrf: session.csrfToken, sessionId: session.id };
+  return { userId: session.userId, viaCookie: true, csrf: session.csrfToken, sessionId: session.id, startedAt: session.createdAt };
 }
 
 function enforceCsrf(c: AuthContext, auth: Principal): Response | null {
@@ -693,7 +733,18 @@ function requireSecret(env: Env): string | Response {
   return env.AUTH_SECRET;
 }
 
-async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<Record<string, unknown>> {
+/**
+ * A JSON body is only read when the request says it is JSON (ronda 2, B10). A browser sends a cross-site form or a
+ * text/plain fetch without asking first (no CORS preflight), so without this a page elsewhere could post a login
+ * body and sign the visitor into an attacker's account. application/json needs a preflight, which other sites fail.
+ */
+export function isJsonContentType(header: string | undefined): boolean {
+  const type = (header ?? "").split(";")[0].trim().toLowerCase();
+  return type === "application/json" || /^application\/[a-z0-9.+-]+\+json$/.test(type);
+}
+
+async function readJson(c: { req: { json: () => Promise<unknown>; header: (name: string) => string | undefined } }): Promise<Record<string, unknown>> {
+  if (!isJsonContentType(c.req.header("content-type"))) return {};
   try {
     const value = await c.req.json();
     return value && typeof value === "object" ? (value as Record<string, unknown>) : {};

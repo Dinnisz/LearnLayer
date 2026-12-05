@@ -171,6 +171,35 @@ describe("encrypted memory sync", () => {
   });
 });
 
+describe("memory keys between devices of one account (ronda 2, B8)", () => {
+  it("lets a device hand the key to a waiting device, but never swap or replace another device's key", async () => {
+    const mac = await signIn("two-devices@example.com", "Mac");
+    const pc = await signIn("two-devices@example.com", "PC");
+    const { devices } = await (await authed(mac.accessToken, "/v1/devices")).json<{ devices: Array<{ id: string; name: string }> }>();
+    const pcId = devices.find((d) => d.name === "PC")?.id;
+    expect(pcId).toBeTruthy();
+    const put = (token: string, body: Record<string, unknown>) =>
+      authed(token, "/v1/memory/keys", { method: "PUT", body: JSON.stringify({ keyVersion: 1, ...body }) });
+
+    // The PC publishes its public key and waits; the Mac has the memory key.
+    expect((await put(pc.accessToken, { publicKey: "cGNwdWI=" })).status).toBe(200);
+    expect((await put(mac.accessToken, { publicKey: "bWFjcHVi", wrappedKey: "bWFjd3JhcA==" })).status).toBe(200);
+
+    // Swapping the PC's public key for one the Mac (or an attacker on it) controls is refused.
+    expect((await put(mac.accessToken, { deviceId: pcId, publicKey: "ZXZpbA==", wrappedKey: "ZXZpbHdyYXA=" })).status).toBe(403);
+    // Handing over the key wrapped for the PC's own public key works, once.
+    expect((await put(mac.accessToken, { deviceId: pcId, publicKey: "cGNwdWI=", wrappedKey: "Zm9ycGM=" })).status).toBe(200);
+    expect((await put(mac.accessToken, { deviceId: pcId, publicKey: "cGNwdWI=", wrappedKey: "YWdhaW4=" })).status).toBe(403);
+    // The PC itself can still change its own key.
+    expect((await put(pc.accessToken, { publicKey: "bmV3cGM=" })).status).toBe(200);
+
+    const keys = await (await authed(mac.accessToken, "/v1/memory/keys")).json<{
+      keys: Array<{ deviceId: string; publicKey: string; wrappedKey: string | null }>;
+    }>();
+    expect(keys.keys.find((k) => k.deviceId === pcId)).toMatchObject({ publicKey: "bmV3cGM=", wrappedKey: null });
+  });
+});
+
 describe("GDPR export and delete", () => {
   it("exports every kind of user data as JSON", async () => {
     const { accessToken } = await signIn("gdpr@example.com");
@@ -186,6 +215,25 @@ describe("GDPR export and delete", () => {
     expect(data.usage).toHaveLength(1);
     expect(data.memoryBlobs).toHaveLength(1);
     expect(JSON.stringify(data)).not.toContain("refreshHash");
+  });
+
+  it("exports the account's feedback and waitlist entry, and erases the waitlist entry with the account (ronda 2, B12)", async () => {
+    const email = "waiting@example.com";
+    const joined = await SELF.fetch(`${base}/v1/waitlist`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "Waiting@Example.com", source: "home" }) });
+    expect(joined.status).toBeLessThan(300);
+    const { accessToken } = await signIn(email);
+    const sent = await authed(accessToken, "/v1/feedback", { method: "POST", body: JSON.stringify({ message: "Gosto muito", rating: 5 }) });
+    expect(sent.status).toBeLessThan(300);
+
+    const data = await (await authed(accessToken, "/v1/account/export")).json<{ feedback: Array<{ message: string; rating: number }>; waitlist: Array<{ email: string; source: string }> }>();
+    expect(data.feedback).toMatchObject([{ message: "Gosto muito", rating: 5 }]);
+    expect(data.waitlist).toMatchObject([{ email, source: "home" }]);
+
+    expect((await authed(accessToken, "/v1/account/delete", { method: "POST", body: JSON.stringify({ confirm: email }) })).status).toBe(200);
+    const again = await signIn(email);
+    const fresh = await (await authed(again.accessToken, "/v1/account/export")).json<{ feedback: unknown[]; waitlist: unknown[] }>();
+    expect(fresh.feedback).toEqual([]);
+    expect(fresh.waitlist).toEqual([]);
   });
 
   it("deletes the account and everything that hangs off it", async () => {

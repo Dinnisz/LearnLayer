@@ -5,6 +5,12 @@ type RemoteJwk = JsonWebKey & { kid?: string };
 
 const cache = new Map<string, { expires: number; byKid: Map<string, RemoteJwk> }>();
 const cacheTtlMs = 60 * 60 * 1000;
+/**
+ * A token whose key id is not in the cached JWKS makes the server fetch the JWKS again (keys rotate), but at most once a
+ * minute per provider (ronda 2, B14): otherwise every made-up kid is a request to Google or Apple.
+ */
+const forceRefreshEveryMs = 60 * 1000;
+const lastForced = new Map<string, number>();
 const skewSeconds = 60;
 
 export interface OidcClaims {
@@ -28,6 +34,7 @@ export type OidcResult = { ok: true; claims: OidcClaims } | { ok: false; error: 
 
 export function clearOidcCache(): void {
   cache.clear();
+  lastForced.clear();
 }
 
 /** Verifies an RS256 identity token against a provider JWKS. `none` and HMAC algorithms are rejected. */
@@ -107,7 +114,11 @@ function audienceMatches(aud: unknown, expected: string[]): boolean {
 
 async function lookupKey(url: string, kid: string): Promise<CryptoKey | null> {
   const first = await keysFor(url, false);
-  const jwk = first?.get(kid) ?? (await keysFor(url, true))?.get(kid);
+  let jwk = first?.get(kid);
+  if (!jwk && Date.now() - (lastForced.get(url) ?? -Infinity) >= forceRefreshEveryMs) {
+    lastForced.set(url, Date.now());
+    jwk = (await keysFor(url, true))?.get(kid);
+  }
   if (!jwk) return null;
   try {
     return await crypto.subtle.importKey(
