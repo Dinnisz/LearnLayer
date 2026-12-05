@@ -92,7 +92,7 @@ describe("model routing", () => {
     expect(config.plans.free.weeklyCostLimitUsdMicros).toBe(80_000);
     expect(config.plans.free.dailyCostLimitUsdMicros).toBe(30_000);
     expect(config.plans.plus.monthlyPriceCents).toBe(2000);
-    expect(config.plans.plus.yearlyPriceCents).toBe(19200);
+    expect(config.plans.plus.yearlyPriceCents).toBe(19000);
     expect(config.plans.plus.monthlyCostLimitUsdMicros).toBe(7_000_000);
     expect(config.plans.plus.weeklyCostLimitUsdMicros).toBe(1_750_000);
     expect(config.plans.plus.dailyCostLimitUsdMicros).toBe(700_000);
@@ -101,7 +101,8 @@ describe("model routing", () => {
     expect(config.plans.pro.monthlyCostLimitUsdMicros).toBe(16_000_000);
     expect(config.plans.pro.weeklyCostLimitUsdMicros).toBe(4_000_000);
     expect(config.plans.pro.dailyCostLimitUsdMicros).toBe(1_600_000);
-    expect(config.plans.plus.prices.EUR.year).toBe(19200);
+    expect(config.plans.plus.prices.EUR.year).toBe(19000);
+    expect(config.plans.plus.prices.USD.year).toBe(19000);
     expect(config.plans.plus.prices.USD.month).toBe(2000);
   });
 

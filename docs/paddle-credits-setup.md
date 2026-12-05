@@ -9,7 +9,7 @@ are **separate price ids**. The backend picks by checkout currency via `priceFor
 
 For each of Plus monthly, Plus yearly, Pro monthly, Pro yearly:
 
-1. **EUR / EU** — `unit_price` in **EUR** (€20 / €192 / €50 / €480), `tax_mode: "internal"` (VAT included — "IVA incluído").
+1. **EUR / EU** — `unit_price` in **EUR** (€20 / €190 / €50 / €480), `tax_mode: "internal"` (VAT included — "IVA incluído").
 2. **USD** — `unit_price` in **USD** ($20 / $192 / $50 / $480), `tax_mode: "external"` (tax not included).
 
 Env vars:
