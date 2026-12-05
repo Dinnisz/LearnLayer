@@ -522,7 +522,9 @@ function nextUtcMonth(now: Date): Date {
 export function effectivePlan(sub: Subscription | null, plans: Record<PlanId, PlanConfig>, now: Date): PlanConfig {
   if (!sub || sub.plan === "free") return plans.free;
   const paid = plans[sub.plan] ?? plans.plus;
-  if (sub.status === "active" || sub.status === "trialing") return paid;
+  // "active" stays paid between renewals only for a real Paddle subscription, which Paddle itself ends with a
+  // later event. Anything else (comped time, past_due, a row without a subscription id) needs a running period.
+  if ((sub.status === "active" || sub.status === "trialing") && sub.paddleSubscriptionId) return paid;
   if (sub.currentPeriodEnd && sub.currentPeriodEnd > now) return paid;
   return plans.free;
 }

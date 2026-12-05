@@ -216,6 +216,7 @@ describe("plans, paddle, and the model proxy", () => {
         status: "active",
         customer_id: "ctm_test_1",
         custom_data: { user_id: userId },
+        items: [{ price: { id: "pri_plus_test" } }],
         billing_cycle: { interval: "month" },
         current_billing_period: { ends_at: "2026-11-26T00:00:00Z" },
       },
@@ -289,7 +290,7 @@ describe("plans, paddle, and the model proxy", () => {
         event_id: eventId,
         event_type: "subscription.updated",
         occurred_at: occurredAt,
-        data: { id: "sub_stale", status, customer_id: "ctm_stale", custom_data: { user_id: userId }, billing_cycle: { interval: "month" }, current_billing_period: { ends_at: "2020-01-01T00:00:00Z" } },
+        data: { id: "sub_stale", status, customer_id: "ctm_stale", custom_data: { user_id: userId }, items: [{ price: { id: "pri_plus_test" } }], billing_cycle: { interval: "month" }, current_billing_period: { ends_at: "2020-01-01T00:00:00Z" } },
       });
       const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
       return SELF.fetch("https://learnlayer.test/v1/paddle/webhook", { method: "POST", headers: { "content-type": "application/json", "paddle-signature": signature }, body: raw });
@@ -297,6 +298,28 @@ describe("plans, paddle, and the model proxy", () => {
     await send("evt_new", "canceled", "2026-10-26T10:00:00Z");
     const late = await send("evt_old", "active", "2026-10-26T09:00:00Z");
     expect(await late.json()).toMatchObject({ applied: false });
+    const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    expect((await after.json<{ plan: { id: string } }>()).plan.id).toBe("free");
+  });
+
+  it("keeps the free plan after a signed transaction for some other Paddle product (ronda 2, A2)", async () => {
+    const tokens = await signIn("other-product@example.com");
+    const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
+    const userId = (await me.json<{ user: { id: string } }>()).user.id;
+    for (const [eventId, type, id] of [["evt_a2_txn", "transaction.completed", "txn_a2"], ["evt_a2_sub", "subscription.activated", "sub_a2"]]) {
+      const raw = JSON.stringify({
+        event_id: eventId,
+        event_type: type,
+        data: { id, status: "active", customer_id: "ctm_a2", custom_data: { user_id: userId }, items: [{ price: { id: "pri_some_other_product" } }] },
+      });
+      const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
+      const response = await SELF.fetch("https://learnlayer.test/v1/paddle/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "paddle-signature": signature },
+        body: raw,
+      });
+      expect(await response.json()).toMatchObject({ ok: true, applied: false });
+    }
     const after = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${tokens.accessToken}` } });
     expect((await after.json<{ plan: { id: string } }>()).plan.id).toBe("free");
   });

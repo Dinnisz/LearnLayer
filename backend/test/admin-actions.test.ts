@@ -107,7 +107,7 @@ describe("free months", () => {
       event_type: "subscription.activated",
       data: {
         id: "sub_paid", status: "active", customer_id: "ctm_paid", custom_data: { user_id: payer.user.id },
-        billing_cycle: { interval: "month" }, current_billing_period: { ends_at: new Date(Date.now() + 86400000 * 20).toISOString() },
+        items: [{ price: { id: "pri_plus_test" } }], billing_cycle: { interval: "month" }, current_billing_period: { ends_at: new Date(Date.now() + 86400000 * 20).toISOString() },
       },
     });
     const signature = await signPaddle(raw, "test-webhook-secret", Math.floor(Date.now() / 1000));
