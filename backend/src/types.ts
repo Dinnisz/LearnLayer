@@ -389,13 +389,18 @@ export interface Repo {
   insertUser(user: User): Promise<void>;
   latestLiveCode(email: string, now: Date): Promise<EmailCode | null>;
   insertCode(code: EmailCode): Promise<void>;
-  incrementCodeAttempts(id: string): Promise<number>;
   consumeCode(id: string, at: Date): Promise<void>;
+  /** Spends one attempt on a code, atomically; false when it has none left, so parallel guesses can't share one. */
+  takeCodeAttempt(id: string, maxAttempts: number): Promise<boolean>;
+  /** Marks a code used, atomically; false when it already was, so one code opens one session. */
+  consumeCodeOnce(id: string, at: Date): Promise<boolean>;
   insertDevice(device: Device): Promise<void>;
   touchDevice(id: string, at: Date): Promise<void>;
   insertSession(session: Session): Promise<void>;
   findSessionByHash(hash: string): Promise<Session | null>;
   revokeSession(id: string, at: Date): Promise<void>;
+  /** Revokes a live session, atomically; false when it was already revoked (the refresh token was used before). */
+  revokeSessionOnce(id: string, at: Date): Promise<boolean>;
   getSubscription(userId: string): Promise<Subscription | null>;
   upsertSubscription(sub: Subscription): Promise<void>;
   findUserIdByPaddleCustomer(customerId: string): Promise<string | null>;
@@ -433,4 +438,8 @@ export interface UserExport {
   consents: Consent[];
   memoryBlobs: MemoryBlob[];
   memoryDeviceKeys: MemoryDeviceKey[];
+  /** What the account wrote in the feedback form (ronda 2, B12). */
+  feedback: Array<Omit<Feedback, "userId">>;
+  /** The waitlist entry with the account's address, if it signed up before the launch (ronda 2, B12). */
+  waitlist: Array<Omit<WaitlistEntry, "id">>;
 }
