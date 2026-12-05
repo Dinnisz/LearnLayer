@@ -259,6 +259,14 @@ export function createPostgresRepo(connectionString: string): Repo {
         createdAt: row.createdAt,
       } satisfies WebSession;
     },
+    async revokeAllWebSessions(userId, at) {
+      const rows = await orm
+        .update(webSessions)
+        .set({ revokedAt: at })
+        .where(and(eq(webSessions.userId, userId), isNull(webSessions.revokedAt)))
+        .returning({ id: webSessions.id });
+      return rows.length;
+    },
     async revokeWebSession(id, at) {
       await orm.update(webSessions).set({ revokedAt: at }).where(eq(webSessions.id, id));
     },

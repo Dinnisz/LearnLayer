@@ -254,6 +254,17 @@ export class MemoryRepo implements Repo {
     return this.webSessions.find((row) => row.secretHash === hash) ?? null;
   }
 
+  async revokeAllWebSessions(userId: string, at: Date): Promise<number> {
+    let count = 0;
+    for (const session of this.webSessions) {
+      if (session.userId === userId && !session.revokedAt) {
+        session.revokedAt = at;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   async revokeWebSession(id: string, at: Date): Promise<void> {
     const session = this.webSessions.find((row) => row.id === id);
     if (session) session.revokedAt = at;

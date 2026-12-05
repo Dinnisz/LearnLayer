@@ -180,6 +180,18 @@ describe("postgres repo on real Postgres", () => {
     ]);
   });
 
+  it("ends every open site session of one account (ronda 2, B13)", async () => {
+    const session = (id: string, revokedAt: Date | null) => ({
+      id, userId, secretHash: `hash-${id}`, csrfToken: `csrf-${id}`, expiresAt: new Date(now.getTime() + 86400000), revokedAt, createdAt: now,
+    });
+    await repo.insertWebSession(session("00000000-0000-4000-8000-0000000004a1", null));
+    await repo.insertWebSession(session("00000000-0000-4000-8000-0000000004a2", null));
+    await repo.insertWebSession(session("00000000-0000-4000-8000-0000000004a3", now));
+    expect(await repo.revokeAllWebSessions(userId, now)).toBe(2);
+    expect(await repo.revokeAllWebSessions(userId, now)).toBe(0);
+    expect((await repo.findWebSessionByHash("hash-00000000-0000-4000-8000-0000000004a1"))?.revokedAt).not.toBeNull();
+  });
+
   it("exports everything, then deletes the account with cascades", async () => {
     const exported = await repo.exportUser(userId);
     expect(exported?.devices).toHaveLength(2);
