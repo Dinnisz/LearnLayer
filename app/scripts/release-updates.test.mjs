@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildManifest } from "./latest-json.mjs";
 import { updaterConfig } from "./updater-config.mjs";
 
-const base = "https://github.com/Dinnisz/learnlayer-windows/releases/download/v0.2.0";
+const base = "https://github.com/Dinnisz/LearnLayer/releases/download/v0.2.0";
 const now = new Date("2026-12-04T20:00:00.123Z");
 
 describe("latest.json", () => {
