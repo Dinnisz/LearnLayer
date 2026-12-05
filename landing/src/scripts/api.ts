@@ -1,3 +1,5 @@
+import { safeNextPath } from "./next-path";
+
 export function csrf(): string {
   const match = document.cookie.match(/(?:^|; )ll_csrf=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : "";
@@ -35,14 +37,13 @@ export function handoffQuery(): URLSearchParams {
   if (challenge) start.set("code_challenge", challenge);
   if (state) start.set("app_state", state);
   if (redirect) start.set("redirect_uri", redirect);
-  if (next && next.startsWith("/") && !next.startsWith("//") && !next.includes("://")) start.set("next", next);
+  const nextPath = safeNextPath(next);
+  if (nextPath) start.set("next", nextPath);
   return start;
 }
 
 export function safeNext(fallback: string): string {
-  const next = new URLSearchParams(location.search).get("next");
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("://")) return fallback;
-  return next;
+  return safeNextPath(new URLSearchParams(location.search).get("next")) ?? fallback;
 }
 
 export function paddleHost(url: string): boolean {
