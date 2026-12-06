@@ -67,5 +67,39 @@ export function pageTextFromRuns(
     text = text.slice(0, -1);
     boxes.pop();
   }
+  text = withPrivateOpeningBrackets(text);
   return { index: view.index, mediaBox: view.mediaBox, text, boxes, page: view.page, pageCount: view.pageCount };
+}
+
+const openerOf: Record<string, string> = { "]": "[", ")": "(", "}": "{" };
+
+/**
+ * A glyph the PDF gives only a private-use code (U+E000–U+F8FF) that opens a bracket its line closes and never opens:
+ * that bracket. Chrome sets Inter's raised «[» before a digit with no Unicode of its own, as U+E083 with the «[» only
+ * in an /ActualText, which pdf.js does not read. «1. [12 points]» lost its «[»: no
+ * question number was found on the page, and each question's last part ran on into the next question (Hero practice
+ * exam, 2026-12-06). One UTF-16 unit for one, so the boxes stay as they are.
+ */
+export function withPrivateOpeningBrackets(text: string): string {
+  if (!/\p{Co}/u.test(text)) return text;
+  let out = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index]!;
+    out += /\p{Co}/u.test(character) ? (closedOnLine(text, index + 1) ?? character) : character;
+  }
+  return out;
+}
+
+/** The opener of the first bracket closed after `from` on its line without being opened there; null when none. */
+function closedOnLine(text: string, from: number): string | null {
+  const open: string[] = [];
+  for (let index = from; index < text.length && text[index] !== "\n"; index += 1) {
+    const character = text[index]!;
+    if (character === "[" || character === "(" || character === "{") open.push(character);
+    else if (openerOf[character]) {
+      if (open.length === 0) return openerOf[character]!;
+      open.pop();
+    }
+  }
+  return null;
 }
