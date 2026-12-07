@@ -222,6 +222,70 @@ export function evidenceAnswer(part: Part, source: readonly PassageLine[]): Evid
   return { chunks, located, paragraphs };
 }
 
+/**
+ * A line of the page around a text that is not part of it: a question or a part ("1.", "(a)", "[24 points]"), a
+ * heading or title in capitals, the instruction to read it ("Read the poem … and answer the questions"), the exam's
+ * header ("Name:", "Time allowed") or its end.
+ */
+export function isAroundPassage(line: string): boolean {
+  const text = line.trim();
+  if (text === "") return true;
+  if (/^(\(?[a-z]\)|\d{1,2}[.)]|\d{1,2}\.\d|\[\s*\d+\s*(points?|pontos?|pts?)\s*\])(\s|$)/iu.test(text)) return true;
+  if (/^(name|student|time allowed|total|nome|n\.?º|duração|end of|fim d)/iu.test(text)) return true;
+  if (
+    /\b(answer the questions?|responde (às|a) quest|responda (às|a) quest|read the (following|text|passage|poem|excerpt|extract)|lê o (texto|excerto|poema)|leia o (texto|excerto|poema))/iu.test(
+      text,
+    )
+  )
+    return true;
+  const letters = Array.from(text).filter((character) => /\p{L}/u.test(character));
+  return letters.length >= 3 && letters.every((character) => !/\p{Ll}/u.test(character));
+}
+
+/**
+ * The text the quotes are in when the exam does not number its lines: the lines from the first quote to the last,
+ * and those next to them up to the page's other things (the question, its parts, a heading), so the right column
+ * shows the poem or the excerpt and not the whole page. All the lines when no quote is found.
+ */
+export function passageBlock(lines: readonly PassageLine[], evidence: readonly Evidence[]): PassageLine[] {
+  // A quote is looked for in the text's own lines first: the poem's title in capitals repeats its first line.
+  const masked = passageBlockAt(lines, evidence, (line) => (isAroundPassage(line.text) ? "" : line.text));
+  return masked ?? passageBlockAt(lines, evidence, (line) => line.text) ?? [...lines];
+}
+
+function passageBlockAt(
+  lines: readonly PassageLine[],
+  evidence: readonly Evidence[],
+  textOf: (line: PassageLine) => string,
+): PassageLine[] | null {
+  const joined = lines.map(textOf).join("\n");
+  const starts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += count(textOf(line)) + 1;
+  }
+  const lineAt = (character: number) => {
+    let found = 0;
+    starts.forEach((start, position) => {
+      if (start <= character) found = position;
+    });
+    return found;
+  };
+  let from = Infinity;
+  let to = -1;
+  for (const item of evidence) {
+    const range = locate(item.quote, joined);
+    if (!range) continue;
+    from = Math.min(from, lineAt(range.start));
+    to = Math.max(to, lineAt(range.end - 1));
+  }
+  if (to < 0) return null;
+  while (from > 0 && !isAroundPassage(lines[from - 1]!.text)) from -= 1;
+  while (to < lines.length - 1 && !isAroundPassage(lines[to + 1]!.text)) to += 1;
+  return lines.slice(from, to + 1);
+}
+
 /** The whole source with the answer's quotes found in it: the text of the right column on a text answer's stage. */
 export interface FullPassage {
   chunk: PassageChunk;
@@ -238,7 +302,7 @@ export function fullPassage(part: Part, source: readonly PassageLine[]): FullPas
   if (!evidence || evidence.length === 0) return null;
   const lines = source.filter((line) => line.text.trim() !== "");
   const numbered = lines.filter((line) => line.number !== null);
-  const chunk = passageChunk(numbered.length === 0 ? lines : numbered);
+  const chunk = passageChunk(numbered.length === 0 ? passageBlock(lines, evidence) : numbered);
   if (chunk.text === "") return null;
   const quotes = evidence
     .map((item, index) => ({ index, range: locate(item.quote, chunk.text) }))

@@ -114,4 +114,72 @@ describe("Passage", () => {
     expect(charactersIn(full.chunk.text, full.quotes[0]!.range)).toBe("mar\ndesbocadamente alto");
     expect(fullPassage({ ...part, evidence: [part.evidence![1]!] }, source)).toBeNull();
   });
+
+  it("an unnumbered poem: the right column shows the poem, not the whole page", () => {
+    const page = [
+      "E N G L I S H L I T E R AT U R E · P O E T RY",
+      "Unit Test · Emily Dickinson",
+      "Time allowed: 30 minutes Total: 24 points",
+      "Name: Student ID:",
+      "Show all your work. Answers without justification will not receive full credit.",
+      "1. [24 points]",
+      "Read the poem by Emily Dickinson (written c. 1861, published 1891) and answer the questions.",
+      "“HOPE” IS THE THING WITH FEATHERS",
+      "“Hope” is the thing with feathers —",
+      "That perches in the soul —",
+      "And sings the tune without the words —",
+      "And never stops — at all —",
+      "And sweetest — in the Gale — is heard —",
+      "And sore must be the storm —",
+      "That could abash the little Bird",
+      "That kept so many warm —",
+      "I’ve heard it in the chillest land —",
+      "And on the strangest Sea —",
+      "Yet — never — in Extremity,",
+      "It asked a crumb — of Me.",
+      "(a) The poem is built on one extended metaphor. Identify it and explain what it suggests about",
+      "hope. Quote words from the text.",
+      "(b) What do “the Gale” and “the storm” (stanza 2) represent?",
+      "(c) Explain the meaning of the last two lines.",
+      "E N D O F T E S T",
+    ].map((text): PassageLine => ({ number: null, text }));
+    const part = decodeProblemSolution({
+      parts: [
+        {
+          label: "a",
+          answer: { text: "Hope is a bird." },
+          evidence: [
+            { quote: "Hope is the thing with feathers", point: "x", why: "y" },
+            { quote: "That kept so many warm", point: "x", why: "y" },
+          ],
+        },
+      ],
+    }).parts[0]!;
+    const full = fullPassage(part, page)!;
+    const shown = full.chunk.text.split("\n");
+    expect(shown[0]).toBe("“Hope” is the thing with feathers —");
+    expect(shown[shown.length - 1]).toBe("It asked a crumb — of Me.");
+    expect(shown).toHaveLength(12);
+    expect(full.quotes.map((quote) => quote.index)).toEqual([0, 1]);
+  });
+
+  it("a prose excerpt stops at the instruction above it and the parts below it", () => {
+    const page = [
+      "1. [30 points]",
+      "Read the closing passage of F. Scott Fitzgerald’s The Great Gatsby (1925) and answer the questions.",
+      "Gatsby believed in the green light, the orgastic future that year by year recedes before us.",
+      "So we beat on, boats against the current, borne back ceaselessly into the past.",
+      "(a) What does the green light symbolize in this passage?",
+    ].map((text): PassageLine => ({ number: null, text }));
+    const part = decodeProblemSolution({
+      parts: [
+        {
+          label: "a",
+          answer: { text: "The future." },
+          evidence: [{ quote: "believed in the green light", point: "x", why: "y" }],
+        },
+      ],
+    }).parts[0]!;
+    expect(fullPassage(part, page)!.chunk.text.split("\n")).toHaveLength(2);
+  });
 });
