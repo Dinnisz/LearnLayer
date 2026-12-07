@@ -112,19 +112,54 @@ function clip(sentence: string, signal?: AbortSignal): Promise<Uint8Array | null
 }
 
 let context: AudioContext | null = null;
+/** Sources playing on each context: a context let go is closed only once its last line has ended. */
+const playing = new WeakMap<AudioContext, number>();
+const retired = new WeakSet<AudioContext>();
+
+/**
+ * Lets the page's audio context go: the next line makes a new one, on the output the Mac uses now. A context made
+ * before the output changed (OBS opened, headphones, a virtual device) can stay «running» while nothing is heard, or
+ * never wake again, and every later line of the mascot was silent until the app was restarted (Dinis, 2026-12-07:
+ * «não estou a conseguir ouvir a mascote», after opening OBS).
+ */
+function retireAudio(old: AudioContext | null = context): void {
+  if (!old) return;
+  if (context === old) context = null;
+  retired.add(old);
+  if ((playing.get(old) ?? 0) === 0) void old.close().catch(() => {});
+}
 
 /**
  * The page's one audio context, made and woken on a click (`unlockAudio`): the Mac's WebView lets a page play sound
  * only after a gesture, and a lesson's first line comes seconds after «Explica-me». A plain audio element started then
  * was refused, and the Mac's own voice spoke instead (Dinis, 2026-11-28: «parece que é a voz do Mac que fala»).
+ * A closed or interrupted context is replaced.
  */
 function audioContext(): AudioContext | null {
   try {
+    const state = context?.state as string | undefined;
+    if (context && (state === "closed" || state === "interrupted")) retireAudio(context);
     context ??= new AudioContext();
     return context;
   } catch {
     return null;
   }
+}
+
+/** How long a context may take to wake before it is taken as stuck. */
+const wakeWait = 1_500;
+
+/** Wakes `audio`; false when it is still not running after `wakeWait` (its `resume` may never settle). */
+async function awake(audio: AudioContext): Promise<boolean> {
+  if (audio.state === "running") return true;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    audio.resume().catch(() => {}),
+    new Promise<void>((resolve) => (timer = setTimeout(resolve, wakeWait))),
+  ]);
+  clearTimeout(timer);
+  // Read again: `resume` changed it.
+  return (audio.state as string) === "running";
 }
 
 /** Wakes the audio on the student's click («Explica-me», the mascot, the talk key), so later lines may play. */
@@ -139,31 +174,51 @@ if (typeof document !== "undefined") {
   document.addEventListener("keydown", unlockAudio, { capture: true });
 }
 
+// A new output (OBS, headphones, AirPods, a virtual device): the next line plays on a new context.
+if (typeof navigator !== "undefined") navigator.mediaDevices?.addEventListener?.("devicechange", () => retireAudio());
+
 /**
  * Plays MP3 or WAV, reporting its share played and its loudness. Decoded into a buffer and played by the audio context
  * (never through `createMediaElementSource`, whose resampling in the Mac's WebView put artefacts in the 24 kHz voices);
- * an audio element only when the context can't decode it.
+ * an audio element when the context can't decode it, doesn't wake, or its clock stands still (the output it played to is gone).
  */
-async function playAudio(
+export async function playAudio(
   bytes: Uint8Array,
   onFraction: (fraction: number) => void,
   onLevel: ((level: number) => void) | undefined,
   signal?: AbortSignal,
   type = "audio/mpeg",
 ): Promise<boolean> {
-  const audio = audioContext();
+  // A context that does not wake is let go and made again once; if that one does not wake either, the audio element
+  // plays the line.
+  let audio = audioContext();
+  if (audio && !(await awake(audio))) {
+    retireAudio(audio);
+    audio = audioContext();
+    if (audio && !(await awake(audio))) audio = null;
+  }
+  if (signal?.aborted) return false;
   if (audio) {
+    let buffer: AudioBuffer | null = null;
     try {
-      if (audio.state !== "running") await audio.resume();
-      const buffer = await audio.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
-      if (signal?.aborted) return false;
-      if (audio.state === "running") return await playBuffer(audio, buffer, onFraction, onLevel, signal);
+      buffer = await audio.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
     } catch {
       // Not decodable here: the audio element below tries it.
+    }
+    if (signal?.aborted) return false;
+    if (buffer) {
+      const played = await playBuffer(audio, buffer, onFraction, onLevel, signal);
+      if (played !== "stalled") return played;
+      // Its clock stood still: the output it played to is gone. The next line gets a new context; this one is said by
+      // the audio element, on the output in use now.
+      retireAudio(audio);
     }
   }
   return playElement(bytes, onFraction, onLevel, signal, type);
 }
+
+/** How long a context's clock may stand still while a line plays before the line is taken as unheard. */
+const stallWait = 1_200;
 
 async function playBuffer(
   audio: AudioContext,
@@ -171,7 +226,7 @@ async function playBuffer(
   onFraction: (fraction: number) => void,
   onLevel: ((level: number) => void) | undefined,
   signal?: AbortSignal,
-): Promise<boolean> {
+): Promise<boolean | "stalled"> {
   const source = audio.createBufferSource();
   source.buffer = buffer;
   const analyser = audio.createAnalyser();
@@ -180,6 +235,7 @@ async function playBuffer(
   analyser.connect(audio.destination);
   const samples = new Uint8Array(analyser.fftSize);
   let frame = 0;
+  let watch: ReturnType<typeof setInterval> | undefined;
   const started = audio.currentTime;
   const meter = () => {
     if (onLevel) {
@@ -191,26 +247,50 @@ async function playBuffer(
     if (buffer.duration > 0) onFraction(Math.min(1, (audio.currentTime - started) / buffer.duration));
     frame = requestAnimationFrame(meter);
   };
+  playing.set(audio, (playing.get(audio) ?? 0) + 1);
   try {
-    return await new Promise<boolean>((resolve) => {
-      const stop = () => {
+    return await new Promise<boolean | "stalled">((resolve) => {
+      const halt = () => {
         try {
           source.stop();
         } catch {
           // Already ended.
         }
-        resolve(false);
       };
-      signal?.addEventListener("abort", stop, { once: true });
+      signal?.addEventListener(
+        "abort",
+        () => {
+          halt();
+          resolve(false);
+        },
+        { once: true },
+      );
       source.addEventListener("ended", () => resolve(!signal?.aborted), { once: true });
       source.start();
       frame = requestAnimationFrame(meter);
+      // The clock is watched: one that stands still plays nothing anyone hears.
+      let last = audio.currentTime;
+      let still = 0;
+      const step = 300;
+      watch = setInterval(() => {
+        const now = audio.currentTime;
+        still = now > last ? 0 : still + step;
+        last = now;
+        if (still >= stallWait) {
+          halt();
+          resolve("stalled");
+        }
+      }, step);
     });
   } finally {
+    clearInterval(watch);
     cancelAnimationFrame(frame);
     onLevel?.(0);
     source.disconnect();
     analyser.disconnect();
+    const left = (playing.get(audio) ?? 1) - 1;
+    playing.set(audio, left);
+    if (left === 0 && retired.has(audio)) void audio.close().catch(() => {});
   }
 }
 
