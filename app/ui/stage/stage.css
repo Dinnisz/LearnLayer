@@ -2375,7 +2375,6 @@
   background: color-mix(in srgb, var(--stage-accent) 26%, transparent);
 }
 
-.program-line.replaced code,
 .program-line.replaced code span {
   opacity: 0.85;
   text-decoration-line: line-through;
@@ -2385,6 +2384,19 @@
 
 .program-line.replaced code {
   opacity: 0.55;
+}
+
+.code-arrow-drawn {
+  display: inline-block;
+  width: 1.45em;
+  height: 0.85em;
+  margin: 0 0.15em;
+  vertical-align: -0.05em;
+  fill: none;
+  stroke: var(--stage-accent-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .code-arrow {

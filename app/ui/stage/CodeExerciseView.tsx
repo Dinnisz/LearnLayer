@@ -44,10 +44,8 @@ export function CodeRunsLine({ runs, language }: { runs: readonly CodeRun[]; lan
           <span key={index}>
             {run.text.split(/([↛→⇒⇏←≠])/u).map((piece, at) =>
               at % 2 === 1 ? (
-                // The arrow at the size of the words around it: in the code's type it came out a dot (live test).
-                <span key={at} className="code-arrow">
-                  {piece}
-                </span>
+                // The arrow drawn, at the size of the words around it: the fonts' «↛» came out a dot (live test).
+                <Arrow key={at} symbol={piece!} />
               ) : (
                 piece
               ),
@@ -56,6 +54,17 @@ export function CodeRunsLine({ runs, language }: { runs: readonly CodeRun[]; lan
         ),
       )}
     </span>
+  );
+}
+
+/** «→» and «↛» drawn as lines, every other arrow as its character; read aloud as the character. */
+function Arrow({ symbol }: { symbol: string }) {
+  if (symbol !== "→" && symbol !== "↛") return <span className="code-arrow">{symbol}</span>;
+  return (
+    <svg className="code-arrow-drawn" viewBox="0 0 28 16" role="img" aria-label={symbol}>
+      <path d="M3 8 H24 M18 3 L24 8 L18 13" />
+      {symbol === "↛" && <path d="M16 1.5 L10 14.5" />}
+    </svg>
   );
 }
 
@@ -161,7 +170,8 @@ export function ProgramColumn({
               <div className={classes.join(" ")} data-line={index}>
                 <span className="program-number">{program.numbered ? line.number : index + 1}</span>
                 <code>
-                  <CodeTokens code={line.text} language={program.language} />
+                  {indent}
+                  <CodeTokens code={line.text.slice(indent.length)} language={program.language} />
                 </code>
               </div>
               {fix !== undefined && (
