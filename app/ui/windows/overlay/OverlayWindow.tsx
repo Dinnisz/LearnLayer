@@ -19,6 +19,7 @@ import type { PageText, Rect } from "@core/pdf/page";
 import { QuestionSession } from "@core/problems/questionSession";
 import { QuestionPages } from "@core/problems/questionPages";
 import { bitmapOf, regionJPEG, type WindowPicture } from "../../ai/pictures";
+import { fittedPicture } from "@core/anywhere/pictureFit";
 import { transcriptionRequests } from "../../ai/solver";
 import { usePlatformName, useT } from "../../i18n";
 import {
@@ -156,9 +157,15 @@ async function sourceFor(
     sources.picture(read).then((value) => ({ value, at: performance.now() })),
     pdfPages(read, sources.pdf).then((value) => ({ value, at: performance.now() })),
   ]);
-  const picture = pictureAndPDF[0].value;
   const pdf = pictureAndPDF[1].value;
   const frame = read.window ? points(read.window, scale) : null;
+  // A picture taller than the window's frame (Preview in full screen keeps its hidden toolbar on top): cut to the
+  // frame, with its lines, so they stand where the screen shows them (`fittedPicture`).
+  const fitted =
+    pictureAndPDF[0].value && frame
+      ? fittedPicture(pictureAndPDF[0].value, read.lines, frame.width, frame.height)
+      : { picture: pictureAndPDF[0].value, lines: read.lines };
+  const picture = fitted.picture;
   const clickRead: ClickRead = {
     point,
     appName: read.appName,
@@ -168,7 +175,7 @@ async function sourceFor(
         ? {
             frame,
             image: greyImage(picture.bgra, picture.width, picture.height, frame.width, frame.height),
-            lines: read.lines.map((line): LocatorLine => ({
+            lines: fitted.lines.map((line): LocatorLine => ({
               text: line.text,
               rect: points(line.rect, picture.width / frame.width),
             })),
