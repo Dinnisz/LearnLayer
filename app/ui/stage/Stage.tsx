@@ -46,6 +46,8 @@ import { enumerationLines } from "@core/problems/enumeration";
 import { MarkerSweep, type MarkerTiming } from "@core/problems/markerSweep";
 import { PassageFit } from "@core/problems/passageFit";
 import { CodeText } from "@core/code/codeText";
+import type { Program } from "@core/code/codeExercise";
+import { CodeLines, ProgramColumn, answerCodeLines, stepCodeLines, useProgram } from "./CodeExerciseView";
 import { MascotGuide } from "@core/voice/mascotGuide";
 import { GuideSpots } from "../lesson/guideSpot";
 import { AnswerLines, AnswerTextLayout, answerLineHasWords, joinArrows } from "@core/problems/answerTextLayout";
@@ -2064,6 +2066,7 @@ function HintView({ session }: { session: QuestionSession }) {
   const shown = Math.min(session.revealedSteps, count);
   // One step on: its formula morphs from the one before. Any other move shows it as it is.
   const [moved, setMoved] = useState({ shown, forward: false });
+  const program = useProgram(session);
   if (moved.shown !== shown) setMoved({ shown, forward: shown === moved.shown + 1 && shown >= 2 });
   if (session.state.kind === "loading" || !part) return <Progress session={session} />;
   return (
@@ -2076,7 +2079,7 @@ function HintView({ session }: { session: QuestionSession }) {
       {session.citedPassage && <p className="stage-passage stage-hint-passage">{session.citedPassage.text}</p>}
       {shown > 0 && <StepCard part={part} index={shown - 1} session={session} advanced={moved.forward} />}
       {session.showsAnswer && (
-        <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} />
+        <AnswerBox part={part} language={session.notationLanguage} checking={session.isConfirming} program={program} />
       )}
       <div className="stage-stepper">
         <span className="stage-dots" aria-hidden="true">
@@ -2247,6 +2250,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
       .catch(() => {});
   }, [confirming, session]);
   const panelHeight = useContext(PanelHeight);
+  const program = useProgram(session);
   const [bodyRef, bodyWidth] = useWidth<HTMLDivElement>();
   // The work the question makes room for (`Stage.panelHeight`) is the pinned head and the steps under it.
   const [headHeight, setHeadHeight] = useState(0);
@@ -2303,7 +2307,12 @@ function SolutionView({ session }: { session: QuestionSession }) {
   const shortWindow = stageHeight() <= compactStageHeight && evidence === null;
   // A text answer's source goes in the right column, where a figure would be (Dinis, 2026-11-22).
   const passage = evidence !== null && !shortWindow ? session.fullPassage : null;
-  const columns = solutionColumns(bodyWidth, side || passage !== null, formulas.length > 0 && !shortWindow);
+  // A programming exercise: the program goes in the right column, where a figure would be (2026-12-07).
+  const codeSide = program !== null && !evidence && !side && !shortWindow;
+  const columns = solutionColumns(bodyWidth, side || passage !== null || codeSide, formulas.length > 0 && !shortWindow);
+  const programAtSide = codeSide && columns.figureColumn;
+  const focusStep = session.underlinedStep;
+  const focusQuotes = focusStep === null ? [] : session.verifiedQuotes(focusStep).map((found) => found.quote);
   const passageAtSide = passage !== null && columns.figureColumn;
   const above = evidence !== null || answerIsAbove(part, columns);
   const answer = (
@@ -2312,6 +2321,7 @@ function SolutionView({ session }: { session: QuestionSession }) {
       language={session.notationLanguage}
       checking={session.isConfirming}
       unchecked={!session.isConfirmed && !session.isConfirming && session.state.kind === "ready"}
+      program={program}
     />
   );
   // One column with a figure (a narrow window): the figure above the steps, small; the graph and the drawing after
@@ -2392,6 +2402,15 @@ function SolutionView({ session }: { session: QuestionSession }) {
           {passageAtSide ? (
             <FixedSide label={t("Source text")} widen>
               <PassageColumn passage={passage!} evidence={evidence!} />
+            </FixedSide>
+          ) : programAtSide ? (
+            <FixedSide label={t("Program")} widen>
+              <ProgramColumn program={program!} part={part} quotes={focusQuotes} />
+              {formulas.length > 0 && (
+                <section className="stage-card stage-formulas-card">
+                  <FormulaList formulas={formulas} />
+                </section>
+              )}
             </FixedSide>
           ) : shortWindow ? (
             compactSide && (
@@ -2853,9 +2872,12 @@ function AnswerBox({
   language,
   checking = false,
   unchecked = false,
+  program = null,
 }: {
   part: Part;
   language: string;
+  /** A programming exercise's program: the answer in words and code, never code in the maths' serif. */
+  program?: Program | null;
   checking?: boolean;
   /** Not confirmed and no longer being checked: a word under the answer, in the card (SolutionAnswer). */
   unchecked?: boolean;
@@ -2883,6 +2905,7 @@ function AnswerBox({
     if (latex) return joinArrows(AnswerLines.clauses(latex).flatMap((clause) => AnswerTextLayout.pieces(clause)));
     return CodeText.containsCode(part.answer.text) ? null : AnswerTextLayout.pieces(part.answer.text);
   }, [part.answerLatex, part.answer.text]);
+  const codeLines = useMemo(() => answerCodeLines(part, program), [part, program]);
   return (
     <section
       className={`stage-answer${hidden ? " waiting" : ""}${checking ? " checking" : ""}`}
@@ -2891,7 +2914,9 @@ function AnswerBox({
     >
       <span className="stage-answer-label">{t("Answer")}</span>
       <div className="stage-answer-value">
-        {pieces ? (
+        {codeLines && program ? (
+          <CodeLines lines={codeLines} language={program.language} className="stage-answer-code" />
+        ) : pieces ? (
           pieces.map((piece, index) =>
             piece.kind === "latex" && proseFromTextHeavyLatex(piece.line, 0.4, 12) !== null ? (
               // A sentence with a formula in it («Não existe solução não nula com lim x(t) = 0»): the words in the
@@ -2959,6 +2984,8 @@ function StepCard({
   const lesson = useLessonState();
   const lit = lesson?.step === index;
   const pitfall = lesson?.pitfall?.step === index ? lesson.pitfall : null;
+  const program = useProgram(session);
+  const codeLines = useMemo(() => (card ? stepCodeLines(card.latex, program) : null), [card, program]);
   // The part of this line the beat talks about (prompt v15's "term"), lit in blue while the beat is said.
   const term = lit ? (lesson?.shows.find((show) => show.step === index + 1 && show.term)?.term ?? null) : null;
   const leadsTheBeat = lit && (lesson?.shows[0]?.step ?? null) === index + 1;
@@ -3001,7 +3028,11 @@ function StepCard({
             </h4>
             {/* A formula with a «?» where a value should be is never drawn: the stronger model writes it again
                 (`PlaceholderMath`); «\frac{6 - (-?)}{50}» stood there while it did (Mac report B, EO 3.2.9). */}
+            {detailed && codeLines && program && (
+              <CodeLines lines={codeLines} language={program.language} className="stage-step-code" />
+            )}
             {detailed &&
+              !codeLines &&
               card.latex.trim() !== "" &&
               !NoteMath.formulaRepeats(card.latex, card.note ?? "") &&
               !PlaceholderMath.inLatex(card.latex) && (
@@ -3040,7 +3071,7 @@ function StepCard({
         )}
         {quotes.length > 0 && (
           // The data it uses, in the exam's type and the blue, as they stand in the statement (`StepQuotes`).
-          <p className="stage-step-quotes">
+          <p className={`stage-step-quotes${program ? " code" : ""}`}>
             {quotes.map((quote) => (
               <span key={quote}>{quote}</span>
             ))}
