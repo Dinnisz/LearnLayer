@@ -806,9 +806,20 @@ function withFigureEdge(bounds: Rect, page: PageText): Rect {
     if (!strip || !(strip.height > 4)) continue;
     const inside = selectionIn(page, strip)?.text.trim() ?? "";
     if (inside !== "") continue;
+    // A line whose glyphs' middles stay out of the strip can still reach into it: the tops of the next part's letters,
+    // lifted with the group's statement over the part chosen (Dinis, 2026-12-07, Chemistry test 2, 1(b)).
+    if (linesOf(page, 0, page.text.length).some((line) => line.text.trim() !== "" && overlapsBy(line.bounds, strip, 1)))
+      continue;
     return { x: bounds.x, y: strip.y, width: bounds.width, height: bounds.height + (bounds.y - strip.y) };
   }
   return bounds;
+}
+
+/** Whether `a` and `b` share more than `margin` points both across and down. */
+function overlapsBy(a: Rect, b: Rect, margin: number): boolean {
+  const across = Math.min(Rects.maxX(a), Rects.maxX(b)) - Math.max(a.x, b.x);
+  const down = Math.min(Rects.maxY(a), Rects.maxY(b)) - Math.max(a.y, b.y);
+  return across > margin && down > margin;
 }
 
 /** The question's own lines, when some are stray: above its label and inside the span of the question before. */
