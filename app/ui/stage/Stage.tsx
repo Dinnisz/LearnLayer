@@ -55,7 +55,6 @@ import { RaisableFigure } from "../lesson/RaisedFigure";
 import { lightTerm } from "../lesson/termHighlight";
 import { Variant } from "@core/problems/problemVariant";
 import { FastTranscriptionReader } from "@core/problems/fastTranscription";
-import type { ExamQuestion } from "@core/problems/questionDetector";
 import { QuestionPages } from "@core/problems/questionPages";
 import {
   Transcriptions,
@@ -113,6 +112,8 @@ import { onIslandCommand, publishIsland } from "../island";
 import { dataFiles, showMain } from "../native";
 import { saysQuestionCut } from "@core/anywhere/notAQuestion";
 import { figuresElsewhere } from "@core/problems/figureCrop";
+import { FigureBeside } from "@core/problems/figureBeside";
+import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
 import { optionLabelBox } from "@core/problems/optionLabel";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "./stageInk";
@@ -892,9 +893,27 @@ function QuestionCrop({
   const holder = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const question = opened.question;
+  // The figures printed beside the question's group (`FigureBeside`), found on the page's own rendering: null while
+  // they are looked for. The crops are laid out once they are known, so a crop that ran into one doesn't change width.
+  const [beside, setBeside] = useState<Rect[] | null>(null);
+  useEffect(() => {
+    if (!page) return;
+    let live = true;
+    const others = questionsOn(page);
+    const band = FigureBeside.band(question, others, page);
+    (band ? greyRegion(document, opened.pageIndex, band, 1) : Promise.resolve(null))
+      .then((grey) =>
+        band && grey ? FigureBeside.ofGroup(FigureBeside.figures(band, page, grey, 1), question, others) : [],
+      )
+      .catch(() => [])
+      .then((found) => live && setBeside(found));
+    return () => {
+      live = false;
+    };
+  }, [document, opened.pageIndex, page, question]);
   // The group's statement printed above a part on the same page is lifted with it, as its own crop (the parts in
   // between stay on the page).
-  const regions = useMemo(() => {
+  const lifted = useMemo(() => {
     const statement = question.statementBounds;
     if (!statement || question.statementPageIndex !== null) return [question.bounds];
     // The two crops' padding may touch: the statement ends where the part's crop begins.
@@ -903,6 +922,12 @@ function QuestionCrop({
     const clipped = { ...statement, y: bottom, height: Rects.maxY(statement) - bottom };
     return clipped.height > 4 ? [clipped, question.bounds] : [question.bounds];
   }, [question]);
+  // A figure beside the crops is shown under them, and a crop that ran into it ends where it starts.
+  const besideShown = useMemo(() => FigureBeside.shownApart(beside ?? [], lifted), [beside, lifted]);
+  const regions = useMemo(
+    () => lifted.map((crop) => FigureBeside.withoutFigure(crop, besideShown)),
+    [lifted, besideShown],
+  );
 
   useLayoutEffect(() => {
     const element = holder.current;
@@ -954,7 +979,7 @@ function QuestionCrop({
     () => sourceRects(opened.frame, question.bounds, regions),
     [opened.frame, question.bounds, regions],
   );
-  useQuestionFlight(holder, sources, width > 0, page !== null, scale);
+  useQuestionFlight(holder, sources, width > 0, page !== null && beside !== null, scale);
   // The figures the question names on another page (`figuresElsewhere`): the student sees what the answer reads
   // (Mac report 2026-11-23, B14: Geografia A 2026 1.1 and its «Figura 1A», a page before). Under the question, never
   // larger than it, and never taller than a share of the window.
@@ -993,6 +1018,24 @@ function QuestionCrop({
             page={null}
             session={null}
             label={figure.name}
+            role="statement"
+          />
+        </figure>
+      ))}
+      {besideShown.map((figure) => (
+        <figure key={`beside-${figure.x}-${figure.y}`} className="stage-question-figure">
+          <CropPiece
+            document={document}
+            pageIndex={opened.pageIndex}
+            region={figure}
+            scale={Math.min(
+              scale,
+              width > 0 ? width / figure.width : 1,
+              (available * (compact ? 0.22 : 0.3)) / figure.height,
+            )}
+            ready={width > 0}
+            page={null}
+            session={null}
             role="statement"
           />
         </figure>
