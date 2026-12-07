@@ -303,7 +303,14 @@ function rewritingUnsupportedCommands(latex: string): string {
   replace(r`\\not\\in(?![A-Za-z])`, r`\notin`);
   replace(r`\\not\\eq(?![A-Za-z])`, r`\neq`);
   replace(r`\\not=`, r`\neq`);
-  replace(r`\\not(?![A-Za-z])`, r`\neg`);
+  // «double \not\to String» (Java quiz, 2026-12-07): a crossed-out arrow, never «¬ →».
+  replace(r`\\not\s*\\(?:to|rightarrow|longrightarrow)(?![A-Za-z])`, r`\nrightarrow`);
+  replace(r`\\not\s*\\(?:Rightarrow|implies|Longrightarrow)(?![A-Za-z])`, r`\nRightarrow`);
+  replace(r`\\not\s*\\(?:leftarrow|gets)(?![A-Za-z])`, r`\nleftarrow`);
+  replace(r`\\not\s*\\leftrightarrow(?![A-Za-z])`, r`\nleftrightarrow`);
+  replace(r`\\not\s*\\Leftrightarrow(?![A-Za-z])`, r`\nLeftrightarrow`);
+  // Before any other relation the renderer strikes the sign itself («\not\equiv»); only alone is it a negation.
+  replace(r`\\not(?![A-Za-z]|\s*\\[A-Za-z])`, r`\neg`);
   replace(r`\\because(?![A-Za-z])`, r`\text{because}`);
   replace(
     r`\\(?:hspace|vspace|kern|mkern|hskip|vskip)\*?(?:\s*\{[^{}]*\}|\s*[+-]?[0-9.]+\s*(?:pt|em|mu|mm|cm|ex|in|pc)?)`,
@@ -640,6 +647,11 @@ const unicodeSymbols: readonly (readonly [string, string])[] = (
     ["\\infty", "∞"],
     ["\\in", "∈"],
     ["\\notin", "∉"],
+    ["\\nrightarrow", "↛"],
+    ["\\nRightarrow", "⇏"],
+    ["\\nleftarrow", "↚"],
+    ["\\nleftrightarrow", "↮"],
+    ["\\nLeftrightarrow", "⇎"],
     ["\\cup", "∪"],
     ["\\cap", "∩"],
     ["\\emptyset", "∅"],
@@ -755,6 +767,8 @@ export function latexToUnicode(latex: string): string {
   // \underbrace{5}_{\text{horizontais}} → 5 (horizontais)
   text = replaceAll(text, r`\\underbrace\{([^{}]*)\}_\{([^{}]*)\}`, "$1 ($2)");
   text = replaceAll(text, r`\\nexists(?![A-Za-z])`, "∄");
+  text = replaceAll(text, r`\\not\s*\\(?:to|rightarrow|longrightarrow)(?![A-Za-z])`, "↛");
+  text = replaceAll(text, r`\\not\s*\\(?:Rightarrow|implies)(?![A-Za-z])`, "⇏");
   // \lim_{x\to3^-} → lim x→3⁻
   text = replaceAll(text, r`\\lim_\{([^{}]*)\}`, "lim[$1] ");
   text = replaceAll(text, r`\\[Bb]igg?[lr]?(?![A-Za-z])|\\left|\\right`, "");

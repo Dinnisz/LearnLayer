@@ -5,6 +5,7 @@
 import mockSolution from "@core/mocks/MockSolution.json";
 import sampleSolution from "@core/mocks/SampleQuestionSolution.json";
 import typesetSolution from "@core/mocks/DemoTypesetSolution.json";
+import codeSolution from "@core/mocks/DemoCodeSolution.json";
 import mockTextHelp from "@core/mocks/MockTextHelp.json";
 import mockIllustrations from "@core/mocks/MockIllustrations.json";
 import { decodeIllustration, type Illustration } from "@core/illustrations/illustration";
@@ -112,6 +113,8 @@ let provider: SolutionProvider | null = null;
 
 /** `overlay.html?demo=typeset`: the circuit question solved by a mock that reads the question back. */
 const typesetDemo = () => new URLSearchParams(window.location.search).get("demo") === "typeset";
+/** `overlay.html?demo=code`: the Java quiz, solved by its saved solution. */
+const codeDemo = () => new URLSearchParams(window.location.search).get("demo") === "code";
 
 /** One solver for the window, so its caches and in-flight requests are shared by every question. */
 export function solutionProvider(): SolutionProvider {
@@ -138,7 +141,13 @@ export function solutionProvider(): SolutionProvider {
     mockSolution: mock
       ? (request) =>
           decodeProblemSolution(
-            request.labels.includes("Q") ? sampleSolution : typesetDemo() ? typesetSolution : mockSolution,
+            codeDemo()
+              ? codeSolution
+              : request.labels.includes("Q")
+                ? sampleSolution
+                : typesetDemo()
+                  ? typesetSolution
+                  : mockSolution,
           )
       : undefined,
     transcribing: (images) => transcriptionRequests.isRequested(images),

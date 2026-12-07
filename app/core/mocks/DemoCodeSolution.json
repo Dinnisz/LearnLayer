@@ -1,0 +1,104 @@
+{
+  "subject": "Programming (Java)",
+  "parts": [
+    {
+      "label": "1",
+      "topic": "Java type conversion",
+      "asks": "Which line of the program does not compile, why, and how to fix it.",
+      "hint": "Compare the type avg has on line 8 with the type label has on line 9.",
+      "steps": [
+        "Line 8 gives avg the type double, while line 9 declares label as String.",
+        "Java never converts a double into a String by plain assignment, so the compiler rejects line 9.",
+        "Fix line 9 with String label = String.valueOf(avg); to convert explicitly.",
+        "Line 8 compiles but divides two ints (254 / 3 = 84), so cast total to double to keep the decimals."
+      ],
+      "answer": {
+        "text": "Line 9 does not compile: String label = avg; assigns a double to a String, and Java has no implicit conversion between them. Fix it with an explicit conversion: String label = String.valueOf(avg);\n```java\nString label = String.valueOf(avg);\n```\nLine 8 compiles but divides two ints, so it truncates the average to 84.0; to keep the decimals, write double avg = (double) total / scores.length;.",
+        "expression": null
+      },
+      "uses": [],
+      "followUps": [
+        "Why does Java allow int to double automatically but not double to String?",
+        "What is the difference between a compile-time error and a runtime error in this program?",
+        "How does string concatenation with \"\" + avg convert a number to text?"
+      ],
+      "cards": [
+        {
+          "title": "Type of avg",
+          "note": "Java checks types at compile time, so the declared type of the variable decides what it may be assigned to. avg is declared double on line 8.",
+          "latex": "\\text{avg : double}",
+          "branches": [],
+          "quotes": [
+            "double avg = total / scores.length;"
+          ],
+          "say": "Java checks types before the program runs, so what matters is the declared type of avg, not the number it happens to hold.",
+          "highlight": [],
+          "focus": null,
+          "yaw": null,
+          "figureHighlight": null,
+          "assembleStep": null
+        },
+        {
+          "title": "Illegal assignment",
+          "note": "Java does not convert a number to a String by assignment. The compiler rejects line 9 before the program can run, which is why the error is a compile error, not a runtime one.",
+          "latex": "\\text{double} \\not\\to \\text{String}",
+          "branches": [],
+          "quotes": [
+            "String label = avg;"
+          ],
+          "say": "A number is not automatically text in Java. The compiler stops at this line, so the program never runs at all.",
+          "highlight": [],
+          "focus": null,
+          "yaw": null,
+          "figureHighlight": null,
+          "assembleStep": null
+        },
+        {
+          "title": "Explicit conversion",
+          "note": "String.valueOf converts the double into its text form, so the assignment becomes type-correct. Concatenating an empty string would also work.",
+          "latex": "\\text{String label = String.valueOf(avg);}",
+          "branches": [],
+          "quotes": [],
+          "say": "Converting explicitly tells both the reader and the compiler that the text form is wanted.",
+          "highlight": [],
+          "focus": null,
+          "yaw": null,
+          "figureHighlight": null,
+          "assembleStep": null
+        },
+        {
+          "title": "Integer division on line 8",
+          "note": "total and scores.length are both int, so Java performs integer division and drops the fraction before the result reaches avg. Casting one operand to double first keeps the decimals.",
+          "latex": "\\frac{254}{3} = 84 \\quad \\text{versus} \\quad \\frac{(\\text{double})\\,254}{3} \\approx 84.67",
+          "branches": [],
+          "quotes": [
+            "double avg = total / scores.length;"
+          ],
+          "say": "Line 8 compiles, which makes it easy to miss, but the division already happened in whole numbers. The cast has to come before the division.",
+          "highlight": [],
+          "focus": null,
+          "yaw": null,
+          "figureHighlight": null,
+          "assembleStep": null
+        }
+      ],
+      "answerLatex": "\\text{Line 9: } \\text{double} \\not\\to \\text{String}; \\quad \\text{fix: } \\text{String label = String.valueOf(avg);}",
+      "equation": null,
+      "signTable": null,
+      "continuity": null,
+      "evidence": null,
+      "paragraphs": null,
+      "figureTopic": null,
+      "complex": null,
+      "space": null
+    }
+  ],
+  "checks": [],
+  "graph": null,
+  "needsFigure": false,
+  "timing": null,
+  "figure": null,
+  "formulas": [],
+  "drawing": false,
+  "confidence": null
+}

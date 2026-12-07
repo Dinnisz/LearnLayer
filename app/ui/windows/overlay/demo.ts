@@ -31,6 +31,25 @@ const questions = [
   ],
 ];
 
+/** The Java quiz of the «See it explain · Code» video, as a PDF's text gives it (numbers, no indentation). */
+export const codeQuestion = [
+  "1. [10 points]",
+  "Consider the program below.",
+  "1 public class Grades {",
+  "2 public static void main(String[] args) {",
+  "3 int[] scores = {72, 88, 94};",
+  "4 int total = 0;",
+  "5 for (int i = 0; i < scores.length; i++) {",
+  "6 total += scores[i];",
+  "7 }",
+  "8 double avg = total / scores.length;",
+  "9 String label = avg;",
+  '10 System.out.println("Average: " + label);',
+  "11 }",
+  "12 }",
+  "Which line does not compile? Explain the error and show how to fix it.",
+].join("\n");
+
 export async function demoClick(): Promise<{ read: NativeClickRead; picture: WindowPicture }> {
   const scale = window.devicePixelRatio || 1;
   const width = 1000;

@@ -38,7 +38,7 @@ import { sessionServices, Stage, type StageSource } from "../../stage/Stage";
 import { PassageStage, type PassageSource } from "../../stage/PassageStage";
 import { normalizeText } from "@core/problems/textNormalizer";
 import { CaptureArea, questionFromArea, type FrozenScreen } from "./CaptureArea";
-import { demoClick } from "./demo";
+import { codeQuestion, demoClick } from "./demo";
 import { sampleQuestion } from "../../onboarding/OnboardingCard";
 
 interface Notice {
@@ -465,7 +465,8 @@ export function OverlayWindow() {
     }
     // `?demo=sample`: an Alt-click on the onboarding's sample question, read as text from a browser page: the
     // question typeset, and with mocks its sample solution (the data each step uses, underlined in the question).
-    if (demoKind === "sample") {
+    // `?demo=code`: the same, on the Java quiz of the «See it explain · Code» video (mocks: its saved solution).
+    if (demoKind === "sample" || demoKind === "code") {
       void Promise.resolve().then(() =>
         open(
           {
@@ -481,8 +482,8 @@ export function OverlayWindow() {
                 index: 0,
                 nodes: [
                   {
-                    text: sampleQuestion,
-                    frame: { x: 120, y: 160, width: 560, height: 22 },
+                    text: demoKind === "code" ? codeQuestion : sampleQuestion,
+                    frame: { x: 120, y: 160, width: 560, height: demoKind === "code" ? 320 : 22 },
                     kind: "text",
                     hasImage: false,
                   },

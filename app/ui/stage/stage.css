@@ -2265,3 +2265,162 @@
     filter: drop-shadow(0 0 12px color-mix(in srgb, var(--mascot-colour, var(--stage-accent)) 80%, transparent));
   }
 }
+
+/* A programming exercise (2026-12-07): words in the body font, code in the editor's type and colours, one blue. */
+.code-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.code-lines-line {
+  font-family: inherit;
+  font-style: normal;
+  line-height: 1.45;
+  color: var(--stage-text, rgb(255 255 255 / 92%));
+}
+
+.code-inline,
+.code-line-block {
+  font-family: "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: #1e1e1e;
+  border: 1px solid rgb(255 255 255 / 10%);
+}
+
+.code-inline {
+  padding: 0.08em 0.4em;
+  border-radius: 6px;
+  white-space: pre;
+}
+
+.code-line-block {
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--stage-accent);
+  white-space: pre;
+  overflow-x: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.code-line-block code {
+  font: inherit;
+}
+
+.stage-answer-code {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.stage-step-code {
+  margin: 4px 0 6px;
+  font-size: 15px;
+}
+
+.stage-step-quotes.code {
+  font-family: "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+/* The program in the right column: numbered as printed, the lines the answer is about with the blue bar, the open
+   step's lines lit, and a fix under the line it replaces (that one struck out and dimmed). */
+.program-column {
+  overflow: auto;
+  max-height: 100%;
+  border-radius: 12px;
+  background: #1e1e1e;
+  border: 1px solid rgb(255 255 255 / 10%);
+  padding: 10px 0;
+}
+
+.program {
+  margin: 0;
+  font-family: "Cascadia Mono", "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.program-line {
+  display: grid;
+  grid-template-columns: var(--gutter, 3ch) 1fr;
+  column-gap: 14px;
+  padding: 0 16px 0 13px;
+  border-left: 3px solid transparent;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.program-line code {
+  font: inherit;
+}
+
+.program-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 32%);
+  user-select: none;
+}
+
+.program-line.answered {
+  border-left-color: var(--stage-accent);
+  background: color-mix(in srgb, var(--stage-accent) 14%, transparent);
+}
+
+.program-line.lit {
+  background: color-mix(in srgb, var(--stage-accent) 26%, transparent);
+}
+
+.program-line.replaced code span {
+  opacity: 0.85;
+  text-decoration-line: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgb(255 255 255 / 70%);
+}
+
+.program-line.replaced code {
+  opacity: 0.55;
+}
+
+.code-arrow-drawn {
+  display: inline-block;
+  width: 1.45em;
+  height: 0.85em;
+  margin: 0 0.15em;
+  vertical-align: -0.05em;
+  fill: none;
+  stroke: var(--stage-accent-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.code-arrow {
+  display: inline-block;
+  margin: 0 0.05em;
+  font-family: system-ui, "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  font-size: 1.3em;
+  line-height: 1;
+  vertical-align: -0.08em;
+  color: var(--stage-accent-text);
+}
+
+.program-line.fix {
+  border-left-color: var(--stage-accent);
+  background: color-mix(in srgb, var(--stage-accent) 22%, transparent);
+  animation: stage-arrive 0.35s ease-out 0.25s backwards;
+}
+
+.program-line.fix .program-number {
+  color: var(--stage-accent-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .program-line.fix {
+    animation: none;
+  }
+}
