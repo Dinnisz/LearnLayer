@@ -552,14 +552,20 @@ export const PDFQuestionReading = {
     const all = questionsOn(page);
     const typical = PDFQuestionReading.typicalLabelHeight(all);
     // A click in the leading just above a label's line (aimed at that line, a few points high) is on that line, not
-    // at the end of the question above it (live test 2026-11-21: a click 3 pt over «2.2.» opened 2.1).
-    const snapped = all.find((question) => {
-      const above = minY(question.labelBounds) - point.y;
-      return above > 0 && above <= typical * 0.6 && point.x >= minX(question.labelBounds) - 4;
-    });
+    // at the end of the question above it (live test 2026-11-21: a click 3 pt over «2.2.» opened 2.1). Above is up the
+    // page (y grows upwards), and never on the words of the line above: the rule once looked under the label, so the
+    // top of the next line's letters opened the part above it (Dinis, 2026-12-07, Chemistry test 2: (b) opened (a)).
+    const textLines = PDFQuestionReading.pageLines(page);
+    const onWords = textLines.some((line) => Rects.contains(Rects.inset(line, -1, -1), point));
+    const snapped = onWords
+      ? undefined
+      : all.find((question) => {
+          const above = point.y - maxY(question.labelBounds);
+          return above > 0 && above <= typical * 0.6 && point.x >= minX(question.labelBounds) - 4;
+        });
     const gapped = snapped ? null : PDFQuestionReading.inGapOver(point, all, page, typical);
     const click = snapped
-      ? { x: point.x, y: minY(snapped.labelBounds) + 0.5 }
+      ? { x: point.x, y: midY(snapped.labelBounds) }
       : gapped
         ? { x: point.x, y: midY(gapped.labelBounds) }
         : point;
