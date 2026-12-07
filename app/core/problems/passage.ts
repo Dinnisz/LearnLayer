@@ -232,7 +232,12 @@ export function isAroundPassage(line: string): boolean {
   if (text === "") return true;
   if (/^(\(?[a-z]\)|\d{1,2}[.)]|\d{1,2}\.\d|\[\s*\d+\s*(points?|pontos?|pts?)\s*\])(\s|$)/iu.test(text)) return true;
   if (/^(name|student|time allowed|total|nome|n\.?º|duração|end of|fim d)/iu.test(text)) return true;
-  if (/\b(answer the questions?|responde (às|a) quest|responda (às|a) quest|read the (following|text|passage|poem|excerpt|extract)|lê o (texto|excerto|poema)|leia o (texto|excerto|poema))/iu.test(text)) return true;
+  if (
+    /\b(answer the questions?|responde (às|a) quest|responda (às|a) quest|read the (following|text|passage|poem|excerpt|extract)|lê o (texto|excerto|poema)|leia o (texto|excerto|poema))/iu.test(
+      text,
+    )
+  )
+    return true;
   const letters = Array.from(text).filter((character) => /\p{L}/u.test(character));
   return letters.length >= 3 && letters.every((character) => !/\p{Ll}/u.test(character));
 }

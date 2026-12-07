@@ -172,7 +172,13 @@ describe("Passage", () => {
       "(a) What does the green light symbolize in this passage?",
     ].map((text): PassageLine => ({ number: null, text }));
     const part = decodeProblemSolution({
-      parts: [{ label: "a", answer: { text: "The future." }, evidence: [{ quote: "believed in the green light", point: "x", why: "y" }] }],
+      parts: [
+        {
+          label: "a",
+          answer: { text: "The future." },
+          evidence: [{ quote: "believed in the green light", point: "x", why: "y" }],
+        },
+      ],
     }).parts[0]!;
     expect(fullPassage(part, page)!.chunk.text.split("\n")).toHaveLength(2);
   });
