@@ -1,6 +1,6 @@
 // The playing half of LearnLayer/Lesson/LessonRun.swift @ ref 2026-11-04: a lesson said beat by beat, each beat's
 // marks shown while its words are said (the step of the written solution lit, words of the question marked, an option
-// crossed out or ringed, a box on the figure), its calculation and its check, then the closing sentence. The view only
+// crossed out or ringed, a box on the figure) and its calculation, then the closing sentence. The view only
 // reads this; the voice is `speak`.
 
 import {
@@ -22,7 +22,6 @@ export interface LessonState {
   /** What is shown on the question while the beat is said. */
   shows: LessonShow[];
   calc: string | null;
-  check: { ask: string; options: string[] } | null;
   closing: LessonSummary | null;
   /** The lesson's «Watch out» tag, once its beat has arrived: folded on its step until its beat is said. */
   pitfall: LessonPitfall | null;
@@ -55,7 +54,6 @@ export const idleLessonState: LessonState = {
   step: null,
   shows: [],
   calc: null,
-  check: null,
   closing: null,
   pitfall: null,
   pitfallIsActive: false,
@@ -67,15 +65,11 @@ export const idleLessonState: LessonState = {
   playing: false,
 };
 
-/** How long a check waits for a tap before the lesson goes on. */
-const checkPatience = 20_000;
-
 export class LessonPlayer {
   state: LessonState = idleLessonState;
   version = 0;
   private readonly controller = new AbortController();
   private readonly listeners = new Set<() => void>();
-  private answerCheck: ((index: number | null) => void) | null = null;
   /**
    * Rows of a block worked out from line `from` to line `to` (1 for a single line). Set by the stage, which has the
    * lines; the rows are paced across the beat's voice.
@@ -115,18 +109,12 @@ export class LessonPlayer {
     return this.controller.signal.aborted;
   }
 
-  /** Stops the lesson: the voice ends, the marks go, an open check is let go. */
+  /** Stops the lesson: the voice ends, the marks go. */
   stop(): void {
     this.controller.abort();
     window.clearTimeout(this.figureTimer);
     window.clearTimeout(this.answerTimer);
-    this.answerCheck?.(null);
     this.set({ ...idleLessonState });
-  }
-
-  /** The student's tap on one of the check's two answers. */
-  answer(index: number): void {
-    this.answerCheck?.(index);
   }
 
   private say(text: string, narrate: Narrate): Promise<void> {
@@ -230,27 +218,11 @@ export class LessonPlayer {
       figure3D: planned?.start ?? null,
       shows: beat.show.filter((show) => show.op !== "pitfall"),
       calc: beat.calc?.line ?? null,
-      check: null,
       pitfallIsActive: pitfall !== null && samePitfall(pitfall, this.state.pitfall),
     });
     this.refreshAnswer();
     await this.say(beat.say, narrate);
     await this.settleMorph(index);
-    const check = beat.check;
-    if (!check || this.stopped) return;
-    this.set({ check: { ask: check.ask, options: check.options } });
-    await this.say(check.ask, narrate);
-    const tapped = await new Promise<number | null>((resolve) => {
-      const timer = window.setTimeout(() => resolve(null), checkPatience);
-      this.answerCheck = (choice) => {
-        window.clearTimeout(timer);
-        this.answerCheck = null;
-        resolve(choice);
-      };
-    });
-    this.set({ check: null });
-    if (tapped === null || this.stopped) return;
-    await this.say(tapped === check.correct ? check.right : check.wrong, narrate);
   }
 
   /**

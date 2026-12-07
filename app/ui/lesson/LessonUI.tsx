@@ -26,6 +26,7 @@ import {
 import { EquationMorph } from "@core/explanation/equationMorph";
 import type { LessonBeat, LessonShow } from "@core/lesson/mascotLesson";
 import type { LessonRequest } from "@core/lesson/mascotLessonProvider";
+import { VoiceDoubt } from "@core/lesson/voiceDoubt";
 import { ChoiceCheck } from "@core/problems/choiceCheck";
 import { circuitOf } from "@core/illustrations/circuit";
 import { moleculeOf, moleculeParts } from "@core/illustrations/molecule";
@@ -40,7 +41,7 @@ import type { QuestionSession } from "@core/problems/questionSession";
 import type { TutorLanguage } from "@core/problems/solutionRequest";
 import { optionLinesOf, solutionWording, workContext } from "@core/voice/workContext";
 import { lessonProvider } from "../ai/solver";
-import { AnimatedMascot, stageMascotSize } from "../components/Mascot";
+import { AnimatedMascot, mascotColors, stageMascotSize, storedMascotColor } from "../components/Mascot";
 import { useT } from "../i18n";
 import { prepareSpeech, speak, tutorLanguage, unlockAudio, voiceEnabled, warmEnglishVoice } from "../voice/speaker";
 import { questionPlan } from "../voice/VoiceUI";
@@ -174,8 +175,11 @@ function figurePicker(session: QuestionSession) {
   return (beat: LessonBeat, step: number | null) => picker.figure(beat, step);
 }
 
-/** What the lesson is told about the question and what the student already read (`lessonRequest`). */
-function lessonRequest(session: QuestionSession): LessonRequest {
+/**
+ * What the lesson is told about the question and what the student already read (`lessonRequest`); `doubt` is what
+ * they asked aloud, null for «Explica-me».
+ */
+function lessonRequest(session: QuestionSession, doubt: string | null = null): LessonRequest {
   const part = session.part;
   const question = session.question;
   const work = workContext({
@@ -187,7 +191,7 @@ function lessonRequest(session: QuestionSession): LessonRequest {
   });
   const letters = part ? [...ChoiceCheck.options(part.label, question.groupText, session.partLabels)].sort() : [];
   return {
-    doubt: null,
+    doubt,
     questionText: session.statementText,
     optionLines: optionLinesOf(question.text),
     optionLetters: letters,
@@ -249,47 +253,71 @@ export function useLessonControl(session: QuestionSession | null) {
     });
   }, [session]);
 
-  const start = useCallback(() => {
-    if (!session?.part) return;
-    stop();
-    // On the click itself: the voice may play when the lesson's first line comes, seconds later.
-    unlockAudio();
-    const request = lessonRequest(session);
-    // Kokoro loads while the lesson is asked for, so its first English sentence does not wait (KokoroSpeech.warm).
-    if (request.language === "en") warmEnglishVoice();
-    const next = new LessonPlayer();
-    const cards = session.part.cards ?? [];
-    next.morphStages = (from, to) => EquationMorph.stages(cards[from]?.latex ?? "", cards[to]?.latex ?? "");
-    next.answerStep = cards.length > 0 ? cards.length - 1 : null;
-    next.voiceIsOn = voiceEnabled();
-    next.figureForBeat = figurePicker(session);
-    next.prepare = (text) => void prepareSpeech(text, request.language);
-    current.current = next;
-    setPlayer(next);
-    void (async () => {
-      const feed = lessonProvider().feed(request);
-      while (feed.beats.length === 0 && !feed.isFinished && !next.stopped) await feed.changed();
-      if (next.stopped) return;
-      // No lesson could be made: the mascot walks the steps on screen instead.
-      if (feed.beats.length === 0) {
+  /**
+   * «Explica-me» (no `doubt`), or the student's spoken question answered as a lesson. With no lesson made, «Explica-me»
+   * walks the steps on screen; a spoken question calls `noLesson` (the voice answers it instead).
+   */
+  const start = useCallback(
+    (doubt: string | null = null, noLesson?: () => void) => {
+      if (!session?.part) return;
+      stop();
+      // On the click itself: the voice may play when the lesson's first line comes, seconds later.
+      unlockAudio();
+      const request = lessonRequest(session, doubt);
+      // Kokoro loads while the lesson is asked for, so its first English sentence does not wait (KokoroSpeech.warm).
+      if (request.language === "en") warmEnglishVoice();
+      const next = new LessonPlayer();
+      const cards = session.part.cards ?? [];
+      next.morphStages = (from, to) => EquationMorph.stages(cards[from]?.latex ?? "", cards[to]?.latex ?? "");
+      next.answerStep = cards.length > 0 ? cards.length - 1 : null;
+      next.voiceIsOn = voiceEnabled();
+      next.figureForBeat = figurePicker(session);
+      next.prepare = (text) => void prepareSpeech(text, request.language);
+      current.current = next;
+      setPlayer(next);
+      void (async () => {
+        const feed = lessonProvider().feed(request);
+        while (feed.beats.length === 0 && !feed.isFinished && !next.stopped) await feed.changed();
+        if (next.stopped) return;
+        // No lesson could be made: the mascot walks the steps on screen instead.
+        if (feed.beats.length === 0) {
+          if (current.current === next) {
+            current.current = null;
+            setPlayer(null);
+          }
+          if (doubt === null) readSteps();
+          else noLesson?.();
+          return;
+        }
+        await next.play(feed, narrateIn(request.language));
         if (current.current === next) {
           current.current = null;
           setPlayer(null);
         }
-        readSteps();
-        return;
-      }
-      await next.play(feed, narrateIn(request.language));
-      if (current.current === next) {
-        current.current = null;
-        setPlayer(null);
-      }
-    })();
-  }, [session, stop, readSteps]);
+      })();
+    },
+    [session, stop, readSteps],
+  );
 
   useEffect(() => stop, [session, stop]);
 
   const toggle = useCallback(() => (current.current || session?.isGuiding ? stop() : start()), [start, stop, session]);
+
+  /**
+   * A question asked aloud while the written solution is on screen: answered as a lesson, with the solution's lines,
+   * the question's words and the figure to point at (`VoiceDoubt`). False when there is no solution on screen to teach
+   * from: the voice answers it as before. `noLesson` runs when no lesson could be made.
+   */
+  const explainDoubt = useCallback(
+    (transcript: string, noLesson: () => void): boolean => {
+      if (!session?.part || session.mode !== "solution" || session.state.kind !== "ready") return false;
+      const cards = session.part.cards ?? [];
+      const steps = cards.length > 0 ? cards.map((card) => card.title) : (session.part.steps ?? []);
+      start(VoiceDoubt.doubt(transcript, steps), noLesson);
+      return true;
+    },
+    [session, start],
+  );
 
   // The values the mascot set, kept beat after beat for as long as this lesson plays; none once it is over. Derived
   // as each beat arrives (React's state-from-the-previous-render pattern), so a figure never shows a stale value.
@@ -309,7 +337,7 @@ export function useLessonControl(session: QuestionSession | null) {
   // «Explica-me» was pressed and the lesson is on its way: the mascot lights up at once, so the student sees it is
   // coming (Dinis, 2026-11-28: «ao clicar explica-me não dá para ver nada que indique que vai falar»).
   const waking = player !== null && !(played?.playing ?? false) && !player.stopped;
-  return { player, state, start, stop, toggle, held: heldShows, waking };
+  return { player, state, start, stop, toggle, explainDoubt, held: heldShows, waking };
 }
 
 const cornerKey = "mascotCorner";
@@ -380,13 +408,12 @@ function besideExplanation() {
 }
 
 /**
- * The tutor on the stage (VoiceMascotExerciseOverlay), and what the beat being said brings: its calculation, its check,
- * the closing. The sphere rests in its corner and breathes; a click stops an explanation under way, else talks to the
+ * The tutor on the stage (VoiceMascotExerciseOverlay), and what the beat being said brings: its calculation and the
+ * closing (it never stops to quiz the student: Dinis, 2026-12-07). The sphere rests in its corner and breathes; a click stops an explanation under way, else talks to the
  * tutor (`onTap`). It travels beside the step's datum while it walks the steps, and just above the voice's mark while
  * that is said. With the mascot off in Settings, only what the lesson brings is shown.
  */
 export function LessonOverlay({
-  player,
   state,
   onTap,
   voice = null,
@@ -398,7 +425,8 @@ export function LessonOverlay({
 }: {
   /** «Explica-me» was pressed and the lesson is being made: the sphere lights up and thinks. */
   waking?: boolean;
-  player: LessonPlayer | null;
+  /** The lesson playing (its state is `state`). */
+  player?: LessonPlayer | null;
   state: LessonState | null;
   onTap(): void;
   /** The voice tutor's turn: the sphere listens, and speaks with its level. */
@@ -461,7 +489,12 @@ export function LessonOverlay({
     ? { left: scene.at.x - half + offset.x, top: scene.at.y - half + offset.y }
     : { visibility: "hidden" as const };
   return (
-    <aside className={`lesson-overlay corner-${corner}`} aria-live="polite">
+    <aside
+      className={`lesson-overlay corner-${corner}`}
+      aria-live="polite"
+      // The trail and the glow round the sphere are in the colour the student chose for it, never the accent blue.
+      style={{ "--mascot-colour": mascotColors[storedMascotColor()][0] } as React.CSSProperties}
+    >
       {showsMascot ? (
         <span className="lesson-mascot-room" style={{ width: stageMascotSize, height: stageMascotSize }} />
       ) : null}
@@ -541,18 +574,6 @@ export function LessonOverlay({
         </button>
       ) : null}
       {state?.calc ? <div className="lesson-calc">{state.calc}</div> : null}
-      {state?.check && player ? (
-        <div className="lesson-check" role="group" aria-label={state.check.ask}>
-          <p>{state.check.ask}</p>
-          <div>
-            {state.check.options.map((option, index) => (
-              <button key={index} type="button" className="stage-button" onClick={() => player.answer(index)}>
-                {option}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
       {state?.closing ? <p className="lesson-closing">{state.closing.say}</p> : null}
     </aside>
   );

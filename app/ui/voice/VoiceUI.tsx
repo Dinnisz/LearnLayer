@@ -134,8 +134,15 @@ async function reply(session: QuestionSession, transcript: string, signal: Abort
   return VoiceFormula.namingTheFormula(kept, `${transcript}\n${session.statementText}`, context);
 }
 
-/** Owns the voice of one stage: listening while the key is held, then the answer with its marks. */
-export function useVoiceTutor(session: QuestionSession | null) {
+/**
+ * Owns the voice of one stage: listening while the key is held, then the answer with its marks. `explainDoubt`, when
+ * given, may take what was said and answer it as a lesson (true): with the written solution on screen the mascot then
+ * points at its lines, the question and the figure; else (false) the voice answers it here.
+ */
+export function useVoiceTutor(
+  session: QuestionSession | null,
+  explainDoubt?: (transcript: string, noLesson: () => void) => boolean,
+) {
   const [state, setState] = useState<VoiceState>(idle);
   const recorder = useRef<Recorder | null>(null);
   /** Whether a voice was heard in this turn's recording (only its loudness is read). */
@@ -189,6 +196,65 @@ export function useVoiceTutor(session: QuestionSession | null) {
     }
   }, [session, update]);
 
+  /** The voice's own answer to what was said, spoken with its marks; `opener` is the recorded opener under way. */
+  const respond = useCallback(
+    async (transcript: string, controller: AbortController, opener: Promise<boolean>) => {
+      if (!session) return;
+      const language = tutorLanguage(session.statementText);
+      try {
+        const answer = await reply(session, transcript, controller.signal);
+        const saidOpener = await opener;
+        if (controller.signal.aborted) return;
+        // The app already said its own opener: the model's is left out; else it is said first, in the same voice.
+        const ready = VoiceTutorReplies.droppingUnlitMarks(
+          saidOpener ? { ...answer, opening: null } : VoiceTutorReplies.speakingTheOpening(answer),
+        );
+        // The formula that holds the symbol explained, from the question, when the answer writes none.
+        const question = session.statementText;
+        const context = VoiceFormula.holdingTheSymbol(ready, question, "");
+        update({
+          phase: "speaking",
+          formula: VoiceFormula.presentedFormula(ready.drawing, question, ready.spoken, context),
+          spoken: ready.spoken,
+        });
+        const result = await speak(ready.spoken, {
+          language,
+          signal: controller.signal,
+          onLevel: (level) => update({ level }),
+          onProgress: (through) => {
+            const lit = VoiceTutorReplies.lit(ready, through).map((index) => ready.drawing[index]!);
+            update({ lit });
+          },
+        });
+        if (controller.signal.aborted) return;
+        if (result.silent) {
+          // No voice here for the language: the answer is read, for as long as it takes to read it.
+          update({ shown: ready.spoken });
+          await new Promise((resolve) =>
+            setTimeout(resolve, Math.min(20_000, Math.max(3_000, ready.spoken.length * 60))),
+          );
+          if (controller.signal.aborted) return;
+        }
+        update({ ...idle, notice: result.notice });
+      } catch {
+        if (!controller.signal.aborted) update({ ...idle, notice: "Couldn’t reach LearnLayer. Try again." });
+      }
+    },
+    [session, update],
+  );
+
+  /** What was said answered by the voice, when no lesson could be made of it. */
+  const ask = useCallback(
+    async (transcript: string) => {
+      turn.current?.abort();
+      const controller = new AbortController();
+      turn.current = controller;
+      update({ phase: "thinking", heard: transcript, level: 0 });
+      await respond(transcript, controller, Promise.resolve(false));
+    },
+    [respond, update],
+  );
+
   /** The key is let go: what was said is sent at once. */
   const end = useCallback(async () => {
     const released = performance.now();
@@ -229,44 +295,17 @@ export function useVoiceTutor(session: QuestionSession | null) {
       const opener = line
         ? playOpener(VoiceTutorOpener.clipName(line, language), { signal: controller.signal })
         : Promise.resolve(false);
-      const answer = await reply(session, transcript, controller.signal);
-      const saidOpener = await opener;
-      if (controller.signal.aborted) return;
-      // The app already said its own opener: the model's is left out; else it is said first, in the same voice.
-      const ready = VoiceTutorReplies.droppingUnlitMarks(
-        saidOpener ? { ...answer, opening: null } : VoiceTutorReplies.speakingTheOpening(answer),
-      );
-      // The formula that holds the symbol explained, from the question, when the answer writes none.
-      const question = session.statementText;
-      const context = VoiceFormula.holdingTheSymbol(ready, question, "");
-      update({
-        phase: "speaking",
-        formula: VoiceFormula.presentedFormula(ready.drawing, question, ready.spoken, context),
-        spoken: ready.spoken,
-      });
-      const result = await speak(ready.spoken, {
-        language,
-        signal: controller.signal,
-        onLevel: (level) => update({ level }),
-        onProgress: (through) => {
-          const lit = VoiceTutorReplies.lit(ready, through).map((index) => ready.drawing[index]!);
-          update({ lit });
-        },
-      });
-      if (controller.signal.aborted) return;
-      if (result.silent) {
-        // No voice here for the language: the answer is read, for as long as it takes to read it.
-        update({ shown: ready.spoken });
-        await new Promise((resolve) =>
-          setTimeout(resolve, Math.min(20_000, Math.max(3_000, ready.spoken.length * 60))),
-        );
-        if (controller.signal.aborted) return;
+      // With the written solution on screen, the question is answered as a lesson, which has all of it to point at.
+      if (explainDoubt?.(transcript, () => void ask(transcript))) {
+        await opener;
+        if (!controller.signal.aborted) update({ ...idle });
+        return;
       }
-      update({ ...idle, notice: result.notice });
+      await respond(transcript, controller, opener);
     } catch {
       if (!controller.signal.aborted) update({ ...idle, notice: "Couldn’t reach LearnLayer. Try again." });
     }
-  }, [session, update]);
+  }, [session, update, explainDoubt, ask, respond]);
 
   // The talk key, wherever the student is, while this stage is open.
   useEffect(() => {

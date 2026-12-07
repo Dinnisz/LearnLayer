@@ -285,7 +285,7 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   useSession(session);
   const lesson = useLessonControl(session);
   const stopLesson = lesson.stop;
-  const voice = useVoiceTutor(session);
+  const voice = useVoiceTutor(session, lesson.explainDoubt);
   const stopVoice = voice.stop;
   // Larger on a tall screen, exactly as laid out on the laptop's (StageScale): the column is zoomed by it.
   const [stageScale, setStageScale] = useState(() => StageScale.factor(window.innerHeight));
@@ -962,18 +962,25 @@ function QuestionCrop({
   const tall = regions.reduce((sum, region) => sum + region.height, 0);
   const panel = useContext(PanelHeight).height;
   const available = stageHeight();
-  const scale =
+  const scaleFor = (span: number, height: number) =>
     width === 0
       ? 1
       : questionScale({
           body,
           compact,
-          fits: usable / widest,
-          height: tall,
+          fits: usable / span,
+          height,
           available,
           panel,
           compactWindow: available <= compactStageHeight,
         });
+  // A figure printed beside the question goes beside it here too, as on the page, so the solution keeps its room
+  // below (Dinis, 2026-12-07); under it only when the column is too narrow for both.
+  const underScale = scaleFor(widest, tall);
+  const pair = FigureBeside.sideBySide(widest, tall, besideShown);
+  const besideScale = besideShown.length > 0 ? scaleFor(pair.span, pair.height) : underScale;
+  const sideBySide = besideShown.length > 0 && FigureBeside.fitsBeside(besideScale, underScale);
+  const scale = sideBySide ? besideScale : underScale;
 
   const sources = useMemo(
     () => sourceRects(opened.frame, question.bounds, regions),
@@ -985,8 +992,43 @@ function QuestionCrop({
   // larger than it, and never taller than a share of the window.
   const figures = useMemo(() => (page ? figuresElsewhere(question, page) : []), [page, question]);
 
+  // The figures printed beside the question: their own column when they fit beside it, else under it.
+  const besideFigures = besideShown.map((figure) => (
+    <figure key={`beside-${figure.x}-${figure.y}`} className="stage-question-figure">
+      <CropPiece
+        document={document}
+        pageIndex={opened.pageIndex}
+        region={figure}
+        scale={
+          sideBySide
+            ? scale
+            : Math.min(
+                scale,
+                width > 0 ? width / figure.width : 1,
+                (available * (compact ? 0.22 : 0.3)) / figure.height,
+              )
+        }
+        ready={width > 0}
+        page={null}
+        session={null}
+        role="statement"
+      />
+    </figure>
+  ));
+
   return (
-    <div className="stage-question" ref={holder}>
+    <div
+      className={`stage-question${sideBySide ? " beside" : ""}`}
+      ref={holder}
+      style={
+        sideBySide
+          ? ({
+              "--beside-gap": `${FigureBeside.gap * scale}px`,
+              gridTemplateRows: `repeat(${regions.length}, min-content) 1fr`,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
       {regions.map((region, index) => (
         <CropPiece
           key={index}
@@ -1022,24 +1064,7 @@ function QuestionCrop({
           />
         </figure>
       ))}
-      {besideShown.map((figure) => (
-        <figure key={`beside-${figure.x}-${figure.y}`} className="stage-question-figure">
-          <CropPiece
-            document={document}
-            pageIndex={opened.pageIndex}
-            region={figure}
-            scale={Math.min(
-              scale,
-              width > 0 ? width / figure.width : 1,
-              (available * (compact ? 0.22 : 0.3)) / figure.height,
-            )}
-            ready={width > 0}
-            page={null}
-            session={null}
-            role="statement"
-          />
-        </figure>
-      ))}
+      {sideBySide ? <div className="stage-question-side">{besideFigures}</div> : besideFigures}
     </div>
   );
 }
