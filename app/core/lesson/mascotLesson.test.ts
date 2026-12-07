@@ -47,22 +47,21 @@ describe("MascotLesson", () => {
     // 6 ÷ 2 is not 4: the line is not shown. 12 ÷ 3 = 4 is.
     expect(read.beats[2]!.calc).toBeNull();
     expect(read.beats[3]!.calc?.line).toBe("12 ÷ 3 = 4 A");
-    // Six beats: the check stays.
-    expect(read.beats[4]!.check?.options).toHaveLength(2);
   });
 
-  it("keeps a check only in long lessons, and only one", () => {
-    const short = MascotLessons.decode(reply);
-    short.beats.splice(-2, 2);
-    expect(MascotLessons.sanitized(short).beats.every((item) => !item.check)).toBe(true);
-    const twice = MascotLessons.decode(reply);
-    twice.beats.splice(5, 0, twice.beats[4]!);
-    expect(MascotLessons.sanitized(twice).beats.filter((item) => item.check).length).toBe(1);
-    const broken = MascotLessons.decode(reply);
-    broken.beats[4]!.check!.options = ["só uma"];
-    const cleaned = MascotLessons.sanitized(broken);
-    expect(cleaned.beats[4]!.check).toBeNull();
-    expect(cleaned.beats[4]!.kind).toBe("explain");
+  it("never stops the lesson to quiz the student (Dinis, 2026-12-07)", () => {
+    const read = MascotLessons.sanitized(MascotLessons.decode(reply));
+    // The check and its lead-in («Antes de continuarmos, diz-me:») are gone; the lesson goes straight on.
+    expect(read.beats.every((item) => !item.check && item.kind !== "check")).toBe(true);
+    expect(read.beats.map((item) => item.say)).not.toContain("Antes de continuarmos, diz-me:");
+    expect(read.beats.at(-1)!.say).toBe("Por isso a resposta é a B.");
+    // A check on a beat that also teaches: the beat stays, without the question.
+    const teaching = MascotLessons.decode(reply);
+    teaching.beats[4]!.say = "A corrente diminui quando a resistência aumenta.";
+    teaching.beats[4]!.show = [{ ...teaching.beats[0]!.show[0]! }];
+    const kept = MascotLessons.sanitized(teaching).beats.find((item) => item.say.startsWith("A corrente diminui"));
+    expect(kept?.check).toBeNull();
+    expect(kept?.kind).toBe("explain");
   });
 
   it("keeps the closing key only when it is in the closing sentence", () => {

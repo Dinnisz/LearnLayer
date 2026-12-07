@@ -48,4 +48,16 @@ describe("figures beside a question", () => {
     expect(Rects.maxY(figure!)).toBeGreaterThan(688);
     expect(Rects.maxX(figure!)).toBeGreaterThan(540);
   }, 60000);
+
+  it("lays the figure beside the text, as the page prints it", () => {
+    const figure = { x: 320, y: 500, width: 200, height: 180 };
+    expect(FigureBeside.sideBySide(260, 120, [figure])).toEqual({ span: 260 + FigureBeside.gap + 200, height: 180 });
+    expect(FigureBeside.sideBySide(260, 120, [])).toEqual({ span: 260, height: 120 });
+    // Two figures stack in their column.
+    expect(FigureBeside.sideBySide(260, 120, [figure, { ...figure, width: 150, height: 90 }]).height).toBe(270);
+    // Beside unless the text would shrink much more than with the figure under it.
+    expect(FigureBeside.fitsBeside(1, 1)).toBe(true);
+    expect(FigureBeside.fitsBeside(0.9, 1)).toBe(true);
+    expect(FigureBeside.fitsBeside(0.6, 1)).toBe(false);
+  });
 });

@@ -183,8 +183,6 @@ export const MascotLessons = {
   /** Prompt v15 asks for six to ten beats; a long one said in two may make one or two more. */
   maximumBeats: 12,
   maximumShowsPerBeat: 4,
-  /** A lesson shorter than this has no check. */
-  minimumBeatsForCheck: 5,
   /** Fewer beats than this is a hollow reply; the provider asks again once. */
   minimumBeats: 3,
   maximumQuoteWords: 6,
@@ -236,9 +234,6 @@ export const MascotLessons = {
       if (fresh.length >= Math.min(3, kept.length)) kept = fresh;
     }
     kept = kept.slice(0, MascotLessons.maximumBeats);
-    // A check is only worth it after a few beats.
-    if (kept.length < MascotLessons.minimumBeatsForCheck)
-      kept = kept.map((beat) => (beat.check ? MascotLessons.withoutCheck(beat) : beat));
     return MascotLessons.finished(lesson, kept);
   },
 
@@ -253,8 +248,8 @@ export const MascotLessons = {
     return { beats, summary, angle: lesson.angle ?? null, mistake: lesson.mistake ?? null };
   },
 
-  /** The guards that need only the beat itself; null when nothing in it can be played. `counters` counts the checks
-   * and «Watch out» tags kept so far: only the first usable one of each stays. */
+  /** The guards that need only the beat itself; null when nothing in it can be played. `counters` counts the «Watch
+   * out» tags kept so far: only the first usable one stays. */
   cleaned(
     input: LessonBeat,
     correctOption: string | null,
@@ -293,18 +288,11 @@ export const MascotLessons = {
     });
     if (beat.calc && (!CalcCheck.isSound(beat.calc.line) || MascotLessons.hasInventedWords(beat.calc.line)))
       beat.calc = null;
-    if (beat.check) {
-      const check = beat.check;
-      const usable =
-        check.options.length === 2 &&
-        (check.correct === 0 || check.correct === 1) &&
-        check.ask !== "" &&
-        check.right !== "" &&
-        check.wrong !== "";
-      if (usable && counters.checks === 0) counters.checks += 1;
-      else beat.check = null;
-    }
-    if (!beat.check && beat.kind === "check") beat.kind = "explain";
+    // The lesson never stops to quiz the student (Dinis, 2026-12-07): a check is dropped, and a beat that only led
+    // into one ("Antes de continuarmos, diz-me:") goes with it.
+    if (beat.check && beat.kind === "check" && beat.show.length === 0 && !beat.calc) return null;
+    beat.check = null;
+    if (beat.kind === "check") beat.kind = "explain";
     return beat;
   },
 
@@ -315,10 +303,6 @@ export const MascotLessons = {
       !beat.show.some((show) => show.step != null) &&
       RepeatGuard.overlap(beat.say, solutionTexts) >= RepeatGuard.limit
     );
-  },
-
-  withoutCheck(beat: LessonBeat): LessonBeat {
-    return { ...beat, check: null, kind: beat.kind === "check" ? "explain" : beat.kind };
   },
 
   /** The voice must never read a backslash: "A\bar{B}" is said "A B negado", any other command is dropped. */
@@ -448,7 +432,7 @@ export class LessonStream {
   private drain(ended: boolean): LessonBeat[] {
     const ready: LessonBeat[] = [];
     while (this.waiting.length > 0) {
-      let beat = this.waiting[0]!;
+      const beat = this.waiting[0]!;
       if (this.emitted >= MascotLessons.maximumBeats) {
         this.waiting = [];
         break;
@@ -460,15 +444,6 @@ export class LessonStream {
           continue;
         }
         if (!ended) break;
-      }
-      if (beat.check) {
-        const kept = this.waiting.filter(
-          (item) => !MascotLessons.repeats(item, this.solutionTexts) || (ended && this.fresh < 3),
-        ).length;
-        if (Math.min(MascotLessons.maximumBeats, this.emitted + kept) < MascotLessons.minimumBeatsForCheck) {
-          if (!ended) break;
-          beat = MascotLessons.withoutCheck(beat);
-        }
       }
       this.waiting.shift();
       ready.push(beat);

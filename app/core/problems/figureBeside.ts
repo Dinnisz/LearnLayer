@@ -118,6 +118,29 @@ export const FigureBeside = {
     }
     return right < maxX(crop) ? { ...crop, width: Math.max(1, right - crop.x) } : crop;
   },
+
+  /** Room between the question's text and the figure shown beside it, in page points. */
+  gap: 16,
+
+  /**
+   * The question and its figures side by side, as the page prints them (Dinis, 2026-12-07: the figure under the text
+   * took the room the solution needs below): how wide and tall the pair is, in page points. The figures stack in their
+   * own column, right of the text.
+   */
+  sideBySide(textSpan: number, textHeight: number, figures: readonly Rect[]): { span: number; height: number } {
+    if (figures.length === 0) return { span: textSpan, height: textHeight };
+    const figureSpan = Math.max(...figures.map((figure) => figure.width));
+    const figureHeight = figures.reduce((sum, figure) => sum + figure.height, 0);
+    return { span: textSpan + FigureBeside.gap + figureSpan, height: Math.max(textHeight, figureHeight) };
+  },
+
+  /**
+   * Whether the figures go beside the text rather than under it: beside, unless the column is so narrow that the text
+   * would shrink to under `keep` of the size it has with the figures under it.
+   */
+  fitsBeside(besideScale: number, underScale: number, keep = 0.85): boolean {
+    return besideScale >= underScale * keep;
+  },
 };
 
 const contains = (outer: Rect, inner: Rect) =>

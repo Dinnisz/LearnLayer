@@ -1468,7 +1468,7 @@
   position: fixed;
   z-index: 9;
   border-radius: 50%;
-  background: var(--stage-accent, var(--stage-accent));
+  background: var(--mascot-colour, var(--stage-accent));
   filter: blur(5px);
   pointer-events: none;
 }
@@ -1483,7 +1483,6 @@
 }
 
 .lesson-calc,
-.lesson-check,
 .lesson-closing {
   margin: 0;
   padding: 10px 14px;
@@ -1496,12 +1495,6 @@
 
 .lesson-calc {
   font-family: "Cascadia Mono", Consolas, monospace;
-}
-
-.lesson-check div {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
 }
 
 /* The «Watch out» tag (PitfallTag): the theme's one warm colour, for a mistake to avoid, not a wrong answer. */
@@ -2065,6 +2058,31 @@
   margin: 10px 0 0;
 }
 
+/* A figure printed beside the question stays beside it (FigureBeside.sideBySide): the text in the first column, the
+   figure in the second, so the solution keeps the room under the question. */
+.stage-question.beside {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: var(--beside-gap, 16px);
+  justify-content: start;
+  align-items: start;
+}
+
+.stage-question.beside > .stage-crop,
+.stage-question.beside > .stage-question-figure {
+  grid-column: 1;
+}
+
+/* The figures' column runs the height of the text; extra height goes to the last row, never between the crops. */
+.stage-question-side {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+
+.stage-question-side > .stage-question-figure:first-child {
+  margin-top: 0;
+}
+
 /* «Explica-me»: the figure a beat explains, raised to the middle of the screen (the Mac's Figure3DStage), the rest
    dimmed under it; the mascot and the lesson's cards stay above. */
 .lesson-overlay {
@@ -2232,11 +2250,11 @@
 @keyframes lesson-mascot-waking {
   0%,
   100% {
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--stage-accent) 55%, transparent));
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--mascot-colour, var(--stage-accent)) 55%, transparent));
     scale: 1.04;
   }
   50% {
-    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--stage-accent) 90%, transparent));
+    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--mascot-colour, var(--stage-accent)) 90%, transparent));
     scale: 1.12;
   }
 }
@@ -2244,6 +2262,6 @@
 @media (prefers-reduced-motion: reduce) {
   .lesson-mascot.waking {
     animation: none;
-    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--stage-accent) 80%, transparent));
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--mascot-colour, var(--stage-accent)) 80%, transparent));
   }
 }
