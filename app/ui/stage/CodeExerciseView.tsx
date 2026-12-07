@@ -41,7 +41,18 @@ export function CodeRunsLine({ runs, language }: { runs: readonly CodeRun[]; lan
             <CodeTokens code={run.text} language={language} />
           </code>
         ) : (
-          <span key={index}>{run.text}</span>
+          <span key={index}>
+            {run.text.split(/([↛→⇒⇏←≠])/u).map((piece, at) =>
+              at % 2 === 1 ? (
+                // The arrow at the size of the words around it: in the code's type it came out a dot (live test).
+                <span key={at} className="code-arrow">
+                  {piece}
+                </span>
+              ) : (
+                piece
+              ),
+            )}
+          </span>
         ),
       )}
     </span>

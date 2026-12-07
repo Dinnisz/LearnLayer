@@ -2375,10 +2375,26 @@
   background: color-mix(in srgb, var(--stage-accent) 26%, transparent);
 }
 
+.program-line.replaced code,
+.program-line.replaced code span {
+  opacity: 0.85;
+  text-decoration-line: line-through;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: rgb(255 255 255 / 70%);
+}
+
 .program-line.replaced code {
-  opacity: 0.5;
-  text-decoration: line-through;
-  text-decoration-color: rgb(255 255 255 / 55%);
+  opacity: 0.55;
+}
+
+.code-arrow {
+  display: inline-block;
+  margin: 0 0.05em;
+  font-family: system-ui, "Segoe UI Symbol", "Apple Symbols", sans-serif;
+  font-size: 1.3em;
+  line-height: 1;
+  vertical-align: -0.08em;
+  color: var(--stage-accent-text);
 }
 
 .program-line.fix {
