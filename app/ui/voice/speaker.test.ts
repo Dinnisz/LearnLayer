@@ -144,4 +144,19 @@ describe("playAudio", () => {
     expect(contexts).toHaveLength(2);
     expect(contexts[1]!.started).toBe(1);
   });
+
+  it("makes a new context on a click when the one it has is not running, and keeps one that runs", async () => {
+    behaviours = [
+      { wakes: false, clockRuns: false },
+      { wakes: true, clockRuns: true },
+    ];
+    const { unlockAudio } = await import("./speaker");
+    unlockAudio();
+    expect(contexts).toHaveLength(1);
+    unlockAudio();
+    expect(contexts).toHaveLength(2);
+    expect(contexts[0]!.closed).toBe(true);
+    unlockAudio();
+    expect(contexts).toHaveLength(2);
+  });
 });

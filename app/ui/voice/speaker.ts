@@ -21,7 +21,27 @@ import {
 } from "@core/voice/speechPlan";
 import { VoiceMeter } from "@core/voice/voiceMeter";
 import { hasCredentials, requestSpeech, usesMock } from "../ai/solver";
-import { invoke, isTauri } from "../native";
+import { dataFiles, invoke, isTauri } from "../native";
+
+/**
+ * Development builds: what the voice did with each line (the context's state, a wake that failed, a clock that stood
+ * still, the element or system voice that took over), in voice-log.jsonl, to see why the mascot was not heard
+ * (Dinis, 2026-12-07, with OBS open). Never in a release build, and never the words said.
+ */
+let traceLines: string[] | null = null;
+let traceWrite: Promise<void> = Promise.resolve();
+function trace(event: string, detail: Record<string, unknown> = {}): void {
+  if (!import.meta.env.DEV || typeof window === "undefined") return;
+  const line = JSON.stringify({ at: new Date().toISOString(), event, ...detail });
+  traceWrite = traceWrite
+    .then(async () => {
+      traceLines ??= ((await dataFiles.read("voice-log.jsonl")) ?? "").split("\n").filter((kept) => kept !== "");
+      traceLines.push(line);
+      traceLines = traceLines.slice(-400);
+      await dataFiles.write("voice-log.jsonl", traceLines.join("\n") + "\n");
+    })
+    .catch(() => {});
+}
 
 /** The explanations the premium voice read this month (Settings › AI & Usage). */
 export const voiceMeter = new VoiceMeter({
@@ -124,6 +144,7 @@ const retired = new WeakSet<AudioContext>();
  */
 function retireAudio(old: AudioContext | null = context): void {
   if (!old) return;
+  trace("retire", { state: old.state, playing: playing.get(old) ?? 0 });
   if (context === old) context = null;
   retired.add(old);
   if ((playing.get(old) ?? 0) === 0) void old.close().catch(() => {});
@@ -139,7 +160,10 @@ function audioContext(): AudioContext | null {
   try {
     const state = context?.state as string | undefined;
     if (context && (state === "closed" || state === "interrupted")) retireAudio(context);
-    context ??= new AudioContext();
+    if (!context) {
+      context = new AudioContext();
+      trace("context", { state: context.state, sampleRate: context.sampleRate });
+    }
     return context;
   } catch {
     return null;
@@ -164,7 +188,15 @@ async function awake(audio: AudioContext): Promise<boolean> {
 
 /** Wakes the audio on the student's click («Explica-me», the mascot, the talk key), so later lines may play. */
 export function unlockAudio(): void {
-  const audio = audioContext();
+  const before = context;
+  let audio = audioContext();
+  // A context that is not running on a click may be bound to an output that is gone: a new one is made now, while the
+  // click lets it start, rather than after the click when the WebView would not let it (a line seconds later).
+  if (audio && audio === before && audio.state !== "running" && (playing.get(audio) ?? 0) === 0) {
+    trace("unlock.replace", { state: audio.state });
+    retireAudio(audio);
+    audio = audioContext();
+  }
   if (audio && audio.state !== "running") void audio.resume().catch(() => {});
 }
 
@@ -175,7 +207,11 @@ if (typeof document !== "undefined") {
 }
 
 // A new output (OBS, headphones, AirPods, a virtual device): the next line plays on a new context.
-if (typeof navigator !== "undefined") navigator.mediaDevices?.addEventListener?.("devicechange", () => retireAudio());
+if (typeof navigator !== "undefined")
+  navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+    trace("devicechange");
+    retireAudio();
+  });
 
 /**
  * Plays MP3 or WAV, reporting its share played and its loudness. Decoded into a buffer and played by the audio context
@@ -192,10 +228,15 @@ export async function playAudio(
   // A context that does not wake is let go and made again once; if that one does not wake either, the audio element
   // plays the line.
   let audio = audioContext();
+  trace("play", { state: audio?.state ?? "none", type, bytes: bytes.length });
   if (audio && !(await awake(audio))) {
+    trace("wake.failed", { state: audio.state });
     retireAudio(audio);
     audio = audioContext();
-    if (audio && !(await awake(audio))) audio = null;
+    if (audio && !(await awake(audio))) {
+      trace("wake.failed", { state: audio.state, again: true });
+      audio = null;
+    }
   }
   if (signal?.aborted) return false;
   if (audio) {
@@ -204,17 +245,27 @@ export async function playAudio(
       buffer = await audio.decodeAudioData(bytes.slice().buffer as ArrayBuffer);
     } catch {
       // Not decodable here: the audio element below tries it.
+      trace("decode.failed");
     }
     if (signal?.aborted) return false;
     if (buffer) {
+      const before = audio.currentTime;
       const played = await playBuffer(audio, buffer, onFraction, onLevel, signal);
+      trace("buffer", {
+        played,
+        state: audio.state,
+        duration: Math.round(buffer.duration * 100) / 100,
+        clock: Math.round((audio.currentTime - before) * 100) / 100,
+      });
       if (played !== "stalled") return played;
       // Its clock stood still: the output it played to is gone. The next line gets a new context; this one is said by
       // the audio element, on the output in use now.
       retireAudio(audio);
     }
   }
-  return playElement(bytes, onFraction, onLevel, signal, type);
+  const element = await playElement(bytes, onFraction, onLevel, signal, type);
+  trace("element", { played: element });
+  return element;
 }
 
 /** How long a context's clock may stand still while a line plays before the line is taken as unheard. */
@@ -319,7 +370,10 @@ async function playElement(
       audio.addEventListener("error", () => resolve(false), { once: true });
       audio.play().then(
         () => (frame = requestAnimationFrame(meter)),
-        () => resolve(false),
+        (error: unknown) => {
+          trace("element.refused", { error: error instanceof Error ? error.name : String(error) });
+          resolve(false);
+        },
       );
     });
   } finally {
@@ -464,6 +518,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
   // Signs left in the sentence (≥, →, √) said as words, in the language the voice speaks.
   const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
   if (spoken === "") return { engine, notice: null, spoken };
+  trace("speak", { engine, language, characters: spoken.length });
   if (engine === "openRouter") {
     const sentences = linePieces(spoken);
     const pending = sentences.map((sentence) => clip(sentence, options.signal));
@@ -513,6 +568,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
       const audio = await pending[index]!;
       if (options.signal?.aborted) return { engine, notice: null, spoken };
       if (!audio) {
+        trace("kokoro.empty");
         played = false;
         break;
       }
@@ -530,6 +586,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
     // Kokoro failed or was too slow: the system voice says what is left, as on the Mac.
     const rest = spoken.slice(Math.min(before, spoken.length));
     const said = await speakWithSystem(rest === "" ? spoken : rest, locale, options);
+    trace("system", { after: "kokoro", said });
     return { engine, notice: null, spoken, silent: !said && !options.signal?.aborted };
   }
   const said = await speakWithSystem(spoken, locale, options);
