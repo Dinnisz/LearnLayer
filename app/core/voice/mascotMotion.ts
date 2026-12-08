@@ -118,12 +118,6 @@ export const MascotKinematics = {
     return Math.sin(age * 24) * 3 * Math.exp(-age * 3.5);
   },
 
-  /** 0…1: the bulb popping up over the head for a hint. */
-  bulb(age: number): number {
-    const t = Math.min(1, Math.max(0, age / 0.3));
-    return 1 - (1 - t) * (1 - t) * (1 - t);
-  },
-
   /** Smaller when it has nothing to do. */
   restScale: 0.8,
 };
