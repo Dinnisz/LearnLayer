@@ -66,4 +66,39 @@ describe("SolutionLanguageCheck", () => {
     expect(SolutionLanguageCheck.mismatch(solution(["Pontos de interseção", "Set up the integral"]), "en")).toBe(false);
     expect(SolutionLanguageCheck.mismatch(solution(["Pontos de interseção", "Área da arruela"]), "en")).toBe(true);
   });
+
+  it("reads a short title from one word (Dinis, 2026-12-08: polar volume)", () => {
+    // Haiku titled the steps of an English question in Portuguese under English notes: three of the four titles had
+    // a single Portuguese word, so only one field was flagged and the answer was shown as it came.
+    const solution = (titles: string[]) =>
+      decodeProblemSolution({
+        subject: "Calculus",
+        parts: [
+          {
+            label: "1a",
+            asks: "Use polar coordinates to find the volume of S.",
+            hint: "Find the base region first.",
+            steps: ["Integrate in r, then in θ."],
+            answer: { text: "V = 8π" },
+            uses: [],
+            cards: titles.map((title) => ({ title, latex: "x", note: "The solid sits on the xy-plane." })),
+          },
+        ],
+      })!;
+    expect(
+      SolutionLanguageCheck.mismatch(
+        solution(["Região de integração", "Integral em coordenadas polares", "Integral em r", "Integral em θ"]),
+        "en",
+      ),
+    ).toBe(true);
+    expect(SolutionLanguageCheck.mismatch(solution(["Integral em r", "Integral em θ"]), "en")).toBe(true);
+    expect(SolutionLanguageCheck.mismatch(solution(["Integral em r", "Set up the integral"]), "en")).toBe(false);
+    expect(SolutionLanguageCheck.mismatch(solution(["Limit of f", "Derivative of g"]), "pt")).toBe(true);
+    // English titles that open with a name or quote an accented word are English.
+    for (const titles of [
+      ["Poincaré inequality", "Bézout's identity", "Apply l'Hôpital's rule"],
+      ["Region of integration", "Inner integral in r", "Outer integral in θ"],
+    ])
+      expect(SolutionLanguageCheck.mismatch(solution(titles), "en"), titles.join(" | ")).toBe(false);
+  });
 });

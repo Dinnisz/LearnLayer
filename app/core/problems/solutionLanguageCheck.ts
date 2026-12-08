@@ -43,15 +43,20 @@ export const SolutionLanguageCheck = {
   /** Fields in the other language before the answer is sent on (one stray title is tolerated). */
   minimumFlagged: 2,
 
-  /** True when at least `minimumFlagged` of the texts the student reads are in the other language. */
+  /**
+   * True when at least `minimumFlagged` of the texts the student reads are in the other language. A step's title is
+   * two to five words, so one word gives it away ("Integral em r"); a longer text needs two.
+   */
   mismatch(solution: ProblemSolution, language: TutorLanguage): boolean {
     let flagged = 0;
-    for (const part of solution.parts)
+    for (const part of solution.parts) {
+      const titles = new Set((part.cards ?? []).map((card) => card.title));
       for (const text of SolutionLanguageCheck.texts(part))
-        if (SolutionLanguageCheck.isOtherLanguage(text, language)) {
+        if (SolutionLanguageCheck.isOtherLanguage(text, language, titles.has(text) ? 1 : 2)) {
           flagged += 1;
           if (flagged >= SolutionLanguageCheck.minimumFlagged) return true;
         }
+    }
     return false;
   },
 
@@ -62,8 +67,11 @@ export const SolutionLanguageCheck = {
     return texts.filter((text) => text.trim() !== "");
   },
 
-  /** A field mostly in the other language: two of its words give it away. */
-  isOtherLanguage(text: string, tutor: TutorLanguage): boolean {
+  /**
+   * A field mostly in the other language: `needed` of its words give it away (two by default). With one, a
+   * capitalised accented word opening the text is a name ("Poincaré inequality"), not a giveaway.
+   */
+  isOtherLanguage(text: string, tutor: TutorLanguage, needed = 2): boolean {
     const found = words(text);
     let score = 0;
     for (const [index, word] of found.entries()) {
@@ -72,11 +80,14 @@ export const SolutionLanguageCheck = {
         // "de Moivre", "de Morgan": a name, not Portuguese.
         if (lower === "de" && isUpper(found[index + 1]?.[0])) continue;
         if (portugueseWords.has(lower)) score += 1;
-        else if (/[ãõç]/.test(lower) || ((index === 0 || isLower(word[0])) && /[áéíóúâêôà]/.test(lower)))
+        else if (
+          /[ãõç]/.test(lower) ||
+          (((index === 0 && needed > 1) || isLower(word[0])) && /[áéíóúâêôà]/.test(lower))
+        )
           // An accented word, not a name inside a sentence ("l'Hôpital", "Poincaré").
           score += 1;
       } else if (englishWords.has(lower)) score += 1;
-      if (score >= 2) return true;
+      if (score >= needed) return true;
     }
     return false;
   },

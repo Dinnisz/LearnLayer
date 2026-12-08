@@ -287,7 +287,9 @@ export function visualAidProvider(): VisualAidProvider {
   visualAids ??= new VisualAidProvider({
     cache: new DiskCache<VisualAid>("visual-aids.json", 100, dataFiles),
     client: () => new ModelClient(environment, { model: AISettings.defaultModel }),
-    language: drawingLanguage,
+    // The axis names follow the answer's language, not only Settings': an English question on a Portuguese
+    // computer is answered, and drawn, in English.
+    language: (question) => answerLanguage(question),
     usesMock: usesMock(),
   });
   return visualAids;
