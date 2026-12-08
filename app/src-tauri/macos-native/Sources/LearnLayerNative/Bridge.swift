@@ -105,6 +105,14 @@ public func llDarkenMaterial(_ window: UnsafeMutableRawPointer?) {
 final class StagePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// The frame the app gives is the one it gets. AppKit pulls a window that reaches under the menu bar down to the
+    /// work area the first time it is ordered on screen, so the first stage after launch started a few points lower
+    /// than the next ones, below the bar, with a thin unblurred strip between them (2026-12-08). The stage reaches
+    /// under the menu bar on purpose (`UNDER_MENU_BAR` in overlay.rs).
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
 }
 
 @_cdecl("ll_make_stage_panel")
