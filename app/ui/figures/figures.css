@@ -17,9 +17,39 @@
 }
 
 .figure-canvas {
+  position: relative;
   display: flex;
   justify-content: center;
   filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.5));
+}
+
+/* Play (or play again) an animated figure or the graph's car: it plays once, then waits for this button. */
+.figure-play {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.8;
+  transition:
+    opacity 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.figure-play:hover,
+.figure-play:focus-visible {
+  opacity: 1;
+  border-color: var(--accent);
+  outline: none;
 }
 
 /* A projected figure of space: the student turns it by dragging across it. */
@@ -183,6 +213,15 @@
   height: 34px;
   margin-top: 22px;
   border-bottom: 1.5px solid rgba(255, 255, 255, 0.85);
+}
+
+.figure-play.curve-graph-replay {
+  left: auto;
+  right: -2px;
+  bottom: auto;
+  top: -28px;
+  width: 24px;
+  height: 24px;
 }
 
 .curve-graph-car {

@@ -11,17 +11,7 @@ import {
   slider,
   type AnimatedIllustration,
 } from "./figureCanvas";
-import {
-  arc,
-  CarArt,
-  ellipsePoints,
-  mascotBody,
-  mascotFace,
-  MascotTrip,
-  rotatedBox,
-  shape,
-  softShadow,
-} from "./mascot";
+import { arc, CarArt, ellipsePoints, mascotBody, MascotTrip, rotatedBox, shape, softShadow } from "./mascot";
 
 // MARK: Shared kinematics (tests and compilers)
 
@@ -65,17 +55,16 @@ export function inclineLayout(angle: number): { ax: number; ay: number; length: 
   return { ax: 0.8, ay: 1.2, length: Math.min(4.2, 3.0 / Math.sin(rad), 4.0 / Math.cos(rad)) };
 }
 
-export const MotionLayout = { carLeft: 1.45, carSpan: 2.35, roadY: 3.0, playStart: 5.2, playEnd: 12.0 };
-export const ThrowLayout = { ground: 1.2, ballX: 2.0, rise: 3.4, radius: 0.3, playStart: 5.2, playEnd: 11.0 };
+// The scenes draw a plain car, ball and block from the first frame: the mascot no longer walks in and turns into them
+// (Dinis, 2026-12-08), so the motion starts as soon as the scene is laid out.
+export const MotionLayout = { carLeft: 1.45, carSpan: 2.35, roadY: 3.0, playStart: 2.0, playEnd: 8.8 };
+export const ThrowLayout = { ground: 1.2, ballX: 2.0, rise: 3.4, radius: 0.3, playStart: 2.0, playEnd: 7.8 };
 
 /** Params with none of the scene's own keys (a typo, a wrong figure type) are not a request for the defaults. */
 const hasAnyNumber = (params: Params, keys: string[]) => keys.some((key) => params.number(key) !== null);
 
-/** A figure whose sphere is the tutor's body on a trip: the stage keeps its own body out of the way until then. */
-const withTrip = (scene: AnimatedIllustration, trip: MascotTrip): AnimatedIllustration => ({
-  ...scene,
-  mascotHoldsUntil: trip.holdsUntil,
-});
+/** Where the scene's object stands, with no mascot trip into it: it is there from the first frame. */
+const plainObject = (target: { x: number; y: number }, radius: number) => new MascotTrip(target, radius, false, 0);
 
 type Compiler = (params: Params, title: string, language: string) => AnimatedIllustration | null;
 
@@ -107,7 +96,7 @@ const motionScene: Compiler = (params, title, language) => {
   const shift = `(${Anim.lit(v0)}*(${tau})+${Anim.lit(0.5 * a)}*(${tau})*(${tau}))`;
   const drive = `${shift}/${Anim.lit(span)}*${Anim.lit(layout.carSpan)}`;
   const targetX = layout.carLeft + ((x0 - xLow) / span) * layout.carSpan;
-  const trip = new MascotTrip({ x: targetX, y: roadY + CarArt.halfHeight }, 0.3);
+  const trip = plainObject({ x: targetX, y: roadY + CarArt.halfHeight }, 0.3);
   const centreX = `${trip.x}+${drive}`;
   const fixedX = `${Anim.lit(targetX)}+${drive}`;
 
@@ -138,9 +127,8 @@ const motionScene: Compiler = (params, title, language) => {
     visible: Anim.after(trip.morphStart + 1.4),
   });
 
-  // The mascot glides in and its outline flows into the car's silhouette.
+  // A plain car: its silhouette, windows, door and wheels.
   mascotBody(canvas, trip, centreX, trip.y, CarArt.centred());
-  mascotFace(canvas, trip, centreX, trip.y);
 
   const shown = Anim.after(trip.morphEnd);
   for (const window of CarArt.windows())
@@ -220,7 +208,7 @@ const motionScene: Compiler = (params, title, language) => {
 
   const parameters = [slider("v0", "v₀", v0, -8, 12), slider("a", "a", a, -4, 4), slider("tMax", "t", tMax, 2, 10)];
   canvas.recordSteps([0, trip.moveEnd, play, end, end + 0.8]);
-  return withTrip(canvas.illustration(title, Anim.duration(end + 1.2), parameters), trip);
+  return canvas.illustration(title, Anim.duration(end + 1.2), parameters);
 };
 
 const verticalThrow: Compiler = (params, title, language) => {
@@ -236,7 +224,7 @@ const verticalThrow: Compiler = (params, title, language) => {
   const ground = layout.ground;
   const ballX = layout.ballX;
   const radius = layout.radius;
-  const trip = new MascotTrip({ x: ballX, y: ground + radius }, radius);
+  const trip = plainObject({ x: ballX, y: ground + radius }, radius);
   const scale = layout.rise / Math.max(hMax, 0.5);
   const tau = Anim.calmTime(flight, play, end);
   const cursor = Anim.clamp(tau, 0, flight);
@@ -285,14 +273,13 @@ const verticalThrow: Compiler = (params, title, language) => {
     visible: Anim.after(trip.moveEnd),
   });
 
-  // The mascot glides to the launch point and shades itself into a ball.
+  // A plain ball, shaded, in neutral white so it does not read as the (blue) mascot.
   canvas.ring(centreX, centreY, radius, {
-    color: "accent",
-    fill: 0.92,
+    color: "white",
+    fill: 0.85,
     stroke: false,
-    shading: Anim.smootherRamp(trip.morphStart, trip.morphEnd),
+    shading: "1",
   });
-  mascotFace(canvas, trip, centreX, centreY);
 
   const armed = Anim.after(play - 0.5);
   canvas.arrow(ballX + 0.6, centreY, ballX + 0.6, `${centreY}+${Anim.lit(arrowScale)}*${velocity}`, {
@@ -343,8 +330,8 @@ const verticalThrow: Compiler = (params, title, language) => {
   });
   canvas.label("t = v₀/g", frameVT.left - 0.1, frameVT.axisY, { anchor: "trailing", color: "muted", visible: late });
 
-  canvas.recordSteps([0, trip.moveEnd, trip.morphEnd + 0.2, play, (play + end) / 2, end, end + 0.6]);
-  return withTrip(canvas.illustration(title, Anim.duration(end + 1), [slider("v0", "v₀", v0, 4, 24)]), trip);
+  canvas.recordSteps([0, trip.moveEnd, play, (play + end) / 2, end, end + 0.6]);
+  return canvas.illustration(title, Anim.duration(end + 1), [slider("v0", "v₀", v0, 4, 24)]);
 };
 
 const inclinedBlock: Compiler = (params, title, language) => {
@@ -368,13 +355,13 @@ const inclinedBlock: Compiler = (params, title, language) => {
   const startAlong = length - 0.65;
   const stopAlong = 0.7;
 
-  const moveTimes = { play: 8.0, end: 12.5 };
-  const forceTimes = [4.9, 5.8, 6.7];
+  const moveTimes = { play: 4.8, end: 9.3 };
+  const forceTimes = [1.7, 2.6, 3.5];
   const slideTime = showMotion ? Math.min(3.5, Math.sqrt((2 * (startAlong - stopAlong)) / accel)) : 0;
   const tau = Anim.calmTime(slideTime, moveTimes.play, moveTimes.end);
   const slide = showMotion ? `(${Anim.lit(0.5 * accel)}*(${tau})*(${tau}))` : "0";
 
-  const trip = new MascotTrip(
+  const trip = plainObject(
     { x: ax + startAlong * ux + (blockH / 2) * nx, y: ay + startAlong * uy + (blockH / 2) * ny },
     blockH / 2,
   );
@@ -415,9 +402,8 @@ const inclinedBlock: Compiler = (params, title, language) => {
   arc(canvas, Anim.n(ax), Anim.n(ay), 0.7, 0, rad, { color: "white", visible: drawn });
   canvas.label("θ", ax + 0.98, ay + 0.2, { color: "white", visible: drawn });
 
-  // The mascot glides to the top of the slope and its outline flows into the block, flush on the surface.
+  // A plain block at the top of the slope, flush on the surface.
   mascotBody(canvas, trip, centreX, centreY, rotatedBox(blockW, blockH, rad));
-  mascotFace(canvas, trip, centreX, centreY);
 
   // Free-body diagram on the right, so no force label can touch the incline or another label.
   const fx = 7.6;
@@ -474,7 +460,7 @@ const inclinedBlock: Compiler = (params, title, language) => {
 
   const parameters = [slider("angle", "θ°", angle, 10, 60), slider("mu", "μ", mu, 0, 0.9)];
   canvas.recordSteps([0, trip.moveEnd, ...forceTimes, showMotion ? moveTimes.play : infoTime, moveTimes.end]);
-  return withTrip(canvas.illustration(title, Anim.duration(moveTimes.end + 1), parameters), trip);
+  return canvas.illustration(title, Anim.duration(moveTimes.end + 1), parameters);
 };
 
 /** The physics scenes this port draws, by premade type. */

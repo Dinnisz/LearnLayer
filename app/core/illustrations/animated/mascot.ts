@@ -51,11 +51,13 @@ export class MascotTrip {
   get morph(): string {
     return this.shown ? Anim.springRamp(this.morphStart, this.morphEnd) : "1";
   }
-  /** Where the sphere is on its way; it rests at `target`. */
+  /** Where the sphere is on its way; it rests at `target` (and stands there from the first frame when not shown). */
   get x(): string {
+    if (!this.shown) return Anim.lit(this.target.x);
     return `mascotX+(${Anim.lit(this.target.x)}-mascotX)*${this.travel}`;
   }
   get y(): string {
+    if (!this.shown) return Anim.lit(this.target.y);
     return `mascotY+(${Anim.lit(this.target.y)}-mascotY)*${this.travel}+${Anim.lit(this.hop)}*sin(pi*${this.travel})`;
   }
   /** Until this second the stage's own body is out of its corner, standing in the figure. */

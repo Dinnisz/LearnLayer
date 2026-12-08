@@ -10,6 +10,7 @@ import { Graphs, type Graph } from "@core/illustrations/graph";
 import { PenRing } from "@core/explanation/handDrawn";
 import { HandDrawnPath } from "../components/HandDrawnMark";
 import { useLanguage } from "../i18n";
+import { PlayButton } from "./PlayButton";
 import "./figures.css";
 
 /** What the graph reads and changes: the explanation or the exam question it belongs to. */
@@ -522,6 +523,7 @@ export function CurveGraph({
               <circle cx="29" cy="16" r="3" fill="none" stroke="#fff" strokeWidth="1.4" />
             </svg>
           </div>
+          {drawn && carProgress >= 1 && <PlayButton again onPlay={replay} className="curve-graph-replay" />}
         </div>
       )}
     </div>

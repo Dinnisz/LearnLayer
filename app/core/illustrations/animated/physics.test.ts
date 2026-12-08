@@ -5,7 +5,7 @@ import { CompiledIllustration, type Illustration, type IllustrationElement } fro
 import { PremadeFigures, type PremadeFigure } from "../premadeFigure";
 import { sample } from "./animated";
 import type { AnimatedIllustration } from "./figureCanvas";
-import { CarArt, setMascotPreference } from "./mascot";
+import { CarArt } from "./mascot";
 import {
   easedSimTime,
   inclineAcceleration,
@@ -139,7 +139,9 @@ describe("physics scenes", () => {
     for (const plot of plots) expect(Math.max(...curvePoints(plot, figure, late).map((p) => p.x))).toBeGreaterThan(9.3);
     for (const x of cursorXs(figure)) expect(x >= 5.25 - 1e-3 && x <= 9.35 + 1e-3).toBe(true);
     const compiled = new CompiledIllustration(figure);
-    const ball = figure.elements.find((e) => e.kind === "circle" && e.color === "accent")!;
+    const ball = figure.elements.find((e) => e.kind === "circle" && e.shading != null)!;
+    // A plain ball, not the blue mascot.
+    expect(ball.color).toBe("white");
     const duration = figure.duration ?? 0;
     for (let step = 0; step <= 40; step++) {
       const y = compiled.value(ball.y, values((duration * step) / 40))!;
@@ -169,16 +171,22 @@ describe("physics scenes", () => {
     }
   });
 
-  it("with the mascot off, the object is there from the first frame and no face is drawn", () => {
-    setMascotPreference(() => false);
-    try {
-      const figure = scene("inclinedBlock", '{"angle": 30, "mu": 0.2}');
-      const body = figure.elements.find((e) => e.kind === "shape" && e.color === "accent")!;
-      expect(body.morph).toBe("1");
-      expect(figure.elements.some((e) => e.kind === "shape" && e.color === "white" && e.fill === 0.95)).toBe(false);
-      expect(figure.mascotHoldsUntil).toBe(0.3);
-    } finally {
-      setMascotPreference(() => true);
+  it("the scenes draw a plain object, never the mascot: no trip, no face, no hold on the stage's body", () => {
+    for (const [type, json] of [
+      ["motionScene", '{"x0": 0, "v0": 2, "a": 0, "tMax": 3}'],
+      ["verticalThrow", '{"v0": 10}'],
+      ["inclinedBlock", '{"angle": 30, "mu": 0.2}'],
+    ] as const) {
+      const figure = scene(type, json);
+      expect(figure.mascotHoldsUntil ?? null, type).toBeNull();
+      // No eyes (white filled shapes at 0.95) and nothing that starts from where the mascot rests.
+      expect(
+        figure.elements.some((e) => e.kind === "shape" && e.color === "white" && e.fill === 0.95),
+        type,
+      ).toBe(false);
+      expect(JSON.stringify(figure.elements).includes("mascotX"), type).toBe(false);
+      for (const body of figure.elements.filter((e) => e.kind === "shape" && e.morph != null))
+        expect(body.morph, type).toBe("1");
     }
   });
 
