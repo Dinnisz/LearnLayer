@@ -2,7 +2,7 @@
 
 > **Regra:** sempre que se mexer em explicações ou figuras, atualiza este documento no mesmo commit/PR: o que passou a existir, o que mudou e o que ainda falta.
 
-**Última atualização:** 2026-12-07 (branch `fix/mascot-shadow-figure-voice-context`: uma pergunta feita à mascote por voz é respondida como lição, com os passos, o enunciado e a figura; a lição deixa de parar para perguntar; a figura impressa ao lado da pergunta fica ao lado no palco; o rasto e o brilho da mascote têm a cor escolhida).
+**Última atualização:** 2026-12-08 (branch `claude/project-thread-0nwewx`: nas cenas de física a mascote já não faz de bola, carro ou bloco; aparece logo um objeto simples. As figuras animadas deixam de repetir: correm uma vez, ficam no fim e têm um botão para voltar a ver).
 
 Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Parcial** (existe, mas só cobre parte do tema), **Falta** (nada no código).
 
@@ -75,7 +75,7 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 
 | Tema | Estado | Ficheiros | Commits | Notas |
 |---|---|---|---|---|
-| Cinemática: carro com x(t), v(t), a(t); lançamento vertical; gráficos de movimento; projétil | Feito | `animated/physics.ts`, `premadeFigure.ts` (`motionGraph`, `projectile`) | 1d68db5, ba85c93 | A mascote entra na cena (`mascot.ts`, `mascotStart.ts`, b470e58). |
+| Cinemática: carro com x(t), v(t), a(t); lançamento vertical; gráficos de movimento; projétil | Feito | `animated/physics.ts`, `premadeFigure.ts` (`motionGraph`, `projectile`) | 1d68db5, ba85c93 | Desde 2026-12-08 (pedido do Dinis) a mascote já não entra na cena: a bola (branca, sombreada), o carro e o bloco estão lá desde o primeiro instante, sem olhos, e o movimento começa aos 2 s em vez dos 5,2 s. `MascotTrip` com `shown = false` continua a dar a posição do objeto. |
 | Plano inclinado e diagrama de forças | Feito | `animated/physics.ts` (`inclinedBlock`), `animated/mechanics.ts` (`freeBody`), `figureTopic.ts` (`inclinedPlane`) | 1d68db5, fcb6e04 | |
 | Movimento circular, energias, colisões, mola, roldanas (Atwood) | Feito | `animated/mechanics.ts` | fcb6e04 | Sliders. |
 | Circuitos DC: resolvedor, verificação e esquema | Parcial | `circuit.ts`, `circuitLayout.ts`, `ui/figures/CircuitView.tsx`, `animated/mechanics.ts` (`resistorNetwork`) | 0556135, 12e5efc, d70bde7, 06a2124 | Esquema 2D verificado contra a resposta; o circuito 3D do Mac não foi portado (decisão: esquema 2D). |
@@ -141,6 +141,7 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 | «Explica-me» com marcas sincronizadas | Feito | `core/lesson/mascotLesson*.ts`, `lessonEvidence.ts`, `morphPacer.ts` | 40efd8a, 5447945, 35e0f17, 2e75e1f | |
 | Figura 3D na lição (realçar, montar, rodar) | Feito | `core/lesson/lessonFigure.ts` | 5d0404b, 975fe3e, bae887d | |
 | Mascote vai à parte da figura que o passo acrescenta | Feito | `core/voice/mascotFigureFocus.ts` | 7273a7a | |
+| As animações correm uma vez e têm um botão para voltar a ver | Feito | `ui/figures/IllustrationView.tsx`, `ui/figures/PlayButton.tsx`, `ui/figures/CurveGraph.tsx`, `ui/figures/figures.css` | (este branch) | Pedido do Dinis (2026-12-08): a bola, o carro e as outras figuras animadas repetiam sem parar. Agora a animação corre uma vez e fica na imagem final; no canto inferior esquerdo do desenho aparece um botão redondo (↺) que a corre outra vez. Com Reduzir movimento começa já na imagem final e só corre ao carregar no botão. Volta a correr sozinha quando a mascote muda um parâmetro da figura numa lição (não quando só a roda). No painel do gráfico, o carro debaixo da curva (que já só corria uma vez) ganha o mesmo botão. As figuras 3D (sólidos, moléculas, Oxyz) não repetiam nada sozinhas: só oscilam enquanto a mascote fala delas com a figura ao meio do ecrã, e isso ficou igual. |
 | Controlos de passos (anterior, reproduzir, seguinte) | Feito | `ui/figures/IllustrationView.tsx` | 0cb71c0, 74dc674 | Retirados da vista em 74dc674: só a mascote anda pelos passos. |
 | Só a mascote move gráficos e figuras; voltam aos valores do exercício no fim da lição | Feito | `core/lesson/lessonGraph.ts`, `lessonFigure2D.ts`, `ui/lesson/LessonUI.tsx`, `ui/stage/Stage.tsx`, `ui/figures/*` | 74dc674, bff420e | |
 | Prompt da lição v15: 6 a 10 frases, uma analogia do dia a dia, quase sempre duas marcas por frase | Feito | `core/lesson/mascotLessonPromptV15.ts`, `mascotLessonPrompt.ts`, `mascotLessonProvider.ts`, `mascotLesson.ts` | (este branch) | Queixa do Dinis (2026-11-27): lições curtas, poucas animações e sem analogias. A v14 fica em `MascotLessonPromptV14` para comparar. Novo tipo de frase `analogy` (tem de ser física e matematicamente exata), novo campo `term` na marca de um passo, a figura 3D é usada em 3 a 5 frases e rodada com `yaw`, o gráfico e a figura 2D em 2 a 4. Limites: 12 frases, 4 marcas por frase, 8000 tokens. A versão entra na chave da cache, por isso as lições antigas não voltam. Ver `docs/DECISOES.md`. |

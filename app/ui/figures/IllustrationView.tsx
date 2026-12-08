@@ -27,6 +27,7 @@ import { stageMascotSize } from "../components/Mascot";
 import type { LessonFigure2D } from "@core/lesson/lessonFigure2D";
 import { draggedView, figureValues, turnable } from "@core/illustrations/figureTurn";
 import { beginTurn, continueTurn, refuse } from "./turnDrag";
+import { PlayButton } from "./PlayButton";
 import "./figures.css";
 
 // The physics scenes bring the mascot in only when the student keeps it on (Settings › General, "mascotEnabled").
@@ -309,25 +310,64 @@ export function IllustrationView({
   const compiled = useMemo(() => new CompiledIllustration(working), [working]);
   const duration = working.duration ?? 0;
   const animated = duration > 0;
-  // The motion plays by itself, with no buttons to stop it (Dinis, 2026-11-27); with reduced motion it stands still.
-  const [playing] = useState(() => !reducedMotion());
-  const [time, setTime] = useState(0);
+  // The motion plays once and rests on its finished picture; a button plays it again (Dinis, 2026-12-08: no more
+  // looping). With reduced motion it starts on the finished picture and plays only when the button is pressed.
+  const [playing, setPlaying] = useState(() => !reducedMotion());
+  const restTime = Math.max(0, duration - 0.001);
+  const [time, setTime] = useState(() => (reducedMotion() ? restTime : 0));
+  const [run, setRun] = useState(0);
   const started = useRef(0);
 
   useEffect(() => {
     if (!animated || !playing) return;
     started.current = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      setTime(((((now - started.current) / 1000) % duration) + duration) % duration);
+      const elapsed = (now - started.current) / 1000;
+      if (elapsed >= restTime) {
+        setTime(restTime);
+        setPlaying(false);
+        return;
+      }
+      setTime(Math.max(0, elapsed));
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [animated, playing, duration]);
+  }, [animated, playing, restTime, run]);
+
+  const ended = !playing && time >= restTime - 0.01;
+  const replay = () => {
+    setTime(0);
+    setPlaying(true);
+    setRun((value) => value + 1);
+  };
+  // A new exercise's figure, or new values the lesson's beat sets (other than the turn of a figure of space), play
+  // the motion once more.
+  const replayKey = useMemo(() => {
+    if (!lessonValues) return null;
+    const rest = Object.entries(lessonValues).filter(([name]) => name !== "view");
+    return rest.length > 0 ? JSON.stringify(rest) : null;
+  }, [lessonValues]);
+  const sceneKey = `${scene.title}|${scene.duration ?? 0}|${JSON.stringify(scene.premade ?? null)}`;
+  const firstPlay = useRef(true);
+  useEffect(() => {
+    if (firstPlay.current) {
+      firstPlay.current = false;
+      return;
+    }
+    if (!animated) return;
+    if (reducedMotion()) {
+      setPlaying(false);
+      setTime(restTime);
+      return;
+    }
+    replay();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneKey, replayKey]);
 
   // Stepped playback (IllustrationStepPlayback): each boundary is the scene time when that step has finished.
   const boundaries = (working as { stepPlayback?: { boundaries: number[] } | null }).stepPlayback?.boundaries ?? null;
-  // Standing still, a stepped scene shows its last step: the whole picture.
-  const stepped = !playing && boundaries && boundaries.length > 0 ? boundaries.length - 1 : null;
+  // Standing still at the end, a stepped scene shows its last step: the whole picture.
+  const stepped = ended && boundaries && boundaries.length > 0 ? boundaries.length - 1 : null;
   const shownTime = stepped !== null && boundaries ? (boundaries[stepped] ?? 0) : time;
   // A scene whose sphere is the stage's body on a trip: until this second it stands in the figure.
   const holdsUntil = (working as { mascotHoldsUntil?: number | null }).mascotHoldsUntil ?? null;
@@ -427,6 +467,14 @@ export function IllustrationView({
             <DisplayList ops={ops} width={drawnWidth} height={height} label={working.title} />
           </div>
         </div>
+        {animated && !playing && (
+          <PlayButton
+            again={ended}
+            onPlay={replay}
+            // At the drawing's own lower-left corner, not the panel's.
+            style={{ left: Math.max(0, (available - drawnWidth) / 2) + 6 }}
+          />
+        )}
       </div>
     </figure>
   );
