@@ -238,7 +238,9 @@ async function sourceFor(
   // An instruction or a reference read where the click fell: said so, and nothing is sent (Mac report 2026-11-23, A4).
   if (outcome.kind === "nothing") return outcome.notQuestion ? "notQuestion" : outcome.partial ? "partial" : null;
   if (outcome.kind === "pdf" && pdf) {
-    const question = outcome.read.exam;
+    // Down to its last ink: a figure's drawing, which the text layer doesn't see, ends above the blank under it.
+    const bounds = await pdf.document.withoutBlankBelow(outcome.read.page.index, outcome.read.exam.bounds);
+    const question = { ...outcome.read.exam, bounds };
     return {
       kind: "pdf",
       document: pdf.document,

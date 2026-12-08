@@ -10,6 +10,7 @@ import { pageTextFromRuns } from "@core/pdf/pdfjsText";
 import { pageTextItems } from "@core/pdf/mathFontGlyphs";
 import { PageImage } from "@core/pdf/pageImage";
 import { PageInk, type InkTheme } from "@core/pdf/pageInk";
+import { withoutBlankBelow } from "@core/pdf/blankBelow";
 import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
 
 /** The drawing under way on each lifted crop's canvas (`renderRegion`). */
@@ -206,6 +207,40 @@ export class ReaderDocument {
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
     PageInk.recolour(image.data, ink);
     context.putImageData(image, 0, 0);
+  }
+
+  /** A page region in grey, one byte per pixel, row 0 at the top; transparent is the white of the paper. */
+  async greyRegion(
+    index: number,
+    region: Rect,
+    scale: number,
+  ): Promise<{ width: number; height: number; pixels: Uint8Array } | null> {
+    const canvas = window.document.createElement("canvas");
+    await this.renderRegion(index, canvas, region, scale, 1);
+    const context = canvas.getContext("2d");
+    if (!context || canvas.width === 0 || canvas.height === 0) return null;
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = new Uint8Array(canvas.width * canvas.height);
+    for (let at = 0; at < pixels.length; at++) {
+      const alpha = data[at * 4 + 3]! / 255;
+      const grey = 0.299 * data[at * 4]! + 0.587 * data[at * 4 + 1]! + 0.114 * data[at * 4 + 2]!;
+      pixels[at] = Math.round(grey * alpha + 255 * (1 - alpha));
+    }
+    return { width: canvas.width, height: canvas.height, pixels };
+  }
+
+  /**
+   * A question's area without the blank paper under its last ink (`withoutBlankBelow`): what the text layer can't
+   * tell, a figure's drawing, the page drawn says. As it was when the page can't be drawn.
+   */
+  async withoutBlankBelow(index: number, area: Rect): Promise<Rect> {
+    const scale = 1;
+    try {
+      const grey = await this.greyRegion(index, area, scale);
+      return grey ? withoutBlankBelow(area, grey, scale) : area;
+    } catch {
+      return area;
+    }
   }
 
   /** A JPEG (base64, no prefix) of part of a page, as `PageImage.jpeg` makes it: page-wide, at most `maxPixels` on a side. */

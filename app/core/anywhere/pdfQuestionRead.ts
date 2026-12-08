@@ -915,13 +915,24 @@ export const PDFQuestionReading = {
     // A footer is the last thing in the area: a number with text under it is a formula's own («1», «25», the powers of
     // MatA 2026 12's centred formula), and taken for a footer it cut the question off at its formula, so a click on
     // the rest of it found no question (review of 2026-11-23, C3).
-    const footers = inside.filter(
-      (line) =>
-        PDFQuestionReading.isPageFooter(line.text) &&
-        !inside.some(
-          (other) => !PDFQuestionReading.isPageFooter(other.text) && maxY(other.bounds) < minY(line.bounds) - 1,
-        ),
-    );
+    const lastNumbers = inside
+      .filter(
+        (line) =>
+          PDFQuestionReading.isPageFooter(line.text) &&
+          !inside.some(
+            (other) => !PDFQuestionReading.isPageFooter(other.text) && maxY(other.bounds) < minY(line.bounds) - 1,
+          ),
+      )
+      .sort((a, b) => minY(a.bounds) - minY(b.bounds));
+    // And it is the run of lines at the bottom of the page, one under the other: the numbers of a graph's axis drawn
+    // over it («0», «−2» under a velocity graph's time axis) are not, though no text is under them, and taken for the
+    // footer they cut the graph off at its axis (Dinis, 2026-12-08, «Reading a Velocity Graph»).
+    const footers: typeof lastNumbers = [];
+    for (const line of lastNumbers) {
+      const previous = footers[footers.length - 1];
+      if (previous && minY(line.bounds) - maxY(previous.bounds) > Math.max(previous.bounds.height, 8) * 1.5) break;
+      footers.push(line);
+    }
     if (footers.length === 0) return bottom;
     const footerTop = Math.max(...footers.map((line) => maxY(line.bounds)));
     const text = inside.filter((line) => !footers.includes(line) && minY(line.bounds) > footerTop);
