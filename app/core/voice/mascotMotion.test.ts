@@ -127,10 +127,6 @@ describe("how the mascot moves", () => {
     expect(early).toBeGreaterThan(late);
     expect(early).toBeLessThanOrEqual(3);
     expect(MascotKinematics.shake(2)).toBe(0);
-
-    expect(MascotKinematics.bulb(0)).toBe(0);
-    expect(MascotKinematics.bulb(0.3)).toBe(1);
-    expect(MascotKinematics.bulb(2)).toBe(1);
   });
 
   it("confetti is thrown up and fades out", () => {

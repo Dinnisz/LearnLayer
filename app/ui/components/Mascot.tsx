@@ -3,7 +3,8 @@
 // ref 2026-11-04) on the body of the reference pictures (capturas/marketing/blue-mascot.png): it floats and breathes at
 // rest, smaller; its size follows the voice; it blinks; listening it shows an equaliser and speaking voice bars in
 // place of its eyes; thinking it glows with dots going round and glances up; pointing it glows softly and nudges; a
-// right answer turns it green with a hop and confetti, a wrong one orange with a shake, a hint lights a bulb over it.
+// right answer turns it green with a hop and confetti, a wrong one orange with a shake. A hint
+// draws nothing over its head (Dinis, 2026-12-08).
 // With Reduce Motion it draws one pose.
 
 import { useEffect, useRef, useState } from "react";
@@ -289,46 +290,6 @@ export function AnimatedMascot({
           strokeWidth={(listening ? 1 : 1.1) * unit * share}
           strokeLinecap="round"
         />,
-      );
-    }
-  }
-  if (frame.transient === "hint" && age !== null) {
-    const pop = MascotKinematics.bulb(age);
-    if (pop > 0.01) {
-      const glow = animates ? 0.8 + 0.2 * Math.sin(time * 5) : 1;
-      const bx = cx;
-      const by = cy - radius - 9 * unit * pop;
-      const glass = 4.6 * unit * pop;
-      parts.push(
-        <g key="bulb" opacity={pop}>
-          <circle cx={bx} cy={by} r={glass * 2.1} fill={yellow} opacity={0.22 * glow} />
-          <circle cx={bx} cy={by} r={glass} fill={yellow} opacity={0.95} />
-          <rect
-            x={bx - glass * 0.55}
-            y={by + glass * 0.85}
-            width={glass * 1.1}
-            height={glass * 0.6}
-            rx={unit * 0.6}
-            fill="#fff"
-            opacity={0.85}
-          />
-          {[0, 1, 2, 3, 4].map((step) => {
-            const angle = ((-150 + step * 30) * Math.PI) / 180;
-            return (
-              <line
-                key={step}
-                x1={bx + Math.cos(angle) * glass * 1.5}
-                y1={by + Math.sin(angle) * glass * 1.5}
-                x2={bx + Math.cos(angle) * glass * 2}
-                y2={by + Math.sin(angle) * glass * 2}
-                stroke={yellow}
-                strokeOpacity={0.8 * glow}
-                strokeWidth={1.1 * unit}
-                strokeLinecap="round"
-              />
-            );
-          })}
-        </g>,
       );
     }
   }
