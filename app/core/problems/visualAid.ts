@@ -111,7 +111,8 @@ export const VisualAidPrompt = {
 export interface VisualAidServices {
   cache: DiskCache<VisualAid>;
   client(): ModelClient;
-  language(): string;
+  /** The language of the axis names: the answer's, read from the question (`TutorLanguage.forQuestion`). */
+  language(groupText: string): string;
   /** Working without the API: no picture is asked for. */
   usesMock: boolean;
 }
@@ -130,7 +131,7 @@ export class VisualAidProvider {
     return this.services.cache.script(key, async () => {
       if (this.services.usesMock) return VisualAids.none();
       const { content } = await this.services.client().complete({
-        system: VisualAidPrompt.system(this.services.language()),
+        system: VisualAidPrompt.system(this.services.language(groupText)),
         user: VisualAidPrompt.user(groupText, subject, part),
         schemaName: "visual",
         schema: VisualAidPrompt.schema,
