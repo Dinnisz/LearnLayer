@@ -275,7 +275,16 @@ export function ReaderWindow({ renderOverlay }: ReaderWindowProps) {
                 mediaBox={size.mediaBox}
                 scale={resolvedScale}
                 near={nearPages.has(index)}
-                onQuestion={(question, frame) => setOpened({ question, pageIndex: index, frame })}
+                onQuestion={(question, frame) =>
+                  // Down to its last ink (a figure's drawing, which the text layer doesn't see); its top stays.
+                  void document.withoutBlankBelow(index, question.bounds).then((bounds) =>
+                    setOpened({
+                      question: { ...question, bounds },
+                      pageIndex: index,
+                      frame: { ...frame, height: (frame.height * bounds.height) / Math.max(question.bounds.height, 1) },
+                    }),
+                  )
+                }
                 onEquation={(page, match) => setEquation({ page, pageIndex: index, match })}
                 onSelection={setSelection}
               />

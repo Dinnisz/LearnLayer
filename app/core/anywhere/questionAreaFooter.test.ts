@@ -47,4 +47,25 @@ describe("a question's area and the page footer", () => {
     expect(Rects.minY(area)).toBeGreaterThan(52);
     expect(Rects.minY(area)).toBeLessThan(600);
   });
+
+  // Dinis, 2026-12-08, «Try It - Reading a Velocity Graph.pdf»: the stage showed the graph only down to its time axis.
+  // The axis numbers under it («0», «-2») have no text under them, and were taken for the page's footer.
+  it("keeps a graph's axis numbers under the axis, and ends above the real footer", () => {
+    const area = areaOf(
+      page([
+        { text: "1. The graph shows the velocity of a cart moving along a straight track.", x: 55, y: 524 },
+        { text: "What is the cart’s displacement over the full interval shown?", x: 80, y: 489 },
+        { text: "Velocity (m/s)", x: 109, y: 465 },
+        { text: "4", x: 122, y: 424 },
+        { text: "2 5 7", x: 223, y: 353 },
+        { text: "Time (s)", x: 488, y: 339 },
+        { text: "0", x: 122, y: 329 },
+        { text: "-2", x: 118, y: 297 },
+        { text: "1", x: 535, y: 56 },
+      ]),
+      "1",
+    );
+    expect(Rects.minY(area)).toBeLessThan(290);
+    expect(Rects.minY(area)).toBeGreaterThan(60);
+  });
 });

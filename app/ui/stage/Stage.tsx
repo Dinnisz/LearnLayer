@@ -255,19 +255,7 @@ async function greyRegion(
   region: Rect,
   scale: number,
 ): Promise<GreyBitmap | null> {
-  const canvas = window.document.createElement("canvas");
-  await document.renderRegion(index, canvas, region, scale, 1);
-  const context = canvas.getContext("2d");
-  if (!context || canvas.width === 0 || canvas.height === 0) return null;
-  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  const pixels = new Uint8Array(canvas.width * canvas.height);
-  for (let at = 0; at < pixels.length; at++) {
-    const alpha = data[at * 4 + 3]! / 255;
-    // Transparent is the white of the paper.
-    const grey = 0.299 * data[at * 4]! + 0.587 * data[at * 4 + 1]! + 0.114 * data[at * 4 + 2]!;
-    pixels[at] = Math.round(grey * alpha + 255 * (1 - alpha));
-  }
-  return { width: canvas.width, height: canvas.height, pixels };
+  return document.greyRegion(index, region, scale);
 }
 
 function useSession(session: QuestionSession | null): number {
