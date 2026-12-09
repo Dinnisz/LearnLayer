@@ -1,5 +1,5 @@
 ---
-// Real screen recordings of the app, one per tab. Muted, plays once when in view, then rests on the last frame.
+// Real screen recordings of the app, one per tab. The selected recording loops silently while in view.
 import type { Dict } from '../i18n';
 
 interface Props {
@@ -8,116 +8,182 @@ interface Props {
 
 const { dict } = Astro.props;
 const e = dict.examples;
-const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
-// Native size of each cut, and of the phone cut (a tighter crop of the same recording, see mobileMedia.ts).
-const shapes: Record<string, { w: number; h: number; m: Record<string, [number, number]> }> = {
-  port: { w: 2240, h: 1260, m: { pt: [960, 1024], en: [960, 1024] } },
-  chem: { w: 2240, h: 1260, m: { pt: [960, 1024], en: [960, 1024] } },
-  code: { w: 2240, h: 1260, m: { pt: [960, 1024], en: [960, 1024] } },
-};
+const sectionTitle = `${e.title} ${e.titleAccent}`;
+const initialDemo = Math.max(0, e.keys.indexOf("chemistry"));
 ---
 
 <section class="section is-band examples" id={dict.ids.examples} aria-labelledby="examples-title" data-examples>
   <div class="wrap">
-    <h2 id="examples-title" class="section-head" data-reveal>{e.title}</h2>
+    <h2 id="examples-title" class="section-head" data-reveal>{e.title} <span>{e.titleAccent}</span></h2>
 
-    <div class="tabs" role="tablist" aria-label={e.title}>
-      {e.tabs.map((label, i) => (
-        <button type="button" role="tab" id={`ex-tab-${i}`} aria-controls={`ex-panel-${i}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}>{label}</button>
+    <div class="gallery">
+      <div class="demos">
+        {e.keys.map((key, i) => (
+          <div class="stage" role="tabpanel" id={`ex-panel-${i}`} aria-labelledby={`ex-tab-${i}`} aria-describedby={`ex-caption-${i}`} hidden={i !== initialDemo}>
+            <video muted playsinline loop preload="none" disablepictureinpicture disableremoteplayback poster={`/media/demos/${key}.webp`} aria-label={e.alts[i]} width="2940" height="1836">
+              <source src={`/media/demos/${key}.mp4`} type="video/mp4" />
+            </video>
+          </div>
+        ))}
+      </div>
+
+      <div class="tabs" role="tablist" aria-label={sectionTitle}>
+        {e.tabs.map((label, i) => (
+          <button type="button" role="tab" id={`ex-tab-${i}`} aria-controls={`ex-panel-${i}`} aria-selected={i === initialDemo ? 'true' : 'false'} tabindex={i === initialDemo ? 0 : -1}>
+            <img
+              src={`/media/demos/${e.keys[i]}-thumb.webp`}
+              srcset={`/media/demos/${e.keys[i]}-thumb.webp 800w, /media/demos/${e.keys[i]}-thumb-6k.webp 6144w`}
+              sizes="(max-width: 420px) calc((100vw - 52px) / 2), min(240px, 23vw)"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              width="800"
+              height="450"
+            />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {e.captions.map((caption, i) => (
+        <p id={`ex-caption-${i}`} class="caption" hidden={i !== initialDemo}>{caption}</p>
       ))}
     </div>
-
-    {e.keys.map((key, i) => (
-      <figure class="panel" role="tabpanel" id={`ex-panel-${i}`} aria-labelledby={`ex-tab-${i}`} hidden={i !== 0}>
-        <div class="stage" style={`--ar:${shapes[key].w} / ${shapes[key].h};--arm:${shapes[key].m[lang][0]} / ${shapes[key].m[lang][1]}`}>
-          <video muted playsinline preload="none" data-m={`/media/ex/${key}-${lang}-m`} poster={`/media/ex/${key}-${lang}-poster.jpg`} aria-label={e.alts[i]} width={shapes[key].w} height={shapes[key].h}>
-            <source src={`/media/ex/${key}-${lang}.webm`} type="video/webm" />
-            <source src={`/media/ex/${key}-${lang}.mp4`} type="video/mp4" />
-          </video>
-          <button type="button" class="replay" aria-label={e.replay}>
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"></path><path d="M4 4v5h5"></path></svg>
-          </button>
-        </div>
-        <figcaption>{e.captions[i]}</figcaption>
-      </figure>
-    ))}
   </div>
 </section>
 
 <script>
-  import { mobileSources } from './mobileMedia';
   for (const root of document.querySelectorAll<HTMLElement>('[data-examples]')) {
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')];
     const panels = [...root.querySelectorAll<HTMLElement>('[role=tabpanel]')];
-    const videoOf = (i: number) => panels[i].querySelector('video')!;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let current = 0;
-    let visible = false;
+    const videos = panels.map((panel) => panel.querySelector('video')!);
+    const captions = [...root.querySelectorAll<HTMLElement>('.caption')];
+    const demos = root.querySelector<HTMLElement>('.demos')!;
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let current = tabs.findIndex((tab) => tab.getAttribute('aria-selected') === 'true');
+    let requestedPlayback = false;
+    let visible = !('IntersectionObserver' in window);
 
-    const show = (video: HTMLVideoElement, panel: HTMLElement) => panel.classList.toggle('done', video.ended);
-    const play = (i: number) => {
-      const v = videoOf(i);
-      v.currentTime = 0;
-      panels[i].classList.remove('done');
-      if (!still) void v.play().catch(() => {});
+    const syncPlayback = (fromClick = false) => {
+      const video = videos[current];
+      if (fromClick || (visible && (!reduceMotion.matches || requestedPlayback))) {
+        video.muted = true;
+        void video.play().catch(() => {
+          // Autoplay may be blocked by the browser. The poster stays available.
+        });
+      } else {
+        video.pause();
+      }
     };
-    panels.forEach((p, i) => {
-      const v = videoOf(i);
-      mobileSources(v);
-      v.addEventListener('ended', () => show(v, p));
-      p.querySelector('.replay')!.addEventListener('click', () => play(i));
-      v.addEventListener('click', () => play(i));
-    });
-    const select = (i: number, focus = false) => {
-      videoOf(current).pause();
+
+    const select = (i: number, fromClick = false) => {
+      if (i === current && !fromClick) return;
+      videos[current].pause();
       current = i;
-      tabs.forEach((t, k) => { t.setAttribute('aria-selected', String(k === i)); t.tabIndex = k === i ? 0 : -1; });
-      panels.forEach((p, k) => { p.hidden = k !== i; });
-      if (focus) tabs[i].focus();
-      if (visible) play(i);
-      else if (still) panels[i].classList.add('done');
+      requestedPlayback = fromClick;
+      videos[i].currentTime = 0;
+      tabs.forEach((tab, k) => {
+        tab.setAttribute('aria-selected', String(k === i));
+        tab.tabIndex = k === i ? 0 : -1;
+        panels[k].hidden = k !== i;
+        captions[k].hidden = k !== i;
+      });
+      if (fromClick && !visible) demos.scrollIntoView({ block: 'start', behavior: 'instant' });
+      syncPlayback(fromClick);
     };
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => select(i));
-      t.addEventListener('keydown', (ev) => {
-        const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
-        if (step) { ev.preventDefault(); select((i + step + tabs.length) % tabs.length, true); }
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => select(i, true));
+      tab.addEventListener('keydown', (event) => {
+        const last = tabs.length - 1;
+        const next = new Map([
+          ['ArrowRight', (i + 1) % tabs.length],
+          ['ArrowLeft', (i + last) % tabs.length],
+          ['Home', 0],
+          ['End', last],
+        ]).get(event.key);
+        if (next === undefined) return;
+        event.preventDefault();
+        select(next);
+        tabs[next].focus();
       });
     });
-    if (still) panels[0].classList.add('done');
-    // Plays when 60% of the clip is in view, once per tab visit.
-    new IntersectionObserver((entries) => {
-      for (const en of entries) {
-        visible = en.isIntersecting;
-        const v = videoOf(current);
-        if (visible && v.currentTime === 0 && !v.ended && !still) play(current);
-        if (!visible) v.pause();
-      }
-    }, { threshold: 0.6 }).observe(root.querySelector('.stage')!);
+
+    const minimumVisible = 0.25;
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        visible = entry.intersectionRatio >= minimumVisible;
+        syncPlayback();
+      }, { threshold: minimumVisible }).observe(demos);
+    }
+    reduceMotion.addEventListener('change', () => {
+      requestedPlayback = false;
+      syncPlayback();
+    });
+    syncPlayback();
   }
 </script>
 
 <style>
-  .examples .section-head { text-align: center; margin-inline: auto; }
-  .tabs { display: flex; width: fit-content; max-width: 100%; margin: 32px auto 24px; padding: 4px; gap: 2px; border-radius: 999px; background: rgba(17,17,19,.07); overflow-x: auto; scrollbar-width: none; }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tabs button { min-height: 44px; padding: 0 22px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 1rem; font-weight: 560; cursor: pointer; white-space: nowrap; transition: background var(--fast) var(--ease-out), color var(--fast) var(--ease-out); }
-  .tabs button[aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
-  .tabs button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .panel { margin: 0 auto; max-width: 1120px; }
-  .panel[hidden] { display: none; }
-  .stage { position: relative; overflow: hidden; aspect-ratio: var(--ar); border-radius: 20px; background: #2a2a2a; box-shadow: 0 0 0 1px rgba(17,17,19,.16), var(--shadow); }
-  .stage video { display: block; width: 100%; height: auto; cursor: pointer; }
-  .replay { position: absolute; inset: 50% auto auto 50%; width: 52px; height: 52px; translate: -50% -50%; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.72); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); color: var(--ink); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity var(--fast) var(--ease-out); }
-  .panel.done .replay { opacity: 1; pointer-events: auto; }
-  .replay:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  figcaption { margin-top: 16px; text-align: center; color: var(--muted); font-size: 1.0625rem; line-height: 1.45; }
-  @media (max-width: 699px) {
-    .tabs { width: 100%; justify-content: space-between; margin: 24px 0 20px; }
-    .tabs button { flex: 1; padding: 0 12px; }
-    .stage { border-radius: 14px; }
-    .stage { aspect-ratio: var(--arm); }
-    figcaption { font-size: 0.9375rem; }
+  .examples.is-band {
+    border-bottom: 0;
+    background:
+      linear-gradient(180deg, transparent 77%, #fff),
+      radial-gradient(ellipse at 50% 62%, #e8f2ff 0%, #f5f9ff 60%, #fff 100%);
   }
-  @media (prefers-reduced-motion: reduce) { .tabs button, .replay { transition: none; } }
+
+  .examples .section-head { text-align: center; margin-inline: auto; }
+  .section-head span { color: var(--accent); }
+  .gallery { max-width: 1000px; margin: clamp(24px, 4vw, 44px) auto 0; }
+  .demos { scroll-margin-top: calc(var(--hero-nav-height, 64px) + 16px); }
+  .stage {
+    overflow: hidden;
+    aspect-ratio: 2940 / 1836;
+    border-radius: clamp(14px, 2vw, 22px);
+    background: #222327;
+    box-shadow: 0 0 0 1px rgb(17 17 19 / 12%), 0 20px 46px -26px rgb(24 65 124 / 48%);
+  }
+  .stage video { display: block; width: 100%; height: auto; }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: clamp(8px, 1.4vw, 14px);
+    row-gap: 12px;
+    margin-top: clamp(14px, 2vw, 20px);
+  }
+  .tabs button {
+    display: grid;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: clamp(0.8125rem, 2vw, 1rem);
+    font-weight: 560;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .tabs img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: clamp(8px, 1vw, 12px);
+    background: #222327;
+    transition: box-shadow var(--fast) var(--ease-out);
+  }
+  .tabs button:hover { color: var(--accent); }
+  .tabs button[aria-selected='true'] img { box-shadow: 0 0 0 1px #f7fbff, 0 0 0 3px var(--accent); }
+  .tabs button:focus-visible { outline-offset: 6px; }
+
+  .caption { margin: 20px 0 0; text-align: center; color: var(--muted); font-size: 0.9375rem; line-height: 1.45; }
+  @media (max-width: 420px) {
+    .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .tabs img { transition: none; } }
 </style>

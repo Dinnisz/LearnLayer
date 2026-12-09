@@ -17,6 +17,7 @@ interface Props {
 
 const { locale, title, description, path, altPath } = Astro.props;
 const dict = useDict(locale);
+const isHome = path === dict.routes.home;
 const site = Astro.site ?? new URL('https://getlearnlayer.com');
 const ptPath = locale === 'pt' ? path : altPath;
 const enPath = locale === 'en' ? path : altPath;
@@ -70,9 +71,9 @@ const enPath = locale === 'en' ? path : altPath;
       })();
     </script>
   </head>
-  <body>
+  <body data-hero-navigation={isHome ? '' : undefined}>
     <a class="skip-link" href="#main">{dict.nav.skip}</a>
-    <Nav dict={dict} locale={locale} altPath={altPath} />
+    <Nav dict={dict} locale={locale} altPath={altPath} overHero={isHome} />
     <main id="main">
       <slot />
     </main>
@@ -132,3 +133,15 @@ const enPath = locale === 'en' ? path : altPath;
     </script>
   </body>
 </html>
+
+<style>
+  body[data-hero-navigation] {
+    --hero-nav-height: 72px;
+  }
+
+  @media (max-width: 560px) {
+    body[data-hero-navigation] {
+      --hero-nav-height: 64px;
+    }
+  }
+</style>

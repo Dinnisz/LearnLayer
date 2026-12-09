@@ -8,7 +8,7 @@
   "nav": {
     "skip": "Saltar para o conteúdo",
     "home": "LearnLayer, início",
-    "how": "Método",
+    "demo": "Experimenta",
     "features": "Funcionalidades",
     "pricing": "Preços",
     "faq": "Perguntas",
@@ -23,7 +23,6 @@
   },
   "ids": {
     "features": "funcionalidades",
-    "pedagogy": "abordagem",
     "privacy": "privacidade",
     "pricing": "precos",
     "faq": "perguntas",
@@ -38,18 +37,11 @@
   },
   "hero": {
     "title": [
-      "Clica numa pergunta.",
-      "Percebe-a passo a passo."
+      "O teu parceiro de estudo n.º 1"
     ],
     "subtitle": "Mantém a tecla Option (⌥) premida e clica numa pergunta, num PDF ou numa página web. Os passos abrem por cima, um a um, com a resposta sempre à vista.",
     "cta": "Descarregar para Mac",
     "ctaNote": "Grátis para começar.",
-    "badgesLabel": "Compatibilidade",
-    "badges": [
-      "Windows 10 e 11 · macOS 13 ou mais recente",
-      "No Mac: Apple Silicon (M1 ou mais recente)",
-      "Voz em português de Portugal e em inglês"
-    ],
     "gesture": {
       "label": "Como funciona",
       "pill": "⌥ + clique",
@@ -130,51 +122,46 @@
       ]
     }
   },
-  "pedagogy": {
-    "title": "A resposta está lá.",
-    "titleMuted": "O que se aprende está nos passos.",
-    "body": "Vês sempre para onde vais. Depois o LearnLayer pergunta primeiro, dá no máximo uma pista e mostra os passos um a um.",
-    "flow": [
-      {
-        "h": "Pergunta.",
-        "p": "Uma pergunta que te leva à ideia."
-      },
-      {
-        "h": "Uma pista.",
-        "p": "Se ficares preso. Nunca mais do que uma."
-      },
-      {
-        "h": "Os passos.",
-        "p": "Um a um, cada um com os dados sublinhados."
-      }
-    ],
-    "citationUrl": "https://doi.org/10.1073/pnas.2422633122",
-    "source": "Ler o estudo (doi.org/10.1073/pnas.2422633122)",
-    "evidenceTitle": "O estudo por trás desta escolha",
-    "facts": [
-      {
-        "h": "Quem",
-        "p": "Cerca de 1000 alunos do ensino secundário, numa escola da Turquia."
-      },
-      {
-        "h": "Como",
-        "p": "Ensaio controlado em aulas de matemática. Três grupos praticaram: com um assistente de IA de uso livre, com um assistente que dava pistas em vez de respostas, ou sem IA. O teste final foi feito sem IA."
-      },
-      {
-        "h": "O que mostrou",
-        "p": "O grupo com o assistente de uso livre teve resultados 17% piores no teste final do que o grupo sem IA. Com o assistente que dava pistas, esse prejuízo desapareceu em grande parte."
-      }
-    ],
-    "citation": "Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö. e Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. PNAS, 122(26), e2422633122.",
-    "limit": "O estudo não foi feito com o LearnLayer. É a razão pela qual perguntamos primeiro e damos no máximo uma pista, e não uma medida do nosso resultado.",
-    "stat": {
-      "n": "−17%",
-      "l": "de pontuação no teste final para quem praticou com um assistente de IA sem restrições, face a quem não teve IA."
+  "shortcuts": {
+    "id": "atalhos",
+    "title": "Da pergunta à compreensão.",
+    "clickKey": "Clique",
+    "click": {
+      "title": "Clica na pergunta",
+      "body": "Mantém Option premida e clica numa pergunta do PDF.",
+      "alt": "Um exame de Cálculo aberto no Mac, com a resolução da LearnLayer e uma figura 3D numa camada à frente."
     },
-    "statHint": "Com um assistente que dava pistas em vez de respostas, esse prejuízo desapareceu em grande parte.",
-    "detailsLabel": "Como foi feito o estudo",
-    "statContext": "Ensaio controlado com cerca de 1000 alunos do secundário. A praticar, o assistente livre subiu as notas 48%; no teste final, sem IA, esses alunos ficaram 17% abaixo de quem nunca o usou.",
-    "statSource": "Bastani et al., PNAS 2025"
+    "voice": {
+      "title": "Pergunta à mascote",
+      "body": "Mantém as duas teclas premidas, fala e depois larga.",
+      "alt": "Um Mac com a LearnLayer a ouvir uma pergunta de voz sobre um exercício de Cálculo III."
+    },
+    "notch": {
+      "title": "Abre a partir do notch",
+      "body": "No Mac, passa o cursor sobre o notch para abrir a LearnLayer.",
+      "alt": "A barra de ferramentas da LearnLayer está aberta por baixo do notch do Mac."
+    }
+  },
+  "technologies": {
+    "id": "tecnologias",
+    "title": "Tecnologias que usamos"
+  },
+  "requirements": {
+    "title": "Requisitos do sistema",
+    "rows": [
+      {
+        "label": "Mac",
+        "detail": "macOS 13+ · Apple Silicon (M1+)"
+      },
+      {
+        "label": "Windows",
+        "detail": "Windows 10 e 11"
+      },
+      {
+        "label": "Voz",
+        "detail": "Português de Portugal e inglês"
+      }
+    ]
   },
   "privacy": {
     "title": "Os teus PDFs ficam no teu computador.",
@@ -196,100 +183,50 @@
   },
   "pricing": {
     "title": "Grátis para começar.",
-    "titleMuted": "Plus ou Pro quando precisares de mais.",
     "monthly": "Mensal",
     "annual": "Anual",
     "billingLabel": "Período de faturação",
     "compare": "Comparar planos",
     "perMonth": "/ mês",
-    "perYear": "/ ano",
+    "billedMonthly": "Faturado mensalmente",
+    "billedAnnually": "Cobrança anual: {price}",
     "plans": [
       {
         "id": "free",
         "name": "Grátis",
-        "monthly": "0 €",
-        "annual": "0 €",
-        "monthlyNote": "",
-        "annualNote": "",
         "badge": "",
-        "reason": "Experimenta com exercícios reais.",
-        "limits": [
-          "10",
-          "30"
-        ],
         "cta": "Começar",
         "ctaAnnual": "Começar"
       },
       {
         "id": "plus",
         "name": "Plus",
-        "monthly": "20 €",
-        "annual": "190 €",
-        "monthlyNote": "IVA incluído",
-        "annualNote": "IVA incluído · 2 meses grátis",
         "badge": "Recomendado",
-        "reason": "Para estudar todos os dias.",
-        "limits": [
-          "120",
-          "700"
-        ],
         "cta": "Comprar Plus",
         "ctaAnnual": "Comprar Plus anual"
       },
       {
         "id": "pro",
         "name": "Pro",
-        "monthly": "50 €",
-        "annual": "480 €",
-        "monthlyNote": "IVA incluído",
-        "annualNote": "IVA incluído · 2 meses grátis",
         "badge": "",
-        "reason": "Para quem estuda muito.",
-        "limits": [
-          "280",
-          "1600"
-        ],
         "cta": "Comprar Pro",
         "ctaAnnual": "Comprar Pro anual"
       }
     ],
-    "rows": [
-      {
-        "label": "Explicações por mês",
-        "cells": [
-          "30",
-          "350",
-          "1 000"
-        ]
-      },
-      {
-        "label": "Explicações por dia",
-        "cells": [
-          "8",
-          "35",
-          "100"
-        ]
-      },
-      {
-        "label": "Plano anual",
-        "cells": [
-          "—",
-          "190 €",
-          "480 €"
-        ]
-      }
-    ],
-    "notes": [
-      "Grátis: 8 explicações por dia e 30 por mês. Plus: 35 por dia e 350 por mês. Pro: 100 por dia e 1 000 por mês.",
-      "Depois do limite, as explicações param até ao dia ou mês seguinte.",
-      "Preços com IVA incluído. A Paddle é a revendedora oficial."
-    ],
     "limits": "Ver todos os limites",
     "vat": "IVA incluído na UE. Fora da UE os impostos somam-se no checkout. Cancelas quando quiseres.",
-    "limitLabels": [
-      "Créditos / dia",
-      "Créditos / mês"
-    ]
+    "annualOffer": "Até {discount}",
+    "regularPrice": "Preço mensal habitual",
+    "betterModels": "Melhores modelos",
+    "creditUnit": "créditos / mês",
+    "exampleUsage": "≈ {range} explicações de matemática",
+    "estimateNote": "A estimativa assume 1–2 créditos por explicação. Explicações mais longas, figuras e voz podem consumir mais. Aplicam-se limites diários e semanais.",
+    "creditWindows": {
+      "month": "Créditos por mês",
+      "week": "Créditos por semana",
+      "day": "Créditos por dia"
+    },
+    "limitNote": "Se atingires um limite de créditos, podes continuar quando esse período renovar."
   },
   "faq": {
     "title": "Perguntas frequentes.",
@@ -532,8 +469,8 @@
     "code": "O LearnLayer num exercício de programação: a resposta, o passo 1 e uma função Python que soma os números pares, com as cores do editor e a indentação."
   },
   "demo": {
-    "caption": "Captura real em ecrã inteiro: o LearnLayer numa pergunta de contagem do exame nacional.",
-    "alt": "Captura real do LearnLayer: a pergunta 1 (oito livros, quatro policiais), a resposta 5 × 4! × 4! e quatro passos numerados, com as fórmulas à direita."
+    "caption": "Vê o LearnLayer resolver um exercício de cálculo com uma figura 3D.",
+    "alt": "O LearnLayer abre sobre um exame de cálculo, mostra a resolução passo a passo e destaca a figura 3D."
   },
   "voice": {
     "title": "Ouve a explicação.",
@@ -594,42 +531,52 @@
     ]
   },
   "examples": {
-    "title": "Vê como explica.",
+    "title": "Vê como",
+    "titleAccent": "explica.",
     "tabs": [
       "Texto",
       "Química",
-      "Código"
+      "Programação",
+      "Cálculo"
     ],
     "keys": [
-      "port",
-      "chem",
-      "code"
+      "text",
+      "chemistry",
+      "java",
+      "calculus"
     ],
     "captions": [
-      "Frases-chave destacadas. Resposta construída contigo.",
-      "Molécula 3D, uma pista, três passos.",
-      "Que linha não compila? Mostra-te."
+      "Segue os versos destacados no poema de Emily Dickinson para perceber a metáfora.",
+      "Vê por que razão a amónia tem uma geometria piramidal trigonal enquanto a molécula roda em 3D.",
+      "Descobre que linha não compila e como converter um double numa String.",
+      "Vê como a rotação de uma região em torno de um eixo gera um sólido e calcula o seu volume."
     ],
     "alts": [
-      "Gravação real do LearnLayer: texto de Cesário Verde com as frases-chave destacadas e a resposta a ser construída.",
-      "Gravação real do LearnLayer: molécula de ácido lático em 3D, uma pista e três passos sobre a ligação C=O.",
-      "Gravação real do LearnLayer: a mascote destaca, linha a linha, o código Java que não compila."
-    ],
-    "replay": "Repetir",
-    "play": "Ver"
+      "O LearnLayer explica um poema de Emily Dickinson e destaca os versos que sustentam a resposta.",
+      "O LearnLayer apresenta a geometria da amónia e roda a molécula em 3D.",
+      "O LearnLayer destaca uma atribuição incompatível em Java e mostra como a corrigir.",
+      "O LearnLayer calcula o volume de um sólido de revolução pelo método dos discos e mostra o sólido em 3D."
+    ]
   },
   "tryit": {
     "title": "Experimenta.",
-    "chips": [
-      "Pergunta",
-      "Dica",
-      "Resolução",
-      "Mascote"
-    ],
-    "reset": "Recomeçar",
+    "question": "Pergunta",
+    "hintStep": "Dica",
+    "solutionStep": "Resolução",
     "ask": "Clica na pergunta",
-    "note": "Gravação real da app. Clica na pergunta e explora depois por qualquer ordem.",
-    "alt": "Gravação real do LearnLayer: uma página de um teste de CDI3 no leitor de PDF, com a pergunta 2, uma equação diferencial."
+    "choices": "Explorar o exercício",
+    "choose": "Pede uma dica, abre a resolução ou vê como a mascote explica o exercício.",
+    "hint": "Dá-me uma dica",
+    "hintText": "Determina a área entre a linha da velocidade e o eixo do tempo. Conta as áreas acima do eixo como positivas e as de baixo como negativas.",
+    "solution": "Ver resolução",
+    "solutionText": "O deslocamento é de 7 m. A área acima do eixo representa 12 m e a de baixo representa 5 m no sentido oposto.",
+    "mascot": "Mascote",
+    "mascotText": "A mascote destaca como ler o gráfico e combinar as áreas com os respetivos sinais.",
+    "listen": "Ouvir a mascote",
+    "listenFull": "Ouvir a explicação completa",
+    "alt": "Ficha de Física. Qual é o deslocamento do carrinho? A velocidade é de 4 metros por segundo entre 0 e 2 segundos, diminui linearmente até menos 2 aos 5 segundos e mantém-se até aos 7 segundos.",
+    "zoomIn": "Ampliar",
+    "zoomOut": "Ver imagem completa"
   },
   "ways": {
     "title": "Abre de duas formas.",
@@ -775,9 +722,8 @@
     "vat": "Na UE o IVA está incluído. Fora da UE os impostos somam-se no checkout. A cobrança é da Paddle.",
     "month": "Mensal",
     "year": "Anual",
-    "limitsPlus": "700 créditos por mês, 250 por semana, 120 por dia.",
-    "limitsPro": "1 600 créditos por mês, 560 por semana, 280 por dia.",
-    "perYear": "/ano"
+    "perYear": "/ano",
+    "creditSummary": "{month} créditos por mês · {week} por semana · {day} por dia."
   },
   "downloadPage": {
     "title": "Descarregar o LearnLayer",

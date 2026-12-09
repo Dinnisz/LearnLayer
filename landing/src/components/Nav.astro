@@ -1,6 +1,6 @@
 ---
 // A plain bar: wordmark, four links, the language, one action (download).
-// Sticky; transparent over the hero photograph until you scroll.
+// The home page header starts transparent over the hero and turns light on scroll.
 import type { Dict, Locale } from '../i18n';
 import OsIcon from './OsIcon.astro';
 
@@ -8,22 +8,23 @@ interface Props {
   dict: Dict;
   locale: Locale;
   altPath: string;
+  overHero: boolean;
 }
 
-const { dict, locale, altPath } = Astro.props;
+const { dict, locale, altPath, overHero } = Astro.props;
 const home = dict.routes.home;
 const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT', hreflang: 'pt-PT' };
 ---
 
-<header class="nav" data-nav>
+<header class="nav" data-nav data-over-hero={overHero ? '' : undefined}>
   <div class="wrap nav-inner">
     <a class="nav-logo" href={home} aria-label={dict.nav.home}>
       <img src="/brand/symbol.png" alt="" width="30" height="30" />
       <span>LearnLayer</span>
     </a>
     <nav class="nav-links" aria-label="LearnLayer">
-      <a href={`${home}#${dict.ids.pedagogy}`}>{dict.nav.how}</a>
       <a href={`${home}#${dict.ids.examples}`}>{dict.nav.features}</a>
+      <a href={`${home}#${dict.ids.demo}`}>{dict.nav.demo}</a>
       <a href={`${home}#${dict.ids.pricing}`}>{dict.nav.pricing}</a>
       <a href={`${home}#${dict.ids.faq}`}>{dict.nav.faq}</a>
     </nav>
@@ -50,18 +51,41 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
     z-index: 50;
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: saturate(1.4) blur(14px);
-    transition: box-shadow var(--mid) ease, background-color var(--mid) ease;
+    box-shadow: 0 1px 0 var(--line);
   }
 
-  .nav {
-    box-shadow: 0 1px 0 var(--line);
+  .nav[data-over-hero] {
+    margin-bottom: calc(-1 * var(--hero-nav-height));
+  }
+
+  :global(.js) .nav[data-over-hero]:not([data-scrolled]) {
+    --ink: #fff;
+    --accent: #fff;
+    --language-border: rgb(255 255 255 / 55%);
+    color: var(--ink);
+    background: transparent;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :global(.js) .nav[data-over-hero]:not([data-scrolled]) :is(.nav-links a, .nav-signin, .nav-lang) {
+    opacity: 1;
+  }
+
+  :global(.js) .nav[data-over-hero]:not([data-scrolled]) .nav-cta {
+    background: #fff;
+    color: #093d77;
+  }
+
+  :global(.js) .nav[data-over-hero]:not([data-scrolled]) .nav-cta:hover {
+    background: #e8f2ff;
   }
 
   .nav-inner {
     display: flex;
     align-items: center;
     gap: 32px;
-    height: 72px;
+    height: var(--hero-nav-height, 72px);
   }
 
   .nav-logo {
@@ -145,7 +169,7 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
   @media (max-width: 560px) {
     .nav-inner {
       gap: 12px;
-      height: 64px;
+      height: var(--hero-nav-height, 64px);
     }
 
     .nav-end {
@@ -156,7 +180,7 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
       min-width: 38px;
       min-height: 34px;
       border-radius: 9px;
-      box-shadow: inset 0 0 0 1px rgba(21, 21, 26, 0.28);
+      box-shadow: inset 0 0 0 1px var(--language-border, rgb(21 21 26 / 28%));
       font-size: 0.875rem;
       font-weight: 600;
       opacity: 1;
@@ -210,6 +234,14 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
 </style>
 
 <script>
+  const heroNav = document.querySelector<HTMLElement>('[data-nav][data-over-hero]');
+  if (heroNav) {
+    const updateNav = () => heroNav.toggleAttribute('data-scrolled', window.scrollY > 8);
+    updateNav();
+    window.addEventListener('scroll', updateNav, { passive: true });
+    window.addEventListener('pageshow', updateNav);
+  }
+
   const link = document.querySelector<HTMLAnchorElement>(".nav-lang");
   if (link && location.search) {
     const url = new URL(link.href, location.origin);

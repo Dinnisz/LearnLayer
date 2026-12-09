@@ -1,11 +1,10 @@
 ---
-// The home page, the same for both languages. Order (iter 56): hero, try it, examples, voice, pedagogy, price, privacy, questions, download.
+// The shared home page for both languages.
 import Base from '../layouts/Base.astro';
 import Hero from './Hero.astro';
 import Examples from './Examples.astro';
 import InteractiveDemo from './InteractiveDemo.astro';
-import Voice from './Voice.astro';
-import Pedagogy from './Pedagogy.astro';
+import Shortcuts from './Shortcuts.astro';
 import Pricing from './Pricing.astro';
 import Privacy from './Privacy.astro';
 import Faq from './Faq.astro';
@@ -18,6 +17,22 @@ interface Props {
 
 const { locale } = Astro.props;
 const dict = useDict(locale);
+const apps = [
+  { icon: 'Safari', label: 'Safari' },
+  { icon: 'Chrome', label: 'Chrome' },
+  { icon: 'Preview', label: locale === 'pt' ? 'Pré-visualização' : 'Preview' },
+  { icon: 'Pages', label: 'Pages' },
+  { icon: 'Notes', label: locale === 'pt' ? 'Notas' : 'Notes' },
+  { icon: 'VSCode', label: 'VS Code' },
+];
+// Marks from @lobehub/icons-static-webp.
+const technologies = [
+  { icon: 'claude', label: 'Claude' },
+  { icon: 'gemini', label: 'Google Gemini' },
+  { icon: 'deepseek', label: 'DeepSeek' },
+  { icon: 'elevenlabs', label: 'ElevenLabs' },
+  { icon: 'cloudflare', label: 'Cloudflare' },
+];
 ---
 
 <Base
@@ -28,12 +43,184 @@ const dict = useDict(locale);
   altPath={dict.routes.otherHome}
 >
   <Hero dict={dict} />
-  <InteractiveDemo dict={dict} />
+  <section class="support apps" aria-labelledby="apps-title">
+    <div class="wrap">
+      <h2 id="apps-title">{dict.hero.worksOn}</h2>
+      <ul class="support-list">
+        {apps.map(({ icon, label }) => (
+          <li>
+            <img src={`/apps/${icon}.webp`} alt="" width="24" height="24" loading="lazy" decoding="async" />
+            {label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
   <Examples dict={dict} />
-  <Voice dict={dict} />
-  <Pedagogy dict={dict} />
+  <InteractiveDemo dict={dict} />
+  <Shortcuts dict={dict} />
   <Pricing dict={dict} />
   <Privacy dict={dict} />
+  <section class="support technologies" id={dict.technologies.id} aria-labelledby="technologies-title">
+    <div class="wrap">
+      <h2 id="technologies-title">{dict.technologies.title}</h2>
+      <ul class="support-list technology-list" role="list">
+        {technologies.map(({ icon, label }) => (
+          <li>
+            <img src={`/technologies/${icon}.webp`} alt="" width="40" height="40" loading="lazy" decoding="async" />
+            {label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+  <section class="requirements" aria-labelledby="requirements-title">
+    <div class="wrap">
+      <div class="requirements-panel">
+        <h2 id="requirements-title">{dict.requirements.title}</h2>
+        <dl>
+          {dict.requirements.rows.map(({ label, detail }) => (
+            <div class="requirement">
+              <dt>{label}</dt>
+              <dd>{detail}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  </section>
   <Faq dict={dict} />
   <FinalCta dict={dict} />
 </Base>
+
+<style>
+  .support {
+    background: #fff;
+    padding-block: clamp(28px, 4vw, 48px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .technologies {
+    padding-block: clamp(32px, 5vw, 65px) clamp(36px, 5.5vw, 76px);
+    border: 0;
+    background: linear-gradient(180deg, #fff 58%, var(--bg));
+  }
+
+  .requirements-panel {
+    max-width: 900px;
+    margin-inline: auto;
+    padding: clamp(20px, 3vw, 36px);
+    border: 1px solid #dce5f2;
+    border-radius: var(--radius-ui);
+    background: #edf4ff;
+    color: #18243a;
+  }
+
+  .requirements-panel h2 {
+    margin-bottom: 16px;
+    font-size: clamp(1.25rem, 1rem + .65vw, 1.65rem);
+    letter-spacing: -.025em;
+  }
+
+  .requirements-panel dl,
+  .requirement dd {
+    margin: 0;
+  }
+
+  .requirement {
+    display: grid;
+    grid-template-columns: minmax(75px, 24%) minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 11px;
+    border-top: 1px solid #d9e3f2;
+    font-size: .9375rem;
+    line-height: 1.45;
+  }
+
+  .requirement dt {
+    font-weight: 650;
+  }
+
+  .requirement dd {
+    color: #40506a;
+  }
+
+  .support h2 {
+    color: var(--muted);
+    font-size: .8125rem;
+    font-weight: 650;
+    line-height: 1.4;
+    letter-spacing: .12em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .support-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px clamp(20px, 3.2vw, 48px);
+    margin-top: 22px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .support-list li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: .9375rem;
+    line-height: 1.4;
+  }
+
+  .technologies h2 {
+    color: #626b7a;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .14em;
+  }
+
+  .technology-list {
+    max-width: 1000px;
+    margin: clamp(18px, 2.6vw, 32px) auto 0;
+    gap: 18px clamp(24px, 4.7vw, 66px);
+  }
+
+  .technology-list li {
+    gap: clamp(7px, 1vw, 12px);
+    color: #393e4c;
+    font-size: clamp(.9375rem, .8rem + .45vw, 1.15rem);
+    font-weight: 520;
+    white-space: nowrap;
+  }
+
+  .technology-list img {
+    flex: none;
+    width: clamp(24px, 3vw, 34px);
+    height: auto;
+  }
+
+  .apps img {
+    flex: none;
+  }
+
+  @media (max-width: 599px) {
+    .support-list {
+      display: grid;
+      justify-content: start;
+      width: max-content;
+      max-width: 100%;
+      margin-inline: auto;
+    }
+
+    .apps .support-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .technology-list {
+      display: flex;
+      justify-content: center;
+      gap: 14px 20px;
+    }
+  }
+</style>

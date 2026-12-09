@@ -1,199 +1,400 @@
 ---
-// Try it: free exploration of one real recording of the app (a calculus test item, in the reader's own
-// language), cut into real segments with one static crop, so every state has the same scale and
-// position. Nothing here redraws the app. It opens on the real page with the question marked "click here"; the click
-// plays the real recording from the plain page (app opens, menu, hint). After that the tabs play their real segment in any
-// order, starting from the real frame that precedes it; the mascot tab ends back on the solution.
 import type { Dict } from '../i18n';
-interface Props { dict: Dict }
+
+interface Props {
+  dict: Dict;
+}
 const { dict } = Astro.props;
 const t = dict.tryit;
-const lang = dict.lang.startsWith('en') ? 'en' : 'pt';
-// Frame size of the cut, the part of its width a phone shows at once, how far right (0–1) a phone scrolls in the
-// plain-page state (index 0) and in each tab's state, and the question's box on the page (% of the frame).
-const cfg = {
-  pt: { w: 2240, h: 1274, vis: 0.62, pan: [0.32, 0, 0, 0, 0], ask: { x: 14.2, y: 39.2, w: 55.2, h: 26.5 } },
-  en: { w: 2240, h: 1274, vis: 0.68, pan: [0.17, 0, 0, 0, 0], ask: { x: 13.8, y: 22.2, w: 58, h: 30 } },
-}[lang];
-const base = `/media/idemo/${lang}`;
+const media = '/media/idemo/motion';
+const steps = [
+  { id: 'question', label: t.question },
+  { id: 'hint', label: t.hintStep },
+  { id: 'solution', label: t.solutionStep },
+  { id: 'mascot', label: t.mascot },
+];
 ---
+
 <section class="section idemo" id={dict.ids.demo} aria-labelledby="idemo-title">
   <div class="wrap">
     <h2 id="idemo-title" class="section-head" data-reveal>{t.title}</h2>
-    <div class="idemo-box" data-idemo data-state="1" data-base={base} data-pan={cfg.pan.join(',')} style={`--ax:${cfg.ask.x}%;--ay:${cfg.ask.y}%;--aw:${cfg.ask.w}%;--ah:${cfg.ask.h}%;--ar:${cfg.w} / ${cfg.h};--arm:${cfg.w * cfg.vis} / ${cfg.h};--mz:${(100 / cfg.vis).toFixed(1)}%`}>
-      <div class="idemo-bar" role="group" aria-label={t.title}>
-        <div class="idemo-tabs">
-          {t.chips.map((label, i) => (
-            <button type="button" class="idemo-tab" data-seg={i + 1}>
-              <span class="idemo-n" aria-hidden="true">{i + 1}</span>{label}
+    <div class="idemo-box" data-idemo data-media={media}>
+      <div class="idemo-controls">
+        <div class="idemo-choices" role="group" aria-label={t.choices}>
+          {steps.map(({ id, label }, index) => (
+            <button type="button" class="idemo-choice" data-step={id} aria-current={index === 0 ? 'step' : undefined}>
+              <span class="idemo-number" aria-hidden="true">{index + 1}</span>{label}
             </button>
           ))}
-          <span class="idemo-ink" aria-hidden="true"></span>
         </div>
-        <button type="button" class="idemo-reset" data-reset hidden>
-          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"></path><path d="M4 4v5h5"></path></svg>{t.reset}
+      </div>
+      <div class="idemo-stage" id="idemo-stage">
+        <div class="idemo-frame">
+          <img class="idemo-still" src={`${media}/question.webp`} alt={t.alt} width="2940" height="1836" loading="lazy" />
+          <video class="idemo-video" width="2940" height="1836" muted playsinline preload="none" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+          <button type="button" class="idemo-ask" data-ask>
+            <span>{t.ask}</span>
+          </button>
+          <button type="button" class="idemo-hotspot is-hint" data-hotspot="hint" aria-label={t.hint} tabindex="-1" hidden></button>
+          <button type="button" class="idemo-hotspot is-solution" data-hotspot="solution" aria-label={t.solution} tabindex="-1" hidden></button>
+          <button type="button" class="idemo-hotspot is-mascot" data-hotspot="mascot" aria-label={t.mascot} tabindex="-1" hidden></button>
+        </div>
+        <button type="button" class="idemo-voice" data-voice aria-pressed="false" title={t.listen} hidden>
+          <span class="idemo-voice-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path class="idemo-voice-muted" d="m16 10 4 4m0-4-4 4" />
+              <path class="idemo-voice-audible" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+            </svg>
+          </span>
+          <span class="idemo-voice-label">{t.listen}</span>
         </button>
       </div>
-      <div class="idemo-stage">
-        <div class="idemo-world">
-          <img class="idemo-still" src={`${base}/s0.jpg`} alt={t.alt} width={cfg.w} height={cfg.h} />
-          <video class="idemo-video" muted playsinline preload="none" aria-hidden="true"></video>
-          <button type="button" class="idemo-ask" data-ask>
-            <span class="idemo-ask-tag"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M5 3l14 8-6 1.6L9.6 19z"></path></svg>{t.ask}</span>
-          </button>
-        </div>
+      <button type="button" class="idemo-zoom" data-zoom data-in={t.zoomIn} data-out={t.zoomOut} aria-controls="idemo-stage" hidden>
+        <span>{t.zoomIn}</span>
+      </button>
+      <button type="button" class="idemo-full-voice" data-full-voice aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" focusable="false">
+          <path class="idemo-full-play" d="M8 5.5v13L19 12Z" />
+          <rect class="idemo-full-stop" x="7" y="7" width="10" height="10" rx="1.5" />
+        </svg>
+        <span>{t.listenFull}</span>
+        <span class="idemo-full-duration">1:50</span>
+      </button>
+      <div class="idemo-description" aria-live="polite">
+        <p data-copy="open" hidden>{t.choose}</p>
+        <p data-copy="hint" hidden>{t.hintText}</p>
+        <p data-copy="solution" hidden>{t.solutionText}</p>
+        <p data-copy="mascot" hidden>{t.mascotText}</p>
       </div>
-      <p class="idemo-note">{t.note}</p>
     </div>
   </div>
 </section>
+
 <script>
+  type Step = 'question' | 'open' | 'hint' | 'solution' | 'mascot';
+  type Narration = 'short' | 'full';
+
   for (const box of document.querySelectorAll<HTMLElement>('[data-idemo]')) {
-    const base = box.dataset.base!;
-    const pans = box.dataset.pan!.split(',').map(Number);
+    const media = box.dataset.media!;
     const stage = box.querySelector<HTMLElement>('.idemo-stage')!;
-    const video = box.querySelector('video')!;
     const still = box.querySelector<HTMLImageElement>('.idemo-still')!;
-    const chips = [...box.querySelectorAll<HTMLButtonElement>('.idemo-tab')];
-    const reset = box.querySelector<HTMLButtonElement>('[data-reset]')!;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const webm = video.canPlayType('video/webm; codecs="vp9"') !== '';
-    const clip = `${base}/s0c.${webm ? 'webm' : 'mp4'}`;
-    const src = (n: number) => `${base}/s${n}.${webm ? 'webm' : 'mp4'}`;
-    const page = `${base}/s0.jpg`;
-    const frame = (n: number) => `${base}/s${Math.max(1, n)}-end.jpg`;
-    // On phones the stage scrolls sideways; each state brings the relevant part into view.
-    const pan = (n: number) => {
-      const room = stage.scrollWidth - stage.clientWidth;
-      if (room > 0) stage.scrollTo({ left: room * (pans[n] ?? 0), behavior: reduce.matches || !shown ? 'auto' : 'smooth' });
+    const video = box.querySelector('video')!;
+    const ask = box.querySelector<HTMLButtonElement>('[data-ask]')!;
+    const buttons = box.querySelectorAll<HTMLButtonElement>('[data-step]');
+    const hotspots = box.querySelectorAll<HTMLButtonElement>('[data-hotspot]');
+    const descriptions = box.querySelectorAll<HTMLElement>('[data-copy]');
+    const voice = box.querySelector<HTMLButtonElement>('[data-voice]')!;
+    const zoom = box.querySelector<HTMLButtonElement>('[data-zoom]')!;
+    const zoomLabel = zoom.querySelector('span')!;
+    const fullVoice = box.querySelector<HTMLButtonElement>('[data-full-voice]')!;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const questionAlt = still.alt;
+    let playback = 0;
+    let stopAudio: (() => void) | undefined;
+
+    const showDescription = (step: Step) => {
+      descriptions.forEach((description) => {
+        description.hidden = description.dataset.copy !== step;
+      });
     };
-    let state = 1;
-    // The first view is placed at once, not scrolled into place.
-    let shown = false;
-    // True once the question has been clicked (until the visitor goes back to the page).
-    let opened = false;
-    // The blue rule under the active tab slides to it; the mascot segment ends on the solution, so it keeps its own tab.
-    const ink = box.querySelector<HTMLElement>('.idemo-ink')!;
-    const tabs = box.querySelector<HTMLElement>('.idemo-tabs')!;
-    const mark = (n: number) => {
-      chips.forEach((c, i) => { if (i + 1 === n) c.setAttribute('aria-current', 'step'); else c.removeAttribute('aria-current'); });
-      const c = chips[n - 1];
-      if (!c) { ink.style.opacity = '0'; return; }
-      ink.style.opacity = '1';
-      ink.style.transform = `translateX(${c.offsetLeft}px)`;
-      ink.style.width = `${c.offsetWidth}px`;
-      if (tabs.scrollWidth > tabs.clientWidth) tabs.scrollTo({ left: c.offsetLeft - (tabs.clientWidth - c.offsetWidth) / 2, behavior: reduce.matches ? 'auto' : 'smooth' });
+
+    const setZoom = (zoomed: boolean) => {
+      stage.classList.toggle('is-zoomed', zoomed);
+      zoomLabel.textContent = zoomed ? zoom.dataset.out! : zoom.dataset.in!;
     };
-    addEventListener('resize', () => mark(state));
-    let token = 0;
-    // A soft edge on the side that has more to see, so a line is never cut off hard.
-    const edges = () => {
-      const room = stage.scrollWidth - stage.clientWidth;
-      stage.classList.toggle('more-r', room > 1 && stage.scrollLeft < room - 4);
-      stage.classList.toggle('more-l', stage.scrollLeft > 4);
+
+    const show = (step: Step, narration?: Narration) => {
+      const current = ++playback;
+      video.pause();
+      stopAudio = undefined;
+      stage.classList.remove('is-playing');
+      ask.hidden = step !== 'question';
+      zoom.hidden = step === 'question' || step === 'open';
+      setZoom(step === 'hint' || step === 'solution');
+      voice.hidden = step !== 'mascot' || narration === 'full';
+      fullVoice.hidden = step !== 'mascot';
+      hotspots.forEach((hotspot) => { hotspot.hidden = true; });
+      voice.setAttribute('aria-pressed', String(narration === 'short'));
+      fullVoice.setAttribute('aria-pressed', String(narration === 'full'));
+      const active = step === 'open' ? 'question' : step;
+      buttons.forEach((button) => {
+        if (button.dataset.step === active) button.setAttribute('aria-current', 'step');
+        else button.removeAttribute('aria-current');
+      });
+
+      const settle = (keepFrame = false) => {
+        if (playback !== current) return;
+        finish(keepFrame);
+      };
+
+      const finish = (keepFrame: boolean) => {
+        still.src = `${media}/${step}.webp`;
+        still.alt = step === 'question' ? questionAlt : '';
+        stage.classList.toggle('is-playing', keepFrame);
+        stopAudio = undefined;
+        voice.hidden = step !== 'mascot';
+        voice.setAttribute('aria-pressed', 'false');
+        fullVoice.setAttribute('aria-pressed', 'false');
+        hotspots.forEach((hotspot) => {
+          hotspot.hidden = hotspot.dataset.hotspot === 'mascot' ? step !== 'solution' : step !== 'open';
+        });
+        showDescription(step);
+      };
+
+      if (step === 'question' || (reducedMotion.matches && !narration)) {
+        settle();
+        return;
+      }
+
+      if (!narration) descriptions.forEach((description) => { description.hidden = true; });
+      if (narration) {
+        stopAudio = () => {
+          ++playback;
+          video.pause();
+          finish(stage.classList.contains('is-playing'));
+        };
+      }
+      video.src = `${media}/${narration === 'full' ? 'mascot-full' : step}.mp4`;
+      video.muted = !narration;
+      video.onplaying = () => {
+        if (current === playback) stage.classList.add('is-playing');
+      };
+      video.onended = () => settle(true);
+      video.onerror = () => settle();
+      void video.play().catch(() => settle());
     };
-    stage.addEventListener('scroll', edges, { passive: true });
-    addEventListener('resize', edges);
-    const settle = (n: number, from?: string) => {
-      state = n;
-      box.dataset.state = String(n);
-      still.src = from ?? (n === 1 ? page : frame(n));
-      box.classList.remove('playing');
-      mark(n);
-      reset.hidden = n <= 1;
-      pan(n === 1 ? 0 : n);
-      edges();
-    };
-    // Every segment starts from the frame that precedes it; the mascot's tour ends back on the solution.
-    const play = (seg: number) => {
-      const mine = ++token;
-      // The question is where the page opens: the plain page, waiting for the click.
-      if (seg === 1) { video.pause(); opened = false; return settle(1); }
-      // Dica before the question was opened is the click itself: page, app opening, menu, hint.
-      if (seg === 2 && !opened) return open(mine);
-      mark(seg);
-      still.src = frame(seg === 4 ? 3 : seg - 1);
-      pan(seg === 4 ? 3 : seg - 1);
-      if (reduce.matches) return settle(seg);
-      box.classList.add('playing');
-      video.src = src(seg);
-      video.onended = () => { if (mine === token) settle(seg); };
-      video.play().catch(() => { if (mine === token) settle(seg); });
-    };
-    // The click on the question: the real recording from the plain page, straight away.
-    const open = (mine: number) => {
-      opened = true;
-      box.classList.add('used');
-      mark(2);
-      still.src = page;
-      pan(0);
-      pan(1);
-      if (reduce.matches) return settle(2, `${base}/s0c-end.jpg`);
-      box.classList.add('playing');
-      video.src = clip;
-      video.currentTime = 0;
-      video.onended = () => { if (mine === token) settle(2, `${base}/s0c-end.jpg`); };
-      video.play().catch(() => { if (mine === token) settle(2, `${base}/s0c-end.jpg`); });
-    };
-    box.querySelector<HTMLButtonElement>('[data-ask]')!.addEventListener('click', () => play(2));
-    for (const b of chips) b.addEventListener('click', () => { box.classList.add('used'); play(Number(b.dataset.seg)); });
-    reset.addEventListener('click', () => { token++; video.pause(); video.removeAttribute('src'); opened = false; settle(1); });
-    settle(1);
-    shown = true;
-    addEventListener('resize', () => { if (state === 1 && !opened) pan(0); });
-    // Warm the clips so a click plays at once.
-    new IntersectionObserver((e, o) => {
-      if (!e[0].isIntersecting) return;
-      o.disconnect();
-      // The click clip is fetched first and held, so the click plays at once.
-      video.preload = 'auto';
-      video.src = clip;
-      video.load();
-      for (let n = 3; n <= chips.length; n++) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = src(n); document.head.append(l); }
-    }, { rootMargin: '300px' }).observe(box);
+
+    zoom.addEventListener('click', () => setZoom(!stage.classList.contains('is-zoomed')));
+    ask.addEventListener('click', () => {
+      show('open');
+      buttons[1]?.focus({ preventScroll: true });
+    });
+    buttons.forEach((button) => {
+      const step = button.dataset.step as Step;
+      button.addEventListener('click', () => show(step));
+    });
+    hotspots.forEach((hotspot) => {
+      const step = hotspot.dataset.hotspot as Step;
+      hotspot.addEventListener('click', () => {
+        show(step);
+        box.querySelector<HTMLButtonElement>(`[data-step="${step}"]`)?.focus({ preventScroll: true });
+      });
+    });
+    for (const [button, narration] of [[voice, 'short'], [fullVoice, 'full']] as const) {
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-pressed') === 'true') stopAudio?.();
+        else show('mascot', narration);
+      });
+    }
   }
 </script>
+
 <style>
   .idemo .section-head { text-align: center; margin-inline: auto; }
-  .idemo-box { max-width: 1120px; margin: clamp(24px, 3vw, 40px) auto 0; }
-  /* The tab row: five numbered steps on a hairline, one blue rule under the one you are on; "start over" is a quiet text button at the far end. */
-  .idemo-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
-  .idemo-tabs { position: relative; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .idemo-tabs::-webkit-scrollbar { display: none; }
-  .idemo-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 1rem; font-weight: 560; letter-spacing: -0.005em; cursor: pointer; border-radius: 8px 8px 0 0; transition: color var(--fast) var(--ease-out); }
-  .idemo-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--stage); color: var(--muted); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: background var(--fast) var(--ease-out), color var(--fast) var(--ease-out); }
-  .idemo-tab:hover { color: var(--ink); }
-  .idemo-tab[aria-current] { color: var(--ink); }
-  .idemo-tab[aria-current] .idemo-n { background: var(--accent); color: #fff; }
-  .idemo-tab:focus-visible, .idemo-reset:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-  .idemo-ink { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0; transition: transform var(--mid) var(--ease-out), width var(--mid) var(--ease-out), opacity var(--fast) var(--ease-out); pointer-events: none; }
-  .idemo-reset { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 4px 0 12px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 0.9375rem; cursor: pointer; }
-  .idemo-reset:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-  .idemo-reset[hidden] { display: none; }
-  .idemo-stage { position: relative; aspect-ratio: var(--ar); overflow: hidden; border-radius: 16px; background: #2a2a2a; box-shadow: 0 0 0 1px rgba(17,17,19,.14), var(--shadow); }
-  .idemo-world { position: relative; width: 100%; height: 100%; }
-  .idemo-still, .idemo-video { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .idemo-video { opacity: 0; transition: opacity var(--fast) var(--ease-out); }
-  .playing .idemo-video { opacity: 1; }
-  /* The question on the plain page: one blue outline that breathes, a small label under it. It is only there until the click. */
-  .idemo-ask { position: absolute; left: var(--ax); top: var(--ay); width: var(--aw); height: var(--ah); padding: 0; border: 2px solid var(--accent); border-radius: 14px; background: transparent; cursor: pointer; font: inherit; animation: idemo-breathe 2.4s var(--ease-out) infinite; transition: opacity var(--fast) var(--ease-out), background-color var(--fast) var(--ease-out); }
-  .idemo-ask:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-  .idemo-ask:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-  .idemo-ask-tag { position: absolute; left: -2px; top: calc(100% + 10px); display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
-  .idemo-box:not([data-state="1"]) .idemo-ask, .idemo-box.playing .idemo-ask { opacity: 0; pointer-events: none; animation: none; }
-  @keyframes idemo-breathe { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 32%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent); } }
-  .idemo-note { margin-top: 14px; text-align: center; color: var(--muted); font-size: 0.9375rem; }
-  @media (max-width: 699px) {
-    .idemo-bar { margin-inline: calc(-1 * var(--margin)); padding-inline: var(--margin); }
-    .idemo-tab { padding: 0 12px; }
-    .idemo-stage { border-radius: 14px; aspect-ratio: var(--arm); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
-    .idemo-stage::-webkit-scrollbar { display: none; }
-    .idemo-world { width: var(--mz); }
-    /* Phones: the tag straddles the bottom-right of the box, so it covers neither this question nor the next. */
-    .idemo-ask-tag { left: auto; right: 10px; top: auto; bottom: -11px; min-height: 26px; padding: 0 11px 0 9px; font-size: 0.8125rem; }
-    .idemo-stage.more-r { -webkit-mask-image: linear-gradient(to right, #000 90%, transparent); mask-image: linear-gradient(to right, #000 90%, transparent); }
-    .idemo-stage.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); mask-image: linear-gradient(to right, transparent, #000 8%, #000 90%, transparent); }
-    .idemo-stage.more-l:not(.more-r) { -webkit-mask-image: linear-gradient(to right, transparent, #000 12%); mask-image: linear-gradient(to right, transparent, #000 12%); }
+  .idemo-box { max-width: 1080px; margin: clamp(24px, 3vw, 36px) auto 0; }
+  .idemo-stage {
+    position: relative;
+    aspect-ratio: 2940 / 1836;
+    overflow: hidden;
+    border-radius: clamp(12px, 2vw, 20px);
+    background: #f8f8f8;
+    box-shadow: 0 0 0 1px var(--line), var(--shadow);
   }
-  @media (prefers-reduced-motion: reduce) { .idemo-video, .idemo-tab, .idemo-ink, .idemo-n, .idemo-ask { transition: none; animation: none; } }
+  .idemo-frame { position: absolute; inset: 0; }
+  .idemo-still, .idemo-video { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .idemo-video { visibility: hidden; }
+  .is-playing .idemo-video { visibility: visible; }
+  .idemo-ask {
+    position: absolute;
+    top: 21%;
+    left: 9.5%;
+    width: 74%;
+    height: max(10%, 28px);
+    border: 2px solid var(--accent);
+    border-radius: 9px;
+    background: rgb(8 99 214 / 7%);
+    cursor: pointer;
+    font: inherit;
+  }
+  .idemo-ask:hover { background: rgb(8 99 214 / 10%); }
+  .idemo-ask span {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: -2px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: clamp(0.6875rem, 2vw, 0.875rem);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .idemo-hotspot {
+    position: absolute;
+    left: 1.4%;
+    width: 15%;
+    height: max(3.2%, 15px);
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .idemo-hotspot:hover { box-shadow: inset 0 0 0 1px #8cbcff; background: rgb(8 99 214 / 23%); }
+  .idemo-hotspot.is-hint { top: 38.8%; }
+  .idemo-hotspot.is-solution { top: 45.6%; }
+  .idemo-hotspot.is-mascot { top: 24.7%; width: 9.5%; }
+
+  .idemo-controls {
+    margin-bottom: clamp(12px, 2vw, 18px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .idemo-choices {
+    display: flex;
+    gap: clamp(4px, 1.4vw, 20px);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .idemo-choice {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: clamp(5px, 0.9vw, 10px);
+    min-height: 48px;
+    padding: 0 clamp(6px, 1.4vw, 16px) 2px;
+    border: 0;
+    border-radius: 6px 6px 0 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: clamp(0.75rem, 2vw, 1rem);
+    font-weight: 580;
+    white-space: nowrap;
+  }
+
+  .idemo-choice:hover, .idemo-choice[aria-current='step'] { color: var(--ink); }
+  .idemo-choice:focus-visible { outline-offset: -3px; }
+  .idemo-choice[aria-current='step']::after {
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--accent);
+    content: '';
+  }
+
+  .idemo-number {
+    display: grid;
+    width: clamp(17px, 2.5vw, 24px);
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--stage);
+    color: var(--muted);
+    font-size: 0.85em;
+    font-weight: 650;
+    line-height: 1;
+  }
+  .idemo-choice[aria-current='step'] .idemo-number { background: var(--accent); color: #fff; }
+
+  .idemo-voice {
+    position: absolute;
+    top: clamp(8px, 1.4vw, 14px);
+    right: clamp(8px, 1.4vw, 14px);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 5px 13px 5px 5px;
+    border: 1px solid rgb(255 255 255 / 90%);
+    border-radius: 999px;
+    background: #f7fbff;
+    box-shadow: 0 3px 14px rgb(3 23 48 / 28%);
+    color: #17355b;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 650;
+    transition: background var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-out);
+  }
+  .idemo-voice[hidden] { display: none; }
+  .idemo-voice:hover { background: #e8f2ff; box-shadow: 0 4px 18px rgb(3 23 48 / 38%); }
+  .idemo-voice:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .idemo-voice[aria-pressed='true'] { background: #0863d6; border-color: #83b9ff; color: #fff; }
+  .idemo-voice-icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 50%;
+    background: #e1eeff;
+    color: #0756bc;
+  }
+  .idemo-voice[aria-pressed='true'] .idemo-voice-icon { background: rgb(255 255 255 / 20%); color: #fff; }
+  .idemo-voice-audible, .idemo-voice[aria-pressed='true'] .idemo-voice-muted { display: none; }
+  .idemo-voice[aria-pressed='true'] .idemo-voice-audible { display: initial; }
+
+  .idemo-zoom { display: none; }
+
+  @media (max-width: 600px) {
+    .idemo-stage.is-zoomed { aspect-ratio: 2940 / 2754; }
+    .is-zoomed .idemo-frame { width: 150%; }
+    .idemo-zoom:not([hidden]) {
+      display: block;
+      min-height: 44px;
+      margin-left: auto;
+      padding: 4px 2px 4px 12px;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: .875rem;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: .18em;
+      cursor: pointer;
+    }
+    .idemo-zoom:not([hidden]) + .idemo-full-voice:not([hidden]) { margin-top: 0; }
+    .idemo-voice { width: 44px; justify-content: center; padding: 0; }
+    .idemo-voice-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { .idemo-voice { transition: none; } }
+
+  .idemo-full-voice {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    margin: 14px 0 0 auto;
+    padding: 5px 13px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--accent);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .idemo-full-voice[hidden] { display: none; }
+  .idemo-full-voice:hover, .idemo-full-voice[aria-pressed='true'] { border-color: var(--accent); background: #edf5ff; }
+  .idemo-full-duration { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 500; }
+  .idemo-full-stop, .idemo-full-voice[aria-pressed='true'] .idemo-full-play { display: none; }
+  .idemo-full-voice[aria-pressed='true'] .idemo-full-stop { display: initial; }
+
+  .idemo-description { max-width: 62ch; margin: 14px auto 0; text-align: center; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; }
+  .idemo-description p { margin: 0; }
+  @media (max-width: 420px) {
+    .idemo-choices { justify-content: space-between; }
+    .idemo-choice { min-height: 44px; }
+  }
+  @media (max-width: 360px) {
+    .idemo-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+    .idemo-choice { flex-direction: column; justify-content: center; gap: 3px; padding: 3px 1px 5px; }
+  }
 </style>

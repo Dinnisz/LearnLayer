@@ -8,7 +8,7 @@
   "nav": {
     "skip": "Skip to content",
     "home": "LearnLayer, home",
-    "how": "Approach",
+    "demo": "Try it",
     "features": "Features",
     "pricing": "Pricing",
     "faq": "FAQ",
@@ -23,7 +23,6 @@
   },
   "ids": {
     "features": "features",
-    "pedagogy": "approach",
     "privacy": "privacy",
     "pricing": "pricing",
     "faq": "faq",
@@ -38,18 +37,11 @@
   },
   "hero": {
     "title": [
-      "Click a question.",
-      "Understand it step by step."
+      "Your #1 study partner"
     ],
     "subtitle": "Hold the Option (⌥) key and click a question in a PDF or on a web page. The steps open on top, one by one, with the answer always in view.",
     "cta": "Download for Mac",
     "ctaNote": "Free to start.",
-    "badgesLabel": "Compatibility",
-    "badges": [
-      "Windows 10 and 11 · macOS 13 or later",
-      "On Mac: Apple Silicon (M1 or later)",
-      "Voice in European Portuguese and English"
-    ],
     "gesture": {
       "label": "How it works",
       "pill": "⌥ + click",
@@ -130,51 +122,46 @@
       ]
     }
   },
-  "pedagogy": {
-    "title": "The answer is there.",
-    "titleMuted": "The understanding is in the steps.",
-    "body": "You always see where you're heading. Then LearnLayer asks first, gives at most one hint and reveals the steps one at a time.",
-    "flow": [
-      {
-        "h": "It asks.",
-        "p": "A question that points you at the idea."
-      },
-      {
-        "h": "One hint.",
-        "p": "If you're stuck. Never more than one."
-      },
-      {
-        "h": "The steps.",
-        "p": "One by one, each with its data underlined."
-      }
-    ],
-    "citationUrl": "https://doi.org/10.1073/pnas.2422633122",
-    "source": "Read the study (doi.org/10.1073/pnas.2422633122)",
-    "evidenceTitle": "The study behind this choice",
-    "facts": [
-      {
-        "h": "Who",
-        "p": "About 1,000 high-school students at a school in Turkey."
-      },
-      {
-        "h": "How",
-        "p": "A controlled trial in maths classes. Three groups practised: with an unrestricted AI assistant, with an assistant that gave hints instead of answers, or with no AI. The final test was taken without AI."
-      },
-      {
-        "h": "What it showed",
-        "p": "The group with the unrestricted assistant scored 17% lower on the final test than the group with no AI. With the hint-giving assistant, that harm largely disappeared."
-      }
-    ],
-    "citation": "Bastani, H., Bastani, O., Sungu, A., Ge, H., Kabakcı, Ö., & Mariman, R. (2025). Generative AI without guardrails can harm learning: Evidence from high school mathematics. PNAS, 122(26), e2422633122.",
-    "limit": "The study was not run on LearnLayer. It is the reason we ask first and give at most one hint, not a measure of our own results.",
-    "stat": {
-      "n": "−17%",
-      "l": "lower score on the final test for students who practised with an unrestricted AI assistant, compared with students who had no AI."
+  "shortcuts": {
+    "id": "shortcuts",
+    "title": "From a question to understanding.",
+    "clickKey": "Click",
+    "click": {
+      "title": "Click the question",
+      "body": "Hold Option and click any question in a PDF.",
+      "alt": "A calculus exam open on a Mac with the LearnLayer solution and a 3D diagram floating in front."
     },
-    "statHint": "With an assistant that gave hints instead of answers, that harm largely disappeared.",
-    "detailsLabel": "How the study was run",
-    "statContext": "Controlled trial with about 1,000 high-school students. While practising, the unrestricted assistant raised scores by 48%; on the final test, without AI, those students scored 17% below students who never used it.",
-    "statSource": "Bastani et al., PNAS 2025"
+    "voice": {
+      "title": "Ask the mascot",
+      "body": "Hold both keys, speak, then release.",
+      "alt": "A Mac showing LearnLayer listening to a spoken question about a Calculus III exercise."
+    },
+    "notch": {
+      "title": "Open from the notch",
+      "body": "On Mac, hover over the notch to open LearnLayer.",
+      "alt": "The LearnLayer toolbar expanded below the Mac notch."
+    }
+  },
+  "technologies": {
+    "id": "technologies",
+    "title": "Technologies we use"
+  },
+  "requirements": {
+    "title": "System requirements",
+    "rows": [
+      {
+        "label": "Mac",
+        "detail": "macOS 13+ · Apple Silicon (M1+)"
+      },
+      {
+        "label": "Windows",
+        "detail": "Windows 10 and 11"
+      },
+      {
+        "label": "Voice",
+        "detail": "European Portuguese and English"
+      }
+    ]
   },
   "privacy": {
     "title": "Your PDFs stay on your computer.",
@@ -196,100 +183,50 @@
   },
   "pricing": {
     "title": "Free to start.",
-    "titleMuted": "Plus or Pro when you need more.",
     "monthly": "Monthly",
     "annual": "Annual",
     "billingLabel": "Billing period",
     "compare": "Compare plans",
     "perMonth": "/ month",
-    "perYear": "/ year",
+    "billedMonthly": "Billed monthly",
+    "billedAnnually": "Billed {price} yearly",
     "plans": [
       {
         "id": "free",
         "name": "Free",
-        "monthly": "€0",
-        "annual": "€0",
-        "monthlyNote": "",
-        "annualNote": "",
         "badge": "",
-        "reason": "Try real exercises.",
-        "limits": [
-          "10",
-          "30"
-        ],
         "cta": "Get started",
         "ctaAnnual": "Get started"
       },
       {
         "id": "plus",
         "name": "Plus",
-        "monthly": "€20",
-        "annual": "€190",
-        "monthlyNote": "Tax included",
-        "annualNote": "Tax included · 2 months free",
         "badge": "Recommended",
-        "reason": "For studying every day.",
-        "limits": [
-          "120",
-          "700"
-        ],
         "cta": "Buy Plus",
         "ctaAnnual": "Buy Plus yearly"
       },
       {
         "id": "pro",
         "name": "Pro",
-        "monthly": "€50",
-        "annual": "€480",
-        "monthlyNote": "Tax included",
-        "annualNote": "Tax included · 2 months free",
         "badge": "",
-        "reason": "For heavy study.",
-        "limits": [
-          "280",
-          "1600"
-        ],
         "cta": "Buy Pro",
         "ctaAnnual": "Buy Pro yearly"
       }
     ],
-    "rows": [
-      {
-        "label": "Explanations a month",
-        "cells": [
-          "30",
-          "350",
-          "1,000"
-        ]
-      },
-      {
-        "label": "Explanations a day",
-        "cells": [
-          "8",
-          "35",
-          "100"
-        ]
-      },
-      {
-        "label": "Yearly plan",
-        "cells": [
-          "—",
-          "€190",
-          "€480"
-        ]
-      }
-    ],
-    "notes": [
-      "Free: 8 explanations a day and 30 a month. Plus: 35 a day and 350 a month. Pro: 100 a day and 1,000 a month.",
-      "Past the limit, explanations stop until the next day or month.",
-      "Tax not included. Paddle is the merchant of record."
-    ],
     "limits": "See every limit",
     "vat": "Tax not included outside the EU. In the EU, VAT is included. Cancel any time.",
-    "limitLabels": [
-      "Credits / day",
-      "Credits / month"
-    ]
+    "annualOffer": "Up to {discount}",
+    "regularPrice": "Regular monthly price",
+    "betterModels": "Better models",
+    "creditUnit": "credits / month",
+    "exampleUsage": "≈ {range} maths explanations",
+    "estimateNote": "Estimates assume 1–2 credits per explanation. Longer explanations, figures and voice can use more. Daily and weekly limits apply.",
+    "creditWindows": {
+      "month": "Credits per month",
+      "week": "Credits per week",
+      "day": "Credits per day"
+    },
+    "limitNote": "If you reach a credit limit, you can continue when that window resets."
   },
   "faq": {
     "title": "Frequently asked questions.",
@@ -532,8 +469,8 @@
     "code": "LearnLayer on a programming exercise: the answer, step 1 and a Python function that sums the even numbers, in editor colours with its indentation."
   },
   "demo": {
-    "caption": "Real capture of the English app: a maths question, solved step by step with the sign table and the formulas.",
-    "alt": "Real capture of LearnLayer in English: the question f(x) = x·e^−x, the answer (increasing then decreasing, maximum 1/e, asymptote y = 0), five numbered steps, the sign table and the formulas on the right."
+    "caption": "Watch LearnLayer work through a calculus problem and explain it with a 3D figure.",
+    "alt": "LearnLayer opens over a calculus exam, reveals the solution step by step and brings the 3D figure into focus."
   },
   "voice": {
     "title": "Hear it explain.",
@@ -594,42 +531,52 @@
     ]
   },
   "examples": {
-    "title": "See it explain.",
+    "title": "See it",
+    "titleAccent": "explain.",
     "tabs": [
       "Text",
       "Chemistry",
-      "Code"
+      "Programming",
+      "Calculus"
     ],
     "keys": [
-      "port",
-      "chem",
-      "code"
+      "text",
+      "chemistry",
+      "java",
+      "calculus"
     ],
     "captions": [
-      "Key phrases highlighted. Answer built with you.",
-      "3D molecule, one hint, three steps.",
-      "Which line won't compile? It shows you."
+      "Follow the highlighted lines in Emily Dickinson’s poem to see how the metaphor works.",
+      "See why ammonia has a trigonal pyramidal shape as the molecule rotates in 3D.",
+      "Spot the line that won’t compile and see how to convert a double to a String.",
+      "See how rotating a region around an axis creates a solid, then calculate its volume."
     ],
     "alts": [
-      "Real LearnLayer recording: an English reading text with the key phrases highlighted and the answer being built.",
-      "Real LearnLayer recording: a 3D lactic acid molecule, one hint and three steps on the C=O bond.",
-      "Real LearnLayer recording: the mascot highlights, line by line, the Java code that does not compile."
-    ],
-    "replay": "Replay",
-    "play": "Play"
+      "LearnLayer explains a poem by Emily Dickinson and highlights the lines that support the answer.",
+      "LearnLayer shows the shape of an ammonia molecule and rotates it in 3D.",
+      "LearnLayer highlights an incompatible assignment in Java and shows how to fix it.",
+      "LearnLayer uses the disk method to find the volume of a solid of revolution and shows the solid in 3D."
+    ]
   },
   "tryit": {
     "title": "Try it.",
-    "chips": [
-      "Question",
-      "Hint",
-      "Solution",
-      "Mascot"
-    ],
-    "reset": "Start over",
+    "question": "Question",
+    "hintStep": "Hint",
+    "solutionStep": "Solution",
     "ask": "Click the question",
-    "note": "Real recording of the app. Click the question, then explore in any order.",
-    "alt": "Real LearnLayer recording: a page of a calculus (CDI3) test in the PDF reader, with question 2, a differential equation."
+    "choices": "Explore the exercise",
+    "choose": "Choose a hint, open the solution or see how the mascot explains it.",
+    "hint": "Give me a hint",
+    "hintText": "Find the area between the velocity line and the time axis. Treat the areas above the axis as positive and the areas below it as negative.",
+    "solution": "Show the solution",
+    "solutionText": "The net displacement is 7 m. The area above the axis is 12 m and the area below accounts for 5 m in the opposite direction.",
+    "mascot": "Mascot",
+    "mascotText": "The mascot highlights how to read the graph and combine the signed areas.",
+    "listen": "Listen to the mascot",
+    "listenFull": "Listen to the full explanation",
+    "alt": "Physics worksheet. What is the cart’s displacement? The velocity is 4 metres per second from 0 to 2 seconds, falls linearly to minus 2 at 5 seconds, then stays there until 7 seconds.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Show full view"
   },
   "ways": {
     "title": "Two ways to open.",
@@ -775,9 +722,8 @@
     "vat": "In the EU, VAT is included. Elsewhere tax is added at checkout. Paddle bills you.",
     "month": "Monthly",
     "year": "Yearly",
-    "limitsPlus": "700 credits a month, 250 a week, 120 a day.",
-    "limitsPro": "1,600 credits a month, 560 a week, 280 a day.",
-    "perYear": "/year"
+    "perYear": "/year",
+    "creditSummary": "{month} credits per month · {week} per week · {day} per day."
   },
   "downloadPage": {
     "title": "Download LearnLayer",

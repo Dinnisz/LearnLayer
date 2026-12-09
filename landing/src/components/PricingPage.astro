@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import { useDict, type Locale } from '../i18n';
+import { euroFormatter, useDict, type Locale } from '../i18n';
+import { planTerms, type PricingPlan } from '../pricing';
 
 interface Props {
   locale: Locale;
@@ -10,14 +11,22 @@ const { locale } = Astro.props;
 const dict = useDict(locale);
 const other = useDict(locale === 'pt' ? 'en' : 'pt');
 const page = dict.pricingPage;
+const euro = euroFormatter(dict.lang);
+const number = new Intl.NumberFormat(dict.lang);
 const paid = dict.pricing.plans.filter((plan) => plan.id !== 'free');
-const plans = paid.map((plan) => ({
-  id: plan.id,
-  name: plan.name,
-  monthly: plan.monthly,
-  yearly: plan.annual,
-  limits: plan.id === 'pro' ? page.limitsPro : page.limitsPlus,
-}));
+const plans = paid.map((plan) => {
+  const { monthly, annual, credits } = planTerms[plan.id as PricingPlan];
+  return {
+    id: plan.id,
+    name: plan.name,
+    monthly: euro.format(monthly),
+    yearly: euro.format(annual),
+    limits: page.creditSummary
+      .replace('{month}', number.format(credits.month))
+      .replace('{week}', number.format(credits.week))
+      .replace('{day}', number.format(credits.day)),
+  };
+});
 ---
 
 <Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.pricing} altPath={other.routes.pricing}>

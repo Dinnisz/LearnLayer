@@ -1,0 +1,203 @@
+---
+import type { Dict } from '../i18n';
+
+interface Props {
+  dict: Dict;
+}
+
+const { dict } = Astro.props;
+const content = dict.shortcuts;
+const features = [
+  { id: 'click', ...content.click, keys: ['⌥ Option', content.clickKey] },
+  { id: 'voice', ...content.voice, keys: ['⌃ Control', '⌥ Option'] },
+  { id: 'notch', ...content.notch, keys: [] },
+];
+---
+
+<section class="section shortcuts" id={content.id} aria-labelledby="shortcuts-title">
+  <div class="wrap">
+    <h2 class="section-head" id="shortcuts-title">{content.title}</h2>
+
+    <div class="features">
+      {features.map(({ id, title, body, keys, alt }) => (
+        <article class:list={['feature', id]}>
+          <div class="feature-copy">
+            <h3>{title}</h3>
+            {keys.length > 0 && (
+              <p class="keys">
+                <kbd>{keys[0]}</kbd><span>+</span><kbd>{keys[1]}</kbd>
+              </p>
+            )}
+            <p class="description">{body}</p>
+          </div>
+          <div class="feature-art">
+            {id === 'click' ? (
+              <picture>
+                <source media="(max-width: 720px)" srcset="/media/shortcuts/option-click.webp" />
+                <img class="option-art" src="/media/shortcuts/option-click-6k.webp" width="6144" height="4731" alt={alt} loading="lazy" decoding="async" />
+              </picture>
+            ) : id === 'notch' ? (
+              <div class="notch-display">
+                <img src="/media/shortcuts/notch.webp" width="2940" height="720" alt={alt} loading="lazy" decoding="async" />
+              </div>
+            ) : (
+              <picture class="mascot-mockup">
+                <source media="(max-width: 720px)" srcset="/media/shortcuts/mascot-mac.webp" />
+                <img src="/media/shortcuts/mascot-mac-6k.webp" width="6144" height="3975" alt={alt} loading="lazy" decoding="async" />
+              </picture>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .shortcuts {
+    padding-top: clamp(32px, 5vw, 72px);
+  }
+
+  .shortcuts .section-head {
+    max-width: 27ch;
+    margin-inline: auto;
+    font-size: clamp(1.875rem, 1.4rem + 2.2vw, 3.25rem);
+    text-align: center;
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+    gap: clamp(12px, 1.6vw, 20px);
+    margin-top: clamp(24px, 4vw, 48px);
+  }
+
+  .feature {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: clamp(20px, 2.5vw, 30px);
+  }
+
+  .click {
+    grid-row: span 2;
+    color: #fff;
+    background: linear-gradient(132deg, #102d83, #0646b2 78%);
+  }
+
+  .voice {
+    background: #e2e8fa;
+  }
+
+  .notch {
+    background: #e2effd;
+  }
+
+  .feature-copy {
+    padding: clamp(20px, 3.2vw, 40px);
+    padding-bottom: clamp(16px, 2vw, 24px);
+  }
+
+  .feature h3 {
+    font-size: clamp(1.25rem, .95rem + 1.35vw, 2.125rem);
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 12px;
+    font-size: .8125rem;
+  }
+
+  .keys kbd {
+    padding: 3px 8px;
+    border: 1px solid rgb(24 43 84 / 16%);
+    border-radius: 6px;
+    background: rgb(255 255 255 / 90%);
+    color: #182b54;
+    box-shadow: 0 1px 2px rgb(24 43 84 / 12%);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .description {
+    margin-top: 9px;
+    color: #253654;
+    font-size: .975rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .click .description {
+    color: #eef4ff;
+  }
+
+  .feature-art {
+    position: relative;
+    overflow: hidden;
+    margin-top: auto;
+  }
+
+  .click picture {
+    display: block;
+  }
+
+  .option-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    mask-image: linear-gradient(to bottom, transparent, #000 12%);
+  }
+
+  .voice .feature-art {
+    margin-inline: clamp(12px, 1.6vw, 20px);
+    margin-bottom: clamp(12px, 1.6vw, 20px);
+    border-radius: 14px;
+    background: #282e39;
+  }
+
+  .mascot-mockup,
+  .mascot-mockup img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .notch .feature-art {
+    padding: 3px clamp(8px, 1.25vw, 16px) 0;
+  }
+
+  .notch-display {
+    padding: clamp(4px, .7vw, 8px) clamp(5px, .75vw, 9px) 0;
+    border: 1px solid #6c7484;
+    border-bottom: 0;
+    border-radius: clamp(12px, 2.2vw, 24px) clamp(12px, 2.2vw, 24px) 0 0;
+    background: linear-gradient(#1b1f26, #06070a 28px);
+    box-shadow: inset 0 1px 1px #ffffff57, 0 2px 9px #13213b24;
+    overflow: hidden;
+  }
+
+  .notch-display img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: clamp(8px, 1.4vw, 15px) clamp(8px, 1.4vw, 15px) 0 0;
+  }
+
+  @media (max-width: 720px) {
+    .features {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 520px;
+      margin-inline: auto;
+    }
+
+    .click {
+      grid-row: auto;
+    }
+  }
+</style>

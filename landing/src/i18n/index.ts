@@ -13,3 +13,12 @@ export function useDict(locale: Locale): Dict {
 export function otherLocale(locale: Locale): Locale {
   return locale === 'pt' ? 'en' : 'pt';
 }
+
+export function euroFormatter(locale: string): Intl.NumberFormat {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
