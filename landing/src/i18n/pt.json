@@ -804,5 +804,49 @@
     "copied": "Link copiado. Abre-o no computador.",
     "shareTitle": "LearnLayer para o computador",
     "shareText": "Descarregar o LearnLayer no computador:"
+  },
+  "voices": {
+    "id": "vozes",
+    "title": "Ouve as vozes do tutor.",
+    "body": "A mascote explica-te os exercícios em voz alta. Ouve cada voz aqui e escolhe a tua nas Definições da app.",
+    "note": "Amostras gravadas com as vozes da própria app.",
+    "carousel": "carrossel",
+    "slide": "voz",
+    "play": "Ouvir",
+    "pause": "Pausar",
+    "prev": "Voz anterior",
+    "next": "Voz seguinte",
+    "list": {
+      "achernar-pt": {
+        "name": "Achernar",
+        "kind": "Português de Portugal, feminina",
+        "body": "Calma e próxima. É a voz em português que vem por defeito."
+      },
+      "charon-pt": {
+        "name": "Charon",
+        "kind": "Português de Portugal, masculina",
+        "body": "Grave e pausada, para explicações sem pressa."
+      },
+      "leda-gb": {
+        "name": "Leda",
+        "kind": "Inglês britânico, feminina",
+        "body": "Clara e calorosa. É a voz em inglês que vem por defeito."
+      },
+      "charon-gb": {
+        "name": "Charon",
+        "kind": "Inglês britânico, masculina",
+        "body": "Serena e segura, com sotaque do sul de Inglaterra."
+      },
+      "orus-us": {
+        "name": "Orus",
+        "kind": "Inglês americano, masculina",
+        "body": "Direta e amigável, como um explicador ao teu lado."
+      },
+      "kokoro-us": {
+        "name": "Kokoro",
+        "kind": "Inglês americano, feminina",
+        "body": "Leve e natural. A voz mais económica."
+      }
+    }
   }
 }

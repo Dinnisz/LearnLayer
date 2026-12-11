@@ -804,5 +804,49 @@
     "copied": "Link copied. Open it on your computer.",
     "shareTitle": "LearnLayer for your computer",
     "shareText": "Download LearnLayer on your computer:"
+  },
+  "voices": {
+    "id": "voices",
+    "title": "Hear the tutor's voices.",
+    "body": "The mascot explains exercises out loud. Listen to each voice here, then pick yours in the app's Settings.",
+    "note": "Samples recorded with the app's own voices.",
+    "carousel": "carousel",
+    "slide": "voice",
+    "play": "Play",
+    "pause": "Pause",
+    "prev": "Previous voice",
+    "next": "Next voice",
+    "list": {
+      "achernar-pt": {
+        "name": "Achernar",
+        "kind": "European Portuguese, female",
+        "body": "Calm and close. The default Portuguese voice."
+      },
+      "charon-pt": {
+        "name": "Charon",
+        "kind": "European Portuguese, male",
+        "body": "Deep and unhurried, for patient explanations."
+      },
+      "leda-gb": {
+        "name": "Leda",
+        "kind": "British English, female",
+        "body": "Clear and warm. The default English voice."
+      },
+      "charon-gb": {
+        "name": "Charon",
+        "kind": "British English, male",
+        "body": "Calm and assured, with a Southern English accent."
+      },
+      "orus-us": {
+        "name": "Orus",
+        "kind": "American English, male",
+        "body": "Direct and friendly, like a tutor sitting next to you."
+      },
+      "kokoro-us": {
+        "name": "Kokoro",
+        "kind": "American English, female",
+        "body": "Light and natural. The most economical voice."
+      }
+    }
   }
 }
