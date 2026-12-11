@@ -23,7 +23,8 @@ import {
   talkKeyChoice,
   type TalkKeyChoice,
 } from "../../../native";
-import { premiumVoiceKey } from "../../../voice/speaker";
+import { TutorVoicePlan, type TutorVoiceID } from "@core/voice/tutorVoices";
+import { premiumVoiceKey, tutorVoice } from "../../../voice/speaker";
 
 export const examSubjects = [
   "Mathematics A",
@@ -90,6 +91,8 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
   const [hasExam, setHasExam] = useState(examDate !== "");
   const [voice, setVoice] = useFlag(preferences.voice);
   const [premium, setPremium] = useFlag(premiumVoiceKey);
+  const [portugueseVoice, setPortugueseVoice] = useState<TutorVoiceID>(() => tutorVoice("pt").id);
+  const [englishVoice, setEnglishVoice] = useState<TutorVoiceID>(() => tutorVoice("en").id);
   const [mascot, setMascot] = useFlag(preferences.mascot);
   const [colour, setColour] = useState<MascotColor>(storedMascotColor());
   const shownLanguage = useState(() => read(preferences.language) ?? "")[0];
@@ -171,11 +174,37 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
         <SettingsRow
           title={t("Premium voice")}
           detail={t(
-            "A studio-quality Portuguese voice. It is counted apart from explanations. Off, your Mac reads aloud for free.",
+            "A natural voice in Portuguese and English. It is counted apart from explanations. Off, your computer reads aloud for free.",
           )}
         >
           <SettingsToggle label={t("Premium voice")} checked={premium} onChange={setPremium} />
         </SettingsRow>
+        {premium && (
+          <>
+            <SettingsRow title={t("Portuguese voice")}>
+              <SettingsSelect
+                label={t("Portuguese voice")}
+                value={portugueseVoice}
+                options={TutorVoicePlan.options("pt").map((option) => ({ value: option.id, title: t(option.title) }))}
+                onChange={(id) => {
+                  write(TutorVoicePlan.settingKey("pt"), id);
+                  setPortugueseVoice(id);
+                }}
+              />
+            </SettingsRow>
+            <SettingsRow title={t("English voice")}>
+              <SettingsSelect
+                label={t("English voice")}
+                value={englishVoice}
+                options={TutorVoicePlan.options("en").map((option) => ({ value: option.id, title: t(option.title) }))}
+                onChange={(id) => {
+                  write(TutorVoicePlan.settingKey("en"), id);
+                  setEnglishVoice(id);
+                }}
+              />
+            </SettingsRow>
+          </>
+        )}
         <SettingsRow title={t("Mascot")} detail={t("Show the animated mascot while it explains.")}>
           <SettingsToggle label={t("Mascot")} checked={mascot} onChange={setMascot} />
         </SettingsRow>
