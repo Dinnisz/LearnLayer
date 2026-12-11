@@ -1,7 +1,8 @@
 import { planForPrice, priceFor } from "../src/paddle";
 import { describe, expect, it } from "vitest";
-import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_GEMINI, SPEECH_TURBO, loadConfig, weeklyShare, dailyShare } from "../src/config";
+import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_GEMINI, SPEECH_KOKORO, SPEECH_TURBO, loadConfig, weeklyShare, dailyShare } from "../src/config";
 import { HAIKU_REASONING_BUDGET, choice, enforceModel } from "../src/routing";
+import { estimateSpeechMicros } from "../src/pricing";
 import type { Area, Env, SolverRoute } from "../src/types";
 
 const areas: Area[] = ["math", "physicsChemistry", "biologyGeology", "reading", "other"];
@@ -87,11 +88,20 @@ describe("model routing", () => {
     expect(enforced.model).toBe(SPEECH_FLASH);
   });
 
-  it("keeps the tutor's Gemini voice on every plan", () => {
+  it("keeps the tutor's Gemini and Kokoro voices on every plan", () => {
     for (const plan of [config.plans.free, config.plans.plus, config.plans.pro]) {
-      const enforced = enforceModel({ requested: SPEECH_GEMINI, plan, purpose: "speech", area: null, route: null, hasFigure: false });
-      expect(enforced.model).toBe(SPEECH_GEMINI);
+      for (const requested of [SPEECH_GEMINI, SPEECH_KOKORO]) {
+        const enforced = enforceModel({ requested, plan, purpose: "speech", area: null, route: null, hasFigure: false });
+        expect(enforced.model).toBe(requested);
+      }
     }
+  });
+
+  it("counts a spoken line at what its voice costs", () => {
+    expect(estimateSpeechMicros(SPEECH_KOKORO, 1000)).toBe(1000);
+    expect(estimateSpeechMicros(SPEECH_GEMINI, 1000)).toBe(16_000);
+    expect(estimateSpeechMicros(SPEECH_FLASH, 1000)).toBe(20_000);
+    expect(estimateSpeechMicros(SPEECH_KOKORO, 50_000)).toBe(10_000);
   });
 
   it("prices Free, Plus and Pro with their credit cost windows", () => {
