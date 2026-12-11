@@ -362,6 +362,7 @@ const voices = order.map((id) => ({ id, ...v.list[id as keyof typeof v.list], co
 
   .orb-wrap {
     position: relative;
+    isolation: isolate;
     width: var(--orb);
     aspect-ratio: 1;
     transform: scale(var(--scale));
@@ -375,8 +376,21 @@ const voices = order.map((id) => ({ id, ...v.list[id as keyof typeof v.list], co
     border-radius: 50%;
     transform: scale(calc(1 + var(--level) * 0.06));
     transition: transform 90ms linear;
-    box-shadow: 0 30px 60px -28px rgba(30, 20, 40, 0.45);
     isolation: isolate;
+    /* Safari ignores overflow + border-radius around a blurred, moving canvas: clip and mask it to the circle too. */
+    clip-path: circle(50% at 50% 50%);
+    -webkit-mask-image: radial-gradient(circle closest-side, #000 99.5%, transparent 100%);
+    mask-image: radial-gradient(circle closest-side, #000 99.5%, transparent 100%);
+  }
+
+  /* The drop shadow lives outside the clipped orb, on a plain circle of its own. */
+  .orb-wrap::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 50%;
+    box-shadow: 0 30px 60px -28px rgba(30, 20, 40, 0.45);
   }
 
   .orb canvas {
