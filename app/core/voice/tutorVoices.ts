@@ -7,18 +7,28 @@
 import type { TutorLanguage } from "../problems/solutionRequest";
 
 export const geminiSpeechModel = "google/gemini-3.8-flash-tts";
+/**
+ * Kokoro 82M through OpenRouter (Dinis, 2026-12-11): the American female voice «Heart», the one the Mac said English
+ * in. About $0.99 a million characters, some 15 times cheaper than Gemini, so it is marked the most economical. It
+ * answers the same raw PCM (16-bit, mono, 24 kHz) and takes no `instructions`: its voices have their accent built in.
+ */
+export const kokoroSpeechModel = "hexgrad/kokoro-82m";
 
-export type TutorVoiceID = "achernar-pt" | "charon-pt" | "leda-gb" | "charon-gb" | "orus-us";
+export type TutorVoiceID = "achernar-pt" | "charon-pt" | "leda-gb" | "charon-gb" | "orus-us" | "heart-us";
 
 export interface TutorVoice {
   id: TutorVoiceID;
   language: TutorLanguage;
-  /** Gemini's own name for the voice. */
+  /** The speech model on OpenRouter. */
+  model: string;
+  /** The model's own name for the voice. */
   voice: string;
   /** Shown in Settings › General (an English key of the translation files). */
   title: string;
-  /** How the line is said: the accent and the tone. */
-  instructions: string;
+  /** How the line is said: the accent and the tone (Gemini only; Kokoro's voices carry their accent). */
+  instructions?: string;
+  /** Shown after the title in the picker: the voice that spends the fewest credits. */
+  economical?: true;
 }
 
 const europeanPortuguese =
@@ -33,6 +43,7 @@ export const tutorVoices: readonly TutorVoice[] = [
   {
     id: "achernar-pt",
     language: "pt",
+    model: geminiSpeechModel,
     voice: "Achernar",
     title: "Achernar (female, Portugal)",
     instructions: europeanPortuguese,
@@ -40,13 +51,43 @@ export const tutorVoices: readonly TutorVoice[] = [
   {
     id: "charon-pt",
     language: "pt",
+    model: geminiSpeechModel,
     voice: "Charon",
     title: "Charon (male, Portugal)",
     instructions: europeanPortuguese,
   },
-  { id: "leda-gb", language: "en", voice: "Leda", title: "Leda (female, UK)", instructions: british },
-  { id: "charon-gb", language: "en", voice: "Charon", title: "Charon (male, UK)", instructions: british },
-  { id: "orus-us", language: "en", voice: "Orus", title: "Orus (male, US)", instructions: american },
+  {
+    id: "leda-gb",
+    language: "en",
+    model: geminiSpeechModel,
+    voice: "Leda",
+    title: "Leda (female, UK)",
+    instructions: british,
+  },
+  {
+    id: "charon-gb",
+    language: "en",
+    model: geminiSpeechModel,
+    voice: "Charon",
+    title: "Charon (male, UK)",
+    instructions: british,
+  },
+  {
+    id: "orus-us",
+    language: "en",
+    model: geminiSpeechModel,
+    voice: "Orus",
+    title: "Orus (male, US)",
+    instructions: american,
+  },
+  {
+    id: "heart-us",
+    language: "en",
+    model: kokoroSpeechModel,
+    voice: "af_heart",
+    title: "Heart (female, US)",
+    economical: true,
+  },
 ];
 
 /** The voice a language starts with: Achernar in Portuguese (it replaced ElevenLabs' Joana), Leda in English. */
@@ -67,16 +108,16 @@ export const TutorVoicePlan = {
   /** The body of `POST /v1/audio/speech` for one line. */
   request(voice: TutorVoice, input: string): Record<string, unknown> {
     return {
-      model: geminiSpeechModel,
+      model: voice.model,
       input,
       voice: voice.voice,
-      instructions: voice.instructions,
+      ...(voice.instructions ? { instructions: voice.instructions } : {}),
       response_format: "pcm",
     };
   },
 };
 
-/** Gemini's PCM: signed 16-bit little-endian, one channel, 24 kHz. */
+/** Gemini's and Kokoro's PCM: signed 16-bit little-endian, one channel, 24 kHz. */
 export const geminiPCM = { sampleRate: 24_000, channels: 1, bitsPerSample: 16 };
 
 /** `pcm` with a 44-byte WAV header in front; null when there is nothing to play. */
