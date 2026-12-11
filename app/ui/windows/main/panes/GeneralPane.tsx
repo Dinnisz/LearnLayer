@@ -12,7 +12,7 @@ import {
   SettingsSelect,
   SettingsToggle,
 } from "../../../components/settings/SettingsKit";
-import { usePlatformName, useT } from "../../../i18n";
+import { useLanguage, usePlatformName, useT } from "../../../i18n";
 import {
   anywhereEnabled,
   isTauri,
@@ -91,12 +91,18 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
   const [hasExam, setHasExam] = useState(examDate !== "");
   const [voice, setVoice] = useFlag(preferences.voice);
   const [premium, setPremium] = useFlag(premiumVoiceKey);
-  const [portugueseVoice, setPortugueseVoice] = useState<TutorVoiceID>(() => tutorVoice("pt").id);
-  const [englishVoice, setEnglishVoice] = useState<TutorVoiceID>(() => tutorVoice("en").id);
+  const [voices, setVoices] = useState<Record<"pt" | "en", TutorVoiceID>>(() => ({
+    pt: tutorVoice("pt").id,
+    en: tutorVoice("en").id,
+  }));
   const [mascot, setMascot] = useFlag(preferences.mascot);
   const [colour, setColour] = useState<MascotColor>(storedMascotColor());
   const shownLanguage = useState(() => read(preferences.language) ?? "")[0];
   const [language, setLanguage] = useState(shownLanguage);
+  // The tutor speaks the app's language, so only that language's voices are offered, and they follow the Language
+  // choice below as soon as it changes.
+  const systemLanguage = useLanguage();
+  const voiceLanguage = (language === "" ? systemLanguage : language) === "pt-PT" ? "pt" : "en";
   const [talk, setTalk] = useState<TalkKeyChoice>(talkKeyChoice());
   const [anywhere, setAnywhere] = useState(anywhereEnabled());
   const [startsWithWindows, setStartsWithWindows] = useState(false);
@@ -180,30 +186,20 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
           <SettingsToggle label={t("Premium voice")} checked={premium} onChange={setPremium} />
         </SettingsRow>
         {premium && (
-          <>
-            <SettingsRow title={t("Portuguese voice")}>
-              <SettingsSelect
-                label={t("Portuguese voice")}
-                value={portugueseVoice}
-                options={TutorVoicePlan.options("pt").map((option) => ({ value: option.id, title: t(option.title) }))}
-                onChange={(id) => {
-                  write(TutorVoicePlan.settingKey("pt"), id);
-                  setPortugueseVoice(id);
-                }}
-              />
-            </SettingsRow>
-            <SettingsRow title={t("English voice")}>
-              <SettingsSelect
-                label={t("English voice")}
-                value={englishVoice}
-                options={TutorVoicePlan.options("en").map((option) => ({ value: option.id, title: t(option.title) }))}
-                onChange={(id) => {
-                  write(TutorVoicePlan.settingKey("en"), id);
-                  setEnglishVoice(id);
-                }}
-              />
-            </SettingsRow>
-          </>
+          <SettingsRow title={voiceLanguage === "pt" ? t("Portuguese voice") : t("English voice")}>
+            <SettingsSelect
+              label={voiceLanguage === "pt" ? t("Portuguese voice") : t("English voice")}
+              value={voices[voiceLanguage]}
+              options={TutorVoicePlan.options(voiceLanguage).map((option) => ({
+                value: option.id,
+                title: t(option.title),
+              }))}
+              onChange={(id) => {
+                write(TutorVoicePlan.settingKey(voiceLanguage), id);
+                setVoices((current) => ({ ...current, [voiceLanguage]: id }));
+              }}
+            />
+          </SettingsRow>
         )}
         <SettingsRow title={t("Mascot")} detail={t("Show the animated mascot while it explains.")}>
           <SettingsToggle label={t("Mascot")} checked={mascot} onChange={setMascot} />
