@@ -1,6 +1,7 @@
 import { planForPrice, priceFor } from "../src/paddle";
 import { describe, expect, it } from "vitest";
-import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_GEMINI, SPEECH_TURBO, loadConfig, weeklyShare, dailyShare } from "../src/config";
+import { estimateSpeechMicros } from "../src/pricing";
+import { DEEPSEEK, GEMINI, HAIKU, SONNET, SPEECH_FLASH, SPEECH_GEMINI, SPEECH_KOKORO, SPEECH_TURBO, loadConfig, weeklyShare, dailyShare } from "../src/config";
 import { HAIKU_REASONING_BUDGET, choice, enforceModel } from "../src/routing";
 import type { Area, Env, SolverRoute } from "../src/types";
 
@@ -92,6 +93,15 @@ describe("model routing", () => {
       const enforced = enforceModel({ requested: SPEECH_GEMINI, plan, purpose: "speech", area: null, route: null, hasFigure: false });
       expect(enforced.model).toBe(SPEECH_GEMINI);
     }
+  });
+
+  it("keeps Kokoro's Heart on every plan, priced at 1 micro a character", () => {
+    for (const plan of [config.plans.free, config.plans.plus, config.plans.pro]) {
+      const enforced = enforceModel({ requested: SPEECH_KOKORO, plan, purpose: "speech", area: null, route: null, hasFigure: false });
+      expect(enforced.model).toBe(SPEECH_KOKORO);
+    }
+    expect(estimateSpeechMicros(SPEECH_KOKORO, 500)).toBe(500);
+    expect(estimateSpeechMicros(SPEECH_GEMINI, 500)).toBe(10_000);
   });
 
   it("prices Free, Plus and Pro with their credit cost windows", () => {

@@ -217,7 +217,7 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
                 value={voiceLanguage === "pt" ? portugueseVoice : englishVoice}
                 options={TutorVoicePlan.options(voiceLanguage).map((option) => ({
                   value: option.id,
-                  title: t(option.title),
+                  title: option.economical ? `${t(option.title)} · ${t("Most economical")}` : t(option.title),
                 }))}
                 onChange={(id) => {
                   write(TutorVoicePlan.settingKey(voiceLanguage), id);

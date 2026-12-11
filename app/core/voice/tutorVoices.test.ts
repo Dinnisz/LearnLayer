@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TutorVoicePlan, geminiSpeechModel, tutorVoices, wavFromPCM } from "./tutorVoices";
+import { TutorVoicePlan, geminiSpeechModel, kokoroSpeechModel, tutorVoices, wavFromPCM } from "./tutorVoices";
 
 describe("TutorVoicePlan", () => {
   it("starts Portuguese with Achernar and English with Leda", () => {
@@ -14,9 +14,25 @@ describe("TutorVoicePlan", () => {
     expect(TutorVoicePlan.chosen("en", "nJ5NFqyKb8kn9JBPmo6i").id).toBe("leda-gb");
   });
 
-  it("offers two Portuguese and three English voices", () => {
+  it("offers two Portuguese and four English voices", () => {
     expect(TutorVoicePlan.options("pt").map((voice) => voice.id)).toEqual(["achernar-pt", "charon-pt"]);
-    expect(TutorVoicePlan.options("en").map((voice) => voice.id)).toEqual(["leda-gb", "charon-gb", "orus-us"]);
+    expect(TutorVoicePlan.options("en").map((voice) => voice.id)).toEqual([
+      "leda-gb",
+      "charon-gb",
+      "orus-us",
+      "heart-us",
+    ]);
+  });
+
+  it("asks Kokoro for Heart's PCM without instructions, marked the most economical", () => {
+    const heart = TutorVoicePlan.chosen("en", "heart-us");
+    expect(TutorVoicePlan.request(heart, "Step two.")).toEqual({
+      model: kokoroSpeechModel,
+      input: "Step two.",
+      voice: "af_heart",
+      response_format: "pcm",
+    });
+    expect(tutorVoices.filter((voice) => voice.economical).map((voice) => voice.id)).toEqual(["heart-us"]);
   });
 
   it("asks Gemini for raw PCM with the accent in the instructions", () => {

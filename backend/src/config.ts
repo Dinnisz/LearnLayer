@@ -48,6 +48,8 @@ export const SPEECH_TURBO = "elevenlabs/eleven-v4-turbo";
 export const SPEECH_FLASH = "elevenlabs/eleven-flash-v2.5";
 /** The tutor's voices since 2026-12-11 (app/core/voice/tutorVoices.ts): about a third of Flash's price, every plan. */
 export const SPEECH_GEMINI = "google/gemini-3.8-flash-tts";
+/** Kokoro's «Heart» (US English) since 2026-12-11: about $0.99 a million characters, the cheapest voice, every plan. */
+export const SPEECH_KOKORO = "hexgrad/kokoro-82m";
 
 function num(value: string | undefined, fallback: number): number {
   if (value == null || value.trim() === "") return fallback;
@@ -139,7 +141,7 @@ export function loadConfig(env: Env): AppConfig {
         weeklyCostLimitUsdMicros: free.weekly,
         monthlyCostLimitUsdMicros: free.monthly,
         chatModels: [HAIKU, GEMINI, DEEPSEEK],
-        speechModels: [SPEECH_GEMINI, SPEECH_FLASH],
+        speechModels: [SPEECH_GEMINI, SPEECH_KOKORO, SPEECH_FLASH],
       },
       plus: {
         id: "plus",
@@ -156,7 +158,7 @@ export function loadConfig(env: Env): AppConfig {
         weeklyCostLimitUsdMicros: plus.weekly,
         monthlyCostLimitUsdMicros: plus.monthly,
         chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
-        speechModels: [SPEECH_GEMINI, SPEECH_TURBO, SPEECH_FLASH],
+        speechModels: [SPEECH_GEMINI, SPEECH_KOKORO, SPEECH_TURBO, SPEECH_FLASH],
       },
       pro: {
         id: "pro",
@@ -173,7 +175,7 @@ export function loadConfig(env: Env): AppConfig {
         weeklyCostLimitUsdMicros: pro.weekly,
         monthlyCostLimitUsdMicros: pro.monthly,
         chatModels: [HAIKU, GEMINI, DEEPSEEK, SONNET],
-        speechModels: [SPEECH_GEMINI, SPEECH_TURBO, SPEECH_FLASH],
+        speechModels: [SPEECH_GEMINI, SPEECH_KOKORO, SPEECH_TURBO, SPEECH_FLASH],
       },
     },
     spendKillMicros: num(env.SPEND_KILL_MICROS, 150_000_000),

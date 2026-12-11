@@ -697,3 +697,10 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Porquê:** ~$0,014 por minuto de fala contra ~$0,04 do ElevenLabs Flash e ~$0,08 do v4, e soou natural ao Dinis. Com a voz premium ligada e sessão iniciada, o inglês passa a ser dito pelo Gemini (antes era o Kokoro local, grátis); sem ela continua o Kokoro ou a voz do sistema.
 - **Backend:** `google/gemini-3.8-flash-tts` passa a estar em `speechModels` de todos os planos, o proxy deixa passar `instructions`, e a estimativa de custo do Gemini é 20 micros por carácter (a resposta de áudio não traz custo). Precisa de deploy do Worker para funcionar; até lá o servidor troca o modelo pelo ElevenLabs e a app recebe MP3 que não toca como PCM (cai na voz do sistema).
 - **Falta:** as frases de abertura gravadas (`OpenerClips`) e os clips do onboarding continuam na voz da Joana.
+
+## 2026-12-11: voz Heart (Kokoro) no inglês, a mais económica
+
+- **Dúvida:** o Dinis pediu a voz feminina americana do Kokoro entre as vozes de inglês, marcada como a mais económica em créditos, e a contagem de créditos certa para ela.
+- **Escolha:** «Heart (female, US)», a `af_heart` do `hexgrad/kokoro-82m` pela OpenRouter (a mesma voz que o Kokoro local diz sem voz premium). Aparece em «English voice» com «· Most economical» («· Mais económica»). Leda continua a voz por defeito. O catálogo (`app/core/voice/tutorVoices.ts`) passa a ter o modelo de cada voz; o Kokoro não leva `instructions` (o sotaque é da voz) e devolve o mesmo PCM 24 kHz do Gemini.
+- **Créditos:** o Kokoro custa 0,99 USD por milhão de caracteres; `estimateSpeechMicros` conta 1 micro por carácter (o Gemini 20, o ElevenLabs Flash 20). Como a resposta de áudio não traz custo, é esta estimativa que fica no registo de uso, por isso tinha de ser acertada. O modelo entra em `speechModels` de todos os planos.
+- **Falta:** como o PR #90, precisa de deploy do Worker; até lá o servidor troca o modelo pelo ElevenLabs e a app cai na voz do sistema.
