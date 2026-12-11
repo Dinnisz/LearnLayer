@@ -23,6 +23,7 @@ import {
   talkKeyChoice,
   type TalkKeyChoice,
 } from "../../../native";
+import { TutorLanguage } from "@core/problems/solutionRequest";
 import { TutorVoicePlan, type TutorVoiceID } from "@core/voice/tutorVoices";
 import { premiumVoiceKey, tutorVoice } from "../../../voice/speaker";
 
@@ -97,6 +98,10 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
   const [colour, setColour] = useState<MascotColor>(storedMascotColor());
   const shownLanguage = useState(() => read(preferences.language) ?? "")[0];
   const [language, setLanguage] = useState(shownLanguage);
+  // The voice pickers follow Language (just above them): a chosen language shows only its own voices. Following the
+  // system, the tutor speaks the question's language (TutorLanguage.forQuestion), so both pickers stay.
+  const voiceLanguages: TutorLanguage[] =
+    language === "" ? ["pt", "en"] : [TutorLanguage.resolve(language, navigator.languages)];
   const [talk, setTalk] = useState<TalkKeyChoice>(talkKeyChoice());
   const [anywhere, setAnywhere] = useState(anywhereEnabled());
   const [startsWithWindows, setStartsWithWindows] = useState(false);
@@ -167,6 +172,31 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
         )}
       </SettingsGroup>
 
+      <SettingsGroup>
+        <SettingsRow title={t("Language")}>
+          <SettingsSelect
+            label={t("Language")}
+            value={language}
+            options={[
+              { value: "", title: t("Same as the Mac") },
+              { value: "en", title: "English" },
+              { value: "pt-PT", title: "Português (Portugal)" },
+            ]}
+            onChange={(value) => {
+              setLanguage(value);
+              write(preferences.language, value === "" ? null : value);
+            }}
+          />
+        </SettingsRow>
+        {language !== shownLanguage && (
+          <SettingsRow title={t("The new language shows after LearnLayer restarts.")}>
+            <SettingsButton kind="prominent" onClick={() => window.location.reload()}>
+              {t("Restart")}
+            </SettingsButton>
+          </SettingsRow>
+        )}
+      </SettingsGroup>
+
       <SettingsGroup header={t("Tutor")}>
         <SettingsRow title={t("Voice")} detail={t("Read explanations aloud.")}>
           <SettingsToggle label={t("Voice")} checked={voice} onChange={setVoice} />
@@ -179,32 +209,24 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
         >
           <SettingsToggle label={t("Premium voice")} checked={premium} onChange={setPremium} />
         </SettingsRow>
-        {premium && (
-          <>
-            <SettingsRow title={t("Portuguese voice")}>
+        {premium &&
+          voiceLanguages.map((voiceLanguage) => (
+            <SettingsRow key={voiceLanguage} title={t(voiceLanguage === "pt" ? "Portuguese voice" : "English voice")}>
               <SettingsSelect
-                label={t("Portuguese voice")}
-                value={portugueseVoice}
-                options={TutorVoicePlan.options("pt").map((option) => ({ value: option.id, title: t(option.title) }))}
+                label={t(voiceLanguage === "pt" ? "Portuguese voice" : "English voice")}
+                value={voiceLanguage === "pt" ? portugueseVoice : englishVoice}
+                options={TutorVoicePlan.options(voiceLanguage).map((option) => ({
+                  value: option.id,
+                  title: t(option.title),
+                }))}
                 onChange={(id) => {
-                  write(TutorVoicePlan.settingKey("pt"), id);
-                  setPortugueseVoice(id);
+                  write(TutorVoicePlan.settingKey(voiceLanguage), id);
+                  if (voiceLanguage === "pt") setPortugueseVoice(id);
+                  else setEnglishVoice(id);
                 }}
               />
             </SettingsRow>
-            <SettingsRow title={t("English voice")}>
-              <SettingsSelect
-                label={t("English voice")}
-                value={englishVoice}
-                options={TutorVoicePlan.options("en").map((option) => ({ value: option.id, title: t(option.title) }))}
-                onChange={(id) => {
-                  write(TutorVoicePlan.settingKey("en"), id);
-                  setEnglishVoice(id);
-                }}
-              />
-            </SettingsRow>
-          </>
-        )}
+          ))}
         <SettingsRow title={t("Mascot")} detail={t("Show the animated mascot while it explains.")}>
           <SettingsToggle label={t("Mascot")} checked={mascot} onChange={setMascot} />
         </SettingsRow>
@@ -287,31 +309,6 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
           </SettingsRow>
         </SettingsGroup>
       )}
-
-      <SettingsGroup>
-        <SettingsRow title={t("Language")}>
-          <SettingsSelect
-            label={t("Language")}
-            value={language}
-            options={[
-              { value: "", title: t("Same as the Mac") },
-              { value: "en", title: "English" },
-              { value: "pt-PT", title: "Português (Portugal)" },
-            ]}
-            onChange={(value) => {
-              setLanguage(value);
-              write(preferences.language, value === "" ? null : value);
-            }}
-          />
-        </SettingsRow>
-        {language !== shownLanguage && (
-          <SettingsRow title={t("The new language shows after LearnLayer restarts.")}>
-            <SettingsButton kind="prominent" onClick={() => window.location.reload()}>
-              {t("Restart")}
-            </SettingsButton>
-          </SettingsRow>
-        )}
-      </SettingsGroup>
 
       <SettingsGroup header={t("Introduction")}>
         <SettingsRow title={t("Show the introduction again")}>
