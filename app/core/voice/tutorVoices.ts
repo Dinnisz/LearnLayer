@@ -2,23 +2,30 @@
 // for being natural and about three times cheaper than ElevenLabs' cheapest model (~$0.014 a minute of speech against
 // ~$0.04). The voices have no accent of their own: the `instructions` sent with each line fix it (British, American,
 // European Portuguese, never Brazilian). Gemini answers only raw PCM (16-bit, mono, 24 kHz), wrapped here in a WAV
-// header so the page can play it.
+// header so the page can play it. Kokoro 82M (hexgrad, the "af_heart" voice the app already says English with
+// offline) is the cheapest of all, about $1 a million characters (Dinis, 2026-12-11: «a mais económica a nível de
+// créditos»): it answers MP3, played as it comes.
 
 import type { TutorLanguage } from "../problems/solutionRequest";
 
 export const geminiSpeechModel = "google/gemini-3.8-flash-tts";
+export const kokoroSpeechModel = "hexgrad/kokoro-82m";
 
-export type TutorVoiceID = "achernar-pt" | "charon-pt" | "leda-gb" | "charon-gb" | "orus-us";
+export type TutorVoiceID = "achernar-pt" | "charon-pt" | "leda-gb" | "charon-gb" | "orus-us" | "kokoro-us";
 
 export interface TutorVoice {
   id: TutorVoiceID;
   language: TutorLanguage;
-  /** Gemini's own name for the voice. */
+  /** The OpenRouter speech model that says it. */
+  model: string;
+  /** What the model answers: Gemini only raw PCM, Kokoro MP3. */
+  format: "pcm" | "mp3";
+  /** The model's own name for the voice. */
   voice: string;
   /** Shown in Settings › General (an English key of the translation files). */
   title: string;
-  /** How the line is said: the accent and the tone. */
-  instructions: string;
+  /** How the line is said: the accent and the tone (Gemini only; Kokoro's voice carries its accent). */
+  instructions: string | null;
 }
 
 const europeanPortuguese =
@@ -29,10 +36,14 @@ const british =
 const american =
   "Speak in a natural General American accent, warm and clear, like a friendly tutor explaining to a student.";
 
+const gemini = { model: geminiSpeechModel, format: "pcm" } as const;
+
 export const tutorVoices: readonly TutorVoice[] = [
   {
     id: "achernar-pt",
     language: "pt",
+    model: geminiSpeechModel,
+    format: "pcm",
     voice: "Achernar",
     title: "Achernar (female, Portugal)",
     instructions: europeanPortuguese,
@@ -40,13 +51,24 @@ export const tutorVoices: readonly TutorVoice[] = [
   {
     id: "charon-pt",
     language: "pt",
+    model: geminiSpeechModel,
+    format: "pcm",
     voice: "Charon",
     title: "Charon (male, Portugal)",
     instructions: europeanPortuguese,
   },
-  { id: "leda-gb", language: "en", voice: "Leda", title: "Leda (female, UK)", instructions: british },
-  { id: "charon-gb", language: "en", voice: "Charon", title: "Charon (male, UK)", instructions: british },
-  { id: "orus-us", language: "en", voice: "Orus", title: "Orus (male, US)", instructions: american },
+  { id: "leda-gb", language: "en", ...gemini, voice: "Leda", title: "Leda (female, UK)", instructions: british },
+  { id: "charon-gb", language: "en", ...gemini, voice: "Charon", title: "Charon (male, UK)", instructions: british },
+  { id: "orus-us", language: "en", ...gemini, voice: "Orus", title: "Orus (male, US)", instructions: american },
+  {
+    id: "kokoro-us",
+    language: "en",
+    model: kokoroSpeechModel,
+    format: "mp3",
+    voice: "af_heart",
+    title: "Kokoro (female, US) · Most economical",
+    instructions: null,
+  },
 ];
 
 /** The voice a language starts with: Achernar in Portuguese (it replaced ElevenLabs' Joana), Leda in English. */
@@ -67,13 +89,21 @@ export const TutorVoicePlan = {
   /** The body of `POST /v1/audio/speech` for one line. */
   request(voice: TutorVoice, input: string): Record<string, unknown> {
     return {
-      model: geminiSpeechModel,
+      model: voice.model,
       input,
       voice: voice.voice,
-      instructions: voice.instructions,
-      response_format: "pcm",
+      ...(voice.instructions === null ? {} : { instructions: voice.instructions }),
+      response_format: voice.format,
     };
   },
+
+  /** The answer made playable (PCM gets a WAV header); null when there is nothing to play. */
+  audio(voice: TutorVoice, bytes: Uint8Array): Uint8Array | null {
+    if (voice.format === "pcm") return wavFromPCM(bytes);
+    return bytes.length > 0 ? bytes : null;
+  },
+
+  mime: (voice: TutorVoice) => (voice.format === "pcm" ? "audio/wav" : "audio/mpeg"),
 };
 
 /** Gemini's PCM: signed 16-bit little-endian, one channel, 24 kHz. */

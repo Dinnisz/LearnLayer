@@ -14,7 +14,7 @@ import { TutorLanguage } from "@core/problems/solutionRequest";
 import { NarrationSentences, SpokenText } from "@core/voice/spokenText";
 import { spokenSymbols } from "@core/voice/spokenSymbols";
 import { SpeechPlaybackPlan, SpeechPrice, SystemVoicePlan, type SpeechEngine } from "@core/voice/speechPlan";
-import { TutorVoicePlan, wavFromPCM, type TutorVoice } from "@core/voice/tutorVoices";
+import { TutorVoicePlan, type TutorVoice } from "@core/voice/tutorVoices";
 import { VoiceMeter } from "@core/voice/voiceMeter";
 import { hasCredentials, requestSpeech, usesMock } from "../ai/solver";
 import { invoke, isTauri } from "../native";
@@ -80,7 +80,7 @@ export interface SpeakResult {
 export const tutorVoice = (language: TutorLanguage): TutorVoice =>
   TutorVoicePlan.chosen(language, readPreference(TutorVoicePlan.settingKey(language)));
 
-/** Each premium clip bought once per launch: a sentence said again plays from here. As WAV, ready to play. */
+/** Each premium clip bought once per launch: a sentence said again plays from here, ready to play. */
 const clips = new Map<string, Promise<Uint8Array | null>>();
 
 function clip(sentence: string, voice: TutorVoice, signal?: AbortSignal): Promise<Uint8Array | null> {
@@ -88,7 +88,7 @@ function clip(sentence: string, voice: TutorVoice, signal?: AbortSignal): Promis
   let pending = clips.get(key);
   if (!pending) {
     pending = requestSpeech(TutorVoicePlan.request(voice, sentence), signal)
-      .then(({ status, bytes }) => (status >= 200 && status < 300 ? wavFromPCM(bytes) : null))
+      .then(({ status, bytes }) => (status >= 200 && status < 300 ? TutorVoicePlan.audio(voice, bytes) : null))
       .catch(() => null);
     clips.set(key, pending);
     // A failed clip is not kept: the next turn may get it.
@@ -472,7 +472,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
         (fraction) => options.onProgress?.(before + Math.floor(fraction * length), spoken.length),
         options.onLevel,
         options.signal,
-        "audio/wav",
+        TutorVoicePlan.mime(voice),
       );
       before += length + 1;
     }

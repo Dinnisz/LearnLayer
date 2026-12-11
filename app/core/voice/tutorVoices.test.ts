@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TutorVoicePlan, geminiSpeechModel, tutorVoices, wavFromPCM } from "./tutorVoices";
+import { TutorVoicePlan, geminiSpeechModel, kokoroSpeechModel, tutorVoices, wavFromPCM } from "./tutorVoices";
 
 describe("TutorVoicePlan", () => {
   it("starts Portuguese with Achernar and English with Leda", () => {
@@ -14,9 +14,28 @@ describe("TutorVoicePlan", () => {
     expect(TutorVoicePlan.chosen("en", "nJ5NFqyKb8kn9JBPmo6i").id).toBe("leda-gb");
   });
 
-  it("offers two Portuguese and three English voices", () => {
+  it("offers two Portuguese and four English voices", () => {
     expect(TutorVoicePlan.options("pt").map((voice) => voice.id)).toEqual(["achernar-pt", "charon-pt"]);
-    expect(TutorVoicePlan.options("en").map((voice) => voice.id)).toEqual(["leda-gb", "charon-gb", "orus-us"]);
+    expect(TutorVoicePlan.options("en").map((voice) => voice.id)).toEqual([
+      "leda-gb",
+      "charon-gb",
+      "orus-us",
+      "kokoro-us",
+    ]);
+  });
+
+  it("asks Kokoro for MP3 without instructions and plays it as it comes", () => {
+    const kokoro = TutorVoicePlan.chosen("en", "kokoro-us");
+    expect(TutorVoicePlan.request(kokoro, "Let's go.")).toEqual({
+      model: kokoroSpeechModel,
+      input: "Let's go.",
+      voice: "af_heart",
+      response_format: "mp3",
+    });
+    expect(TutorVoicePlan.mime(kokoro)).toBe("audio/mpeg");
+    expect(TutorVoicePlan.audio(kokoro, new Uint8Array([7, 8, 9]))).toEqual(new Uint8Array([7, 8, 9]));
+    expect(TutorVoicePlan.audio(kokoro, new Uint8Array())).toBeNull();
+    expect(TutorVoicePlan.mime(TutorVoicePlan.chosen("en", "leda-gb"))).toBe("audio/wav");
   });
 
   it("asks Gemini for raw PCM with the accent in the instructions", () => {
