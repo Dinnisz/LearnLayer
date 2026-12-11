@@ -8,9 +8,14 @@ export function estimateChatMicros(model: string): number {
   return 40_000;
 }
 
-/** ElevenLabs on OpenRouter: turbo/flash are $20 / million characters, others $40. */
+/**
+ * ElevenLabs on OpenRouter: turbo/flash are $20 / million characters, others $40. Gemini TTS is billed by audio
+ * tokens ($9 / million, about 25 a second, about 15 characters a second): about 15 micros a character, kept a little
+ * high since the audio response carries no reported cost.
+ */
 export function estimateSpeechMicros(model: string, characters: number): number {
   const id = model.toLowerCase();
+  if (id.includes("gemini")) return Math.max(1, Math.min(characters, 10_000) * 20);
   const microsPerChar = id.includes("flash") || id.includes("turbo") ? 20 : 40;
   return Math.max(1, Math.min(characters, 10_000) * microsPerChar);
 }

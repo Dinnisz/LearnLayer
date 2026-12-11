@@ -121,5 +121,13 @@
   "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.": "You’ve used this week’s credits. New answers wait until %1$@ at %2$@; saved ones still open.",
   "If the app hits an unexpected error, a technical description goes to LearnLayer so it can be fixed: the message, where it happened, the version and the system. Never your questions or answers.": "If the app hits an unexpected error, a technical description goes to LearnLayer so it can be fixed: the message, where it happened, the version and the system. Never your questions or answers.",
   "Play the animation": "Play the animation",
-  "Replay the animation": "Replay the animation"
+  "Replay the animation": "Replay the animation",
+  "A natural voice in Portuguese and English. It is counted apart from explanations. Off, your computer reads aloud for free.": "A natural voice in Portuguese and English. It is counted apart from explanations. Off, your computer reads aloud for free.",
+  "Portuguese voice": "Portuguese voice",
+  "English voice": "English voice",
+  "Achernar (female, Portugal)": "Achernar (female, Portugal)",
+  "Charon (male, Portugal)": "Charon (male, Portugal)",
+  "Leda (female, UK)": "Leda (female, UK)",
+  "Charon (male, UK)": "Charon (male, UK)",
+  "Orus (male, US)": "Orus (male, US)"
 }

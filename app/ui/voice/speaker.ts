@@ -1,24 +1,20 @@
 // Port of the playing half of LearnLayer/Voice/TutorSpeaker.swift and VoiceTutorSession.narrate @ ref 2026-11-04.
 //
-// In Portuguese (Portugal), with the premium voice on (the default) and the student signed in, the tutor speaks with
-// ElevenLabs' "Joana" through the LearnLayer API, sentence by sentence, each clip bought once (kept for the launch).
-// In English, Kokoro "af_heart" speaks on this computer when an install is configured (src-tauri/src/kokoro.rs, the
-// Mac's KokoroSpeech): free, nothing sent anywhere.
-// Otherwise — premium voice off, no session, no Kokoro, or the paid voice failing — Windows speaks: the Web Speech API
-// of WebView2 with the system's voices, pt-PT only from a Portugal voice ("Microsoft Helia"), never a Brazilian one.
+// With the premium voice on (the default) and the student signed in, the tutor speaks with the voice chosen in
+// Settings › General (`TutorVoicePlan`: Gemini 3.8 Flash TTS through the LearnLayer API), sentence by sentence, each
+// clip bought once per launch. Portuguese starts with Achernar (it replaced ElevenLabs' Joana, Dinis 2026-12-11) and
+// English with Leda (UK).
+// Without the premium voice or a session, English is said by Kokoro "af_heart" on this computer when an install is
+// configured (src-tauri/src/kokoro.rs, the Mac's KokoroSpeech): free, nothing sent anywhere.
+// Otherwise — or when the paid voice fails — Windows speaks: the Web Speech API of WebView2 with the system's voices,
+// pt-PT only from a Portugal voice ("Microsoft Helia"), never a Brazilian one.
 // Nothing is billed without the premium voice (CLAUDE.md §3.4).
 
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import { NarrationSentences, SpokenText } from "@core/voice/spokenText";
 import { spokenSymbols } from "@core/voice/spokenSymbols";
-import {
-  OpenRouterSpeechRequest,
-  SpeechPlaybackPlan,
-  SpeechPrice,
-  SpeechVoicePlan,
-  SystemVoicePlan,
-  type SpeechEngine,
-} from "@core/voice/speechPlan";
+import { SpeechPlaybackPlan, SpeechPrice, SystemVoicePlan, type SpeechEngine } from "@core/voice/speechPlan";
+import { TutorVoicePlan, wavFromPCM, type TutorVoice } from "@core/voice/tutorVoices";
 import { VoiceMeter } from "@core/voice/voiceMeter";
 import { hasCredentials, requestSpeech, usesMock } from "../ai/solver";
 import { invoke, isTauri } from "../native";
@@ -80,29 +76,19 @@ export interface SpeakResult {
   spoken: string;
 }
 
-/** v4 Turbo takes no `language_code` (it answers 400 to one): the voice and the text carry the language. */
-const premiumPortuguese = { model: SpeechPrice.defaultModel, languageCode: null };
+/** The paid voice the student chose for `language` (Settings › General), else the language's default. */
+export const tutorVoice = (language: TutorLanguage): TutorVoice =>
+  TutorVoicePlan.chosen(language, readPreference(TutorVoicePlan.settingKey(language)));
 
-/** Each premium clip bought once per launch: a sentence said again plays from here. */
+/** Each premium clip bought once per launch: a sentence said again plays from here. As WAV, ready to play. */
 const clips = new Map<string, Promise<Uint8Array | null>>();
 
-function clip(sentence: string, signal?: AbortSignal): Promise<Uint8Array | null> {
-  // Joana on ElevenLabs' v4 Turbo, its best voice, which the paid plans have; the server says it with Flash v2.5 on the
-  // free plan (`enforceModel`). The Swift app always asked for Flash, and Dinis found the voice poor (2026-11-28).
-  const selection = { ...SpeechVoicePlan.selection("pt-PT", "", SpeechPrice.flashModel), ...premiumPortuguese };
-  const key = `${selection.model}|${selection.voice}|${sentence}`;
+function clip(sentence: string, voice: TutorVoice, signal?: AbortSignal): Promise<Uint8Array | null> {
+  const key = `${voice.id}|${sentence}`;
   let pending = clips.get(key);
   if (!pending) {
-    const body = OpenRouterSpeechRequest.json({
-      model: selection.model,
-      input: SpeechPrice.billedText(sentence, selection.model),
-      voice: selection.voice,
-      responseFormat: "mp3",
-      languageCode: selection.languageCode,
-      voiceSettings: null,
-    });
-    pending = requestSpeech(body, signal)
-      .then(({ status, bytes }) => OpenRouterSpeechRequest.payload(bytes, status, sentence)?.audio ?? null)
+    pending = requestSpeech(TutorVoicePlan.request(voice, sentence), signal)
+      .then(({ status, bytes }) => (status >= 200 && status < 300 ? wavFromPCM(bytes) : null))
       .catch(() => null);
     clips.set(key, pending);
     // A failed clip is not kept: the next turn may get it.
@@ -358,7 +344,7 @@ function kokoroClip(sentence: string): Promise<Uint8Array | null> {
 }
 
 /**
- * Up to this many characters, a text is one clip (Kokoro or Joana): pieced together sentence by sentence, each with its
+ * Up to this many characters, a text is one clip (Kokoro or the paid voice): pieced together sentence by sentence, each with its
  * own intonation and a gap between, it sounded choppy. The paid voice costs the same per character either way.
  */
 const wholeClip = 320;
@@ -457,16 +443,14 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
   const language = options.language ?? tutorLanguage(text);
   const locale = TutorLanguage.locale(language);
   const premiumWanted = premiumVoiceEnabled();
-  const engine =
-    language === "pt" && !usesMock()
-      ? SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumWanted)
-      : "system";
+  const engine = usesMock() ? "system" : SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumWanted);
   // Signs left in the sentence (≥, →, √) said as words, in the language the voice speaks.
   const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
   if (spoken === "") return { engine, notice: null, spoken };
   if (engine === "openRouter") {
     const sentences = linePieces(spoken);
-    const pending = sentences.map((sentence) => clip(sentence, options.signal));
+    const voice = tutorVoice(language);
+    const pending = sentences.map((sentence) => clip(sentence, voice, options.signal));
     let before = 0;
     let played = true;
     let counted = false;
@@ -488,6 +472,7 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
         (fraction) => options.onProgress?.(before + Math.floor(fraction * length), spoken.length),
         options.onLevel,
         options.signal,
+        "audio/wav",
       );
       before += length + 1;
     }
@@ -563,8 +548,8 @@ export async function playClip(path: string, options: SpeakOptions = {}): Promis
 
 /**
  * Asks for the voice of `text` before it is said, so the next line of a lesson is ready when this one ends
- * (`VoiceTutorSession.prepareNarration`). In English every clip in Kokoro (free); in pt-PT only the first clip of
- * the paid voice (a short line is one clip); nothing when the system voice speaks.
+ * (`VoiceTutorSession.prepareNarration`). With the paid voice only its first clip (a short line is one clip); else in
+ * English every clip in Kokoro (free); nothing when the system voice speaks.
  */
 export async function prepareSpeech(text: string, known?: TutorLanguage): Promise<void> {
   if (readPreference("voiceEnabled") === "0" || usesMock()) return;
@@ -572,12 +557,11 @@ export async function prepareSpeech(text: string, known?: TutorLanguage): Promis
   const spoken = SpokenText.forSpeech(spokenSymbols(text, language), SpeechPrice.flashModel);
   const pieces = linePieces(spoken);
   if (pieces.length === 0) return;
-  if (language === "en") {
-    if (await kokoroAvailable()) for (const piece of pieces) void kokoroClip(piece);
+  if (SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumVoiceEnabled()) === "openRouter") {
+    void clip(pieces[0]!, tutorVoice(language));
     return;
   }
-  if (SpeechPlaybackPlan.engine(await hasCredentials(), false, premiumVoiceEnabled()) === "openRouter")
-    void clip(pieces[0]!);
+  if (language === "en" && (await kokoroAvailable())) for (const piece of pieces) void kokoroClip(piece);
 }
 
 /** Stops whatever the system voice is saying. */

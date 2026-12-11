@@ -11,7 +11,7 @@ import type { Env, Repo } from "./types";
 const MAX_BODY_BYTES = 12_000_000;
 const MAX_SPEECH_CHARACTERS = 5_000;
 const CHAT_FIELDS = ["model", "messages", "max_tokens", "temperature", "top_p", "stream", "response_format", "stop", "seed"];
-const SPEECH_FIELDS = ["model", "input", "voice", "response_format", "speed"];
+const SPEECH_FIELDS = ["model", "input", "voice", "instructions", "response_format", "speed"];
 const PROVIDER_SORTS = new Set(["latency", "price", "throughput"]);
 
 /**
