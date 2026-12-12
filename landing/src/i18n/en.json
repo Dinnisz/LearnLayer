@@ -804,5 +804,50 @@
     "copied": "Link copied. Open it on your computer.",
     "shareTitle": "LearnLayer for your computer",
     "shareText": "Download LearnLayer on your computer:"
+  },
+  "voices": {
+    "id": "voices",
+    "title": "Meet your tutor’s voices.",
+    "body": "Six voices. One that feels right for you.",
+    "note": "Choose your voice in the app’s Settings.",
+    "speed": "Playback speed",
+    "seek": "Playback position",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "error": "Could not play this voice.",
+    "play": "Play",
+    "pause": "Pause",
+    "list": {
+      "achernar-pt": {
+        "name": "Aurora",
+        "kind": "European Portuguese, female",
+        "body": "Calm and close. The default Portuguese voice."
+      },
+      "charon-pt": {
+        "name": "Atlas",
+        "kind": "European Portuguese, male",
+        "body": "Deep and unhurried, for patient explanations."
+      },
+      "leda-gb": {
+        "name": "Luna",
+        "kind": "British English, female",
+        "body": "Clear and warm. The default English voice."
+      },
+      "charon-gb": {
+        "name": "Orion",
+        "kind": "British English, male",
+        "body": "Calm and assured, with a Southern English accent."
+      },
+      "orus-us": {
+        "name": "Kai",
+        "kind": "American English, male",
+        "body": "Direct and friendly, like a tutor sitting next to you."
+      },
+      "kokoro-us": {
+        "name": "Nova",
+        "kind": "American English, female",
+        "body": "Light and natural. The most economical voice."
+      }
+    }
   }
 }
