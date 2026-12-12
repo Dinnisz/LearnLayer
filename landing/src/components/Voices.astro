@@ -29,7 +29,7 @@ const first = voices[0];
     <div class="stage" data-voices data-play={v.play} data-pause={v.pause}>
       <div class="player">
         <button class="hero" type="button" aria-label={v.play}>
-          <canvas width="640" height="640" aria-hidden="true"></canvas>
+          <canvas width="420" height="420" aria-hidden="true"></canvas>
           <span class="control"></span>
         </button>
         <div aria-live="polite">
@@ -58,7 +58,7 @@ const first = voices[0];
         {voices.map(({id,name,kind,flag,colors},i) => (
           <button type="button" class="card" data-id={id} data-colors={colors.join(',')}
             data-levels={levels[id]} aria-current={i===0 ? 'true':'false'} aria-label={`${v.play} ${name}, ${kind}`}>
-            <canvas width="200" height="200" aria-hidden="true"></canvas>
+            <canvas width="160" height="160" aria-hidden="true"></canvas>
             <span>
               <strong>{name}<img src={flag} alt="" /></strong>
               <span class="kind">{kind}</span>
@@ -101,20 +101,25 @@ const first = voices[0];
     let frame = 0;
     let visible = false;
     let energy = 0;
+    let initialized = false;
+    let lastFrame = 0;
 
     function draw() {
+      if (!visible) return;
       paintOrb(canvas, active.colors, reduced.matches ? 0 : audio.currentTime, energy);
       active.thumb.getContext('2d')!.drawImage(canvas, 0, 0, active.thumb.width, active.thumb.height);
       hero.style.setProperty('--energy', String(energy));
     }
 
-    function animate() {
+    function animate(now = performance.now()) {
       frame = 0;
       if (!visible || reduced.matches || audio.paused) return;
+      frame = requestAnimationFrame(animate);
+      if (now - lastFrame < 32) return;
+      lastFrame = now;
       const level = active.levels[Math.floor(audio.currentTime * 40)] ?? 0;
       energy += (level - energy) * (level > energy ? .52 : .16);
       draw();
-      frame = requestAnimationFrame(animate);
     }
 
     function sync() {
@@ -151,7 +156,7 @@ const first = voices[0];
 
     function select(voice: typeof active) {
       audio.pause();
-      paintOrb(active.thumb, active.colors, 0, 0);
+      if (initialized) paintOrb(active.thumb, active.colors, 0, 0);
       active.card.setAttribute('aria-current', 'false');
       active = voice;
       active.card.setAttribute('aria-current', 'true');
@@ -183,7 +188,6 @@ const first = voices[0];
     }
 
     for (const voice of voices) {
-      paintOrb(voice.thumb, voice.colors, 0, 0);
       voice.card.onclick = () => toggle(voice);
     }
     hero.onclick = () => toggle(active);
@@ -204,6 +208,10 @@ const first = voices[0];
     reduced.addEventListener('change', sync);
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
+      if (visible && !initialized) {
+        for (const voice of voices) paintOrb(voice.thumb, voice.colors, 0, 0);
+        initialized = true;
+      }
       sync();
     }).observe(stage);
     select(active);
@@ -233,9 +241,19 @@ const first = voices[0];
   .hero {
     position: relative; display: grid; place-items: center;
     width: min(22vw, 300px); margin: 0 auto 26px; border-radius: 50%;
-    box-shadow: 0 0 0 9px #15151a09, 0 16px 30px -12px color-mix(in srgb, var(--glow) 45%, transparent);
+    box-shadow: 0 12px 26px -14px #15151a40;
   }
-  .hero canvas { transform: scale(calc(1 + .055 * var(--energy, 0))); }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: -3%;
+    border-radius: 50%;
+    background: var(--glow);
+    filter: blur(16px);
+    opacity: calc(.22 + .48 * var(--energy, 0));
+    transform: scale(calc(1 + .08 * var(--energy, 0)));
+  }
+  .hero canvas { position: relative; transform: scale(calc(1 + .055 * var(--energy, 0))); }
   .control {
     display: grid; place-items: center; background: white; width: 34px; aspect-ratio: 1;
     border-radius: 50%; border: 1px solid #17171b18;

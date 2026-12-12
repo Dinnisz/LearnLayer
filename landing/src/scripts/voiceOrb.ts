@@ -1,47 +1,95 @@
-// Paint in a unit square so the thumbnail and player share the same contours.
-export function paintOrb(canvas: HTMLCanvasElement, colors: string[], time: number, energy: number) {
-  const ctx = canvas.getContext('2d')!;
-  const size = canvas.width;
-  ctx.setTransform(size, 0, 0, size, 0, 0);
-  const [light, bright, mid, deep] = colors;
-  const sky = ctx.createLinearGradient(.9, 0, .24, 1);
-  sky.addColorStop(0, light);
-  sky.addColorStop(.48, bright);
-  sky.addColorStop(1, deep);
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, 1, 1);
-
-  // Crossing ribbons with a thin illuminated crest and a transparent lower edge.
-  for (let i = 0; i < 5; i++) {
-    const flip = i % 2 === 0;
-    const phase = time * 2.4 + i * 1.6;
-    const y = .32 + i * .105 + Math.sin(phase) * (.055 + energy * .13);
-    const bend = .27 + energy * .32 + .09 * Math.cos(phase);
-    const slope = flip ? .16 : -.17;
-    ctx.beginPath();
-    ctx.moveTo(0, y + slope);
-    ctx.bezierCurveTo(.36, y + (flip ? -bend : bend), .65, y + (flip ? bend : -bend), 1, y - slope);
-    const fill = ctx.createLinearGradient(.3, y - .12, .62, y + .33);
-    fill.addColorStop(0, [light, mid, bright, deep, mid][i] + 'c0');
-    fill.addColorStop(.52, [bright, bright, mid, mid, deep][i] + '99');
-    fill.addColorStop(1, deep + '00');
-    ctx.strokeStyle = 'rgba(255,255,255,.36)';
-    ctx.lineWidth = .002;
-    ctx.stroke();
-    ctx.lineTo(1, 1);
-    ctx.lineTo(0, 1);
-    ctx.fillStyle = fill;
-    ctx.fill();
+// A seamless cloud map shared by all planets. Warp the latitude with several
+// scales of noise to get broad currents with fine wisps along their edges.
+const width = 1024;
+const height = 512;
+function atmosphere() {
+  let seed = 317;
+  const grid = Float32Array.from({ length: 65536 }, () => {
+    seed = Math.imul(1664525, seed) + 1013904223 | 0;
+    return seed / 2147483648;
+  });
+  function noise(x: number, y: number, period: number) {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const a = ix & (period - 1), b = (ix + 1) & (period - 1);
+    const c = (iy & 255) * 256, d = ((iy + 1) & 255) * 256;
+    let u = x - ix, v = y - iy;
+    u *= u * (3 - 2 * u);
+    v *= v * (3 - 2 * v);
+    return (grid[c+a]*(1-u) + grid[c+b]*u)*(1-v) + (grid[d+a]*(1-u) + grid[d+b]*u)*v;
   }
-  const glow = ctx.createRadialGradient(.26, .2, 0, .26, .2, .54);
-  glow.addColorStop(0, '#ffffffa0');
-  glow.addColorStop(1, '#ffffff00');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 1, 1);
-  const rim = ctx.createRadialGradient(.5, .5, .32, .5, .5, .5);
-  rim.addColorStop(0, deep + '00');
-  rim.addColorStop(.88, deep + '35');
-  rim.addColorStop(1, '#ffffff70');
-  ctx.fillStyle = rim;
-  ctx.fillRect(0, 0, 1, 1);
+  const map = new Float32Array(width * height);
+  for (let i = 0; i < map.length; i++) {
+    const x = (i % width) / width, y = (i >> 10) / height;
+    const flow = noise(x*8,y*5,8) + .36*noise(x*16,y*11,16) + .11*noise(x*32,y*22,32);
+    const u = x + .045*flow, v = y + .086*flow;
+    const band = v*27 + noise(u*8,v*12,8)*2 + .28*noise(u*32,v*42,32);
+    map[i] = .5 + .21*Math.sin(band) + .085*Math.sin(2.2*band)
+      + .035*Math.cos(6*band) + .23*noise(u*8,v*8,8) + .028*noise(u*128,v*180,128);
+  }
+  return map;
+}
+
+let clouds: Float32Array;
+const cache = new WeakMap<HTMLCanvasElement, ReturnType<typeof project>>();
+
+// Cache spherical coordinates and lighting. Only the atmosphere rotates.
+function project(canvas: HTMLCanvasElement, colors: string[]) {
+  const size = canvas.width;
+  const image = canvas.getContext('2d')!.createImageData(size, size);
+  const longitude = new Int32Array(size*size);
+  const latitude = new Int32Array(size*size);
+  const light = new Float32Array(size*size);
+  const rim = new Float32Array(size*size);
+  const seed = parseInt(colors[1].slice(1),16);
+  const tilt = ((seed % 101) / 100 - .5) * 1.5;
+  const cos = Math.cos(tilt), sin = Math.sin(tilt);
+  for (let i = 0; i < light.length; i++) {
+    const x = (i % size + .5)*2/size - 1, y = (Math.floor(i/size)+.5)*2/size - 1;
+    const z = Math.sqrt(Math.max(0,1-x*x-y*y));
+    longitude[i] = seed % width + Math.round(Math.atan2(x*cos-y*sin,z)*width/(2*Math.PI));
+    latitude[i] = Math.round(256 + Math.asin(x*sin+y*cos)*134 + z*32);
+    light[i] = .55*z - .46*x - .73*y;
+    rim[i] = Math.pow(1-z, 3);
+  }
+  const stops = ['#100b36', ...colors.slice().reverse(), '#fffefa'].map(hex => parseInt(hex.slice(1),16));
+  const palette = new Uint8ClampedArray(256*3);
+  for (let i = 0; i < 256; i++) {
+    const t = i*5/256, j = Math.floor(t);
+    for (let k = 0; k < 3; k++) {
+      const shift = 16-8*k;
+      const a = stops[j] >> shift & 255, b = stops[j+1] >> shift & 255;
+      palette[i*3+k] = a + (b-a)*(t-j);
+    }
+  }
+  return { colors, image, longitude, latitude, light, rim, palette };
+}
+
+export function paintOrb(canvas: HTMLCanvasElement, colors: string[], time: number, energy: number) {
+  clouds ??= atmosphere();
+  let globe = cache.get(canvas);
+  if (globe?.colors !== colors) {
+    globe = project(canvas, colors);
+    cache.set(canvas, globe);
+  }
+  const {image, longitude, latitude, light, rim, palette} = globe;
+  const pixels = image.data;
+  const drift = Math.round(time*29);
+  const rows = new Int32Array(height);
+  for (let y=0; y<height; y++) {
+    rows[y] = drift + Math.round((12+energy*14)*Math.sin(y*.043 + time*.8));
+  }
+  for (let i=0; i<light.length; i++) {
+    const y = latitude[i];
+    const x = (longitude[i]+rows[y]) & 1023;
+    const cloud = clouds[y*width+x];
+    const value = cloud*.74 + .08 + light[i]*.32 + energy*(.07 + cloud*.09);
+    const index = Math.max(0,Math.min(255,Math.round(value*255)))*3;
+    const glow = rim[i]*(.52 + energy*.4);
+    for (let k=0; k<3; k++) {
+      const color = palette[index+k];
+      pixels[i*4+k] = color + (255-color)*glow;
+    }
+    pixels[i*4+3] = 255;
+  }
+  canvas.getContext('2d')!.putImageData(image,0,0);
 }
