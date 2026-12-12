@@ -819,32 +819,32 @@
     "pause": "Pause",
     "list": {
       "achernar-pt": {
-        "name": "Achernar",
+        "name": "Aurora",
         "kind": "European Portuguese, female",
         "body": "Calm and close. The default Portuguese voice."
       },
       "charon-pt": {
-        "name": "Charon",
+        "name": "Atlas",
         "kind": "European Portuguese, male",
         "body": "Deep and unhurried, for patient explanations."
       },
       "leda-gb": {
-        "name": "Leda",
+        "name": "Luna",
         "kind": "British English, female",
         "body": "Clear and warm. The default English voice."
       },
       "charon-gb": {
-        "name": "Charon",
+        "name": "Orion",
         "kind": "British English, male",
         "body": "Calm and assured, with a Southern English accent."
       },
       "orus-us": {
-        "name": "Orus",
+        "name": "Kai",
         "kind": "American English, male",
         "body": "Direct and friendly, like a tutor sitting next to you."
       },
       "kokoro-us": {
-        "name": "Kokoro",
+        "name": "Nova",
         "kind": "American English, female",
         "body": "Light and natural. The most economical voice."
       }

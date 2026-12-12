@@ -819,32 +819,32 @@
     "pause": "Pausar",
     "list": {
       "achernar-pt": {
-        "name": "Achernar",
+        "name": "Aurora",
         "kind": "Português de Portugal, feminina",
         "body": "Calma e próxima. É a voz em português que vem por defeito."
       },
       "charon-pt": {
-        "name": "Charon",
+        "name": "Atlas",
         "kind": "Português de Portugal, masculina",
         "body": "Grave e pausada, para explicações sem pressa."
       },
       "leda-gb": {
-        "name": "Leda",
+        "name": "Luna",
         "kind": "Inglês britânico, feminina",
         "body": "Clara e calorosa. É a voz em inglês que vem por defeito."
       },
       "charon-gb": {
-        "name": "Charon",
+        "name": "Orion",
         "kind": "Inglês britânico, masculina",
         "body": "Serena e segura, com sotaque do sul de Inglaterra."
       },
       "orus-us": {
-        "name": "Orus",
+        "name": "Kai",
         "kind": "Inglês americano, masculina",
         "body": "Direta e amigável, como um explicador ao teu lado."
       },
       "kokoro-us": {
-        "name": "Kokoro",
+        "name": "Nova",
         "kind": "Inglês americano, feminina",
         "body": "Leve e natural. A voz mais económica."
       }
