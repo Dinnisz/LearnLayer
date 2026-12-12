@@ -34,6 +34,7 @@ import { DocumentsPane } from "./panes/DocumentsPane";
 import { PlanPane } from "./panes/PlanPane";
 import { MemoryPane } from "./panes/MemoryPane";
 import { GeneralPane } from "./panes/GeneralPane";
+import { TutorPane } from "./panes/TutorPane";
 import { PermissionsPane } from "./panes/PermissionsPane";
 import { AIPane } from "./panes/AIPane";
 import { DataPane } from "./panes/DataPane";
@@ -42,8 +43,20 @@ import { memoryStore } from "../../memory/memory";
 import { memorySync } from "../../memory/sync";
 import { OnboardingCard } from "../../onboarding/OnboardingCard";
 import { existingUser, onboardingCoordinator } from "../../onboarding/onboarding";
+import { applyAppTheme, appThemes, setAppTheme, type AppTheme } from "../../styles/themes";
 
 const routeKey = "homeRoute";
+
+// A development page can be opened on a section and a look (`?route=tutor&theme=hermes`), for the screenshots of
+// docs/temas/. Release builds read neither.
+if (import.meta.env.DEV) {
+  const query = new URLSearchParams(window.location.search);
+  const theme = query.get("theme");
+  if (theme && (appThemes as readonly string[]).includes(theme)) setAppTheme(theme as AppTheme);
+  const asked = query.get("route");
+  if (asked) localStorage.setItem(routeKey, asked);
+}
+applyAppTheme();
 
 /** Which section the window shows, saved so it reopens where the student left it (HomeNavigator.swift). */
 function useHomeRoute(): [HomeRoute, (route: HomeRoute) => void] {
@@ -286,7 +299,8 @@ function HomePane({
   if (route === "plan") return <PlanPane />;
   if (route === "documents") return <DocumentsPane />;
   if (route === "memory") return <MemoryPane />;
-  if (route === "general") return <GeneralPane onRestartIntroduction={onRestartIntroduction} />;
+  if (route === "general") return <GeneralPane onRestartIntroduction={onRestartIntroduction} onNavigate={onNavigate} />;
+  if (route === "tutor") return <TutorPane />;
   if (route === "permissions") return <PermissionsPane />;
   if (route === "ai") return <AIPane />;
   if (route === "data") return <DataPane />;

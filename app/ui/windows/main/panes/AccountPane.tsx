@@ -5,6 +5,7 @@ import type { HomeRoute } from "@core/account/homeRoute";
 import type { RemoteDevice } from "@core/ai/backendClient";
 import { useAccount } from "../../../account/accountStore";
 import { Icon } from "../../../components/Icon";
+import { Mascot, storedMascotColor } from "../../../components/Mascot";
 import {
   SettingsBadge,
   SettingsButton,
@@ -27,25 +28,53 @@ export function AccountPane({ onNavigate }: { onNavigate: (route: HomeRoute) => 
 
   return (
     <SettingsPage title={t("Account")} subtitle={t("Who is using LearnLayer on this Mac.")}>
-      <SettingsGroup header={t("Profile")}>
-        <div className="account-profile">
-          <span className="account-avatar">
-            <Icon symbol="person.fill" size={20} />
-          </span>
-          <div className="settings-row-text">
-            <strong>{t("This Mac")}</strong>
-            <span className="settings-row-detail">
+      {state.isSignedIn ? (
+        <>
+          <SettingsGroup header={t("Profile")}>
+            <div className="account-profile">
+              <span className="account-avatar">
+                {state.email ? state.email.slice(0, 1).toUpperCase() : <Icon symbol="person.fill" size={20} />}
+              </span>
+              <div className="settings-row-text">
+                <strong>{state.email || t("This Mac")}</strong>
+                <span className="settings-row-detail">
+                  {t(
+                    "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered.",
+                  )}
+                </span>
+              </div>
+            </div>
+          </SettingsGroup>
+          <SettingsGroup
+            header={t("Sign in")}
+            footer={t("Signing in will keep your plan and your topics on every Mac.")}
+          >
+            <SignInRow />
+          </SettingsGroup>
+        </>
+      ) : (
+        // Not signed in (2026-12-12): one card that says what signing in gives and offers both ways in, the browser
+        // first, where Profile and Sign in were two groups of rows.
+        <section className="account-welcome">
+          <Mascot size={76} color={storedMascotColor()} />
+          <div className="account-welcome-text">
+            <h2>{t("Sign in to LearnLayer")}</h2>
+            <p>{t("Signing in will keep your plan and your topics on every Mac.")}</p>
+            <div className="account-welcome-actions">
+              <SettingsButton kind="prominent" onClick={() => void model?.beginBrowserSignIn()}>
+                {t("Sign in or create an account")}
+              </SettingsButton>
+              <SettingsButton onClick={() => model?.presentSignIn(true)}>{t("Use an email code")}</SettingsButton>
+            </div>
+            <p className="account-welcome-note">
+              <Icon symbol="lock.shield" size={12} />
               {t(
                 "Your documents and memory are kept on this computer. When you ask for help, what you ask about is sent to be answered.",
               )}
-            </span>
+            </p>
           </div>
-        </div>
-      </SettingsGroup>
-
-      <SettingsGroup header={t("Sign in")} footer={t("Signing in will keep your plan and your topics on every Mac.")}>
-        <SignInRow />
-      </SettingsGroup>
+        </section>
+      )}
 
       {state.isSignedIn ? <AccountDevicesGroup /> : null}
       {state.isSignedIn ? <AccountDataGroup /> : null}

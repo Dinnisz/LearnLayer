@@ -5,6 +5,8 @@ import { installSprings } from "../../styles/springs";
 import "../../components/settings/settings.css";
 import "./home.css";
 import "./account.css";
+import "./tutor.css";
+import "../../styles/themes.css";
 import "../../stage/stage.css";
 import "../../onboarding/onboarding.css";
 import { mount } from "../../mount";

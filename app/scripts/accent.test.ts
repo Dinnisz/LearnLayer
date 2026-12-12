@@ -4,9 +4,10 @@ import { join } from "node:path";
 
 // One accent (CLAUDE.md): the system blue, written only where its tokens are defined (ui/styles). Here, with the
 // tests that read files from disk.
-const definitions = new Set(["ui/styles/base.css", "ui/styles/accent.ts"]);
-// The mascot's own body colours (Mascot.swift), not an accent.
-const exempt = new Set(["ui/components/Mascot.tsx"]);
+// The window's themes (Settings › General › Appearance, 2026-12-12) define their own accent tokens beside them.
+const definitions = new Set(["ui/styles/base.css", "ui/styles/accent.ts", "ui/styles/themes.css"]);
+// The mascot's own body colours (Mascot.swift), and the voice planets' (the landing page's Voices): not an accent.
+const exempt = new Set(["ui/components/Mascot.tsx", "ui/voice/voiceGallery.ts"]);
 
 function files(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
