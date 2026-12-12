@@ -44,8 +44,7 @@ describe("formulas set as pictures", () => {
       // The equations start at x = 225, past the words' end.
       expect(Rects.maxX(area), label).toBeLessThan(225);
       expect(Rects.maxX(stretched), label).toBeGreaterThan(280);
-      const question = questionsOn(page).find((found) => found.label === label)!;
-      expect(QuestionPages.textSuffices(question, [page]), label).toBe(true);
+      // Whatever its words say, the equation's ink is found, so its picture goes.
       expect(await inkBeyondText(path, page, stretched), label).toBe(true);
     }
   });

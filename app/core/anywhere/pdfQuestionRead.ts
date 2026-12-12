@@ -1152,11 +1152,12 @@ export const PDFQuestionReading = {
     return stem ? [stem, own] : [own];
   },
 
-  /** Where a part's shared statement is printed above it on the same page, across the part's width; null for a
-   * question that is not a part. */
+  /** Where a part's shared statement is printed above it on the same page, across the part's width, or a worksheet's
+   * data before its first question (`withPagePreamble`, the only statement a question that is not a part has); null
+   * for any other question. */
   stemArea(question: ExamQuestion, area: Rect, all: readonly ExamQuestion[] = []): Rect | null {
     const bounds = question.statementBounds;
-    if (question.label === question.group || question.statementPageIndex !== null || !bounds) return null;
+    if (question.statementPageIndex !== null || !bounds) return null;
     if (minY(bounds) <= minY(area)) return null;
     const left = Math.min(minX(bounds), minX(area));
     const right = Math.max(maxX(bounds), maxX(area));

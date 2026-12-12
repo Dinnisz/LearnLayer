@@ -395,8 +395,65 @@ export function questionsOn(page: PageText): ExamQuestion[] {
       if (last) found = withCarriedStatement(found, last, previous.index);
     }
   }
+  found = withPagePreamble(found, page);
   cache.set(page, found);
   return found;
+}
+
+/** A cue that the words before a worksheet's first question give its data: a definition, a figure, a table, a value. */
+const preambleCue =
+  /(?:consider|seja |sejam |na figura|no gráfico|o gráfico|na tabela|a tabela|o circuito|o esquema|foram:|=|in the figure|the table|the graph|\blet )/iu;
+/** A form's or a heading's line: a name to fill in, the time allowed, the marks. */
+const formLine =
+  /_{3,}|\b(?:nome|name|n\.º|turma|data|date|student id|número)\s*:|\b(?:duração|duration|time allowed|cotaç|total:)/iu;
+/** A passage to read: its questions take it as their source text (`supportText`), never as data. */
+const readingCue = /^(?:leia|lê|read|texto|text|documento|document)\b/imu;
+/** A question the detector didn't number («Questão 1 − O circuito…», its options «A. …»), or a section's heading. */
+const questionCue =
+  /^\s*(?:(?:questão|question|pergunta|exercício|exercise|problema|problem)\s*\d|(?:secção|section|grupo|group|parte|part)\s+[IVX\d]|\(?[A-D][.)]\s)/imu;
+
+/**
+ * The data a worksheet prints before its first question with no number of its own («Em ℂ, considera z₁ = 1 + i…»,
+ * «O circuito da figura é constituído por…» over the circuit, a table of marks): the statement of every question on
+ * the page, as a group's is of its parts. Without it, «1. Calcula z₁ × z₂» went alone and the model answered that z₁
+ * and z₂ were not given (overnight test of 2026-12-12, worksheets 06, 18, 20, 23, 24). Only on a page whose questions
+ * all stand alone (no parts, groups or statements found), only short, with a cue of data, never a passage to read nor
+ * a form's lines.
+ */
+function withPagePreamble(found: ExamQuestion[], page: PageText): ExamQuestion[] {
+  const own = found.filter((question) => question.pageIndex === page.index);
+  if (own.length === 0) return found;
+  if (
+    own.some(
+      (question) => question.label !== question.group || question.startsOnPreviousPage || question.statementBounds,
+    )
+  )
+    return found;
+  const first = own.reduce((a, b) => (Rects.maxY(b.labelBounds) > Rects.maxY(a.labelBounds) ? b : a));
+  const firstTop = Rects.maxY(first.labelBounds);
+  const lines = linesOf(page, 0, page.text.length).filter(
+    (line) => line.text.trim() !== "" && Rects.midY(line.bounds) > firstTop + 1 && !formLine.test(line.text),
+  );
+  if (lines.length === 0) return found;
+  const text = normalizeText(withoutFooters(lines.map((line) => line.text.trim()).join("\n")))
+    .replace(/\p{Cc}/gu, (character) => (character === "\n" || character === "\t" ? character : ""))
+    .trim();
+  if (text === "" || [...text].length > 400 || !preambleCue.test(text)) return found;
+  if (readingCue.test(text) || questionCue.test(text)) return found;
+  const left = Math.min(Rects.minX(first.labelBounds), ...lines.map((line) => Rects.minX(line.bounds))) - 6;
+  const right = Math.max(
+    ...lines.map((line) => Rects.maxX(line.bounds)),
+    ...own.map((question) => Rects.maxX(question.bounds)),
+  );
+  const top = Math.max(...lines.map((line) => Rects.maxY(line.bounds))) + 4;
+  const bottom = firstTop + 2;
+  if (top - bottom <= 4) return found;
+  const bounds: Rect = { x: left, y: bottom, width: right + 6 - left, height: top - bottom };
+  return found.map((question) =>
+    question.pageIndex !== page.index
+      ? question
+      : { ...question, statementBounds: bounds, statementPageIndex: null, groupText: text + "\n" + question.groupText },
+  );
 }
 
 function withoutFooters(text: string): string {
