@@ -28,12 +28,15 @@ export const appThemeDetail: Record<AppTheme, string> = {
 
 const listeners = new Set<() => void>();
 
+/** The look a new install opens with, until the student picks another. */
+export const defaultAppTheme: AppTheme = "sky";
+
 function stored(): AppTheme {
   try {
     const value = localStorage.getItem(appThemeKey);
-    return (appThemes as readonly string[]).includes(value ?? "") ? (value as AppTheme) : "classic";
+    return (appThemes as readonly string[]).includes(value ?? "") ? (value as AppTheme) : defaultAppTheme;
   } catch {
-    return "classic";
+    return defaultAppTheme;
   }
 }
 
