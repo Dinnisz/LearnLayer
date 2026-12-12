@@ -200,13 +200,40 @@ describe("Solve scope", () => {
       question("3(i)", groupText, romanGroup, "(i) Estude a continuidade.", "3"),
       () => answered([]),
     );
-    expect(clicked.partLabels).toEqual(romanGroup);
+    // «3» is only its parts' statement, as «4» is over «4.1» (overnight test of 2026-12-12).
+    expect(clicked.partLabels).toEqual(romanGroup.slice(1));
     expect(clicked.solveLabels).toEqual(["3(i)"]);
     expect(clicked.requestText.startsWith(groupText)).toBe(true);
     expect(clicked.requestText.endsWith(QuestionSessionRules.onlyPartNote("3(i)"))).toBe(true);
     const message = ProblemPrompt.user(clicked.requestText, clicked.solveLabels, null, false);
     expect(message).toContain("one part each: 3(i).");
     expect(message).toContain("do not solve");
+  });
+
+  // Overnight test of 2026-12-12 (N01, N03): a click on an AP free-response question's shared statement («1. The
+  // temperature of coffee…», over «(a)»…«(d)») solved «II.1» as a part of its own: «See parts (a), (b), and (c).»
+  it("solves a statement's lettered parts when it is clicked, and shows the first", () => {
+    const labels = ["II.1", "II.1(a)", "II.1(b)", "II.1(c)", "II.1(d)"];
+    const groupText =
+      "1. The temperature of coffee in a cup at time t minutes is modeled by a decreasing differentiable function C.\n" +
+      "(a) Approximate C'(5).\n(b) Use a left Riemann sum.\n(c) Find the average rate.\n(d) Is C concave?";
+    const { session: clicked } = session(question("II.1", groupText, labels, groupText, "II"), () => answered([]));
+    expect(clicked.partLabels).toEqual(labels.slice(1));
+    expect(clicked.solveLabels).toEqual(labels.slice(1));
+    expect(clicked.requestText).not.toContain(QuestionSessionRules.onlyPartNote("II.1"));
+    const solution = answered([
+      ["II.1(a)", "−4"],
+      ["II.1(b)", "985"],
+    ]);
+    expect(QuestionSessionRules.part("II.1", solution, labels, true)?.answer.text).toBe("−4");
+    const bare = answered([
+      ["(a)", "−4"],
+      ["(b)", "985"],
+    ]);
+    expect(QuestionSessionRules.part("II.1", bare, labels, true)?.answer.text).toBe("−4");
+    // A part clicked alone is still that part, with the others as context.
+    expect(QuestionSessionRules.solveLabels("II.1(b)", labels.slice(1))).toEqual(["II.1(b)"]);
+    expect(QuestionSessionRules.part("II.1(b)", solution, labels, true)?.answer.text).toBe("985");
   });
 
   it("gives a part solve a smaller budget", () => {

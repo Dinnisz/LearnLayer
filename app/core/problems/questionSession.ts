@@ -189,6 +189,14 @@ const plainLabel = (text: string) =>
 /** "4" when `label` ("4" or "4.") numbers a group that has parts "4.1", "4.2"… in `labels`. */
 function stem(label: string, labels: readonly string[]): string | null {
   const own = label.endsWith(".") ? label.slice(0, -1) : label;
+  // Parts lettered in brackets under it («II.1» over «II.1(a)», «2» over «2(b)»): the AP's free-response questions,
+  // where a click on the shared statement solved it as a part of its own and showed «See parts (a), (b), and (c).»
+  // (overnight test of 2026-12-12, N01 and N03).
+  if (
+    own !== "" &&
+    labels.some((other) => other.startsWith(own + "(") && /^\([a-z]{1,4}\)$/iu.test(other.slice(own.length)))
+  )
+    return own;
   if (!/^\d[\d.]*$/.test(own)) return null;
   const hasParts = labels.some((other) => other.startsWith(own + ".") && /^\d/.test(other.slice(own.length + 1)));
   return hasParts ? own : null;
@@ -331,7 +339,12 @@ export const QuestionSessionRules = {
   part(label: string, solution: ProblemSolution, groupLabels: readonly string[], allowsCombined: boolean): Part | null {
     const own = stem(label, groupLabels);
     if (own !== null) {
-      const first = solution.parts.find((part) => stem(own, [part.label]) !== null);
+      // Its first part, also when the model kept only the brackets («(a)» for «II.1(a)»).
+      const first =
+        solution.parts.find((part) => stem(own, [part.label]) !== null) ??
+        (groupLabels.some((other) => other.startsWith(own + "("))
+          ? solution.parts.find((part) => /^\(?[a-z]{1,4}\)$/iu.test(part.label.trim()))
+          : undefined);
       if (first) return first;
     }
     const found = partLabelled(solution, label);
