@@ -756,3 +756,48 @@
 .account-welcome-note .icon {
   margin-top: 2px;
 }
+
+/* The landing page's transport: a speed button and a seek bar laid over the waveform. */
+.voice-wave {
+  position: relative;
+}
+
+.voice-wave input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.voice-wave input:disabled {
+  cursor: default;
+}
+
+.voice-wave:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.voice-speed {
+  flex: none;
+  min-width: 40px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--field);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.voice-speed:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

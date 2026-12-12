@@ -54,6 +54,8 @@ function usePreview() {
   const [playing, setPlaying] = useState<string | null>(null);
   const [clock, setClock] = useState({ time: 0, energy: 0, duration: 0 });
   const [failed, setFailed] = useState<string | null>(null);
+  // The landing page's speed button: 0.75×, 1×, 1.25×, 1.5×, kept for every sample played here.
+  const [rate, setRate] = useState(1);
   const level = useRef(0);
 
   const stop = useCallback(() => {
@@ -104,6 +106,7 @@ function usePreview() {
         const voice = choice.voice;
         const element = (audio.current ??= new Audio());
         element.src = voice.sample;
+        element.defaultPlaybackRate = element.playbackRate = rate;
         element.ontimeupdate = () => {
           level.current = voice.levels[Math.floor(element.currentTime * 40)] ?? 0;
         };
@@ -133,10 +136,25 @@ function usePreview() {
         });
       }
     },
-    [playing, stop],
+    [playing, rate, stop],
   );
 
-  return { playing, clock, failed, play, stop };
+  const cycleRate = useCallback(() => {
+    setRate((last) => {
+      const next = last >= 1.5 ? 0.75 : last + 0.25;
+      if (audio.current) audio.current.defaultPlaybackRate = audio.current.playbackRate = next;
+      return next;
+    });
+  }, []);
+
+  /** Moves the sample that plays to `seconds` (the landing page's seek bar over the waveform). */
+  const seek = useCallback((seconds: number) => {
+    const element = audio.current;
+    if (!element || element.paused) return;
+    element.currentTime = seconds;
+  }, []);
+
+  return { playing, clock, failed, play, stop, rate, cycleRate, seek };
 }
 
 function formatTime(seconds: number) {
@@ -260,8 +278,17 @@ export function TutorPane() {
               <p>{focusKind}</p>
             </div>
             <div className="voice-transport">
+              <button
+                type="button"
+                className="voice-speed"
+                aria-label={`${t("Playback speed")} · ${preview.rate.toLocaleString(language || undefined)}×`}
+                onClick={preview.cycleRate}
+                disabled={!voiceOn || focus.kind !== "premium"}
+              >
+                {preview.rate.toLocaleString(language || undefined)}×
+              </button>
               <span className="voice-time">{formatTime(focusPlaying ? preview.clock.time : 0)}</span>
-              <div className="voice-wave" aria-hidden="true">
+              <div className="voice-wave">
                 {Array.from({ length: bars }, (_, index) => {
                   const width = Math.max(1, Math.floor(levels.length / bars));
                   const slice = levels.slice(index * width, (index + 1) * width);
@@ -269,11 +296,23 @@ export function TutorPane() {
                   return (
                     <i
                       key={index}
+                      aria-hidden="true"
                       className={index / bars < played ? "past" : undefined}
                       style={{ height: 4 + 22 * peak }}
                     />
                   );
                 })}
+                <input
+                  type="range"
+                  min={0}
+                  max={duration}
+                  step={0.1}
+                  value={focusPlaying ? preview.clock.time : 0}
+                  aria-label={t("Playback position")}
+                  aria-valuetext={formatTime(focusPlaying ? preview.clock.time : 0)}
+                  disabled={!focusPlaying || focus.kind !== "premium"}
+                  onChange={(event) => preview.seek(event.target.valueAsNumber)}
+                />
               </div>
               <span className="voice-time">{focus.kind === "premium" ? formatTime(duration) : "–:––"}</span>
             </div>

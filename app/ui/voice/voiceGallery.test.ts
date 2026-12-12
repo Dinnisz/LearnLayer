@@ -1,10 +1,6 @@
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { tutorVoices } from "@core/voice/tutorVoices";
 import { galleryVoices, voicesFor } from "./voiceGallery";
-
-const publicFile = (path: string) => fileURLToPath(new URL(`../public${path}`, import.meta.url));
 
 describe("the voice gallery (Settings › Voice & mascot)", () => {
   it("shows every tutor voice once, with the name Settings gives it", () => {
@@ -16,10 +12,11 @@ describe("the voice gallery (Settings › Voice & mascot)", () => {
     }
   });
 
-  it("has a recorded sample, a flag and the loudness of each sample", () => {
+  // That the files are there: scripts/voiceSamples.test.ts.
+  it("has a sample, a flag and the loudness of each sample", () => {
     for (const voice of galleryVoices) {
-      expect(existsSync(publicFile(voice.sample.replace(/^.*\/voices\//u, "/voices/"))), voice.sample).toBe(true);
-      expect(existsSync(publicFile(voice.flag.replace(/^.*\/voices\//u, "/voices/"))), voice.flag).toBe(true);
+      expect(voice.sample).toMatch(new RegExp(`/voices/${voice.id}\\.mp3$`, "u"));
+      expect(voice.flag).toMatch(/\/voices\/(pt|gb|us)\.svg$/u);
       expect(voice.levels.length).toBeGreaterThan(200);
       expect(voice.levels.every((level) => level >= 0 && level <= 1)).toBe(true);
       expect(voice.colors).toHaveLength(4);
