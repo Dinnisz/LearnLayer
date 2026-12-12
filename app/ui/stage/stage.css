@@ -657,6 +657,12 @@
   color: var(--stage-accent);
 }
 
+/* On the lit step, whose ground is already the blue, the blue letters could hardly be read (a whole formula named as
+   the term, overnight test of 2026-12-12, L05a): the same blue, lighter. */
+.stage .stage-step.lesson-lit ::highlight(lesson-term) {
+  color: color-mix(in srgb, var(--stage-accent) 45%, #fff);
+}
+
 /* While a lesson is on another step, this one is dimmed, all but its «Watch out» tag. */
 .stage-step.faded > .stage-step-number,
 .stage-step.faded > .stage-step-body > :not(.stage-pitfall) {
