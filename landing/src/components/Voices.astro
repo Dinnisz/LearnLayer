@@ -30,7 +30,6 @@ const first = voices[0];
       <div class="player">
         <button class="hero" type="button" aria-label={v.play}>
           <canvas width="420" height="420" aria-hidden="true"></canvas>
-          <span class="control"></span>
         </button>
         <div aria-live="polite">
           <h3>{first.name}<img src={first.flag} alt="" /></h3>
@@ -63,7 +62,6 @@ const first = voices[0];
               <strong>{name}<img src={flag} alt="" /></strong>
               <span class="kind">{kind}</span>
             </span>
-            <span class="control"></span>
             <svg class="check" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 3 3 7-7" fill="none" stroke="white" stroke-width="2"/></svg>
           </button>
         ))}
@@ -128,10 +126,8 @@ const first = voices[0];
       for (const voice of voices) {
         const playing = voice === active && !audio.paused;
         const label = (playing ? stage.dataset.pause : stage.dataset.play) + ' ' + voice.name + ', ' + voice.kind;
-        voice.card.classList.toggle('playing', playing);
         voice.card.setAttribute('aria-label', label);
         if (voice === active) {
-          hero.classList.toggle('playing', playing);
           hero.setAttribute('aria-label', label);
         }
       }
@@ -259,18 +255,6 @@ const first = voices[0];
     transform: scale(calc(1 + .08 * var(--energy, 0)));
   }
   .hero canvas { position: relative; transform: scale(calc(1 + .055 * var(--energy, 0))); }
-  .control {
-    display: grid; place-items: center; background: white; width: 34px; aspect-ratio: 1;
-    border-radius: 50%; border: 1px solid #17171b18;
-  }
-  .hero .control {
-    position: absolute; width: 22%; box-shadow: 0 6px 20px #1113;
-  }
-  .control::before {
-    content: ''; width: 32%; height: 36%; background: currentColor;
-    clip-path: polygon(16% 0, 100% 50%, 16% 100%);
-  }
-  .playing .control::before { clip-path: polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,0 100%); }
   h3, strong { display: flex; align-items: center; gap: 8px; line-height: 1.15; letter-spacing: -.035em; }
   h3 { justify-content: center; font-size: 32px; }
   strong { font-size: clamp(18px, 1.6vw, 23px); }
@@ -278,10 +262,11 @@ const first = voices[0];
   .kind { display: block; font-size: 14px; line-height: 1.35; margin-top: 5px; }
   .player .kind { font-size: 16px; }
   .card {
-    display: grid; grid-template-columns: 28% 1fr auto; align-items: center;
+    display: grid; grid-template-columns: 28% minmax(0, 1fr); align-items: center;
     gap: clamp(9px, 1vw, 16px); text-align: left; position: relative;
     border-radius: 18px; padding: 24px 5%; min-height: 128px;
   }
+  .card strong { padding-right: 14px; }
   .card:hover, .transport button:hover { background: white; border-color: #0863d677; }
   .card[aria-current=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 8px 24px #0863d610; }
   .check { display: none; position: absolute; top: 9px; right: 10px; width: 20px; background: var(--accent); border-radius: 50%; }
@@ -297,7 +282,7 @@ const first = voices[0];
   .wave:focus-within, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
   @media(max-width: 1100px) {
     .stage { grid-template-columns: 36% 1fr; }
-    .card { grid-template-columns: 23% 1fr auto; min-height: 118px; }
+    .card { grid-template-columns: 23% minmax(0, 1fr); min-height: 118px; }
     .grid { gap: 10px; }
     .kind { font-size: 13px; }
   }
@@ -310,9 +295,8 @@ const first = voices[0];
   }
   @media(max-width: 625px) {
     .grid { grid-template-columns: 1fr; }
-    .card { grid-template-columns: 54px 1fr auto; min-height: 86px; padding: 14px 16px; gap: 14px; }
+    .card { grid-template-columns: 54px minmax(0, 1fr); min-height: 86px; padding: 14px 16px; gap: 14px; }
     [aria-current=true] .check { display: none; }
-    [aria-current=true] .control { background: var(--accent); color: white; }
     .player { padding: 24px 14px 12px; }
     .hero { margin-bottom: 18px; }
     h3 { font-size: 26px; }
