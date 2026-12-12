@@ -4,6 +4,16 @@
 
 ## Estado atual
 
+### 2026-12-12 — Definições redesenhadas e quatro temas (ramo `design/settings-themes`)
+- Página nova **Voz e mascote**: as seis vozes como os planetas da landing, com as amostras gravadas (ouvir não gasta
+  nada), a voz do computador como sétima escolha, a mascote num pequeno palco a falar ao ritmo da amostra e nas cinco
+  cores, e a tecla de falar em teclas desenhadas.
+- **Geral** reorganizado (Aspeto, cartão Voz e mascote, Estudo, Idioma, Pedir ajuda, Como usar); **Conta** sem sessão
+  com um cartão de entrada.
+- Temas da janela: Clássico, Hermes, Céu, Meia-noite, Caderno (Definições › Geral › Aspeto). Capturas em
+  `Documents\LearnLayer-temas\`. Decisão em `docs/DECISOES.md` (2026-12-12).
+- **Próximo passo:** o Dinis escolhe o tema; ver Voz e mascote ao vivo no Mac.
+
 ### 2026-11-29 — relatório de lançamento (ramo `fix/launch-report-i1-i2-i5`)
 - **I1:** o passo do microfone da introdução deixa de esperar para sempre. `Recorder.start` aceita um tempo limite
   (8 s na introdução). Sem resposta do sistema, o ecrã diz «Ainda não há resposta sobre o microfone.» e oferece
