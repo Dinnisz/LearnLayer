@@ -45,6 +45,10 @@ function project(canvas: HTMLCanvasElement, colors: string[]) {
   const cos = Math.cos(tilt), sin = Math.sin(tilt);
   for (let i = 0; i < light.length; i++) {
     const x = (i % size + .5)*2/size - 1, y = (Math.floor(i/size)+.5)*2/size - 1;
+    // Bake the circular silhouette into the pixels, independent of CSS compositing.
+    const radius = Math.hypot(x, y);
+    image.data[i*4+3] = 255 * Math.min(1, .5 + (1-radius)*size/2);
+    if (!image.data[i*4+3]) continue;
     const z = Math.sqrt(Math.max(0,1-x*x-y*y));
     longitude[i] = seed % width + Math.round(Math.atan2(x*cos-y*sin,z)*width/(2*Math.PI));
     latitude[i] = Math.round(256 + Math.asin(x*sin+y*cos)*134 + z*32);
@@ -79,6 +83,7 @@ export function paintOrb(canvas: HTMLCanvasElement, colors: string[], time: numb
     rows[y] = drift + Math.round((12+energy*14)*Math.sin(y*.043 + time*.8));
   }
   for (let i=0; i<light.length; i++) {
+    if (!pixels[i*4+3]) continue;
     const y = latitude[i];
     const x = (longitude[i]+rows[y]) & 1023;
     const cloud = clouds[y*width+x];
@@ -89,7 +94,6 @@ export function paintOrb(canvas: HTMLCanvasElement, colors: string[], time: numb
       const color = palette[index+k];
       pixels[i*4+k] = color + (255-color)*glow;
     }
-    pixels[i*4+3] = 255;
   }
   canvas.getContext('2d')!.putImageData(image,0,0);
 }

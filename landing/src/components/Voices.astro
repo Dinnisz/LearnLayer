@@ -107,7 +107,9 @@ const first = voices[0];
     function draw() {
       if (!visible) return;
       paintOrb(canvas, active.colors, reduced.matches ? 0 : audio.currentTime, energy);
-      active.thumb.getContext('2d')!.drawImage(canvas, 0, 0, active.thumb.width, active.thumb.height);
+      const thumb = active.thumb.getContext('2d')!;
+      thumb.clearRect(0, 0, active.thumb.width, active.thumb.height);
+      thumb.drawImage(canvas, 0, 0, active.thumb.width, active.thumb.height);
       hero.style.setProperty('--energy', String(energy));
     }
 
@@ -246,10 +248,13 @@ const first = voices[0];
   .hero::before {
     content: '';
     position: absolute;
-    inset: -3%;
+    inset: -18%;
     border-radius: 50%;
-    background: var(--glow);
-    filter: blur(16px);
+    pointer-events: none;
+    /* Fade out before the layer boundary, even during the loudest syllables. */
+    background: radial-gradient(circle closest-side,
+      var(--glow) 65%, color-mix(in srgb, var(--glow) 50%, transparent) 76%,
+      color-mix(in srgb, var(--glow) 10%, transparent) 89%, transparent 98%);
     opacity: calc(.22 + .48 * var(--energy, 0));
     transform: scale(calc(1 + .08 * var(--energy, 0)));
   }
