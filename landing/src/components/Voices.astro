@@ -1,579 +1,299 @@
 ---
-// "Hear the tutor's voices": every voice the app offers (app/core/voice/tutorVoices.ts), each one a painted orb that
-// moves with its own sample. The samples are static MP3s in /media/voices/, recorded once with the app's own
-// instructions; the page never calls a speech API.
 import type { Dict, Locale } from '../i18n';
+import levels from './voiceLevels.json';
 
-interface Props {
-  dict: Dict;
-  locale: Locale;
-}
-
+interface Props { dict: Dict; locale: Locale }
 const { dict, locale } = Astro.props;
 const v = dict.voices;
 
-// Each orb's paint: a deep base and four light sources that drift over it.
-const palettes: Record<string, string[]> = {
-  'achernar-pt': ['#c8462a', '#ffc46b', '#ff7a4d', '#ff9fc0', '#7a2340'],
-  'charon-pt': ['#2a0d0b', '#c2462b', '#8fa2ff', '#ff8a5c', '#120d14'],
-  'leda-gb': ['#7fd9b8', '#f7e07a', '#ffad7a', '#9ad0ff', '#4fbf8f'],
-  'charon-gb': ['#14155a', '#7b5cff', '#58d4ff', '#c38bff', '#05061f'],
-  'orus-us': ['#0f6a4f', '#b7f25a', '#1fae8b', '#ffe066', '#0b3f4a'],
-  'kokoro-us': ['#e2348a', '#c59bff', '#ffe7a3', '#ff8a3d', '#9b2cff'],
+const palettes = {
+  'achernar-pt': ['#ffda74','#ff873f','#ff375a','#bc1776'],
+  'charon-pt': ['#ffae84','#fc4563','#a01779','#48095d'],
+  'leda-gb': ['#dcff66','#42f4c1','#00c9c4','#0077bd'],
+  'charon-gb': ['#70eaff','#4788ff','#5133ee','#360f98'],
+  'orus-us': ['#a4ffce','#10dfbd','#008db8','#003479'],
+  'kokoro-us': ['#ffdbb4','#ff8ccb','#b55afa','#5531dd'],
 };
-
-// Portuguese voices first on the Portuguese page, English first on the English one.
-const order = locale === 'pt'
-  ? ['achernar-pt', 'charon-pt', 'leda-gb', 'charon-gb', 'orus-us', 'kokoro-us']
-  : ['leda-gb', 'charon-gb', 'orus-us', 'kokoro-us', 'achernar-pt', 'charon-pt'];
-const voices = order.map((id) => ({ id, ...v.list[id as keyof typeof v.list], colors: palettes[id] }));
+const pt = ['achernar-pt','charon-pt'] as const;
+const en = ['leda-gb','charon-gb','orus-us','kokoro-us'] as const;
+const order = locale === 'pt' ? [...pt,...en] : [...en,...pt];
+const voices = order.map(id => ({
+  id, ...v.list[id], flag: '/flags/' + id.slice(-2) + '.svg', colors: palettes[id],
+}));
+const first = voices[0];
 ---
-
 <section class="section voices" id={v.id} aria-labelledby="voices-title">
   <div class="wrap">
-    <div class="voices-words">
-      <h2 id="voices-title" class="section-head">{v.title}</h2>
-      <p class="voices-body">{v.body}</p>
-    </div>
-
-    <div
-      class="voices-stage"
-      data-voices
-      role="region"
-      aria-roledescription={v.carousel}
-      aria-label={v.title}
-      tabindex="-1"
-      data-play={v.play}
-      data-pause={v.pause}
-    >
-      <ul class="voices-track" role="list">
-        {voices.map(({ id, name, kind, body, colors }, index) => (
-          <li
-            class="voice-item"
-            data-voice-id={id}
-            data-src={`/media/voices/${id}.mp3`}
-            data-colors={colors.join(',')}
-            data-index={index}
-            aria-roledescription={v.slide}
-            aria-label={`${name}, ${kind}`}
-          >
-            <div class="orb-wrap">
-              <span class="orb-halo" aria-hidden="true"></span>
-              <div class="orb">
-                <canvas aria-hidden="true"></canvas>
-                <span class="orb-grain" aria-hidden="true"></span>
-                <span class="orb-shade" aria-hidden="true"></span>
-                <button class="orb-select" type="button" tabindex="-1" aria-hidden="true"></button>
-                <button class="orb-play" type="button" aria-pressed="false" aria-label={`${v.play} ${name}`}>
-                  <svg class="i-play" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.52.85l10.2-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z" fill="currentColor" /></svg>
-                  <svg class="i-pause" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.6" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1.6" fill="currentColor" /></svg>
-                </button>
-              </div>
-            </div>
-            <div class="voice-words">
-              <h3 class="voice-name">{name}</h3>
-              <p class="voice-kind">{kind}</p>
-              <p class="voice-desc">{body}</p>
-            </div>
-          </li>
+    <h2 id="voices-title" class="section-head">{v.title}</h2>
+    <p class="lead">{v.body}</p>
+    <div class="stage" data-voices data-play={v.play} data-pause={v.pause}>
+      <div class="player">
+        <button class="hero" type="button" aria-label={v.play}>
+          <canvas width="640" height="640" aria-hidden="true"></canvas>
+          <span class="control"></span>
+        </button>
+        <div aria-live="polite">
+          <h3>{first.name}<img src={first.flag} alt="" /></h3>
+          <p class="kind">{first.kind}</p>
+        </div>
+        <div class="transport">
+          <button type="button" class="speed" data-label={v.speed} aria-label={v.speed + " · 1×"}>1×</button>
+          <span class="elapsed">0:00</span>
+          <div class="wave">
+            {Array.from({length: 44}, () => <i></i>)}
+            <input type="range" min="0" max="1" step="0.1" value="0" aria-label={v.seek} disabled />
+          </div>
+          <span class="duration">–:––</span>
+          <button type="button" class="volume" aria-label={v.mute} data-mute={v.mute} data-unmute={v.unmute}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 9h4l5-4v14l-5-4H3z"/>
+              <path class="sound" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+              <path class="silent" d="m16 9 6 6m0-6-6 6"/>
+            </svg>
+          </button>
+        </div>
+        <p role="alert" hidden>{v.error}</p>
+      </div>
+      <div class="grid">
+        {voices.map(({id,name,kind,flag,colors},i) => (
+          <button type="button" class="card" data-id={id} data-colors={colors.join(',')}
+            data-levels={levels[id]} aria-current={i===0 ? 'true':'false'} aria-label={`${v.play} ${name}, ${kind}`}>
+            <canvas width="200" height="200" aria-hidden="true"></canvas>
+            <span>
+              <strong>{name}<img src={flag} alt="" /></strong>
+              <span class="kind">{kind}</span>
+            </span>
+            <span class="control"></span>
+            <svg class="check" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10 3 3 7-7" fill="none" stroke="white" stroke-width="2"/></svg>
+          </button>
         ))}
-      </ul>
-
-      <button class="voices-arrow prev" type="button" aria-label={v.prev}>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-      </button>
-      <button class="voices-arrow next" type="button" aria-label={v.next}>
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7" /></svg>
-      </button>
-
-      <p class="voices-count small" aria-live="polite"></p>
+      </div>
     </div>
-
-    <p class="voices-note small">{v.note}</p>
+    <p class="small">{v.note}</p>
   </div>
 </section>
 
 <script>
-  type Blob = { x: number; y: number; r: number; fx: number; fy: number; px: number; py: number; color: string };
-
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-  /** One painted orb: a base colour and four soft lights that drift; `level` (0..1) is how loud the voice is now. */
-  class Orb {
-    canvas: HTMLCanvasElement;
-    ctx: CanvasRenderingContext2D;
-    base: string;
-    blobs: Blob[];
-    level = 0;
-    energy = 0;
-    time = Math.random() * 100;
-    constructor(canvas: HTMLCanvasElement, colors: string[]) {
-      this.canvas = canvas;
-      this.ctx = canvas.getContext('2d')!;
-      this.base = colors[0];
-      this.blobs = colors.slice(1).map((color, i) => ({
-        x: 0.5, y: 0.5,
-        r: [0.5, 0.46, 0.42, 0.58][i],
-        fx: 0.13 + i * 0.047, fy: 0.11 + i * 0.061,
-        px: i * 1.7, py: i * 2.3 + 1,
-        color,
-      }));
-      this.resize();
-    }
-    resize() {
-      const size = this.canvas.clientWidth || 300;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      // The paint is soft, so half resolution is enough and much cheaper.
-      this.canvas.width = Math.round(size * dpr * 0.5);
-      this.canvas.height = this.canvas.width;
-    }
-    step(dt: number, playing: boolean) {
-      // Fast to rise, slow to fall: the orb swells on each syllable and settles between words.
-      const target = playing ? this.level : 0;
-      this.energy += (target - this.energy) * (target > this.energy ? 0.35 : 0.08);
-      this.time += dt * (0.35 + (playing ? 0.6 : 0) + this.energy * 2.4);
-    }
-    draw() {
-      const { ctx, canvas } = this;
-      const s = canvas.width;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = this.base;
-      ctx.fillRect(0, 0, s, s);
-      const reach = 0.24 + this.energy * 0.14;
-      for (const [i, b] of this.blobs.entries()) {
-        const x = (0.5 + Math.sin(this.time * b.fx * 6 + b.px) * reach + Math.sin(this.time * 0.7 + i) * 0.05) * s;
-        const y = (0.5 + Math.cos(this.time * b.fy * 6 + b.py) * reach) * s;
-        const r = b.r * s * (1 + this.energy * 0.35);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, b.color);
-        g.addColorStop(0.5, b.color + (i === 3 ? '99' : 'dd'));
-        g.addColorStop(1, b.color + '00');
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, s, s);
-      }
-    }
-  }
+  import { paintOrb } from '../scripts/voiceOrb';
 
   for (const stage of document.querySelectorAll<HTMLElement>('[data-voices]')) {
-    const items = [...stage.querySelectorAll<HTMLElement>('.voice-item')];
-    const count = stage.querySelector<HTMLElement>('.voices-count')!;
-    const orbs = items.map((item) => new Orb(item.querySelector('canvas')!, item.dataset.colors!.split(',')));
+    const get = <T extends HTMLElement>(selector: string) => stage.querySelector<T>(selector)!;
+    const cards = [...stage.querySelectorAll<HTMLButtonElement>('.card')];
+    const hero = get<HTMLButtonElement>('.hero');
+    const canvas = hero.querySelector('canvas')!;
+    const bars = [...stage.querySelectorAll<HTMLElement>('.wave i')];
+    const seek = get<HTMLInputElement>('input');
+    const speed = get<HTMLButtonElement>('.speed');
+    const volume = get<HTMLButtonElement>('.volume');
+    const error = get('[role=alert]');
     const audio = new Audio();
-    audio.preload = 'none';
-    let active = 0;
-    let playing = -1;
-    let analyser: AnalyserNode | null = null;
-    let samples: Uint8Array<ArrayBuffer> | null = null;
-    let visible = false;
+    audio.preload = 'metadata';
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const voices = cards.map(card => ({
+      card, thumb: card.querySelector('canvas')!, colors: card.dataset.colors!.split(','),
+      name: card.querySelector('strong')!.textContent!,
+      flag: card.querySelector('img')!.src,
+      kind: card.querySelector('.kind')!.textContent!,
+      // One hex digit per 25 ms, generated by scripts/voice-levels.py.
+      levels: Array.from(card.dataset.levels!, digit => parseInt(digit, 16) / 15),
+    }));
+    let active = voices[0];
     let frame = 0;
+    let visible = false;
+    let energy = 0;
 
-    const wrap = (i: number) => (i + items.length) % items.length;
+    function draw() {
+      paintOrb(canvas, active.colors, reduced.matches ? 0 : audio.currentTime, energy);
+      active.thumb.getContext('2d')!.drawImage(canvas, 0, 0, active.thumb.width, active.thumb.height);
+      hero.style.setProperty('--energy', String(energy));
+    }
 
-    const layout = () => {
-      items.forEach((item, i) => {
-        let offset = i - active;
-        if (offset > items.length / 2) offset -= items.length;
-        if (offset < -items.length / 2) offset += items.length;
-        item.dataset.offset = String(Math.max(-2, Math.min(2, offset)));
-        item.toggleAttribute('inert', offset !== 0);
-        item.setAttribute('aria-hidden', String(offset !== 0));
-      });
-      count.textContent = `${active + 1} / ${items.length}`;
-    };
-
-    const setPlaying = (index: number) => {
-      playing = index;
-      items.forEach((item, i) => {
-        const on = i === index;
-        item.classList.toggle('is-playing', on);
-        const button = item.querySelector<HTMLButtonElement>('.orb-play')!;
-        const name = item.querySelector('.voice-name')!.textContent;
-        button.setAttribute('aria-pressed', String(on));
-        button.setAttribute('aria-label', `${on ? stage.dataset.pause : stage.dataset.play} ${name}`);
-      });
-      wake();
-    };
-
-    const connect = () => {
-      if (analyser) return;
-      try {
-        const context = new AudioContext();
-        const source = context.createMediaElementSource(audio);
-        analyser = context.createAnalyser();
-        analyser.fftSize = 512;
-        analyser.smoothingTimeConstant = 0.6;
-        samples = new Uint8Array(analyser.fftSize);
-        source.connect(analyser);
-        analyser.connect(context.destination);
-      } catch {
-        analyser = null;
-      }
-    };
-
-    const play = (index: number) => {
-      connect();
-      void analyser?.context.resume();
-      const src = items[index].dataset.src!;
-      if (!audio.src.endsWith(src)) {
-        audio.src = src;
-      } else if (audio.ended) {
-        audio.currentTime = 0;
-      }
-      setPlaying(index);
-      void audio.play().catch(() => setPlaying(-1));
-    };
-
-    const stop = () => {
-      audio.pause();
-      setPlaying(-1);
-    };
-
-    const go = (index: number, autoplay = playing !== -1) => {
-      active = wrap(index);
-      layout();
-      if (autoplay) play(active);
-      else if (playing !== -1) stop();
-    };
-
-    items.forEach((item, i) => {
-      item.querySelector('.orb-play')!.addEventListener('click', () => (playing === i && !audio.paused ? stop() : play(i)));
-      // A side orb comes to the middle and starts speaking.
-      item.querySelector('.orb-select')!.addEventListener('click', () => go(i, true));
-    });
-    stage.querySelector('.prev')!.addEventListener('click', () => go(active - 1));
-    stage.querySelector('.next')!.addEventListener('click', () => go(active + 1));
-    stage.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowLeft') { event.preventDefault(); go(active - 1); }
-      if (event.key === 'ArrowRight') { event.preventDefault(); go(active + 1); }
-    });
-
-    // Swipe on phones.
-    let startX: number | null = null;
-    stage.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') startX = e.clientX; });
-    stage.addEventListener('pointerup', (e) => {
-      if (startX === null) return;
-      const dx = e.clientX - startX;
-      startX = null;
-      if (Math.abs(dx) > 48) go(active + (dx < 0 ? 1 : -1));
-    });
-
-    audio.addEventListener('ended', () => setPlaying(-1));
-    audio.addEventListener('pause', () => { if (playing !== -1 && audio.paused && !audio.ended) setPlaying(-1); });
-
-    const level = () => {
-      if (!analyser || !samples) return audio.paused ? 0 : 0.35 + Math.sin(performance.now() / 90) * 0.2;
-      analyser.getByteTimeDomainData(samples);
-      let sum = 0;
-      for (const value of samples) { const d = (value - 128) / 128; sum += d * d; }
-      return Math.min(1, Math.sqrt(sum / samples.length) * 4.2);
-    };
-
-    let last = performance.now();
-    const tick = (now: number) => {
+    function animate() {
       frame = 0;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const loud = playing !== -1 ? level() : 0;
-      orbs.forEach((orb, i) => {
-        const offset = Number(items[i].dataset.offset);
-        if (Math.abs(offset) > 1) return;
-        const on = i === playing;
-        orb.level = on ? loud : 0;
-        if (!reduce.matches) orb.step(dt, on);
-        orb.draw();
-        if (on) items[i].style.setProperty('--level', orb.energy.toFixed(3));
-        else items[i].style.removeProperty('--level');
-      });
-      // Idle orbs drift slowly while on screen; with reduced motion they hold still unless one is speaking.
-      if (visible && (!reduce.matches || playing !== -1)) frame = requestAnimationFrame(tick);
-    };
-    const wake = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); } };
+      if (!visible || reduced.matches || audio.paused) return;
+      const level = active.levels[Math.floor(audio.currentTime * 40)] ?? 0;
+      energy += (level - energy) * (level > energy ? .52 : .16);
+      draw();
+      frame = requestAnimationFrame(animate);
+    }
 
+    function sync() {
+      for (const voice of voices) {
+        const playing = voice === active && !audio.paused;
+        const label = (playing ? stage.dataset.pause : stage.dataset.play) + ' ' + voice.name + ', ' + voice.kind;
+        voice.card.classList.toggle('playing', playing);
+        voice.card.setAttribute('aria-label', label);
+        if (voice === active) {
+          hero.classList.toggle('playing', playing);
+          hero.setAttribute('aria-label', label);
+        }
+      }
+      cancelAnimationFrame(frame);
+      energy = 0;
+      draw();
+      animate();
+    }
+
+    function time(seconds: number) {
+      return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+    }
+
+    function progress() {
+      const duration = Number.isFinite(audio.duration) ? audio.duration : active.levels.length / 40;
+      seek.disabled = !Number.isFinite(audio.duration);
+      seek.max = String(duration);
+      seek.value = String(audio.currentTime);
+      seek.setAttribute('aria-valuetext', time(audio.currentTime));
+      get('.elapsed').textContent = time(audio.currentTime);
+      get('.duration').textContent = time(duration);
+      bars.forEach((bar,i) => bar.classList.toggle('past', i / bars.length < audio.currentTime / duration));
+    }
+
+    function select(voice: typeof active) {
+      audio.pause();
+      paintOrb(active.thumb, active.colors, 0, 0);
+      active.card.setAttribute('aria-current', 'false');
+      active = voice;
+      active.card.setAttribute('aria-current', 'true');
+      get('h3').firstChild!.textContent = voice.name;
+      get<HTMLImageElement>('h3 img').src = voice.flag;
+      get('.player .kind').textContent = voice.kind;
+      hero.style.setProperty('--glow', voice.colors[1]);
+      audio.src = '/media/voices/' + voice.card.dataset.id + '.mp3';
+      audio.playbackRate = audio.defaultPlaybackRate;
+      const width = voice.levels.length / bars.length;
+      bars.forEach((bar,i) => {
+        const peak = Math.max(...voice.levels.slice(i * width, (i+1) * width));
+        bar.style.height = (4 + 27 * peak) + 'px';
+      });
+      sync();
+      progress();
+    }
+
+    function toggle(voice: typeof active) {
+      error.hidden = true;
+      if (voice !== active) select(voice);
+      if (!audio.paused) return audio.pause();
+      void audio.play().catch(reason => {
+        if (reason.name !== 'AbortError' && active === voice) {
+          error.hidden = false;
+          sync();
+        }
+      });
+    }
+
+    for (const voice of voices) {
+      paintOrb(voice.thumb, voice.colors, 0, 0);
+      voice.card.onclick = () => toggle(voice);
+    }
+    hero.onclick = () => toggle(active);
+    seek.oninput = () => { audio.currentTime = seek.valueAsNumber; progress(); };
+    volume.onclick = () => {
+      audio.muted = !audio.muted;
+      volume.classList.toggle('muted', audio.muted);
+      volume.setAttribute('aria-label', audio.muted ? volume.dataset.unmute! : volume.dataset.mute!);
+    };
+    speed.onclick = () => {
+      const rate = audio.playbackRate >= 1.5 ? .75 : audio.playbackRate + .25;
+      audio.defaultPlaybackRate = audio.playbackRate = rate;
+      speed.textContent = rate.toLocaleString(document.documentElement.lang) + '×';
+      speed.setAttribute('aria-label', speed.dataset.label + ' · ' + speed.textContent);
+    };
+    audio.onplay = audio.onpause = audio.onended = sync;
+    audio.ontimeupdate = audio.onloadedmetadata = progress;
+    reduced.addEventListener('change', sync);
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      if (visible) wake();
-    }, { rootMargin: '120px' }).observe(stage);
-
-    new ResizeObserver(() => { orbs.forEach((orb) => orb.resize()); wake(); }).observe(stage);
-
-    layout();
-    orbs.forEach((orb) => orb.draw());
-    stage.classList.add('is-ready');
+      sync();
+    }).observe(stage);
+    select(active);
   }
 </script>
 
 <style>
-  .voices {
-    overflow: hidden;
+  .voices { text-align: center; }
+  .lead { font-size: var(--step-lead); margin-top: 10px; }
+  .lead, .kind, .small { color: var(--muted); }
+  .small { margin-top: 24px; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; padding: 0; background: none; }
+  .stage, .grid { display: grid; align-items: center; }
+  .stage {
+    grid-template-columns: 41% 1fr;
+    gap: clamp(20px, 2.6vw, 40px);
+    margin-top: clamp(30px, 4vw, 56px);
   }
-
-  .voices-words {
-    display: grid;
-    gap: 12px;
-    justify-items: center;
-    text-align: center;
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .player, .card {
+    background: #ffffffab;
+    border: 1px solid #20153212;
+    box-shadow: 0 12px 30px -12px #2915301c, 0 2px 6px #29153005;
   }
-
-  .voices-body {
-    max-width: 46ch;
-    color: var(--muted);
-    font-size: var(--step-lead);
-    line-height: 1.45;
-    letter-spacing: -0.01em;
+  .player { padding: 32px 6% 24px; border-radius: 28px; min-width: 0; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 50%; clip-path: circle(50%); }
+  .hero {
+    position: relative; display: grid; place-items: center;
+    width: min(22vw, 300px); margin: 0 auto 26px; border-radius: 50%;
+    box-shadow: 0 0 0 9px #15151a09, 0 16px 30px -12px color-mix(in srgb, var(--glow) 45%, transparent);
   }
-
-  .voices-stage {
-    --orb: clamp(220px, 30vw, 420px);
-    --side: 0.72;
-    --gap: clamp(220px, 32vw, 470px);
-    position: relative;
-    margin-top: clamp(40px, 6vw, 72px);
-    outline: none;
+  .hero canvas { transform: scale(calc(1 + .055 * var(--energy, 0))); }
+  .control {
+    display: grid; place-items: center; background: white; width: 34px; aspect-ratio: 1;
+    border-radius: 50%; border: 1px solid #17171b18;
   }
-
-  .voices-track {
-    position: relative;
-    height: calc(var(--orb) + 190px);
-    padding: 0;
-    list-style: none;
+  .hero .control {
+    position: absolute; width: 22%; box-shadow: 0 6px 20px #1113;
   }
-
-  .voice-item {
-    --level: 0;
-    --x: 0px;
-    --scale: 1;
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: var(--orb);
-    margin-left: calc(var(--orb) / -2);
-    display: grid;
-    justify-items: center;
-    gap: clamp(28px, 4vw, 52px);
-    transform: translateX(var(--x));
-    transition: transform var(--slow) var(--ease-out), opacity var(--mid) var(--ease-out);
+  .control::before {
+    content: ''; width: 32%; height: 36%; background: currentColor;
+    clip-path: polygon(16% 0, 100% 50%, 16% 100%);
   }
-
-  .voice-item[data-offset='-1'] { --x: calc(var(--gap) * -1); --scale: var(--side); }
-  .voice-item[data-offset='1'] { --x: var(--gap); --scale: var(--side); }
-  .voice-item[data-offset='-2'] { --x: calc(var(--gap) * -2); --scale: 0.5; opacity: 0; pointer-events: none; }
-  .voice-item[data-offset='2'] { --x: calc(var(--gap) * 2); --scale: 0.5; opacity: 0; pointer-events: none; }
-
-  .orb-wrap {
-    position: relative;
-    isolation: isolate;
-    width: var(--orb);
-    aspect-ratio: 1;
-    transform: scale(var(--scale));
-    transition: transform var(--slow) var(--ease-out);
+  .playing .control::before { clip-path: polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,0 100%); }
+  h3, strong { display: flex; align-items: center; gap: 8px; line-height: 1.15; letter-spacing: -.035em; }
+  h3 { justify-content: center; font-size: 32px; }
+  strong { font-size: clamp(18px, 1.6vw, 23px); }
+  img { width: 19px; height: auto; border-radius: 3px; box-shadow: 0 0 0 1px #1111; }
+  .kind { display: block; font-size: 14px; line-height: 1.35; margin-top: 5px; }
+  .player .kind { font-size: 16px; }
+  .card {
+    display: grid; grid-template-columns: 28% 1fr auto; align-items: center;
+    gap: clamp(9px, 1vw, 16px); text-align: left; position: relative;
+    border-radius: 18px; padding: 24px 5%; min-height: 128px;
   }
-
-  .orb {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    border-radius: 50%;
-    transform: scale(calc(1 + var(--level) * 0.06));
-    transition: transform 90ms linear;
-    isolation: isolate;
-    /* Safari ignores overflow + border-radius around a blurred, moving canvas: clip and mask it to the circle too. */
-    clip-path: circle(50% at 50% 50%);
-    -webkit-mask-image: radial-gradient(circle closest-side, #000 99.5%, transparent 100%);
-    mask-image: radial-gradient(circle closest-side, #000 99.5%, transparent 100%);
+  .card:hover, .transport button:hover { background: white; border-color: #0863d677; }
+  .card[aria-current=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 8px 24px #0863d610; }
+  .check { display: none; position: absolute; top: 9px; right: 10px; width: 20px; background: var(--accent); border-radius: 50%; }
+  [aria-current=true] .check { display: block; }
+  .transport { display: flex; align-items: center; gap: 3%; margin-top: 24px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .transport button { display: grid; place-items: center; height: 34px; width: 48px; border: 1px solid #15151a18; border-radius: 24px; }
+  .silent, .muted .sound { display: none; }
+  .muted .silent { display: block; }
+  .wave { flex: 1; position: relative; display: flex; align-items: center; justify-content: space-between; height: 38px; }
+  i { width: 1.35%; background: #b7b6ba; border-radius: 4px; }
+  i.past { background: var(--accent); }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .wave:focus-within, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  @media(max-width: 1100px) {
+    .stage { grid-template-columns: 36% 1fr; }
+    .card { grid-template-columns: 23% 1fr auto; min-height: 118px; }
+    .grid { gap: 10px; }
+    .kind { font-size: 13px; }
   }
-
-  /* The drop shadow lives outside the clipped orb, on a plain circle of its own. */
-  .orb-wrap::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: 50%;
-    box-shadow: 0 30px 60px -28px rgba(30, 20, 40, 0.45);
+  @media(max-width: 940px) {
+    .stage { grid-template-columns: 1fr; max-width: 720px; margin-inline: auto; }
+    .hero { width: min(46vw, 220px); }
+    .transport { max-width: 430px; margin: 16px auto 0; }
+    .card { min-height: 100px; padding-block: 18px; }
+    .check { width: 16px; top: 6px; right: 7px; }
   }
-
-  .orb canvas {
-    position: absolute;
-    inset: -8%;
-    width: 116%;
-    height: 116%;
-    filter: blur(12px) saturate(1.35) contrast(1.05);
-  }
-
-  /* Film grain, like a print, so the gradients never band. */
-  .orb-grain {
-    position: absolute;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    mix-blend-mode: overlay;
-    opacity: 0.8;
-  }
-
-  /* Light from the top left, a little shadow under the curve: it reads as a sphere, not a disc. */
-  .orb-shade {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.34), transparent 42%),
-      radial-gradient(circle at 70% 82%, rgba(0, 0, 0, 0.22), transparent 55%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset -18px -26px 60px rgba(0, 0, 0, 0.16);
-  }
-
-  /* The ring that breathes with the voice. */
-  .orb-halo {
-    position: absolute;
-    inset: -14px;
-    border-radius: 50%;
-    border: 1px solid rgba(21, 21, 26, 0.1);
-    opacity: 0;
-    transform: scale(0.96);
-    transition: opacity var(--mid) var(--ease-out), transform var(--mid) var(--ease-out);
-  }
-
-  .voice-item[data-offset='0'] .orb-halo {
-    opacity: 1;
-    transform: scale(1);
-    background: rgba(21, 21, 26, 0.035);
-  }
-
-  .voice-item.is-playing .orb-halo {
-    transform: scale(calc(1 + var(--level) * 0.09));
-    transition: transform 90ms linear, opacity var(--mid) var(--ease-out);
-  }
-
-  .orb-select {
-    position: absolute;
-    inset: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    cursor: pointer;
-  }
-
-  .voice-item[data-offset='0'] .orb-select {
-    display: none;
-  }
-
-  .orb-play {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    display: grid;
-    place-items: center;
-    width: 76px;
-    height: 76px;
-    margin: -38px 0 0 -38px;
-    border: 0;
-    border-radius: 50%;
-    background: #fff;
-    color: var(--ink);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12), 0 10px 30px -8px rgba(0, 0, 0, 0.35);
-    cursor: pointer;
-    transition: transform var(--fast) var(--ease-spring), opacity var(--mid) var(--ease-out);
-  }
-
-  .orb-play:hover { transform: scale(1.06); }
-  .orb-play:active { transform: scale(0.96); }
-  .orb-play:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-  .orb-play .i-play { margin-left: 3px; }
-  .orb-play[aria-pressed='true'] .i-play,
-  .orb-play[aria-pressed='false'] .i-pause { display: none; }
-
-  .voice-item:not([data-offset='0']) .orb-play {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .voice-words {
-    display: grid;
-    gap: 6px;
-    justify-items: center;
-    text-align: center;
-    max-width: 34ch;
-    transition: opacity var(--mid) var(--ease-out);
-  }
-
-  .voice-item:not([data-offset='0']) .voice-words { opacity: 0.55; }
-
-  .voice-name {
-    font-size: var(--step-h3);
-    font-weight: 560;
-    letter-spacing: -0.015em;
-  }
-
-  .voice-kind {
-    color: var(--ink);
-    font-size: 1rem;
-    font-weight: 500;
-  }
-
-  .voice-desc {
-    color: var(--muted);
-    font-size: 1rem;
-    line-height: 1.5;
-  }
-
-  .voices-arrow {
-    position: absolute;
-    top: calc(var(--orb) + clamp(28px, 4vw, 52px) + 4px);
-    left: 50%;
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--ink);
-    cursor: pointer;
-    transition: background var(--fast) var(--ease-out);
-  }
-
-  .voices-arrow.prev { margin-left: calc(var(--orb) / -2 - 64px); }
-  .voices-arrow.next { margin-left: calc(var(--orb) / 2 + 16px); }
-  .voices-arrow:hover { background: var(--stage); }
-  .voices-arrow:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-
-  .voices-count {
-    margin-top: 8px;
-    color: var(--muted);
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .voices-note {
-    margin: 20px auto 0;
-    max-width: 60ch;
-    color: var(--muted);
-    text-align: center;
-  }
-
-  @media (max-width: 760px) {
-    .voices-stage {
-      --orb: min(68vw, 300px);
-      --gap: 78vw;
-      --side: 0.6;
-    }
-
-    .voices-track { height: calc(var(--orb) + 170px); }
-    .voice-item:not([data-offset='0']) .voice-words { opacity: 0; }
-    .voices-arrow { top: calc(var(--orb) / 2 - 24px); }
-    .voices-arrow.prev { left: 0; margin-left: -8px; background: rgba(255, 255, 255, 0.85); }
-    .voices-arrow.next { left: auto; right: 0; margin: 0 -8px 0 0; background: rgba(255, 255, 255, 0.85); }
-    .orb-play { width: 64px; height: 64px; margin: -32px 0 0 -32px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .voice-item,
-    .orb-wrap,
-    .orb,
-    .orb-halo,
-    .voice-item.is-playing .orb-halo {
-      transition: opacity var(--mid) linear;
-    }
-    .orb,
-    .voice-item.is-playing .orb-halo { transform: none; }
+  @media(max-width: 625px) {
+    .grid { grid-template-columns: 1fr; }
+    .card { grid-template-columns: 54px 1fr auto; min-height: 86px; padding: 14px 16px; gap: 14px; }
+    [aria-current=true] .check { display: none; }
+    [aria-current=true] .control { background: var(--accent); color: white; }
+    .player { padding: 24px 14px 12px; }
+    .hero { margin-bottom: 18px; }
+    h3 { font-size: 26px; }
+    .transport { gap: 6px; font-size: 12px; }
+    .transport button { width: 42px; }
   }
 </style>

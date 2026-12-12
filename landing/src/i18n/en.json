@@ -807,15 +807,16 @@
   },
   "voices": {
     "id": "voices",
-    "title": "Hear the tutor's voices.",
-    "body": "The mascot explains exercises out loud. Listen to each voice here, then pick yours in the app's Settings.",
-    "note": "Samples recorded with the app's own voices.",
-    "carousel": "carousel",
-    "slide": "voice",
+    "title": "Meet your tutor’s voices.",
+    "body": "Six voices. One that feels right for you.",
+    "note": "Choose your voice in the app’s Settings.",
+    "speed": "Playback speed",
+    "seek": "Playback position",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "error": "Could not play this voice.",
     "play": "Play",
     "pause": "Pause",
-    "prev": "Previous voice",
-    "next": "Next voice",
     "list": {
       "achernar-pt": {
         "name": "Achernar",

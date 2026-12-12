@@ -807,15 +807,16 @@
   },
   "voices": {
     "id": "vozes",
-    "title": "Ouve as vozes do tutor.",
-    "body": "A mascote explica-te os exercícios em voz alta. Ouve cada voz aqui e escolhe a tua nas Definições da app.",
-    "note": "Amostras gravadas com as vozes da própria app.",
-    "carousel": "carrossel",
-    "slide": "voz",
+    "title": "Conhece as vozes do teu tutor.",
+    "body": "Seis vozes. Qual preferes ouvir?",
+    "note": "Escolhe a tua voz nas Definições da app.",
+    "speed": "Velocidade",
+    "seek": "Posição",
+    "mute": "Silenciar",
+    "unmute": "Ativar som",
+    "error": "Não foi possível reproduzir a voz.",
     "play": "Ouvir",
     "pause": "Pausar",
-    "prev": "Voz anterior",
-    "next": "Voz seguinte",
     "list": {
       "achernar-pt": {
         "name": "Achernar",
