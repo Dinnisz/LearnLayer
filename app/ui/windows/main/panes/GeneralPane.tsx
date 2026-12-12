@@ -1,9 +1,11 @@
-// Port of LearnLayer/Settings/GeneralSettingsTab.swift @ ref 2026-11-04: subject and exam, the voice and the mascot,
-// the language, the introduction, and how to use the app. On Windows also the talk key and Alt-click (CLAUDE.md 3.1,
-// 4.3), which the Mac keeps in AI & usage and Permissions.
+// Port of LearnLayer/Settings/GeneralSettingsTab.swift @ ref 2026-11-04: subject and exam, the language, the
+// introduction, and how to use the app. On Windows also Alt-click (CLAUDE.md 3.1), which the Mac keeps in Permissions.
+// Since 2026-12-12 the window's look comes first, and the voice, the mascot and the talk key have their own page
+// (Voice & mascot, TutorPane.tsx), each tried before it is chosen.
 
 import { useEffect, useState } from "react";
-import { mascotColorKey, mascotColors, storedMascotColor, type MascotColor } from "../../../components/Mascot";
+import { Mascot, storedMascotColor } from "../../../components/Mascot";
+import { Icon } from "../../../components/Icon";
 import {
   SettingsButton,
   SettingsGroup,
@@ -13,19 +15,12 @@ import {
   SettingsToggle,
 } from "../../../components/settings/SettingsKit";
 import { usePlatformName, useT } from "../../../i18n";
-import {
-  anywhereEnabled,
-  isTauri,
-  setAnywhereEnabled,
-  setStartsWithSystem,
-  setTalkKey,
-  startsWithSystem,
-  talkKeyChoice,
-  type TalkKeyChoice,
-} from "../../../native";
-import { TutorLanguage } from "@core/problems/solutionRequest";
-import { TutorVoicePlan, type TutorVoiceID } from "@core/voice/tutorVoices";
-import { premiumVoiceKey, tutorVoice } from "../../../voice/speaker";
+import { anywhereEnabled, isTauri, setAnywhereEnabled, setStartsWithSystem, startsWithSystem } from "../../../native";
+import type { HomeRoute } from "@core/account/homeRoute";
+import { appThemeDetail, appThemes, appThemeTitle, setAppTheme, useAppTheme } from "../../../styles/themes";
+import { premiumVoiceEnabled, tutorVoice, tutorLanguage, voiceEnabled } from "../../../voice/speaker";
+import { galleryVoice } from "../../../voice/voiceGallery";
+import { VoicePlanet } from "../../../voice/VoicePlanet";
 
 export const examSubjects = [
   "Mathematics A",
@@ -68,21 +63,15 @@ const write = (key: string, value: string | null) => {
   }
 };
 
-/** A boolean preference, on unless set to "0" (as the Mac's @AppStorage defaults). */
-function useFlag(key: string): [boolean, (on: boolean) => void] {
-  const [value, setValue] = useState(() => read(key) !== "0");
-  return [
-    value,
-    (on) => {
-      write(key, on ? "1" : "0");
-      setValue(on);
-    },
-  ];
-}
-
-export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?: () => void }) {
+export function GeneralPane({
+  onRestartIntroduction,
+  onNavigate,
+}: {
+  onRestartIntroduction?: () => void;
+  onNavigate?: (route: HomeRoute) => void;
+}) {
   const t = useT();
-  // A Mac has one talk chord (Control + Option) and no keyboard alternative to ⌥-click (Mac report M4).
+  // A Mac has no keyboard alternative to ⌥-click (Mac report M4).
   const mac = usePlatformName() === "macos";
   const stored = read(preferences.subject) ?? "";
   const isListed = (examSubjects as readonly string[]).includes(stored);
@@ -90,21 +79,11 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
   const [custom, setCustom] = useState(isListed ? "" : stored);
   const [examDate, setExamDate] = useState(read(preferences.examDate) ?? "");
   const [hasExam, setHasExam] = useState(examDate !== "");
-  const [voice, setVoice] = useFlag(preferences.voice);
-  const [premium, setPremium] = useFlag(premiumVoiceKey);
-  const [portugueseVoice, setPortugueseVoice] = useState<TutorVoiceID>(() => tutorVoice("pt").id);
-  const [englishVoice, setEnglishVoice] = useState<TutorVoiceID>(() => tutorVoice("en").id);
-  const [mascot, setMascot] = useFlag(preferences.mascot);
-  const [colour, setColour] = useState<MascotColor>(storedMascotColor());
   const shownLanguage = useState(() => read(preferences.language) ?? "")[0];
   const [language, setLanguage] = useState(shownLanguage);
-  // The voice pickers follow Language (just above them): a chosen language shows only its own voices. Following the
-  // system, the tutor speaks the question's language (TutorLanguage.forQuestion), so both pickers stay.
-  const voiceLanguages: TutorLanguage[] =
-    language === "" ? ["pt", "en"] : [TutorLanguage.resolve(language, navigator.languages)];
-  const [talk, setTalk] = useState<TalkKeyChoice>(talkKeyChoice());
   const [anywhere, setAnywhere] = useState(anywhereEnabled());
   const [startsWithWindows, setStartsWithWindows] = useState(false);
+  const theme = useAppTheme();
   useEffect(() => {
     void startsWithSystem().then(setStartsWithWindows);
   }, []);
@@ -113,10 +92,72 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
     write(preferences.subject, choice === "" ? null : choice === "other" ? text.trim() || null : choice);
   };
 
+  // The tutor as it is set now, for the card that opens Voice & mascot.
+  const premium = premiumVoiceEnabled();
+  const voice = premium ? galleryVoice(tutorVoice(tutorLanguage()).id) : null;
+
   return (
-    <SettingsPage title={t("General")} subtitle={t("Subject, voice and language.")}>
+    <SettingsPage title={t("General")} subtitle={t("The look of LearnLayer, your subject and your language.")}>
+      <section className="settings-group">
+        <h2>{t("Appearance")}</h2>
+        <div className="theme-picker" role="radiogroup" aria-label={t("Appearance")}>
+          {appThemes.map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={theme === name}
+              className="theme-tile"
+              onClick={() => setAppTheme(name)}
+            >
+              <span className={`theme-preview theme-preview-${name}`} aria-hidden="true">
+                <span className="tp-side">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="tp-main">
+                  <b />
+                  <span className="tp-card">
+                    <i />
+                    <em />
+                  </span>
+                  <span className="tp-card">
+                    <i />
+                    <em />
+                  </span>
+                </span>
+              </span>
+              <span className="theme-tile-name">{t(appThemeTitle[name])}</span>
+              <span className="theme-tile-detail">{t(appThemeDetail[name])}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <button type="button" className="tutor-teaser" onClick={() => onNavigate?.("tutor")}>
+        <span className="tutor-teaser-art" aria-hidden="true">
+          {voice ? <VoicePlanet colors={voice.colors} resolution={96} /> : null}
+          <Mascot size={56} color={storedMascotColor()} />
+        </span>
+        <span className="tutor-teaser-text">
+          <strong>{t("Voice & mascot")}</strong>
+          <span>
+            {voiceEnabled()
+              ? voice
+                ? `${voice.name} · ${t(voice.kind)}`
+                : t("Computer voice")
+              : t("Explanations are shown without being read aloud.")}
+          </span>
+        </span>
+        <span className="tutor-teaser-go">
+          {t("Choose")}
+          <Icon symbol="arrow.turn.down.right" size={12} />
+        </span>
+      </button>
+
       <SettingsGroup header={t("Study")}>
-        <SettingsRow title={t("Default subject")}>
+        <SettingsRow title={t("Default subject")} symbol="pencil.and.scribble">
           <SettingsSelect
             label={t("Default subject")}
             value={subject}
@@ -144,7 +185,11 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
             />
           </SettingsRow>
         )}
-        <SettingsRow title={t("I have an exam")} detail={t("Explanations stay shorter the day before.")}>
+        <SettingsRow
+          title={t("I have an exam")}
+          detail={t("Explanations stay shorter the day before.")}
+          symbol="checkmark.circle.fill"
+        >
           <SettingsToggle
             label={t("I have an exam")}
             checked={hasExam}
@@ -172,8 +217,12 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
         )}
       </SettingsGroup>
 
-      <SettingsGroup>
-        <SettingsRow title={t("Language")}>
+      <SettingsGroup header={t("Language")}>
+        <SettingsRow
+          title={t("Language")}
+          detail={t("The app, the explanations and the tutor's voice.")}
+          symbol="text.cursor"
+        >
           <SettingsSelect
             label={t("Language")}
             value={language}
@@ -197,84 +246,10 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
         )}
       </SettingsGroup>
 
-      <SettingsGroup header={t("Tutor")}>
-        <SettingsRow title={t("Voice")} detail={t("Read explanations aloud.")}>
-          <SettingsToggle label={t("Voice")} checked={voice} onChange={setVoice} />
-        </SettingsRow>
-        <SettingsRow
-          title={t("Premium voice")}
-          detail={t(
-            "A natural voice in Portuguese and English. It is counted apart from explanations. Off, your computer reads aloud for free.",
-          )}
-        >
-          <SettingsToggle label={t("Premium voice")} checked={premium} onChange={setPremium} />
-        </SettingsRow>
-        {premium &&
-          voiceLanguages.map((voiceLanguage) => (
-            <SettingsRow key={voiceLanguage} title={t(voiceLanguage === "pt" ? "Portuguese voice" : "English voice")}>
-              <SettingsSelect
-                label={t(voiceLanguage === "pt" ? "Portuguese voice" : "English voice")}
-                value={voiceLanguage === "pt" ? portugueseVoice : englishVoice}
-                options={TutorVoicePlan.options(voiceLanguage).map((option) => ({
-                  value: option.id,
-                  title: t(option.title),
-                }))}
-                onChange={(id) => {
-                  write(TutorVoicePlan.settingKey(voiceLanguage), id);
-                  if (voiceLanguage === "pt") setPortugueseVoice(id);
-                  else setEnglishVoice(id);
-                }}
-              />
-            </SettingsRow>
-          ))}
-        <SettingsRow title={t("Mascot")} detail={t("Show the animated mascot while it explains.")}>
-          <SettingsToggle label={t("Mascot")} checked={mascot} onChange={setMascot} />
-        </SettingsRow>
-        <SettingsRow title={t("Mascot colour")}>
-          <div className="mascot-swatches" role="radiogroup" aria-label={t("Mascot colour")}>
-            {(Object.keys(mascotColors) as MascotColor[]).map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="radio"
-                aria-checked={colour === name}
-                aria-label={t(name)}
-                title={t(name)}
-                className={colour === name ? "selected" : undefined}
-                style={{ background: `linear-gradient(135deg, ${mascotColors[name][1]}, ${mascotColors[name][0]})` }}
-                onClick={() => {
-                  write(mascotColorKey, name);
-                  setColour(name);
-                }}
-              />
-            ))}
-          </div>
-        </SettingsRow>
-        <SettingsRow
-          title={t("Talk key")}
-          detail={t("Hold the key to talk, then release to send. The microphone button does the same.")}
-        >
-          <SettingsSelect<TalkKeyChoice>
-            label={t("Talk key")}
-            value={talk}
-            options={[
-              { value: "controlWindows", title: t("Ctrl + Win") },
-              ...(mac
-                ? []
-                : [
-                    { value: "copilot" as const, title: t("Copilot key") },
-                    { value: "rightControl" as const, title: t("Right Ctrl") },
-                  ]),
-              { value: "none", title: t("Microphone button only") },
-            ]}
-            onChange={(choice) => {
-              setTalk(choice);
-              void setTalkKey(choice);
-            }}
-          />
-        </SettingsRow>
+      <SettingsGroup header={t("Asking for help")}>
         <SettingsRow
           title={t("⌥-click in any app")}
+          symbol="cursorarrow.click.2"
           detail={
             mac
               ? t("Lets Alt-click read the question under the pointer in other apps.")
@@ -290,13 +265,11 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
             }}
           />
         </SettingsRow>
-      </SettingsGroup>
-
-      {isTauri && (
-        <SettingsGroup>
+        {isTauri && (
           <SettingsRow
             title={t("Start with Windows")}
             detail={t("Opens LearnLayer in the background when you sign in to Windows.")}
+            symbol="arrow.triangle.2.circlepath"
           >
             <SettingsToggle
               label={t("Start with Windows")}
@@ -307,27 +280,37 @@ export function GeneralPane({ onRestartIntroduction }: { onRestartIntroduction?:
               }}
             />
           </SettingsRow>
-        </SettingsGroup>
-      )}
+        )}
+      </SettingsGroup>
 
-      <SettingsGroup header={t("Introduction")}>
-        <SettingsRow title={t("Show the introduction again")}>
+      <section className="settings-group">
+        <h2>{t("How to use")}</h2>
+        <div className="howto">
+          <div className="howto-card">
+            <span className="howto-keys">
+              <kbd>{t("Click")}</kbd>
+            </span>
+            <span>{t("Open a PDF and click an equation or an exercise.")}</span>
+          </div>
+          <div className="howto-card">
+            <span className="howto-keys">
+              {/* The same key the card names: ⌥ on a Mac, Alt on Windows (launch report, small fixes). */}
+              <kbd>{mac ? "⌥" : "Alt"}</kbd>+<kbd>{t("Click")}</kbd>
+            </span>
+            <span>{t("Hold ⌥ and click in any other app to explain what is under the pointer.")}</span>
+          </div>
+          <div className="howto-card">
+            <span className="howto-keys">
+              <kbd>Esc</kbd>
+            </span>
+            <span>{t("Press Esc to close everything.")}</span>
+          </div>
+        </div>
+        <div className="howto-again">
+          <span>{t("Show the introduction again")}</span>
           <SettingsButton onClick={() => onRestartIntroduction?.()}>{t("Show")}</SettingsButton>
-        </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup header={t("How to use")}>
-        <SettingsRow title={t("Open a PDF and click an equation or an exercise.")} plain>
-          <kbd>{t("Click")}</kbd>
-        </SettingsRow>
-        <SettingsRow title={t("Hold ⌥ and click in any other app to explain what is under the pointer.")} plain>
-          {/* The same key the row names: ⌥ on a Mac, Alt on Windows (launch report, small fixes). */}
-          <kbd>{mac ? "⌥" : "Alt"}</kbd> + <kbd>{t("Click")}</kbd>
-        </SettingsRow>
-        <SettingsRow title={t("Press Esc to close everything.")} plain>
-          <kbd>Esc</kbd>
-        </SettingsRow>
-      </SettingsGroup>
+        </div>
+      </section>
     </SettingsPage>
   );
 }

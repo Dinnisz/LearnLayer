@@ -26,6 +26,7 @@ describe("HomeRoute", () => {
     expect(parse("learnlayer://settings/data")).toBe("data");
     expect(parse("learnlayer://settings/general")).toBe("general");
     expect(parse("learnlayer://settings/plan")).toBe("plan");
+    expect(parse("learnlayer://settings/tutor")).toBe("tutor");
     expect(parse("learnlayer://settings")).toBe("general");
     expect(parse("learnlayer://settings/")).toBe("general");
   });
@@ -61,9 +62,9 @@ describe("HomeRoute", () => {
     expect(parse("learnlayer://ai")).toBeNull();
   });
 
-  it("the routes are the eight of the plan", () => {
+  it("the routes are the eight of the plan and Voice & mascot", () => {
     expect(new Set(homeRoutes)).toEqual(
-      new Set(["memory", "documents", "account", "plan", "general", "permissions", "ai", "data"]),
+      new Set(["memory", "documents", "account", "plan", "general", "tutor", "permissions", "ai", "data"]),
     );
   });
 
@@ -76,7 +77,7 @@ describe("HomeRoute", () => {
   });
 
   it("shortcut digits follow the sidebar order of the open sections", () => {
-    expect(homeRoutes.map(shortcutDigit)).toEqual([null, null, 1, 2, 3, 4, 5, 6]);
+    expect(homeRoutes.map(shortcutDigit)).toEqual([null, null, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it("Memory and Documents are coming soon and open the first open section instead", () => {

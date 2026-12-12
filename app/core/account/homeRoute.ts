@@ -4,7 +4,17 @@
  * Where a link or a button can send the student. `learnlayer://…` links parse to one of these;
  * the pill, the tray menu and error banners use the same values. Each one is a section of the LearnLayer window.
  */
-export const homeRoutes = ["memory", "documents", "account", "plan", "general", "permissions", "ai", "data"] as const;
+export const homeRoutes = [
+  "memory",
+  "documents",
+  "account",
+  "plan",
+  "general",
+  "tutor",
+  "permissions",
+  "ai",
+  "data",
+] as const;
 export type HomeRoute = (typeof homeRoutes)[number];
 
 export const homeRouteScheme = "learnlayer";
@@ -27,8 +37,8 @@ export function openable(route: HomeRoute): HomeRoute {
   return isComingSoon(route) ? firstOpenRoute : route;
 }
 
-/** The Settings pages that five of the routes wrap (Settings/SettingsKit.swift). */
-export const settingsSections = ["general", "plan", "ai", "permissions", "data"] as const;
+/** The Settings pages that six of the routes wrap (Settings/SettingsKit.swift; Voice & mascot is Windows-first, 2026-12-12). */
+export const settingsSections = ["general", "tutor", "plan", "ai", "permissions", "data"] as const;
 export type SettingsSection = (typeof settingsSections)[number];
 
 /** The three sidebar groups of the LearnLayer window. */
@@ -56,6 +66,7 @@ export function groupOf(route: HomeRoute): HomeRouteGroup {
     case "plan":
       return "account";
     case "general":
+    case "tutor":
     case "permissions":
     case "ai":
     case "data":
@@ -80,6 +91,8 @@ export function titleKey(route: HomeRoute): string {
       return "Plan & usage";
     case "general":
       return "General";
+    case "tutor":
+      return "Voice & mascot";
     case "permissions":
       return "Permissions";
     case "ai":
@@ -102,6 +115,8 @@ export function systemImage(route: HomeRoute): string {
       return "chart.bar.xaxis";
     case "general":
       return "gearshape";
+    case "tutor":
+      return "speaker.wave.2";
     case "permissions":
       return "hand.raised";
     case "ai":
@@ -157,6 +172,7 @@ export function resolve(id: string | null | undefined): HomeRoute {
 export function urlFor(route: HomeRoute): string {
   switch (route) {
     case "general":
+    case "tutor":
     case "permissions":
     case "ai":
     case "data":
@@ -189,12 +205,12 @@ export function parse(link: string): HomeRoute | null {
     if (path.length > 1) return null;
     const name = path[0];
     if (name === undefined) return "general";
-    const allowed: readonly string[] = ["general", "plan", "ai", "permissions", "data", "account"];
+    const allowed: readonly string[] = ["general", "tutor", "plan", "ai", "permissions", "data", "account"];
     return allowed.includes(name) ? (name as HomeRoute) : null;
   }
   if (path.length > 0) return null;
   const route = aliased(host);
   if (!route) return null;
-  if (["general", "ai", "permissions", "data"].includes(route)) return null;
+  if (["general", "tutor", "ai", "permissions", "data"].includes(route)) return null;
   return route;
 }

@@ -568,3 +568,21 @@ export async function prepareSpeech(text: string, known?: TutorLanguage): Promis
 export function stopSpeaking(): void {
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
 }
+
+/**
+ * Says `text` in the free voice, as an explanation would be said without the premium voice: Kokoro on this computer in
+ * English when it is ready, else the system's voice (Settings › Voice & mascot, «Try it»). Nothing is bought or
+ * counted. False when there is no free voice for the language here (no pt-PT system voice).
+ */
+export async function previewFreeVoice(
+  text: string,
+  language: TutorLanguage,
+  options: SpeakOptions = {},
+): Promise<boolean> {
+  if (language === "en" && (await kokoroAvailable())) {
+    const audio = await kokoroClip(text);
+    if (options.signal?.aborted) return true;
+    if (audio && (await playAudio(audio, () => {}, options.onLevel, options.signal, "audio/wav"))) return true;
+  }
+  return speakWithSystem(text, TutorLanguage.locale(language), options);
+}
