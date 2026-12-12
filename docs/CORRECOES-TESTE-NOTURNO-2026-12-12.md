@@ -1,0 +1,91 @@
+# Correções do teste noturno de 2026-12-12
+
+Ramo `fix/teste-noturno-2026-12-12`, feito a partir do `main` (15088c9). Corrige os achados do relatório
+`docs/RELATORIO-TESTE-NOTURNO-2026-12-12.pdf` que eram viáveis sem pôr outras coisas em risco. Cada correção tem um
+teste que falha sem ela, e os PDFs do teste usados nos testes estão em `fixtures/test-pdfs/teste-noturno/`. Os PDFs
+dos exames AP não entram no git (são do College Board); os testes que os leem saltam-se quando não existem.
+
+Antes de cada mudança procurei porque é que o código estava assim (comentários, decisões, o código Swift). Os achados
+que afinal eram decisões de propósito ficaram como estavam e estão explicados no fim.
+
+## O que foi corrigido
+
+### 1. Clique numa pergunta de uma linha abria a pergunta seguinte (P1, caso 02b)
+
+- **Como ficava:** o Alt-clique em «2. Calcula lim x→0 sin(3x)/x» abria e resolvia a pergunta 3.
+- **Causa:** em `app/core/anywhere/pdfQuestionRead.ts`, `withTallMathAbove` serve para apanhar a matemática que sobe
+  acima da linha de uma pergunta (a primeira linha de uma matriz, a seta de um vetor). Tratava a linha «x→0 sin(3x)/x»
+  da pergunta 2, alta por causa do índice do limite, como matemática da pergunta 3. Assim a área da 3 cobria a linha da 2.
+- **Correção:** uma linha que está na mesma fila de texto que outra linha a começar na coluna do rótulo pertence a essa
+  fila, e não à pergunta de baixo. A regra da matriz e da seta continua igual: os testes dela passam.
+- **Teste:** `app/core/anywhere/clickIndexedLine.test.ts`.
+- **Commit:** 5ad6a06.
+
+### 2. Fórmulas em imagem não chegavam ao modelo (P1, casos 03a–d, 26a–b)
+
+- **Como ficava:** «a expressão e as opções perderam-se na leitura do PDF», «equação em falta».
+- **Duas causas:**
+  - Uma pergunta cujas palavras pareciam completas ia só com o texto (`QuestionPages.textSuffices`), sem olhar para a
+    tinta: as opções e a expressão em imagem ficavam de fora.
+  - No Word (PDF 26) a equação é uma imagem ao lado de «Resolve a equação». A área da pergunta acabava onde acaba o
+    texto, por isso a imagem não entrava no recorte nem no pedido.
+- **Correção:**
+  - `QuestionFigure.hasInkBeyondText`: se a área da própria pergunta tem tinta que não é texto, do tamanho de uma
+    fórmula, a imagem vai (`app/ui/stage/Stage.tsx`, `prepare`).
+  - `QuestionFigure.withInkBeside`: no Alt-clique num PDF, a área estende-se para a direita sobre uma imagem ao lado
+    das palavras, mas só se não houver texto nenhum ao lado nessas linhas (para não invadir outra coluna).
+  - O `sentArea` do palco passou a ver se a sessão levou imagem, em vez de repetir a decisão.
+- **Verificação nos outros PDFs:** o alargamento só muda o PDF 26, entre 587 perguntas de todos os exames e fichas. A
+  imagem passa a ir também em itens que têm mesmo desenho ou imagem e cujo texto não o dizia (Geografia A p. 9, o
+  hero-practice com matemática desenhada, os traços para preencher do Francês B.4/B.5).
+- **Teste:** `app/core/problems/inkBeyondText.test.ts`.
+- **Commit:** 80c96fa.
+
+### 3. Dados antes do «1.» ficavam de fora (P1, casos 06b, 18a, 20a, 23a, 24a/b)
+
+- **Como ficava:** «o enunciado não indica z₁ e z₂», «não é possível sem a figura do circuito», «não consigo ver a tabela».
+- **Causa:** as fichas põem os dados num parágrafo sem número antes da primeira pergunta. O detetor só junta
+  enunciados de grupo («Grupo I», «2.» sobre «2.1.»).
+- **Correção:** `withPagePreamble` em `app/core/problems/questionDetector.ts` trata esse parágrafo como o enunciado de
+  todas as perguntas da página, no texto enviado e no recorte (com a figura entre ele e o «1.»). É o mesmo mecanismo
+  do enunciado de grupo, que o palco já mostra. Para não estragar nada, só se aplica:
+  - numa página cujas perguntas são todas soltas (sem alíneas, grupos ou enunciados);
+  - a um parágrafo curto (até 400 caracteres) com uma pista de dados («considera», «seja», «na figura», «o gráfico»,
+    «a tabela», «foram:», «=»…).
+  Nunca se aplica a linhas de formulário («Nome: ____», «Duração»), a um texto para ler («Leia…», «Texto…») nem a uma
+  pergunta que o detetor não numerou («Questão 1 −», opções «A.»).
+- **Verificação nos outros PDFs:** nenhum exame nacional muda. Mudam as fichas 06, 18, 20, 23, 24 e 26 e o
+  `physics-figure.pdf`, que passa a levar «Considere g = 10 m s⁻²».
+- **Teste:** `app/core/problems/pagePreamble.test.ts`.
+- **Commit:** e87adad.
+
+### 4. Clicar no enunciado comum de uma pergunta com alíneas (a), (b), (c) não resolvia nenhuma (P2, N01, N03)
+
+- **Como ficava:** «See parts (a), (b), and (c).»
+- **Causa:** a função `stem` (em `app/core/problems/questionSession.ts`) só reconhecia troncos decimais («4» sobre
+  «4.1»). «II.1» sobre «II.1(a)» era pedido ao modelo como uma parte própria.
+- **Correção:** um rótulo com alíneas entre parênteses por baixo passa a ser só o enunciado delas. O clique resolve as
+  alíneas e mostra a primeira, também quando o modelo só devolve «(a)». A regra decimal não mudou. Mudou um teste
+  portado do Mac, que esperava «3» na lista de partes ao lado de «3(i)»; o próprio `partLabels` diz que um tronco é
+  «only their statement».
+- **Teste:** em `questionSession.test.ts`, «solves a statement's lettered parts when it is clicked».
+- **Commit:** 401fda7.
+
+### 5. Rótulo «\alpha» em código na figura 3D (P3, X02)
+
+- **Correção:** um plano ou uma reta nomeados em LaTeX aparecem com a letra («α», «r₁»), em
+  `app/core/illustrations/spaceFigure.ts`.
+- **Teste:** em `spaceFigure.test.ts`.
+- **Commit:** d04e15c.
+
+## O que ficou como estava, e porquê
+
+- **Depois da pista, 3 e Enter não abrem a resolução (P2):** é de propósito. O conselho de 2026-11-23 (comentário em
+  `ActionsFooter`, `Stage.tsx`) pôs o aluno a subir a «escada de ajuda» (Mais ajuda, passo a passo) antes de ver a
+  resposta. O botão «Mostra a resolução» só aparece em «Deixa-me tentar» e «Perguntar». No Mac, as teclas 1–4 e Enter
+  também só existem no menu inicial.
+- **«Não percebi» cinzento e sem «Experimenta uma semelhante» (P4):** também é de propósito. Fica cinzento enquanto a
+  resposta é verificada ou quando já veio do modelo forte, com a razão à vista. A semelhante só aparece quando
+  `canPractiseVariant` (há uma fórmula verificada para trocar os números).
+
+(Esta lista continua abaixo à medida que avanço.)
