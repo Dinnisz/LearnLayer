@@ -186,9 +186,9 @@ async function prepareSource(source: StageSource): Promise<{ session: QuestionSe
 
 /** The page area the model was sent a picture of (`QuestionPages.region` on the question's own page); null when the
  * text alone went. */
-function sentArea(page: PageText, question: ExamQuestion): Rect | null {
-  if (QuestionPages.textSuffices(question, QuestionPages.pages(question, page))) return null;
-  return QuestionPages.region(page, question, page);
+function sentArea(page: PageText, session: QuestionSession): Rect | null {
+  if (session.images.length === 0) return null;
+  return QuestionPages.region(page, session.question, page);
 }
 
 /** The pages, pictures and source lines that go with the clicked question, then its session (no call yet). */
@@ -199,9 +199,12 @@ async function prepare(
   const page = await document.text(opened.pageIndex);
   const question = opened.question;
   const pages = QuestionPages.pages(question, page);
-  // A question the text layer already says all of goes without its picture.
-  const textSuffices = QuestionPages.textSuffices(question, pages);
+  // A question the text layer already says all of goes without its picture, unless its own area holds ink that is not
+  // text: a formula pasted as a picture, which its words don't say (overnight test of 2026-12-12).
   const region = QuestionPages.region(page, question, page);
+  const textSuffices =
+    QuestionPages.textSuffices(question, pages) &&
+    !(await hasInkBeyondText(document, opened.pageIndex, page, question));
   const [jpegs, figure] = await Promise.all([
     textSuffices
       ? Promise.resolve([])
@@ -249,6 +252,23 @@ async function prepare(
 }
 
 /** A page region in grey, one byte per pixel, row 0 at the top: what the timing diagram is measured on. */
+/** The question's own area holds ink that is not text (`QuestionFigure.hasInkBeyondText`); false when it can't be drawn. */
+async function hasInkBeyondText(
+  document: ReaderDocument,
+  index: number,
+  page: PageText,
+  question: ExamQuestion,
+): Promise<boolean> {
+  const own = QuestionPages.ownArea(question);
+  if (!own) return false;
+  try {
+    const grey = await greyRegion(document, index, own, 1);
+    return grey !== null && QuestionFigure.hasInkBeyondText(grey, own, page, 1);
+  } catch {
+    return false;
+  }
+}
+
 async function greyRegion(
   document: ReaderDocument,
   index: number,
@@ -1176,7 +1196,7 @@ function CropPiece({
   // The model's box is a share of the picture it was sent: the question's whole area on the page (the group, its
   // statement and the part, QuestionPages.region), whichever crop it names. Placed on the page, it is drawn on the crop
   // it falls in. With no picture sent, it is a share of the crop "on" names.
-  const sent = useMemo(() => (page && session ? sentArea(page, session.question) : null), [page, session]);
+  const sent = useMemo(() => (page && session ? sentArea(page, session) : null), [page, session]);
   const focusOnCrop = useCallback(
     (focus: Focus): Box | null => {
       const size = { width: region.width * scale, height: region.height * scale };

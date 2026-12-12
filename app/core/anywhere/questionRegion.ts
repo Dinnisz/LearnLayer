@@ -270,7 +270,11 @@ export class InkMap {
 
   /** Blocks of ink in `rect` that aren't text: on a grid of 4-point cells, the connected ink outside `excluding`,
    * kept when it is figure-sized. */
-  figures(rect: Rect, excluding: readonly Rect[]): Rect[] {
+  figures(
+    rect: Rect,
+    excluding: readonly Rect[],
+    minimum: { width: number; height: number; cells: number } = { width: 40, height: 28, cells: 12 },
+  ): Rect[] {
     const area = this.clip(rect);
     if (!area || area.width < 8 || area.height < 8) return [];
     const cell = 4;
@@ -334,7 +338,7 @@ export class InkMap {
       }
       const w = (c1 - c0 + 1) * cell;
       const h = (r1 - r0 + 1) * cell;
-      if (w >= 40 && h >= 28 && count >= 12) {
+      if (w >= minimum.width && h >= minimum.height && count >= minimum.cells) {
         found.push({ x: originX + c0 * cell, y: originY + r0 * cell, width: w, height: h });
       }
     }

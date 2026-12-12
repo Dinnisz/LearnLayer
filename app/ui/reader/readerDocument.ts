@@ -12,6 +12,7 @@ import { PageImage } from "@core/pdf/pageImage";
 import { PageInk, type InkTheme } from "@core/pdf/pageInk";
 import { withoutBlankBelow } from "@core/pdf/blankBelow";
 import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
+import { QuestionFigure } from "@core/problems/questionFigure";
 
 /** The drawing under way on each lifted crop's canvas (`renderRegion`). */
 const regionRenders = new WeakMap<HTMLCanvasElement, { cancel(): void }>();
@@ -238,6 +239,22 @@ export class ReaderDocument {
     try {
       const grey = await this.greyRegion(index, area, scale);
       return grey ? withoutBlankBelow(area, grey, scale) : area;
+    } catch {
+      return area;
+    }
+  }
+
+  /**
+   * A question's area stretched over a picture beside its lines (`QuestionFigure.withInkBeside`): a formula pasted
+   * right of «Resolve a equação». As it was when the page can't be drawn.
+   */
+  async withInkBeside(index: number, area: Rect): Promise<Rect> {
+    const media = this.sizes[index]!.mediaBox;
+    const strip = { x: area.x, y: area.y, width: media.x + media.width - 18 - area.x, height: area.height };
+    if (strip.width <= area.width + 8) return area;
+    try {
+      const [grey, page] = await Promise.all([this.greyRegion(index, strip, 1), this.text(index)]);
+      return grey ? QuestionFigure.withInkBeside(area, strip, grey, page, 1) : area;
     } catch {
       return area;
     }
