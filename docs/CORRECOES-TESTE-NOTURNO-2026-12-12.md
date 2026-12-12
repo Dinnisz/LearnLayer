@@ -78,6 +78,30 @@ que afinal eram decisões de propósito ficaram como estavam e estão explicados
 - **Teste:** em `spaceFigure.test.ts`.
 - **Commit:** d04e15c.
 
+### 6. Gráfico com tempos negativos (P2, M02)
+
+- **Como ficava:** a velocidade v(t) de uma partícula com t ≥ 0 aparecia de t = −5 a 5.
+- **Causa:** `domain()` (em `app/core/illustrations/functionGraph.ts`, porte do Swift) só lia intervalos com os dois
+  lados («[0, 4]», «0 ≤ x ≤ 4») e, sem eles, caía em [−5, 5].
+- **Correção:** um limite só de um lado («t ≥ 0», «x > 1», «t \geq 0») na variável da função faz o gráfico começar
+  aí. Com um intervalo completo ou pontos calculados, tudo fica como antes.
+- **Teste:** `app/core/illustrations/graphLowerBound.test.ts`.
+- **Commit:** 1f2513d.
+
+### 7. Na lição, a fórmula do passo aceso ficava azul sobre azul (P3, L05a)
+
+- **Causa:** o termo que a mascote nomeia fica em letras azuis (decisão do Dinis de 2026-11-28: só as letras, sem
+  marcador). Quando o termo é a fórmula inteira, isso fica sobre o fundo azul do passo aceso.
+- **Correção:** dentro do passo aceso, o termo fica no mesmo azul, mais claro (`app/ui/stage/stage.css`).
+- **Por verificar:** ainda não confirmei ao vivo, com a app aberta numa lição.
+- **Commit:** 1f2513d.
+
+## Não era da app
+
+- **«m s□²» e o «B» solto no enunciado (P3):** vêm do PDF que o gerador de testes fez. A letra Arial não tem o «⁻» em
+  expoente, e o «B» é o rótulo da figura que cai nesse recorte. O palco mostra o recorte do PDF tal como está. O
+  «□ Marcar pergunta» do Moodle é o ícone da bandeira da própria página.
+
 ## O que ficou como estava, e porquê
 
 - **Depois da pista, 3 e Enter não abrem a resolução (P2):** é de propósito. O conselho de 2026-11-23 (comentário em
@@ -88,4 +112,26 @@ que afinal eram decisões de propósito ficaram como estavam e estão explicados
   resposta é verificada ou quando já veio do modelo forte, com a razão à vista. A semelhante só aparece quando
   `canPractiseVariant` (há uma fórmula verificada para trocar os números).
 
-(Esta lista continua abaixo à medida que avanço.)
+- **Grafia antiga («factorizar») (P3):** os prompts são copiados palavra a palavra do Mac (regra 6 do `CLAUDE.md`) e
+  não pedem a grafia do Acordo de 1990. Corrigir depois exigia reescrever todo o texto do modelo (cartões, notas,
+  pistas), uma mudança transversal. Fica para o Dinis decidir: acrescentar a regra ao prompt (muda a versão e a chave
+  das caches) ou um pós-processamento só em pt-PT.
+
+## O que ainda falta (não mexi)
+
+- **Folha manuscrita: vai a página inteira e o modelo escolhe outro exercício (P2, 10b, 10c).** Pede que a região
+  reconheça «3)» escrito à mão e diga ao modelo qual foi o item clicado.
+- **Escolha múltipla sem a letra e sem a opção circulada (P2, 02c, 05c, 13b).**
+- **Janela do gráfico sem o vértice nem os zeros (P2, 01a, 01b)** e o **gráfico que não bate com a tabela (P2, N01).**
+  Pede que a janela inclua os zeros e os extremos calculados, e que a figura seja escondida quando não passa pelos
+  pontos (x, y) da resposta.
+- **Num ecrã grande, a resolução faz scroll com meio ecrã vazio (P2).** É uma mudança de disposição que deve ser
+  vista ao vivo em vários ecrãs.
+- **«Perguntar»: matemática em texto simples (P3)**, **moldura do Moodle no recorte (P3)**, **etiquetas por cima da
+  fórmula (P3)**, **números de linha no excerto (P4)** e **legenda da figura em português com a app em inglês (P4).**
+
+## Como verificar
+
+Corri tudo em `app/`: `npm test` (2479 testes a passar), `npm run lint` e `npm run typecheck`. Não mexi em Rust nem no
+backend. Na app, voltar a correr os casos do relatório com o piloto (`LearnLayer-testes-2026-12-12\gerador\lote.sh`
+02b 03a 26a 20a 06b 18a 23a 24a N01 N03 M02 X02 L05a). As chamadas reais custam cerca de 0,02 USD por caso.
