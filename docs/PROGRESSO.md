@@ -8,7 +8,7 @@
 - Página nova **Voz e mascote**: as seis vozes como os planetas da landing, com as amostras gravadas (ouvir não gasta
   nada), a voz do computador como sétima escolha, a mascote num pequeno palco a falar ao ritmo da amostra e nas cinco
   cores, e a tecla de falar em teclas desenhadas.
-- **Geral** reorganizado (Aspeto, cartão Voz e mascote, Estudo, Idioma, Pedir ajuda, Como usar); **Conta** sem sessão
+- **Geral** reorganizado (Aspeto, cartão Voz e mascote, Idioma, Pedir ajuda, Como usar); **Conta** sem sessão
   com um cartão de entrada.
 - Temas da janela: Clássico, Hermes, Céu, Meia-noite, Caderno (Definições › Geral › Aspeto). Capturas em
   `Documents\LearnLayer-temas\`. Decisão em `docs/DECISOES.md` (2026-12-12).

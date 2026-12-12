@@ -1,7 +1,8 @@
-// Port of LearnLayer/Settings/GeneralSettingsTab.swift @ ref 2026-11-04: subject and exam, the language, the
-// introduction, and how to use the app. On Windows also Alt-click (CLAUDE.md 3.1), which the Mac keeps in Permissions.
+// Port of LearnLayer/Settings/GeneralSettingsTab.swift @ ref 2026-11-04: the language, the introduction, and how
+// to use the app. On Windows also Alt-click (CLAUDE.md 3.1), which the Mac keeps in Permissions.
 // Since 2026-12-12 the window's look comes first, and the voice, the mascot and the talk key have their own page
-// (Voice & mascot, TutorPane.tsx), each tried before it is chosen.
+// (Voice & mascot, TutorPane.tsx), each tried before it is chosen. The Study group (default subject, exam date) left
+// the page on 2026-12-12: a subject already chosen is still read by the stage (Stage.tsx).
 
 import { useEffect, useState } from "react";
 import { Mascot, storedMascotColor } from "../../../components/Mascot";
@@ -21,22 +22,6 @@ import { appThemeDetail, appThemes, appThemeTitle, setAppTheme, useAppTheme } fr
 import { premiumVoiceEnabled, tutorVoice, tutorLanguage, voiceEnabled } from "../../../voice/speaker";
 import { galleryVoice } from "../../../voice/voiceGallery";
 import { VoicePlanet } from "../../../voice/VoicePlanet";
-
-export const examSubjects = [
-  "Mathematics A",
-  "Mathematics B",
-  "MACS",
-  "Physics and Chemistry A",
-  "Biology and Geology",
-  "Portuguese",
-  "Philosophy",
-  "History A",
-  "Geography A",
-  "English",
-  "French",
-  "Descriptive Geometry A",
-  "Economics A",
-] as const;
 
 export const preferences = {
   subject: "preferredSubject",
@@ -73,12 +58,6 @@ export function GeneralPane({
   const t = useT();
   // A Mac has no keyboard alternative to ⌥-click (Mac report M4).
   const mac = usePlatformName() === "macos";
-  const stored = read(preferences.subject) ?? "";
-  const isListed = (examSubjects as readonly string[]).includes(stored);
-  const [subject, setSubject] = useState(stored === "" ? "" : isListed ? stored : "other");
-  const [custom, setCustom] = useState(isListed ? "" : stored);
-  const [examDate, setExamDate] = useState(read(preferences.examDate) ?? "");
-  const [hasExam, setHasExam] = useState(examDate !== "");
   const shownLanguage = useState(() => read(preferences.language) ?? "")[0];
   const [language, setLanguage] = useState(shownLanguage);
   const [anywhere, setAnywhere] = useState(anywhereEnabled());
@@ -88,16 +67,12 @@ export function GeneralPane({
     void startsWithSystem().then(setStartsWithWindows);
   }, []);
 
-  const applySubject = (choice: string, text: string) => {
-    write(preferences.subject, choice === "" ? null : choice === "other" ? text.trim() || null : choice);
-  };
-
   // The tutor as it is set now, for the card that opens Voice & mascot.
   const premium = premiumVoiceEnabled();
   const voice = premium ? galleryVoice(tutorVoice(tutorLanguage()).id) : null;
 
   return (
-    <SettingsPage title={t("General")} subtitle={t("The look of LearnLayer, your subject and your language.")}>
+    <SettingsPage title={t("General")} subtitle={t("The look of LearnLayer and your language.")}>
       <section className="settings-group">
         <h2>{t("Appearance")}</h2>
         <div className="theme-picker" role="radiogroup" aria-label={t("Appearance")}>
@@ -155,67 +130,6 @@ export function GeneralPane({
           <Icon symbol="arrow.turn.down.right" size={12} />
         </span>
       </button>
-
-      <SettingsGroup header={t("Study")}>
-        <SettingsRow title={t("Default subject")} symbol="pencil.and.scribble">
-          <SettingsSelect
-            label={t("Default subject")}
-            value={subject}
-            options={[
-              { value: "", title: t("Not set") },
-              ...examSubjects.map((name) => ({ value: name, title: t(name) })),
-              { value: "other", title: t("Other") },
-            ]}
-            onChange={(value) => {
-              setSubject(value);
-              applySubject(value, custom);
-            }}
-          />
-        </SettingsRow>
-        {subject === "other" && (
-          <SettingsRow title={t("Add a subject")}>
-            <input
-              className="settings-field"
-              value={custom}
-              aria-label={t("Add a subject")}
-              onChange={(event) => {
-                setCustom(event.target.value);
-                applySubject("other", event.target.value);
-              }}
-            />
-          </SettingsRow>
-        )}
-        <SettingsRow
-          title={t("I have an exam")}
-          detail={t("Explanations stay shorter the day before.")}
-          symbol="checkmark.circle.fill"
-        >
-          <SettingsToggle
-            label={t("I have an exam")}
-            checked={hasExam}
-            onChange={(on) => {
-              setHasExam(on);
-              const date = on ? examDate || new Date().toISOString().slice(0, 10) : "";
-              setExamDate(date);
-              write(preferences.examDate, on ? date : null);
-            }}
-          />
-        </SettingsRow>
-        {hasExam && (
-          <SettingsRow title={t("Exam date")}>
-            <input
-              type="date"
-              className="settings-field"
-              value={examDate}
-              aria-label={t("Exam date")}
-              onChange={(event) => {
-                setExamDate(event.target.value);
-                write(preferences.examDate, event.target.value || null);
-              }}
-            />
-          </SettingsRow>
-        )}
-      </SettingsGroup>
 
       <SettingsGroup header={t("Language")}>
         <SettingsRow
