@@ -395,7 +395,23 @@ const shortest = (list: [number, number][]) =>
     null,
   );
 
-function domain(text: string, xs: readonly number[]): [number, number] {
+/**
+ * The lowest value a statement allows its variable on one side only: «t ≥ 0», «x > 1», «t \geq 0». Null when it says
+ * none, or bounds it on both sides (`chainedIntervals` reads those).
+ */
+export function lowerBound(text: string, variable: string): number | null {
+  const normalised = text.replace(/−/g, "-");
+  const above = String.raw`(?:>=|≥|⩾|>|\\geqslant|\\geq|\\ge|\\gt)`;
+  const name = variable.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    String.raw`(?<![\p{L}\d<≤⩽])` + name + String.raw`\s*` + above + String.raw`\s*(-?\d+(?:[.,]\d+)?)`,
+    "gu",
+  );
+  const found = [...normalised.matchAll(pattern)].map((match) => parseNumber(match[1]!)).filter(Number.isFinite);
+  return found.length > 0 ? Math.min(...found) : null;
+}
+
+function domain(text: string, xs: readonly number[], variable = "x"): [number, number] {
   const finiteIntervals = intervals(text).filter(([low, high]) => high > low && high - low < 1e6);
   const covering = finiteIntervals.filter(([low, high]) => xs.every((x) => x >= low - 1e-6 && x <= high + 1e-6));
   const chosen = shortest(covering.length === 0 ? finiteIntervals : covering);
@@ -403,14 +419,18 @@ function domain(text: string, xs: readonly number[]): [number, number] {
     const pad = Math.max(0.25, (chosen[1] - chosen[0]) * 0.05);
     return [chosen[0] - pad, chosen[1] + pad];
   }
+  // «t ≥ 0» with no interval: nothing is drawn before it, where the variable has no meaning (a velocity at negative
+  // times, overnight test of 2026-12-12, M02).
+  const floor = lowerBound(text, variable);
   if (xs.length > 0) {
     const low = Math.min(...xs);
     const high = Math.max(...xs);
     if (high > low) {
       const pad = Math.max(0.25, (high - low) * 0.15);
-      return [low - pad, high + pad];
+      return [floor !== null && floor <= low ? Math.max(low - pad, floor - 0.25) : low - pad, high + pad];
     }
   }
+  if (floor !== null) return [floor - 0.25, floor + 10];
   return [-5, 5];
 }
 
@@ -498,6 +518,7 @@ export const FunctionGraph = {
     const window = domain(
       flat.map((piece) => piece.text).join("\n"),
       samples.map((sample) => sample.x),
+      definition.variable,
     );
     const marks: GraphMark[] = samples.map((sample) => ({
       role: "value",

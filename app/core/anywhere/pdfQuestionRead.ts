@@ -821,9 +821,23 @@ export const PDFQuestionReading = {
     // One pass from the area's own top: what straddles it, never what sits on what straddles it (a vector's arrow on
     // the part's line, then the previous part's matrix over that arrow).
     let raised = top;
+    // A line set on the row of text over the area, beside words that start at the label's column, is that row's: the
+    // «x→0 sin(3x)/x» of «2. Calcula lim» (tall with its index) is question 2's, and taking it for 3's maths made 3's
+    // area cover 2's line, so a click on 2 opened 3 (overnight test of 2026-12-12, case 02b).
+    const onRowAbove = (line: { bounds: Rect }) =>
+      lines.some(
+        (other) =>
+          other !== line &&
+          minX(other.bounds) <= maxX(label) + 24 &&
+          maxX(other.bounds) <= minX(line.bounds) + 4 &&
+          midY(other.bounds) > top + 1 &&
+          midY(other.bounds) >= minY(line.bounds) &&
+          midY(other.bounds) <= maxY(line.bounds),
+      );
     for (let round = 0; round < 1; round += 1) {
       const over = lines.filter(
         (line) =>
+          !onRowAbove(line) &&
           maxY(line.bounds) > top &&
           minY(line.bounds) <= top + typical * 0.35 &&
           minX(line.bounds) > maxX(label) + 24 &&
@@ -1138,11 +1152,12 @@ export const PDFQuestionReading = {
     return stem ? [stem, own] : [own];
   },
 
-  /** Where a part's shared statement is printed above it on the same page, across the part's width; null for a
-   * question that is not a part. */
+  /** Where a part's shared statement is printed above it on the same page, across the part's width, or a worksheet's
+   * data before its first question (`withPagePreamble`, the only statement a question that is not a part has); null
+   * for any other question. */
   stemArea(question: ExamQuestion, area: Rect, all: readonly ExamQuestion[] = []): Rect | null {
     const bounds = question.statementBounds;
-    if (question.label === question.group || question.statementPageIndex !== null || !bounds) return null;
+    if (question.statementPageIndex !== null || !bounds) return null;
     if (minY(bounds) <= minY(area)) return null;
     const left = Math.min(minX(bounds), minX(area));
     const right = Math.max(maxX(bounds), maxX(area));

@@ -159,6 +159,12 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 
 ---
 
+## Correções do teste noturno de 2026-12-12 (ramo `fix/teste-noturno-2026-12-12`)
+
+- Figuras do espaço: um plano ou uma reta que o modelo nomeia em LaTeX («\alpha», «r_{1}») aparece com a letra («α», «r₁»), nunca com o comando (caso X02 do relatório).
+- Gráfico de uma função: um limite só de um lado no enunciado («velocity at time t ≥ 0», «x > 1») faz o gráfico começar aí, quando não há intervalo nem pontos que digam outra coisa (caso M02: a velocidade aparecia em tempos negativos).
+- Lição: o termo que a mascote nomeia, dentro do passo aceso (de fundo azul), fica num azul mais claro para se ler (caso L05a).
+
 ## Em curso / branches por juntar
 
 - `claude/project-thread-81jlns` (2026-11-27): superfícies com campo (Stokes, fluxo, Gauss), campos i/j/k, Green em retângulo e triângulo e a rotação das figuras 3D pelo aluno, por juntar ao `main`. O jacobiano e o campo vetorial 3D já estão no `main`.

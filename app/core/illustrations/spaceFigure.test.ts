@@ -192,6 +192,17 @@ describe("SpaceFigure checks", () => {
     expect(SpaceFigures.inferringEdges(decoded, "Os pontos A, B e V").edges).toBeNull();
   });
 
+  test("a plane or line named in LaTeX is drawn with its letter, never the command (test of 2026-12-12, X02)", () => {
+    const named: SpaceFigure = {
+      ...figure,
+      line: { ...figure.line!, name: String.raw`r_{1}` },
+      plane: { ...figure.plane!, name: String.raw`\alpha` },
+    };
+    const drawing = draw(SpaceFigures.validated(named)!, frames[0]!);
+    expect(nameOf(drawing, "α")).not.toBeNull();
+    expect(drawing.names.some((name) => name.text.includes("\\"))).toBe(false);
+  });
+
   test("a plane that misses a point it names, or a line that misses its points, is not drawn", () => {
     const decoded = decodeSpaceFigure(JSON.parse(pyramid))!;
     const kept = SpaceFigures.validated(decoded)!;

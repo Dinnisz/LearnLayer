@@ -1,7 +1,11 @@
 // Port of LearnLayer/Illustrations/SpaceFigure.swift, SpaceGeometry.swift, SpaceFigureDrawing.swift and
 // Explanation/Space3D.swift (`inferringEdges`) @ ref 2026-11-04
 
+import { latexToUnicode } from "../math/latexText";
 import { LabelPlacer, Rect, type Point } from "./labelPlacer";
+
+/** A name as drawn: the model sometimes names a plane in LaTeX («\alpha»), which the figure shows as «α» (test of 2026-12-12, X02). */
+const drawnName = (name: string) => (name.includes("\\") ? latexToUnicode(name) : name);
 
 export class Vector3 {
   constructor(
@@ -952,7 +956,7 @@ export function spaceDrawing(
   }
   const lineStroke = drawing.strokes.find((s) => s.role === "line");
   if (figure.line && lineAnchor && lineStroke) {
-    const lineName = figure.line.name ? figure.line.name : (figure.line.through ?? []).slice(0, 2).join("");
+    const lineName = drawnName(figure.line.name ? figure.line.name : (figure.line.through ?? []).slice(0, 2).join(""));
     if (lineName !== "") {
       const dx = lineStroke.to.x - lineStroke.from.x;
       const dy = (lineStroke.to.y - lineStroke.from.y) * flip;
@@ -967,9 +971,10 @@ export function spaceDrawing(
       x: drawing.section.reduce((sum, p) => sum + p.x, 0) / drawing.section.length,
       y: drawing.section.reduce((sum, p) => sum + p.y, 0) / drawing.section.length,
     };
-    const measured = measure(plane.name, "plane");
+    const planeName = drawnName(plane.name);
+    const measured = measure(planeName, "plane");
     const start = Rect.centred(middle.x, middle.y, measured.width, measured.height);
-    name(plane.name, "plane", placer.place(LabelPlacer.around(start, 0.25 * text, 3 * text)));
+    name(planeName, "plane", placer.place(LabelPlacer.around(start, 0.25 * text, 3 * text)));
   }
   if (labelOrigin && !figure.points.some((point) => point.name === "O")) {
     const originAt = drawing.dots.find((dot) => dot.name === "A")?.at ?? project(new Vector3(0, 0, 0));
