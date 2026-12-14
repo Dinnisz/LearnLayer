@@ -23,6 +23,7 @@ import { VoiceFormula } from "@core/voice/voiceFormula";
 import { VoiceTutorGuard } from "@core/voice/voiceTutorGuard";
 import { voiceSend, voiceTurn } from "@core/voice/voiceTurn";
 import { workContext } from "@core/voice/workContext";
+import { settledWithin, VoiceDeadlines, withDeadline } from "@core/voice/voiceDeadline";
 import { modelClient, usesMock } from "../ai/solver";
 import { publishIsland } from "../island";
 import { dataFiles, onTalkKey } from "../native";
@@ -150,25 +151,32 @@ export function useVoiceTutor(
   const turn = useRef<AbortController | null>(null);
   const variant = useRef(0);
   const levels = useRef<number[]>([]);
+  /** Lets go of the talk key for the student when its release never came (`VoiceDeadlines.listeningMs`). */
+  const listeningLimit = useRef<number | undefined>(undefined);
+  const endTurn = useRef<() => void>(() => {});
 
   const update = useCallback((change: Partial<VoiceState>) => {
-    setState((current) => {
-      const next = { ...current, ...change };
-      if (change.level !== undefined) levels.current = [...levels.current.slice(-4), change.level];
-      void publishIsland({
-        listening: next.phase === "listening",
-        speaking: next.phase === "speaking",
-        levels: levels.current,
-      });
-      return next;
-    });
+    if (change.level !== undefined) levels.current = [...levels.current.slice(-4), change.level];
+    setState((current) => ({ ...current, ...change }));
   }, []);
 
+  // The pill shows what the voice is doing. Published from here, not from inside the state's update: an update made as
+  // the stage closes (Esc) is dropped with the stage, and the pill then stayed on «listening» for good (Dinis,
+  // 2026-12-14).
+  const listeningNow = state.phase === "listening";
+  const speakingNow = state.phase === "speaking";
+  useEffect(() => {
+    void publishIsland({ listening: listeningNow, speaking: speakingNow, levels: levels.current });
+  }, [listeningNow, speakingNow, state.level]);
+  useEffect(() => () => void publishIsland({ listening: false, speaking: false, levels: [] }), []);
+
+  /** Ends the turn under way at once: the microphone, the request, the voice. Never waits for any of them. */
   const stop = useCallback(() => {
     turn.current?.abort();
     turn.current = null;
-    void recorder.current?.stop();
+    void recorder.current?.stop().catch(() => null);
     recorder.current = null;
+    window.clearTimeout(listeningLimit.current);
     update({ ...idle });
   }, [update]);
 
@@ -181,6 +189,10 @@ export function useVoiceTutor(
     const check = new SpeechCheck();
     speech.current = check;
     update({ ...idle, phase: "listening" });
+    window.clearTimeout(listeningLimit.current);
+    listeningLimit.current = window.setTimeout(() => {
+      if (recorder.current === next) endTurn.current();
+    }, VoiceDeadlines.listeningMs);
     const heard = (level: number, seconds: number) => {
       check.add(level, seconds, true);
       update({ level });
@@ -189,6 +201,7 @@ export function useVoiceTutor(
       // Working without the API (mocks), a turn goes on with no microphone: the mock hears «Explica-me».
       if (usesMock()) return;
       recorder.current = null;
+      window.clearTimeout(listeningLimit.current);
       update({
         ...idle,
         notice: "LearnLayer needs the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
@@ -202,8 +215,13 @@ export function useVoiceTutor(
       if (!session) return;
       const language = tutorLanguage(session.statementText);
       try {
-        const answer = await reply(session, transcript, controller.signal);
-        const saidOpener = await opener;
+        const answer = await withDeadline(
+          "reply",
+          VoiceDeadlines.replyMs,
+          (signal) => reply(session, transcript, signal),
+          controller.signal,
+        );
+        const saidOpener = await settledWithin(opener, VoiceDeadlines.openerMs, false);
         if (controller.signal.aborted) return;
         // The app already said its own opener: the model's is left out; else it is said first, in the same voice.
         const ready = VoiceTutorReplies.droppingUnlitMarks(
@@ -217,14 +235,22 @@ export function useVoiceTutor(
           formula: VoiceFormula.presentedFormula(ready.drawing, question, ready.spoken, context),
           spoken: ready.spoken,
         });
+        // A voice that never ends its line (its output gone, a system voice that never says «done») ends the turn.
+        const saying = new AbortController();
+        const onTurnStop = () => saying.abort();
+        controller.signal.addEventListener("abort", onTurnStop, { once: true });
+        const limit = window.setTimeout(() => saying.abort(), VoiceDeadlines.speakingMs(ready.spoken.length));
         const result = await speak(ready.spoken, {
           language,
-          signal: controller.signal,
+          signal: saying.signal,
           onLevel: (level) => update({ level }),
           onProgress: (through) => {
             const lit = VoiceTutorReplies.lit(ready, through).map((index) => ready.drawing[index]!);
             update({ lit });
           },
+        }).finally(() => {
+          window.clearTimeout(limit);
+          controller.signal.removeEventListener("abort", onTurnStop);
         });
         if (controller.signal.aborted) return;
         if (result.silent) {
@@ -238,6 +264,8 @@ export function useVoiceTutor(
         update({ ...idle, notice: result.notice });
       } catch {
         if (!controller.signal.aborted) update({ ...idle, notice: "Couldn’t reach LearnLayer. Try again." });
+      } finally {
+        if (turn.current === controller) turn.current = null;
       }
     },
     [session, update],
@@ -260,8 +288,10 @@ export function useVoiceTutor(
     const released = performance.now();
     const listening = recorder.current;
     recorder.current = null;
+    window.clearTimeout(listeningLimit.current);
     if (!session || !listening) return;
-    const wav = await listening.stop();
+    // The microphone's recording is in at once; one that never comes ends the turn instead of leaving it «listening».
+    const wav = await settledWithin(listening.stop(), VoiceDeadlines.recordingMs, null);
     // Development builds: from the key's release to the recording leaving for its transcription (CLAUDE.md, phase 5:
     // under 300 ms). Never in a release build.
     if (import.meta.env.DEV && wav) {
@@ -283,7 +313,12 @@ export function useVoiceTutor(
     try {
       const transcript = usesMock()
         ? "Explica-me"
-        : await SpeechToText.transcribe(modelClient({ model: SpeechToText.model }), wav!, language, controller.signal);
+        : await withDeadline(
+            "transcription",
+            VoiceDeadlines.transcriptionMs,
+            (signal) => SpeechToText.transcribe(modelClient({ model: SpeechToText.model }), wav!, language, signal),
+            controller.signal,
+          );
       if (controller.signal.aborted) return;
       if (transcript === "") {
         update({ ...idle });
@@ -297,7 +332,7 @@ export function useVoiceTutor(
         : Promise.resolve(false);
       // With the written solution on screen, the question is answered as a lesson, which has all of it to point at.
       if (explainDoubt?.(transcript, () => void ask(transcript))) {
-        await opener;
+        await settledWithin(opener, VoiceDeadlines.openerMs, false);
         if (!controller.signal.aborted) update({ ...idle });
         return;
       }
@@ -306,6 +341,9 @@ export function useVoiceTutor(
       if (!controller.signal.aborted) update({ ...idle, notice: "Couldn’t reach LearnLayer. Try again." });
     }
   }, [session, update, explainDoubt, ask, respond]);
+  useEffect(() => {
+    endTurn.current = () => void end();
+  }, [end]);
 
   // The talk key, wherever the student is, while this stage is open.
   useEffect(() => {
