@@ -345,6 +345,7 @@ async function playElement(
     if (audio.duration > 0) onFraction(audio.currentTime / audio.duration);
     frame = requestAnimationFrame(meter);
   };
+  let watch: ReturnType<typeof setInterval> | undefined;
   try {
     return await new Promise<boolean>((resolve) => {
       const stop = () => {
@@ -354,6 +355,20 @@ async function playElement(
       signal?.addEventListener("abort", stop, { once: true });
       audio.addEventListener("ended", () => resolve(true), { once: true });
       audio.addEventListener("error", () => resolve(false), { once: true });
+      // As with the context's clock: a line whose time stands still is heard by no one, and its «ended» never comes
+      // (an output that went away). Nor does a line that never starts.
+      let last = -1;
+      let still = 0;
+      const step = 300;
+      watch = setInterval(() => {
+        const now = audio.currentTime;
+        still = now > last ? 0 : still + step;
+        last = now;
+        if (still >= elementStallWait) {
+          trace("element.stalled", { at: Math.round(now * 100) / 100 });
+          stop();
+        }
+      }, step);
       audio.play().then(
         () => (frame = requestAnimationFrame(meter)),
         (error: unknown) => {
@@ -363,11 +378,15 @@ async function playElement(
       );
     });
   } finally {
+    clearInterval(watch);
     cancelAnimationFrame(frame);
     onLevel?.(0);
     URL.revokeObjectURL(url);
   }
 }
+
+/** How long the audio element's clock may stand still (or not start) before its line is taken as unheard. */
+const elementStallWait = 3_000;
 
 let kokoroReady: Promise<boolean> | null = null;
 
@@ -462,7 +481,20 @@ async function speakWithSystem(text: string, locale: string, options: SpeakOptio
       pulse = Math.max(0, pulse - 0.12);
       options.onLevel?.(pulse);
     }, 60);
+    // The system voice sometimes never says it has finished (or never starts): past a generous time for the text, the
+    // line is taken as said, so the turn never waits on it for good.
+    const limit = setTimeout(
+      () => {
+        speechSynthesis.cancel();
+        finish(false);
+      },
+      8_000 + text.length * 150,
+    );
+    let done = false;
     const finish = (said: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(limit);
       clearInterval(decay);
       options.onLevel?.(0);
       resolve(said);

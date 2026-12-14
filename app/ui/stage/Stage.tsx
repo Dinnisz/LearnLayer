@@ -422,10 +422,15 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
           session.backToOriginal();
           return;
         }
-        stopLesson();
-        stopVoice();
-        session?.cancel();
-        close();
+        // The stage closes whatever the lesson, the voice or the solve were doing: one of them failing to stop must
+        // never keep it open (Dinis, 2026-12-14: Esc did not leave the talking mascot).
+        try {
+          stopLesson();
+          stopVoice();
+          session?.cancel();
+        } finally {
+          close();
+        }
         return;
       }
       if (typing || event.ctrlKey || event.metaKey || event.altKey) return;

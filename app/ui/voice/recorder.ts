@@ -96,7 +96,10 @@ export class Recorder {
     const rate = this.context?.sampleRate ?? SpeechToText.sampleRate;
     this.processor?.disconnect();
     this.stream?.getTracks().forEach((track) => track.stop());
-    await this.context?.close().catch(() => {});
+    // Closing the context may never settle (an input that went away, a virtual device): the samples are already
+    // here, so the recording is not held up by it.
+    const closing = this.context?.close().catch(() => {});
+    if (closing) await Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 300))]);
     this.processor = null;
     this.stream = null;
     this.context = null;
