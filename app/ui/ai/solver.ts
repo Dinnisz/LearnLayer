@@ -15,6 +15,7 @@ import {
   chatPath,
   endpoint,
   fastModelUsesLocalKey,
+  localLessonServer,
   localTransport,
   openRouterChat,
   openRouterSpeech,
@@ -297,12 +298,62 @@ export function visualAidProvider(): VisualAidProvider {
 
 let lessons: MascotLessonProvider | null = null;
 
+/** A debug build with `LEARNLAYER_LOCAL_LESSON_URL` set: the lesson server on this computer (`localLessonServer`). */
+let localLesson: Promise<ReturnType<typeof localLessonServer>> | null = null;
+const lessonServer = () =>
+  (localLesson ??= appConfig().then((config) => {
+    const server = localLessonServer(config.environment, config.debug);
+    if (server) console.info(`[lab] mascot lessons from ${server.model} at ${server.transport.url}`);
+    return server;
+  }));
+
+/** `lessons.json`, or `lessons-local.json` with a local lesson model, so a lesson saved from the usual model is not
+ * played as the local one's (the cache key does not name the model). */
+function lessonCache(): DiskCache<MascotLesson> {
+  const usual = new DiskCache<MascotLesson>("lessons.json", 100, dataFiles);
+  const local = new DiskCache<MascotLesson>("lessons-local.json", 100, dataFiles);
+  const pick = async () => ((await lessonServer()) ? local : usual);
+  return {
+    cached: async (key: string) => (await pick()).cached(key),
+    store: async (value: MascotLesson, key: string) => (await pick()).store(value, key),
+  } as unknown as DiskCache<MascotLesson>;
+}
+
+/** The lessons' gateway: the app's, unless a local lesson model is set (then every lesson goes there, Sonnet's
+ * second try included, so what plays is that model's). */
+const lessonEnvironment: ModelEnvironment = {
+  ...environment,
+  async transport(purpose, local) {
+    const server = purpose === "chat" ? await lessonServer() : null;
+    return server ? server.transport : environment.transport(purpose, local);
+  },
+  async fetch(url, init) {
+    const server = await lessonServer();
+    if (!server || url !== server.transport.url) return environment.fetch(url, init);
+    // The local server gets the local model's name, text only (a small model without its vision file can't read the
+    // question's picture) and its thinking off, as it was tuned.
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    const messages = (body["messages"] as { role: string; content: unknown }[]).map((message) => ({
+      ...message,
+      content: Array.isArray(message.content)
+        ? (message.content as { type: string; text?: string }[])
+            .filter((part) => part.type === "text")
+            .map((part) => part.text ?? "")
+            .join("\n")
+        : message.content,
+    }));
+    const { reasoning: _reasoning, provider: _provider, usage: _usage, ...rest } = body;
+    const local = { ...rest, model: server.model, messages, chat_template_kwargs: { enable_thinking: false } };
+    return environment.fetch(url, { ...init, body: JSON.stringify(local) });
+  },
+};
+
 /** The mascot's lessons («Explica-me»), saved in `lessons.json`. With mocks, a lesson made from the written steps. */
 export function lessonProvider(): MascotLessonProvider {
   if (lessons) return lessons;
   lessons = new MascotLessonProvider({
-    cache: new DiskCache<MascotLesson>("lessons.json", 100, dataFiles),
-    client: (options) => new ModelClient(environment, options),
+    cache: lessonCache(),
+    client: (options) => new ModelClient(lessonEnvironment, options),
     ...(usesMock() ? { mock: (request) => lessonFromWork(request.work) } : {}),
   });
   return lessons;

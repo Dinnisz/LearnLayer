@@ -59,6 +59,20 @@ node lab/run.mjs run --target omni-edu-4b-q4km-local
 O pedido leva `response_format: json_schema` com o esquema da lição, que o llama.cpp impõe por gramática: um modelo
 pequeno não sai do formato, mas também não ganha conteúdo com isso.
 
+## Experimentar o modelo local na app
+
+Numa build de desenvolvimento, as lições da mascote («Explica-me» e as dúvidas) podem ir para o servidor local em vez
+da OpenRouter (`localLessonServer` em `app/core/ai/aiGateway.ts`). Só o `localhost`, só em debug; tudo o resto (resolver,
+voz, transcrição) continua igual. As lições locais guardam-se em `lessons-local.json`, à parte das outras.
+
+```sh
+cd app
+LEARNLAYER_LOCAL_LESSON_URL=http://127.0.0.1:8080/v1 LEARNLAYER_LOCAL_LESSON_MODEL=omni-edu-4b npm run tauri dev
+```
+
+A pergunta vai só em texto (o modelo local corre sem o ficheiro de visão), e a segunda tentativa que na app normal é do
+Sonnet também vai para o modelo local, para o que se ouve ser sempre dele. A consola diz `[lab] mascot lessons from …`.
+
 ## Experiências
 
 - 2026-12-15 · `results/2026-12-15-qwen-local.md`: Omni-Edu-4B local contra o modelo atual das lições.
