@@ -565,6 +565,8 @@ export function LessonOverlay({
           {listening ? <span className="lesson-tell">{t("Tell me")}</span> : null}
           <AnimatedMascot
             size={stageMascotSize}
+            // Room for the sphere and its ring as they grow with the voice (WebKit cut them at the box).
+            bleed={stageMascotSize}
             level={level}
             speaking={speaking}
             presence={presence}

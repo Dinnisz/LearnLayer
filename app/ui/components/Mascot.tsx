@@ -98,6 +98,7 @@ export function AnimatedMascot({
   presence,
   pointing = false,
   transient = null,
+  bleed = 0,
 }: {
   size?: number;
   color?: MascotColor;
@@ -108,6 +109,12 @@ export function AnimatedMascot({
   /** It shows something (a datum, a part of the figure, a mark being said): a soft glow and a nudge. */
   pointing?: boolean;
   transient?: MascotTransient | null;
+  /**
+   * Room in pixels round the box, on every side, that the drawing's own box takes in while the layout keeps `size`.
+   * Speaking or listening, the sphere and its ring grow past `size`; drawn there only as SVG overflow, outside any CSS
+   * box, WebKit cut them off at the box's edges, the sides of the ring flat (Dinis, 2026-12-15).
+   */
+  bleed?: number;
 }) {
   const chosen = color ?? storedMascotColor();
   const [deep, light] = mascotColors[chosen];
@@ -296,7 +303,15 @@ export function AnimatedMascot({
 
   return (
     <span data-state={frame.expression} className="mascot-alive" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox="0 0 100 100" overflow="visible" aria-hidden="true" className="mascot">
+      <svg
+        width={size + 2 * bleed}
+        height={size + 2 * bleed}
+        viewBox={viewBoxWithBleed(size, bleed)}
+        overflow="visible"
+        aria-hidden="true"
+        className="mascot"
+        style={bleed > 0 ? { display: "block", margin: -bleed, pointerEvents: "none" } : undefined}
+      >
         <defs>
           <radialGradient id={gradient} cx="50%" cy="88%" r="75%">
             <stop offset="0%" stopColor={light} />
@@ -311,6 +326,12 @@ export function AnimatedMascot({
       </svg>
     </span>
   );
+}
+
+/** The drawing's 100-unit square with `bleed` pixels more on every side, for a body `size` pixels wide. */
+export function viewBoxWithBleed(size: number, bleed: number): string {
+  const pad = size > 0 && bleed > 0 ? (bleed / size) * 100 : 0;
+  return `${-pad} ${-pad} ${100 + 2 * pad} ${100 + 2 * pad}`;
 }
 
 /**
