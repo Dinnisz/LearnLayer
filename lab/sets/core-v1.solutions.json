@@ -1,0 +1,1041 @@
+{
+  "date": "2026-12-15T13:29:46.886Z",
+  "commit": "c310ada",
+  "dirty": false,
+  "appVersion": "0.1.2",
+  "lessonPromptVersion": "15",
+  "problemPromptVersion": "36",
+  "solver": "anthropic/claude-sonnet-5.5",
+  "note": "Check each answer by hand before using the set.",
+  "solutions": {
+    "mat-2026-1": {
+      "subject": "Matemática A",
+      "parts": [
+        {
+          "label": "1.",
+          "topic": "Combinatória: arranjos com agrupamento",
+          "asks": "Determinar de quantas maneiras o João pode ler os oito livros distintos, lendo os quatro policiais seguidos.",
+          "hint": "Trata os quatro policiais como um único bloco: quantas posições pode ocupar esse bloco entre os outros quatro livros? Depois, conta as ordens dentro do bloco e dos restantes livros.",
+          "steps": [
+            "Os quatro policiais seguidos formam um bloco; com os outros 4 livros há 5 objetos a ordenar.",
+            "O número de ordenações desses 5 objetos é 5!, ou seja, 5 × 4! (o bloco fica numa de 5 posições e os 4 restantes livros permutam-se de 4! maneiras).",
+            "Dentro do bloco, os 4 policiais podem permutar-se de 4! maneiras.",
+            "Total: 5 × 4! × 4! = 5! × 4! = 2880.",
+            "Opção (A) errada: 5 × 4! ignora a ordem dos policiais dentro do bloco.",
+            "Opção (B) errada: 4! × 4! ignora as 5 posições do bloco.",
+            "Opção (C) errada: o fator 2 não corresponde às 5 posições possíveis do bloco."
+          ],
+          "answer": {
+            "text": "(D) 5 × 4! × 4! (= 2880 maneiras)",
+            "expression": "5*24*24"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que o bloco conta como um só objeto?",
+            "E se os policiais não fossem distintos?",
+            "Como se calcularia se os policiais não pudessem ficar seguidos?"
+          ],
+          "cards": [
+            {
+              "title": "Formar o bloco",
+              "note": "Como os policiais têm de ficar seguidos, tratam-se como um único objeto na ordenação.",
+              "latex": "4\\text{ outros livros}+1\\text{ bloco}=5\\text{ objetos}",
+              "branches": null,
+              "quotes": [
+                "lendo os quatro policiais seguidos"
+              ],
+              "say": "Quando um grupo tem de ficar junto, fundimo-lo num só objeto. Assim o problema passa a ser ordenar menos elementos, e só depois se trata do interior do grupo.",
+              "highlight": [
+                "seguidos"
+              ],
+              "focus": {
+                "x": 0.3,
+                "y": 0.3,
+                "w": 0.3,
+                "h": 0.1,
+                "mark": "circle",
+                "note": "policiais seguidos",
+                "on": "question"
+              },
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Ordenar os cinco objetos",
+              "note": "Os livros são distintos, logo a ordem importa e conta-se com permutações de 5 objetos.",
+              "latex": "5!=5\\times 4!",
+              "branches": null,
+              "quotes": [
+                "oito livros distintos"
+              ],
+              "say": "Como os livros são todos diferentes, cada ordem distinta é uma maneira diferente de ler. Escolher onde fica o bloco e ordenar os outros quatro dá precisamente uma permutação de cinco objetos.",
+              "highlight": [
+                "distintos"
+              ],
+              "focus": {
+                "x": 0.2,
+                "y": 0.1,
+                "w": 0.3,
+                "h": 0.1,
+                "mark": "circle",
+                "note": "livros distintos",
+                "on": "question"
+              },
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Ordem dentro do bloco",
+              "note": "Em cada ordenação do exterior, os quatro policiais podem trocar de lugar entre si, pelo princípio da multiplicação.",
+              "latex": "4!",
+              "branches": null,
+              "quotes": [],
+              "say": "Um erro comum é esquecer que o bloco não é rígido: os policiais, sendo distintos, podem aparecer em várias ordens dentro dele.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Total e opção",
+              "note": "Multiplicam-se as duas escolhas independentes, o que corresponde à opção (D).",
+              "latex": "5\\times 4!\\times 4!=5\\times 24\\times 24=2880",
+              "branches": null,
+              "quotes": [],
+              "say": "As duas escolhas acontecem em simultâneo e não dependem uma da outra, por isso multiplicam-se. Basta agora reconhecer a expressão entre as opções.",
+              "highlight": [],
+              "focus": {
+                "x": 0.1,
+                "y": 0.75,
+                "w": 0.3,
+                "h": 0.1,
+                "mark": "circle",
+                "note": "opção (D)",
+                "on": "question"
+              },
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "5\\times 4!\\times 4! = 2880",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": [
+        {
+          "name": "Permutações",
+          "latex": "P_n=n!"
+        },
+        {
+          "name": "Princípio da multiplicação",
+          "latex": "N=N_1\\times N_2"
+        }
+      ],
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "mat-2026-13": {
+      "subject": "Matemática",
+      "parts": [
+        {
+          "label": "13.",
+          "topic": "Triângulo de Pascal",
+          "asks": "Determinar o segundo elemento de uma linha do Triângulo de Pascal, sabendo a soma dos seus quatro últimos elementos e o quarto elemento da linha seguinte.",
+          "hint": "Usa a simetria da linha e a relação de Pascal entre C(n+1,3) e os elementos da linha n.",
+          "steps": [
+            "Os quatro últimos elementos somam o mesmo que os quatro primeiros: 1 + n + ⁿC₂ + ⁿC₃ = 288 101.",
+            "Pela relação de Pascal, ⁿC₂ + ⁿC₃ = ⁿ⁺¹C₃ = 287 980.",
+            "Então 1 + n + 287 980 = 288 101, logo n = 120.",
+            "O segundo elemento da linha n é ¹²⁰C₁ = 120."
+          ],
+          "answer": {
+            "text": "120",
+            "expression": "120"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que os quatro últimos elementos somam o mesmo que os quatro primeiros?",
+            "Como se demonstra a relação de Pascal ⁿ⁺¹Cₖ = ⁿCₖ₋₁ + ⁿCₖ?",
+            "Qual é o segundo elemento de uma linha em geral?"
+          ],
+          "cards": [
+            {
+              "title": "Escrever as condições",
+              "note": "Numa linha n os elementos são C(n,k), e a linha é simétrica, por isso os quatro últimos têm a mesma soma que os quatro primeiros.",
+              "latex": "\\begin{aligned}{}^nC_0+{}^nC_1+{}^nC_2+{}^nC_3&=288\\,101\\\\ {}^{n+1}C_3&=287\\,980\\end{aligned}",
+              "branches": null,
+              "quotes": [
+                "288 101",
+                "287 980"
+              ],
+              "say": "A simetria da linha, C(n,k) igual a C(n,n−k), permite trocar os quatro últimos elementos pelos quatro primeiros. Assim aparece o quarto elemento, que é o que a linha seguinte também envolve.",
+              "highlight": [
+                "quatro últimos elementos"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Relação de Pascal",
+              "note": "Cada elemento da linha seguinte é a soma dos dois que estão por cima dele, o que liga o quarto elemento da linha n+1 aos elementos da linha n.",
+              "latex": "{}^{n+1}C_3={}^nC_2+{}^nC_3",
+              "branches": null,
+              "quotes": [
+                "quarto elemento da linha seguinte"
+              ],
+              "say": "O quarto elemento da linha seguinte nasce de dois vizinhos da linha anterior. São precisamente os dois termos que faltam somar na primeira equação. Esta é a ideia que torna o problema simples.",
+              "highlight": [
+                "linha seguinte"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Determinar n",
+              "note": "Substitui-se C(n,2)+C(n,3) pelo valor dado, porque C(n,0)=1 e C(n,1)=n.",
+              "latex": "\\begin{aligned}1+n+287\\,980&=288\\,101\\\\ n&=288\\,101-287\\,981=120\\end{aligned}",
+              "branches": null,
+              "quotes": [
+                "288 101",
+                "287 980"
+              ],
+              "say": "Depois da substituição, só resta uma equação do primeiro grau em n. Convém verificar que o valor encontrado reproduz o número dado, porque um erro de cálculo passaria despercebido.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Segundo elemento",
+              "note": "O segundo elemento da linha n é C(n,1)=n. Verificação: C(121,3)=287 980, como dado.",
+              "latex": "{}^{120}C_1=120,\\qquad {}^{121}C_3=\\frac{121\\times120\\times119}{6}=287\\,980",
+              "branches": null,
+              "quotes": [
+                "segundo elemento dessa linha"
+              ],
+              "say": "O segundo elemento de qualquer linha é o próprio número da linha, e não o número de elementos. A verificação com a linha 121 confirma que a linha é a de ordem 120.",
+              "highlight": [
+                "segundo elemento"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "120",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": [
+        {
+          "name": "Simetria da linha",
+          "latex": "{}^nC_k={}^nC_{n-k}"
+        },
+        {
+          "name": "Relação de Pascal",
+          "latex": "{}^{n+1}C_k={}^nC_{k-1}+{}^nC_k"
+        }
+      ],
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "fis-aceleracao": {
+      "subject": "Física",
+      "parts": [
+        {
+          "label": "1.",
+          "topic": "Aceleração média",
+          "asks": "Determinar a aceleração constante de um carro que passa de 0 a 20 m/s em 5 s.",
+          "hint": "Com aceleração constante, a aceleração é a variação da velocidade a dividir pelo intervalo de tempo.",
+          "steps": [
+            "a = Δv / Δt",
+            "Δv = 20 − 0 = 20 m/s",
+            "Δt = 5 s",
+            "a = 20 / 5 = 4 m/s²"
+          ],
+          "answer": {
+            "text": "a = 4 m/s²",
+            "expression": "20/5"
+          },
+          "uses": [],
+          "followUps": [
+            "Como se calcula a distância percorrida nestes 5 s?",
+            "Qual é a diferença entre aceleração média e instantânea?",
+            "Como se converte 72 km/h para m/s?"
+          ],
+          "cards": [
+            {
+              "title": "Definição de aceleração",
+              "note": "Como a aceleração é constante, a aceleração instantânea é igual à aceleração média, dada pela variação da velocidade a dividir pelo tempo.",
+              "latex": "a = \\frac{\\Delta v}{\\Delta t} = \\frac{v_f - v_i}{\\Delta t}",
+              "branches": null,
+              "quotes": [],
+              "say": "Quando a aceleração é constante, a velocidade cresce sempre ao mesmo ritmo. Por isso podemos usar a variação total a dividir pelo tempo total, sem precisar de olhar ao que se passa a meio.",
+              "highlight": [
+                "aceleração constante"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Substituição e resultado",
+              "note": "Usam-se a velocidade inicial nula, a final de 20 m/s e o intervalo de 5 s, todos em unidades SI.",
+              "latex": "a = \\frac{20 - 0}{5} = 4\\ \\text{m/s}^2",
+              "branches": null,
+              "quotes": [
+                "0 a 20 m/s",
+                "5 s"
+              ],
+              "say": "Os dados já estão em unidades do Sistema Internacional, por isso o resultado sai directamente em metros por segundo ao quadrado. Significa que, em cada segundo, a velocidade aumenta 4 m/s.",
+              "highlight": [
+                "de 0 a 20 m/s"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "a = 4\\ \\text{m/s}^2",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": [
+        {
+          "name": "Aceleração constante",
+          "latex": "a = \\frac{v - v_0}{t}"
+        }
+      ],
+      "question": null,
+      "drawing": true,
+      "confidence": null
+    },
+    "fis-paralelo": {
+      "subject": "Física",
+      "parts": [
+        {
+          "label": "2.",
+          "topic": "Resistências em paralelo",
+          "asks": "Determinar a corrente total fornecida por uma fonte de 12 V a duas resistências de 2,0 kΩ e 3,0 kΩ em paralelo.",
+          "hint": "Calcula primeiro a resistência equivalente do paralelo e depois aplica a lei de Ohm à fonte.",
+          "steps": [
+            "R_eq = (2,0 × 3,0)/(2,0 + 3,0) = 1,2 kΩ",
+            "I = U/R_eq = 12 V / 1200 Ω = 0,010 A",
+            "I = 10 mA → opção (C)",
+            "(A) 2,4 mA: corresponde a 12 V/5 kΩ, a série em vez do paralelo.",
+            "(B) 6,0 mA: é a corrente só na resistência de 2,0 kΩ.",
+            "(D) 24 mA: resulta de um erro de potência de dez no cálculo."
+          ],
+          "answer": {
+            "text": "(C) 10 mA",
+            "expression": "12/(2000*3000/(2000+3000))*1000"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que a resistência equivalente em paralelo é menor do que cada uma das resistências?",
+            "Qual é a corrente em cada ramo?",
+            "Qual é a potência fornecida pela fonte?"
+          ],
+          "cards": [
+            {
+              "title": "Resistência equivalente",
+              "note": "Em paralelo, as duas resistências estão ligadas aos mesmos dois nós, pelo que o produto sobre a soma dá a resistência equivalente.",
+              "latex": "R_{eq}=\\frac{R_1R_2}{R_1+R_2}=\\frac{2{,}0\\times 3{,}0}{2{,}0+3{,}0}\\ \\text{k}\\Omega=1{,}2\\ \\text{k}\\Omega",
+              "branches": null,
+              "quotes": [
+                "2,0 kΩ",
+                "3,0 kΩ"
+              ],
+              "say": "Dois ramos ligados aos mesmos dois pontos veem a mesma tensão, e a corrente reparte-se. Por isso a equivalente é sempre menor do que a menor das resistências.",
+              "highlight": [
+                "em paralelo"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Corrente da fonte",
+              "note": "A fonte vê apenas a resistência equivalente, por isso aplica-se a lei de Ohm ao conjunto.",
+              "latex": "I=\\frac{U}{R_{eq}}=\\frac{12}{1200}=0{,}010\\ \\text{A}=10\\ \\text{mA}",
+              "branches": null,
+              "quotes": [
+                "12 V"
+              ],
+              "say": "A fonte não distingue os ramos; fornece a soma das correntes de cada um. Convém converter kΩ para Ω para não errar na ordem de grandeza.",
+              "highlight": [
+                "corrente elétrica fornecida pela fonte"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "\\text{(C) } 10\\ \\text{mA}",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": null,
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "qui-ph": {
+      "subject": "Química",
+      "parts": [
+        {
+          "label": "3.",
+          "topic": "pH de ácido forte",
+          "asks": "Determinar o pH de uma solução aquosa de HCl de concentração 0,010 mol dm⁻³ a 25 °C, com ionização completa.",
+          "hint": "Se o ácido está completamente ionizado, a concentração de H₃O⁺ é igual à concentração inicial do ácido. Depois aplica a definição de pH.",
+          "steps": [
+            "HCl + H₂O → H₃O⁺ + Cl⁻ (ionização completa)",
+            "[H₃O⁺] = [HCl] = 0,010 mol dm⁻³ = 1,0 × 10⁻² mol dm⁻³",
+            "pH = −log [H₃O⁺] = −log(1,0 × 10⁻²)",
+            "pH = 2,00"
+          ],
+          "answer": {
+            "text": "pH = 2,00",
+            "expression": "2"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que a ionização da água se pode desprezar neste caso?",
+            "Como se calcularia o pH de um ácido fraco com a mesma concentração?",
+            "Porque é que o pH tem duas casas decimais neste resultado?"
+          ],
+          "cards": [
+            {
+              "title": "Ionização completa",
+              "note": "Como o HCl está completamente ionizado, cada mole de ácido origina uma mole de iões H₃O⁺, e a ionização da água é desprezável face a este valor.",
+              "latex": "\\mathrm{HCl}+\\mathrm{H_2O}\\rightarrow \\mathrm{H_3O^+}+\\mathrm{Cl^-}",
+              "branches": null,
+              "quotes": [
+                "completamente ionizado"
+              ],
+              "say": "Um ácido forte não deixa moléculas por ionizar. Por isso a concentração do ião hidrónio fica logo determinada pela concentração do ácido, sem precisares de constante de equilíbrio.",
+              "highlight": [
+                "completamente ionizado"
+              ],
+              "focus": {
+                "x": 0.1,
+                "y": 0.1,
+                "w": 0.3,
+                "h": 0.1,
+                "mark": "circle",
+                "note": "ionização completa",
+                "on": "question"
+              },
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Concentração de H₃O⁺",
+              "note": "A estequiometria 1:1 entre HCl e H₃O⁺ permite igualar as concentrações.",
+              "latex": "[\\mathrm{H_3O^+}]=[\\mathrm{HCl}]_0=0{,}010=1{,}0\\times10^{-2}\\ \\mathrm{mol\\,dm^{-3}}",
+              "branches": null,
+              "quotes": [
+                "0,010 mol dm⁻³"
+              ],
+              "say": "A proporção entre o ácido e o ião que se forma é de um para um. Escrever o valor em notação científica facilita o passo seguinte com o logaritmo.",
+              "highlight": [],
+              "focus": {
+                "x": 0.1,
+                "y": 0.1,
+                "w": 0.3,
+                "h": 0.1,
+                "mark": "circle",
+                "note": "0,010 mol dm⁻³",
+                "on": "question"
+              },
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Cálculo do pH",
+              "note": "Aplica-se a definição de pH como o simétrico do logaritmo decimal da concentração de H₃O⁺, a 25 °C.",
+              "latex": "\\mathrm{pH}=-\\log\\left(1{,}0\\times10^{-2}\\right)=2{,}00",
+              "branches": null,
+              "quotes": [
+                "25 °C"
+              ],
+              "say": "O pH é uma medida logarítmica, por isso uma concentração que é potência de dez dá um pH inteiro. Convém indicar duas casas decimais, porque o valor 0,010 tem dois algarismos significativos.",
+              "highlight": [
+                "Determine o pH"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "\\mathrm{pH}=2{,}00",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": null,
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "mat-prob": {
+      "subject": "Matemática",
+      "parts": [
+        {
+          "label": "4.",
+          "topic": "Probabilidade sem reposição",
+          "asks": "Calcular a probabilidade de, ao retirar duas bolas sem reposição de um saco com 3 azuis e 2 vermelhas, ambas serem azuis, em fração irredutível.",
+          "hint": "Pensa em quantas bolas azuis e quantas bolas no total há na primeira extração e na segunda, depois de retirada a primeira.",
+          "steps": [
+            "Total de bolas: 3 + 2 = 5",
+            "1.ª extração: P(azul) = 3/5",
+            "Sem reposição restam 2 azuis em 4 bolas: P(azul | 1.ª azul) = 2/4 = 1/2",
+            "Multiplica-se: 3/5 × 1/2 = 3/10",
+            "Confirmação por casos: C(3,2)/C(5,2) = 3/10"
+          ],
+          "answer": {
+            "text": "3/10",
+            "expression": "3/10"
+          },
+          "uses": [],
+          "followUps": [
+            "Qual seria a probabilidade se a extração fosse com reposição?",
+            "Como se calcula a probabilidade de saírem duas bolas de cores diferentes?",
+            "Porque é que as combinações dão o mesmo resultado que o produto das probabilidades?"
+          ],
+          "cards": [
+            {
+              "title": "Casos possíveis e favoráveis",
+              "note": "Extrair duas bolas sem reposição equivale a escolher um conjunto de duas bolas das cinco; os casos favoráveis são os conjuntos de duas bolas azuis.",
+              "latex": "P=\\frac{{}^{3}C_{2}}{{}^{5}C_{2}}=\\frac{3}{10}",
+              "branches": null,
+              "quotes": [
+                "três bolas azuis e duas bolas vermelhas"
+              ],
+              "say": "Como as bolas são indistinguíveis ao tato, cada par de bolas tem a mesma hipótese de sair. Por isso a regra de Laplace aplica-se: contam-se pares favoráveis sobre pares possíveis.",
+              "highlight": [
+                "ao acaso",
+                "sem reposição"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Confirmação com probabilidade condicionada",
+              "note": "Sem reposição, a segunda extração depende da primeira, pelo que se usa a probabilidade condicionada e o produto das probabilidades.",
+              "latex": "P=\\frac{3}{5}\\times\\frac{2}{4}=\\frac{3}{10}",
+              "branches": null,
+              "quotes": [],
+              "say": "Depois de sair uma azul, o saco muda: há menos bolas e menos azuis. Esquecer isto e usar 3/5 duas vezes seria tratar a extração como se fosse com reposição.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "\\frac{3}{10}",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": null,
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "calc-partes": {
+      "subject": "Matemática",
+      "parts": [
+        {
+          "label": "5.",
+          "topic": "Integração por partes",
+          "asks": "Calcular o integral definido de x·eˣ entre 0 e 1.",
+          "hint": "Escolhe u = x e dv = eˣ dx, para que derivar u simplifique o integral que sobra.",
+          "steps": [
+            "u = x, dv = eˣ dx ⇒ du = dx, v = eˣ",
+            "∫ x eˣ dx = x eˣ − ∫ eˣ dx = x eˣ − eˣ",
+            "Primitiva: (x − 1) eˣ",
+            "Valor: (1 − 1)e¹ − (0 − 1)e⁰ = 0 + 1 = 1"
+          ],
+          "answer": {
+            "text": "∫₀¹ x eˣ dx = 1",
+            "expression": "1"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que se escolhe u = x e não u = eˣ?",
+            "Como se verifica uma primitiva por derivação?",
+            "O que acontece com ∫ x² eˣ dx?"
+          ],
+          "cards": [
+            {
+              "title": "Escolha de u e dv",
+              "note": "Na integração por partes escolhe-se u de modo que a sua derivada seja mais simples; aqui o polinómio x passa a constante e eˣ mantém-se na primitivação.",
+              "latex": "u=x,\\; dv=e^{x}dx \\;\\Rightarrow\\; du=dx,\\; v=e^{x}",
+              "branches": null,
+              "quotes": [],
+              "say": "O factor polinomial fica com u porque derivar reduz o grau, enquanto a exponencial não se complica quando se primitiva. Se trocasses os papéis, o integral ficaria pior em vez de melhor.",
+              "highlight": [
+                "x eˣ"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Fórmula de integração por partes",
+              "note": "Aplica-se ∫u dv = uv − ∫v du, o que reduz o problema a um integral imediato.",
+              "latex": "\\int x e^{x}dx = x e^{x}-\\int e^{x}dx = x e^{x}-e^{x}+C",
+              "branches": null,
+              "quotes": [],
+              "say": "A fórmula vem da regra da derivada do produto, lida ao contrário. O integral que sobra é só da exponencial, que se resolve de imediato.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Aplicar os limites",
+              "note": "Pelo Teorema Fundamental do Cálculo, o integral definido é a diferença da primitiva nos extremos; a constante C cancela-se.",
+              "latex": "\\Big[(x-1)e^{x}\\Big]_0^1=(1-1)e-(0-1)e^{0}=0+1=1",
+              "branches": null,
+              "quotes": [],
+              "say": "Num integral definido a constante de primitivação desaparece na subtracção. O erro habitual é esquecer o sinal menos no limite inferior, onde o valor da primitiva é negativo.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "1",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "function",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": [
+        {
+          "name": "Integração por partes",
+          "latex": "\\int u\\,dv = uv-\\int v\\,du"
+        },
+        {
+          "name": "Teorema Fundamental",
+          "latex": "\\int_a^b f=F(b)-F(a)"
+        }
+      ],
+      "question": null,
+      "drawing": true,
+      "confidence": null
+    },
+    "fis-energia": {
+      "subject": "Física",
+      "parts": [
+        {
+          "label": "6.",
+          "topic": "Queda livre",
+          "asks": "Determinar a velocidade com que um corpo largado de 5,0 m chega ao solo, desprezando a resistência do ar.",
+          "hint": "Usa a conservação da energia mecânica: a energia potencial inicial transforma-se em energia cinética.",
+          "steps": [
+            "Sem resistência do ar, a energia mecânica conserva-se.",
+            "Parte do repouso: mgh = ½mv².",
+            "A massa cancela-se: v = √(2gh).",
+            "v = √(2 × 10 × 5,0) = √100 = 10 m/s.",
+            "(A) 5,0 m/s: ignora o factor 2 ou calcula mal a raiz; (C) 50 m/s: usa 2gh·... sem raiz, ou multiplica g por h; (D) 100 m/s: é 2gh, esqueceu a raiz quadrada."
+          ],
+          "answer": {
+            "text": "(B) 10 m/s",
+            "expression": "sqrt(2*10*5)"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que a massa não influencia a velocidade final?",
+            "Como se obtém o mesmo resultado com as equações do movimento?",
+            "Que mudaria se houvesse resistência do ar?"
+          ],
+          "cards": [
+            {
+              "title": "Conservação da energia",
+              "note": "Sem resistência do ar, só o peso realiza trabalho, logo a energia mecânica conserva-se entre o ponto de largada e o solo.",
+              "latex": "E_{c,f}+E_{p,f}=E_{c,i}+E_{p,i}\\ \\Rightarrow\\ \\frac{1}{2}mv^2=mgh",
+              "branches": null,
+              "quotes": [
+                "largado de uma altura de 5,0 m",
+                "Despreze a resistência do ar"
+              ],
+              "say": "Como o ar não trava o corpo, toda a energia potencial inicial passa a energia cinética. Repara que o corpo parte do repouso, por isso a energia cinética inicial é nula.",
+              "highlight": [
+                "largado"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Velocidade final",
+              "note": "A massa aparece nos dois membros e cancela-se, por isso o resultado não depende dela.",
+              "latex": "v=\\sqrt{2gh}=\\sqrt{2\\times 10\\times 5{,}0}=\\sqrt{100}=10\\ \\text{m/s}",
+              "branches": null,
+              "quotes": [
+                "massa 2,0 kg",
+                "g = 10 m s⁻²"
+              ],
+              "say": "A massa de 2,0 kg é um dado que não interessa aqui: na queda livre, todos os corpos chegam com a mesma velocidade. É uma armadilha comum usá-la na conta.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "v=10\\ \\text{m/s}",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": null,
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "mat-pa": {
+      "subject": "Matemática",
+      "parts": [
+        {
+          "label": "7.",
+          "topic": "Progressões aritméticas",
+          "asks": "Calcular a soma dos dez primeiros termos de uma progressão aritmética de primeiro termo 3 e razão 4.",
+          "hint": "Começa por determinar o décimo termo com a fórmula do termo geral e depois usa a fórmula da soma de termos consecutivos de uma progressão aritmética.",
+          "steps": [
+            "Termo geral: uₙ = u₁ + (n − 1)·r = 3 + 4(n − 1) = 4n − 1",
+            "Décimo termo: u₁₀ = 4·10 − 1 = 39",
+            "Soma: S₁₀ = (u₁ + u₁₀)/2 · 10 = (3 + 39)/2 · 10",
+            "S₁₀ = 21 · 10 = 210"
+          ],
+          "answer": {
+            "text": "S₁₀ = 210",
+            "expression": "210"
+          },
+          "uses": [],
+          "followUps": null,
+          "cards": [
+            {
+              "title": "Termo geral",
+              "note": "Numa progressão aritmética, cada termo obtém-se do anterior somando a razão, por isso o termo de ordem n é o primeiro mais (n − 1) vezes a razão.",
+              "latex": "u_n = u_1 + (n-1)r = 3 + 4(n-1) = 4n-1",
+              "branches": null,
+              "quotes": [
+                "primeiro termo 3",
+                "razão 4"
+              ],
+              "say": "Cada passo na progressão soma sempre a mesma quantidade. Para chegar ao termo de ordem n, damos n menos um saltos, e não n. Este é o erro mais comum.",
+              "highlight": [
+                "progressão aritmética"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Décimo termo",
+              "note": "A soma precisa do último termo da parcela, que é u₁₀, obtido pelo termo geral.",
+              "latex": "u_{10} = 4\\times 10 - 1 = 39",
+              "branches": null,
+              "quotes": [
+                "dez primeiros termos"
+              ],
+              "say": "Para somar os dez primeiros termos, precisamos de saber onde a sequência termina. O último termo a somar é o de ordem dez.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Soma dos termos",
+              "note": "A soma de n termos consecutivos de uma progressão aritmética é a média do primeiro e do último termo multiplicada pelo número de termos.",
+              "latex": "S_{10} = \\frac{u_1+u_{10}}{2}\\times 10 = \\frac{3+39}{2}\\times 10 = 210",
+              "branches": null,
+              "quotes": [
+                "Determine a soma dos dez primeiros termos"
+              ],
+              "say": "Numa progressão aritmética, os termos equidistantes dos extremos somam todos o mesmo valor. Por isso, a soma equivale a dez termos iguais à média do primeiro e do último.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "S_{10}=210",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "other",
+          "complex": null,
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": [
+        {
+          "name": "Termo geral PA",
+          "latex": "u_n = u_1 + (n-1)r"
+        },
+        {
+          "name": "Soma de n termos PA",
+          "latex": "S_n = \\frac{u_1+u_n}{2}\\times n"
+        }
+      ],
+      "question": null,
+      "drawing": false,
+      "confidence": null
+    },
+    "mat-complexos": {
+      "subject": "Matemática",
+      "parts": [
+        {
+          "label": "8.",
+          "topic": "Potências de complexos",
+          "asks": "Calcular z⁴ para z = 1 + i e escrever o resultado na forma a + bi.",
+          "hint": "Calcula primeiro z² com o quadrado do binómio e depois eleva esse resultado ao quadrado.",
+          "steps": [
+            "z² = (1 + i)² = 1 + 2i + i² = 2i",
+            "z⁴ = (z²)² = (2i)² = 4i²",
+            "Como i² = −1, z⁴ = −4",
+            "Forma algébrica: −4 + 0i",
+            "Confirmação: |z| = √2 e arg z = π/4, logo |z⁴| = 4 e arg z⁴ = π"
+          ],
+          "answer": {
+            "text": "z⁴ = −4 + 0i, isto é, z⁴ = −4",
+            "expression": "-4"
+          },
+          "uses": [],
+          "followUps": [
+            "Porque é que i² = −1 permite simplificar o resultado?",
+            "Como se usa a fórmula de De Moivre para calcular potências de complexos?",
+            "Como se determina o argumento de 1 + i?"
+          ],
+          "cards": [
+            {
+              "title": "Quadrado de z",
+              "note": "Desenvolve-se o quadrado do binómio e usa-se i² = −1 para eliminar a unidade imaginária ao quadrado.",
+              "latex": "z^2=(1+i)^2=1+2i+i^2=1+2i-1=2i",
+              "branches": null,
+              "quotes": [
+                "z = 1 + i"
+              ],
+              "say": "Elevar a 4 é o mesmo que elevar ao quadrado duas vezes. Por isso compensa começar por z², que costuma simplificar muito. O erro habitual é esquecer o termo cruzado do binómio.",
+              "highlight": [
+                "forma algébrica"
+              ],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Quarta potência",
+              "note": "Como z⁴ = (z²)², basta elevar ao quadrado o resultado anterior, usando de novo i² = −1.",
+              "latex": "z^4=(z^2)^2=(2i)^2=4i^2=-4",
+              "branches": null,
+              "quotes": [],
+              "say": "Aproveita-se o que já se calculou em vez de repetir o binómio. O quadrado de um imaginário puro é sempre um número real negativo.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Verificação trigonométrica",
+              "note": "Na forma trigonométrica z = √2 cis(π/4), a fórmula de De Moivre dá o mesmo valor: módulo 4 e argumento π.",
+              "latex": "z^4=(\\sqrt{2})^4\\,\\text{cis}\\left(4\\cdot\\frac{\\pi}{4}\\right)=4\\,\\text{cis}(\\pi)=-4",
+              "branches": null,
+              "quotes": [],
+              "say": "Um segundo caminho independente serve para confirmar o resultado. Multiplicar o argumento por quatro leva o ponto exatamente ao semieixo real negativo.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            },
+            {
+              "title": "Forma algébrica",
+              "note": "Escreve-se o resultado como a + bi, com parte real −4 e parte imaginária nula.",
+              "latex": "z^4=-4+0i",
+              "branches": null,
+              "quotes": [],
+              "say": "O resultado é real, mas o enunciado pede a forma a + bi. Por isso a parte imaginária zero deve ficar explícita.",
+              "highlight": [],
+              "focus": null,
+              "yaw": null,
+              "figureHighlight": null,
+              "assembleStep": null
+            }
+          ],
+          "answerLatex": "z^4=-4+0i",
+          "equation": null,
+          "signTable": null,
+          "continuity": null,
+          "evidence": null,
+          "paragraphs": null,
+          "figureTopic": "complex",
+          "complex": {
+            "name": "z",
+            "pointName": null,
+            "modulus": 1.41421356,
+            "argument": 0.78539816,
+            "modulusText": "√2",
+            "argumentText": "π/4",
+            "power": 4,
+            "resultModulus": 4,
+            "resultArgument": 3.14159265
+          },
+          "space": null
+        }
+      ],
+      "checks": [],
+      "graph": null,
+      "needsFigure": false,
+      "timing": null,
+      "figure": null,
+      "formulas": [
+        {
+          "name": "Unidade imaginária",
+          "latex": "i^2=-1"
+        },
+        {
+          "name": "Fórmula de De Moivre",
+          "latex": "(\\rho\\,\\text{cis}\\,\\theta)^n=\\rho^n\\,\\text{cis}(n\\theta)"
+        }
+      ],
+      "question": null,
+      "drawing": true,
+      "confidence": null
+    }
+  }
+}

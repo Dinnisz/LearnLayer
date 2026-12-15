@@ -1,0 +1,96 @@
+{
+  "id": "core-v1",
+  "about": "Dez perguntas só de texto (sem figura), em pt-PT, de exames IAVE e do 1.º ano da faculdade. Não se mudam: um conjunto novo leva um id novo, para os resultados antigos continuarem comparáveis.",
+  "items": [
+    {
+      "id": "mat-2026-1",
+      "source": "Exame Nacional Matemática A 635, 1.ª fase 2026, item 1",
+      "subject": "Matemática",
+      "label": "1.",
+      "text": "1. O João comprou oito livros distintos para ler durante as férias, sendo quatro desses livros policiais. O João pretende ler os oito livros, um após o outro. De quantas maneiras o pode fazer, lendo os quatro policiais seguidos?\n(A) 5 × 4!\n(B) 4! × 4!\n(C) 2 × 4! × 4!\n(D) 5 × 4! × 4!",
+      "expected": "(D) 5 × 4! × 4!",
+      "doubt": "Porque é que é 5 e não 4?"
+    },
+    {
+      "id": "mat-2026-13",
+      "source": "Exame Nacional Matemática A 635, 1.ª fase 2026, item 13.(AE2018)",
+      "subject": "Matemática",
+      "label": "13.",
+      "text": "13. A soma dos quatro últimos elementos de uma certa linha do Triângulo de Pascal é 288 101. Determine o segundo elemento dessa linha, sabendo também que o quarto elemento da linha seguinte é 287 980.",
+      "expected": "120",
+      "doubt": "Não percebi porque é que o quarto elemento da linha seguinte ajuda."
+    },
+    {
+      "id": "fis-aceleracao",
+      "source": "Exemplo do onboarding da app (Física, 10.º/11.º ano)",
+      "subject": "Física e Química A",
+      "label": "1.",
+      "text": "1. Um carro passa de 0 a 20 m/s em 5 s, com aceleração constante. Qual é a aceleração do carro?",
+      "expected": "4 m/s²",
+      "doubt": "Porque é que a unidade é m/s²?"
+    },
+    {
+      "id": "fis-paralelo",
+      "source": "Escrita para o laboratório (Física, circuitos)",
+      "subject": "Física e Química A",
+      "label": "2.",
+      "text": "2. Duas resistências, de 2,0 kΩ e de 3,0 kΩ, estão associadas em paralelo e ligadas a uma fonte de 12 V. Qual é a corrente elétrica fornecida pela fonte?\n(A) 2,4 mA\n(B) 6,0 mA\n(C) 10 mA\n(D) 24 mA",
+      "expected": "(C) 10 mA",
+      "doubt": "Em paralelo a resistência fica maior ou menor?"
+    },
+    {
+      "id": "qui-ph",
+      "source": "Escrita para o laboratório (Química, 11.º ano)",
+      "subject": "Física e Química A",
+      "label": "3.",
+      "text": "3. Considere uma solução aquosa de ácido clorídrico, HCl, de concentração 0,010 mol dm⁻³, a 25 °C. Admita que o ácido está completamente ionizado. Determine o pH da solução.",
+      "expected": "pH = 2,0",
+      "doubt": "Porque é que a concentração de H3O+ é igual à do ácido?"
+    },
+    {
+      "id": "mat-prob",
+      "source": "Escrita para o laboratório (Matemática A, probabilidades)",
+      "subject": "Matemática",
+      "label": "4.",
+      "text": "4. Um saco contém três bolas azuis e duas bolas vermelhas, indistinguíveis ao tato. Tiram-se, ao acaso e sem reposição, duas bolas do saco. Qual é a probabilidade de as duas bolas serem azuis? Apresente o resultado na forma de fração irredutível.",
+      "expected": "3/10",
+      "doubt": "Porque é que na segunda tiragem fica 2 em 4?"
+    },
+    {
+      "id": "calc-partes",
+      "source": "Escrita para o laboratório (Cálculo I, 1.º ano)",
+      "subject": "Matemática",
+      "label": "5.",
+      "text": "5. Calcule o integral ∫₀¹ x eˣ dx.",
+      "expected": "1",
+      "doubt": "Como sei qual é o u e qual é o dv?"
+    },
+    {
+      "id": "fis-energia",
+      "source": "Escrita para o laboratório (Física, energia)",
+      "subject": "Física e Química A",
+      "label": "6.",
+      "text": "6. Um corpo de massa 2,0 kg é largado de uma altura de 5,0 m. Despreze a resistência do ar e considere g = 10 m s⁻². Com que velocidade chega o corpo ao solo?\n(A) 5,0 m/s\n(B) 10 m/s\n(C) 50 m/s\n(D) 100 m/s",
+      "expected": "(B) 10 m/s",
+      "doubt": "Porque é que a massa não conta?"
+    },
+    {
+      "id": "mat-pa",
+      "source": "Escrita para o laboratório (Matemática A, sucessões)",
+      "subject": "Matemática",
+      "label": "7.",
+      "text": "7. Seja (uₙ) a progressão aritmética de primeiro termo 3 e razão 4. Determine a soma dos dez primeiros termos de (uₙ).",
+      "expected": "210",
+      "doubt": "De onde vem o u10?"
+    },
+    {
+      "id": "mat-complexos",
+      "source": "Escrita para o laboratório (Matemática A, complexos)",
+      "subject": "Matemática",
+      "label": "8.",
+      "text": "8. Considere, em ℂ, o número complexo z = 1 + i. Escreva z⁴ na forma algébrica a + bi.",
+      "expected": "−4",
+      "doubt": "Porque é que o argumento fica π?"
+    }
+  ]
+}

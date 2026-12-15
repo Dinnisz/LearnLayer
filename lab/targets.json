@@ -1,0 +1,56 @@
+[
+  {
+    "id": "app-lesson",
+    "kind": "openrouter",
+    "model": "$lessonModel",
+    "about": "O modelo das lições da app no main de hoje (AISettings.lessonModel), pela OpenRouter. Com o raciocínio desligado, como o backend faz (backend/src/routing.ts, applyModel).",
+    "extra": {
+      "reasoning": {
+        "enabled": false
+      }
+    }
+  },
+  {
+    "id": "app-strong",
+    "kind": "openrouter",
+    "model": "$strongModel",
+    "about": "O recurso da app quando a lição não chega (AISettings.strongModel)."
+  },
+  {
+    "id": "omni-edu-4b-q4km-local",
+    "kind": "local",
+    "baseUrl": "http://127.0.0.1:8080/v1",
+    "model": "omni-edu-4b",
+    "about": "Omni-Edu-4B (OpenDCAI): Qwen3.5-4B-Base com afinação completa (SFT) em 70 mil exemplos de ensino. GGUF Q4_K_M, local no llama-server.",
+    "extra": {
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    },
+    "hardware": "preencher: Mac, chip, RAM"
+  },
+  {
+    "id": "qwen3.5-4b-q4km-local",
+    "kind": "local",
+    "baseUrl": "http://127.0.0.1:8081/v1",
+    "model": "qwen3.5-4b",
+    "about": "Controlo: o Qwen3.5-4B de instruções, sem afinação de ensino, mesma quantização. Mostra o que a afinação acrescenta.",
+    "extra": {
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    },
+    "hardware": "preencher: Mac, chip, RAM"
+  },
+  {
+    "id": "qwen3.5-9b",
+    "kind": "openrouter",
+    "model": "qwen/qwen3.5-9b",
+    "about": "Controlo na nuvem: Qwen3.5-9B, o mesmo tamanho do Omni-Edu-9B.",
+    "extra": {
+      "reasoning": {
+        "enabled": false
+      }
+    }
+  }
+]
