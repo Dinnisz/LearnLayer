@@ -1854,7 +1854,14 @@ function cropMarks(
   return { underlines, penUnderlines, circles, answer, highlights, strikes, pointers, tints };
 }
 
-/** Content scaled down (never up) to the width it is given, keeping its top left (the Mac's `scaledToFit` formulas). */
+/**
+ * Content scaled down (never up) to the width it is given, keeping its top left (the Mac's `scaledToFit` formulas).
+ *
+ * Scaled with a transform, never with CSS zoom: in WebKit (the Mac's web view) zoom changes the computed font size of
+ * everything inside, so a lit step's formula, whose font size has a transition (`.lesson-lit .stage-step-latex`),
+ * started that transition again on every new zoom, changed width as it ran, was zoomed again, and shook for as long as
+ * it was lit and nearly as wide as its card (Dinis, 2026-12-15). A transform leaves the layout and the font sizes alone.
+ */
 function FitWidth({
   children,
   floor = 0,
@@ -1864,17 +1871,21 @@ function FitWidth({
 }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [fit, setFit] = useState({ scale: 1, height: 0 });
   useLayoutEffect(() => {
     const box = outer.current;
     const content = inner.current;
     if (!box || !content) return;
-    // Both in their own pixels, which the content's zoom does not change: no loop.
+    // The content's own size, which a transform does not change, and the box's width, which the content's size does
+    // not change: no loop.
     const measure = () => {
       const natural = content.offsetWidth;
+      const height = content.offsetHeight;
       const room = box.clientWidth;
-      const next = natural > room && room > 0 ? Math.max(floor, room / natural) : 1;
-      setScale((now) => (Math.abs(now - next) < 0.005 ? now : next));
+      const next = fitWidthScale(natural, room, floor);
+      setFit((now) =>
+        Math.abs(now.scale - next) < 0.005 && Math.abs(now.height - height) < 0.5 ? now : { scale: next, height },
+      );
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -1882,17 +1893,30 @@ function FitWidth({
     observer.observe(content);
     return () => observer.disconnect();
   }, [floor]);
+  const scaled = fit.scale < 1;
   return (
     <div
       ref={outer}
       className="stage-fit-width"
-      style={floor > 0 ? { overflowX: "auto", overflowY: "hidden" } : undefined}
+      style={{
+        ...(floor > 0 ? { overflowX: "auto", overflowY: "hidden" } : {}),
+        ...(scaled ? { height: fit.height * fit.scale } : {}),
+      }}
     >
-      <div ref={inner} className="stage-fit-width-content" style={scale < 1 ? { zoom: scale } : undefined}>
+      <div
+        ref={inner}
+        className="stage-fit-width-content"
+        style={scaled ? { transform: `scale(${fit.scale})`, transformOrigin: "0 0" } : undefined}
+      >
         {children}
       </div>
     </div>
   );
+}
+
+/** The scale content `natural` wide is drawn at in `room`: 1 when it fits, never below `floor`. */
+function fitWidthScale(natural: number, room: number, floor = 0): number {
+  return natural > room && room > 0 ? Math.max(floor, room / natural) : 1;
 }
 
 /**
