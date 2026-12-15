@@ -85,7 +85,7 @@ const lookUpFastModel = async () => {
 void lookUpFastModel();
 window.setInterval(() => void lookUpFastModel(), 60_000);
 
-const environment: ModelEnvironment = {
+const gatewayEnvironment: ModelEnvironment = {
   async transport(purpose, local) {
     const key = await usesLocalKey(local);
     if (key) return { ...localTransport(key), url: purpose === "speech" ? openRouterSpeech : openRouterChat };
@@ -319,34 +319,46 @@ function lessonCache(): DiskCache<MascotLesson> {
   } as unknown as DiskCache<MascotLesson>;
 }
 
-/** The lessons' gateway: the app's, unless a local lesson model is set (then every lesson goes there, Sonnet's
- * second try included, so what plays is that model's). */
-const lessonEnvironment: ModelEnvironment = {
-  ...environment,
-  async transport(purpose, local) {
-    const server = purpose === "chat" ? await lessonServer() : null;
-    return server ? server.transport : environment.transport(purpose, local);
-  },
-  async fetch(url, init) {
+/**
+ * The gateway with the local model in front (`localLessonServer`): `lessons` sends the mascot's lessons there,
+ * `everything` every chat call when LEARNLAYER_LOCAL_MODEL_SCOPE=all. Speech never goes there. A lesson's second try,
+ * Sonnet's in the app, goes there too, so what plays is always the local model's.
+ */
+function withLocalModel(scope: "lessons" | "everything"): ModelEnvironment {
+  const active = async () => {
     const server = await lessonServer();
-    if (!server || url !== server.transport.url) return environment.fetch(url, init);
-    // The local server gets the local model's name, text only (a small model without its vision file can't read the
-    // question's picture) and its thinking off, as it was tuned.
-    const body = JSON.parse(init.body) as Record<string, unknown>;
-    const messages = (body["messages"] as { role: string; content: unknown }[]).map((message) => ({
-      ...message,
-      content: Array.isArray(message.content)
-        ? (message.content as { type: string; text?: string }[])
-            .filter((part) => part.type === "text")
-            .map((part) => part.text ?? "")
-            .join("\n")
-        : message.content,
-    }));
-    const { reasoning: _reasoning, provider: _provider, usage: _usage, ...rest } = body;
-    const local = { ...rest, model: server.model, messages, chat_template_kwargs: { enable_thinking: false } };
-    return environment.fetch(url, { ...init, body: JSON.stringify(local) });
-  },
-};
+    return server && (scope === "lessons" || server.everything) ? server : null;
+  };
+  return {
+    ...gatewayEnvironment,
+    async transport(purpose, local) {
+      const server = purpose === "chat" ? await active() : null;
+      return server ? server.transport : gatewayEnvironment.transport(purpose, local);
+    },
+    async fetch(url, init) {
+      const server = await active();
+      if (!server || url !== server.transport.url) return gatewayEnvironment.fetch(url, init);
+      // The local server gets the local model's name, text only (a small model without its vision file can't read
+      // the question's picture) and its thinking off, as it was tuned.
+      const body = JSON.parse(init.body) as Record<string, unknown>;
+      const messages = (body["messages"] as { role: string; content: unknown }[]).map((message) => ({
+        ...message,
+        content: Array.isArray(message.content)
+          ? (message.content as { type: string; text?: string }[])
+              .filter((part) => part.type === "text")
+              .map((part) => part.text ?? "")
+              .join("\n")
+          : message.content,
+      }));
+      const { reasoning: _reasoning, provider: _provider, usage: _usage, ...rest } = body;
+      const local = { ...rest, model: server.model, messages, chat_template_kwargs: { enable_thinking: false } };
+      return gatewayEnvironment.fetch(url, { ...init, body: JSON.stringify(local) });
+    },
+  };
+}
+
+const environment = withLocalModel("everything");
+const lessonEnvironment = withLocalModel("lessons");
 
 /** The mascot's lessons («Explica-me»), saved in `lessons.json`. With mocks, a lesson made from the written steps. */
 export function lessonProvider(): MascotLessonProvider {

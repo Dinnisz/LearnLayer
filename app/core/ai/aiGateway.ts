@@ -109,12 +109,13 @@ export function fastModelUsesLocalKey(question: LocalKeyQuestion): boolean {
  * A lesson model on this computer, for trying one out in the real app (lab/README.md): a debug build with
  * `LEARNLAYER_LOCAL_LESSON_URL` (an OpenAI-compatible server such as `llama-server`, e.g. `http://127.0.0.1:8080/v1`)
  * sends every mascot lesson there, as model `LEARNLAYER_LOCAL_LESSON_MODEL`, and nothing else. Only http(s) on this
- * computer (localhost, 127.0.0.1, ::1); a release build never does this.
+ * computer (localhost, 127.0.0.1, ::1); a release build never does this. With `LEARNLAYER_LOCAL_MODEL_SCOPE=all`
+ * every chat call goes there too (solutions, hints, questions, transcription), only speech stays on the gateway.
  */
 export function localLessonServer(
   environment: Environment,
   debug: boolean,
-): { transport: AITransport; model: string } | null {
+): { transport: AITransport; model: string; everything: boolean } | null {
   if (!debug) return null;
   const raw = environment["LEARNLAYER_LOCAL_LESSON_URL"]?.trim();
   if (!raw) return null;
@@ -131,6 +132,7 @@ export function localLessonServer(
   return {
     transport: { url: chat, bearer: "local", kind: "local" },
     model: environment["LEARNLAYER_LOCAL_LESSON_MODEL"]?.trim() || "local",
+    everything: environment["LEARNLAYER_LOCAL_MODEL_SCOPE"]?.trim() === "all",
   };
 }
 

@@ -11,13 +11,19 @@ describe("localLessonServer", () => {
     expect(localLessonServer(environment, true)).toEqual({
       transport: { url: "http://127.0.0.1:8080/v1/chat/completions", bearer: "local", kind: "local" },
       model: "omni-edu-4b",
+      everything: false,
     });
     expect(
       localLessonServer({ LEARNLAYER_LOCAL_LESSON_URL: "http://localhost:1234/v1/chat/completions" }, true),
     ).toEqual({
       transport: { url: "http://localhost:1234/v1/chat/completions", bearer: "local", kind: "local" },
       model: "local",
+      everything: false,
     });
+  });
+
+  it("takes every chat call with LEARNLAYER_LOCAL_MODEL_SCOPE=all", () => {
+    expect(localLessonServer({ ...environment, LEARNLAYER_LOCAL_MODEL_SCOPE: "all" }, true)?.everything).toBe(true);
   });
 
   it("never in a release build, without the variable, or to another computer", () => {

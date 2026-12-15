@@ -70,6 +70,9 @@ cd app
 LEARNLAYER_LOCAL_LESSON_URL=http://127.0.0.1:8080/v1 LEARNLAYER_LOCAL_LESSON_MODEL=omni-edu-4b npm run tauri dev
 ```
 
+Para mandar **tudo** ao modelo local (resoluções, pistas, perguntas, transcrição; só a voz fica igual), junta
+`LEARNLAYER_LOCAL_MODEL_SCOPE=all` e arranca o servidor com `-c 32768`: o prompt das resoluções tem ~9 mil tokens.
+
 A pergunta vai só em texto (o modelo local corre sem o ficheiro de visão), e a segunda tentativa que na app normal é do
 Sonnet também vai para o modelo local, para o que se ouve ser sempre dele. A consola diz `[lab] mascot lessons from …`.
 
