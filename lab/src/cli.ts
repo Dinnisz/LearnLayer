@@ -240,7 +240,7 @@ Score each criterion from 1 to 5:
 - language: natural European Portuguese (pt-PT) as spoken in Portugal; any Brazilian form ("você", "tela", gerund "fazendo", "equação" spelt the Brazilian way is fine only if pt-PT spelling) or English lowers it.
 - clarity: short, speakable sentences a 17-year-old follows on first hearing; no Markdown or LaTeX read aloud.
 Then "overall" from 1 to 10: how much this lesson would help this student, all things weighed. Reply with JSON only:
-{"correct":n,"faithful":n,"pedagogy":n,"language":n,"clarity":n,"overall":n,"worst":"one sentence on its biggest flaw"}`;
+{"correct":n,"faithful":n,"pedagogy":n,"language":n,"clarity":n,"overall":n,"worst":"its biggest flaw, at most 25 words"}`;
 
 function spoken(script: MascotLesson): string {
   const lines: string[] = [];
@@ -286,11 +286,16 @@ async function judge(options: Record<string, string>) {
         user,
         schemaName: "grade",
         schema: {},
-        maxTokens: 600,
+        maxTokens: 2000,
         temperature: 0,
       });
       cost += reply.cost;
-      record["judge"] = { model: judgeTarget.model, ...decodeFromContent(reply.content, (json) => json as object) };
+      try {
+        record["judge"] = { model: judgeTarget.model, ...decodeFromContent(reply.content, (json) => json as object) };
+      } catch {
+        console.log(`unreadable grade for ${record["item"]} ${record["mode"]}: ${reply.content.slice(0, 200)}`);
+        continue;
+      }
       console.log(`${record["target"].id} ${record["item"]} ${record["mode"]}: ${JSON.stringify(record["judge"])}`);
     }
     writeFileSync(path, records.map((record) => JSON.stringify(record)).join("\n") + "\n");
