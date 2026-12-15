@@ -172,6 +172,30 @@ async function awake(audio: AudioContext): Promise<boolean> {
   return (audio.state as string) === "running";
 }
 
+/**
+ * The page's audio context for the microphone, awake, kept open until `returnAudio`; null when it will not wake.
+ * The talk key is pressed in another app, so it is no gesture of this page: a context made then stays suspended on the
+ * Mac and hears nothing, and every turn spoken with Control+Option went back to rest in silence (Dinis, 2026-12-15).
+ * The one woken by an earlier click or key on the stage is used instead; while the microphone is on, the WebView also
+ * lets a sleeping one wake.
+ */
+export async function borrowAudio(): Promise<AudioContext | null> {
+  const audio = audioContext();
+  if (!audio) return null;
+  playing.set(audio, (playing.get(audio) ?? 0) + 1);
+  if (await awake(audio)) return audio;
+  trace("borrow.asleep", { state: audio.state });
+  returnAudio(audio);
+  return null;
+}
+
+/** Gives back a context from `borrowAudio`. */
+export function returnAudio(audio: AudioContext): void {
+  const left = Math.max(0, (playing.get(audio) ?? 1) - 1);
+  playing.set(audio, left);
+  if (left === 0 && retired.has(audio)) void audio.close().catch(() => {});
+}
+
 /** Wakes the audio on the student's click («Explica-me», the mascot, the talk key), so later lines may play. */
 export function unlockAudio(): void {
   const before = context;
