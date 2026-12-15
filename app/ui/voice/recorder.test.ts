@@ -3,6 +3,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Recorder } from "./recorder";
 
+// The page's audio context: here it never wakes, as on the Mac when the talk key is pressed in another app.
+vi.mock("./speaker", () => ({ borrowAudio: vi.fn(async () => null), returnAudio: vi.fn() }));
+
 function fakeStream() {
   const track = { stop: vi.fn() };
   return { stream: { getTracks: () => [track] } as unknown as MediaStream, track };
@@ -59,5 +62,14 @@ describe("Recorder.start", () => {
     const recorder = new Recorder();
     await expect(recorder.start()).resolves.toBe(false);
     expect(recorder.failure).toBe("unavailable");
+  });
+
+  it("says asleep and lets go of the microphone when the page's audio will not wake", async () => {
+    const { stream, track } = fakeStream();
+    stubMicrophone(() => Promise.resolve(stream));
+    const recorder = new Recorder();
+    await expect(recorder.start()).resolves.toBe(false);
+    expect(recorder.failure).toBe("asleep");
+    expect(track.stop).toHaveBeenCalled();
   });
 });

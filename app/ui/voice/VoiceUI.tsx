@@ -66,6 +66,9 @@ export const useVoiceState = () => useContext(VoiceContext);
 /** The Mac's mock reply: one sentence and a circle on "a", for working without the API. */
 const mockReply = '{"opening":null,"drawing":[{"op":"circle","term":"a"}],"spoken":"A letra [[0]]a é o coeficiente."}';
 
+/** Seconds the talk key must be held for a turn with nothing heard to be told so (a tap is let go quietly). */
+const heldToSpeak = 0.8;
+
 let memory: MemoryStore | null = null;
 void memoryStore().then((store) => (memory = store));
 
@@ -204,7 +207,10 @@ export function useVoiceTutor(
       window.clearTimeout(listeningLimit.current);
       update({
         ...idle,
-        notice: "LearnLayer needs the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
+        notice:
+          next.failure === "asleep"
+            ? "Click the mascot once, then hold the keys again."
+            : "LearnLayer needs the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
       });
     }
   }, [session, update]);
@@ -303,7 +309,13 @@ export function useVoiceTutor(
     // Nothing said (a click on the mascot and another, or the key tapped in silence): back to rest at once, without
     // «thinking» and without paying for a transcription of silence.
     if (!usesMock() && !SpeechToText.worthSending(wav, speech.current.heard)) {
-      update({ ...idle });
+      // Held long enough to have spoken: say so, rather than going back to rest as if nothing had been pressed
+      // (Dinis, 2026-12-15: the keys held, a question said, and nothing at all).
+      const heldSeconds = (released - listening.startedAtMs) / 1000;
+      update({
+        ...idle,
+        notice: heldSeconds >= heldToSpeak ? "I didn’t hear you. Hold the keys while you speak." : null,
+      });
       return;
     }
     const controller = new AbortController();
