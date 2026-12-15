@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import { useDict, type Locale } from '../i18n';
+import { euroFormatter, useDict, type Locale } from '../i18n';
+import { planTerms } from '../pricing';
 
 interface Props {
   locale: Locale;
@@ -10,20 +11,117 @@ const { locale } = Astro.props;
 const dict = useDict(locale);
 const other = useDict(locale === 'pt' ? 'en' : 'pt');
 const page = dict.accountPage;
+const euro = euroFormatter(dict.lang);
+const number = new Intl.NumberFormat(dict.lang);
 const copy = {
   ...page,
+  lang: dict.lang,
   login: `${dict.routes.login}?next=${encodeURIComponent(dict.routes.account)}`,
-  checkout: `${dict.routes.checkout}?interval=month`,
+  pricing: dict.routes.pricing,
+  checkoutPlus: `${dict.routes.checkout}?plan=plus&interval=month`,
+  checkoutPro: `${dict.routes.checkout}?plan=pro&interval=month`,
+  prices: {
+    plus: { month: euro.format(planTerms.plus.monthly), year: euro.format(planTerms.plus.annual) },
+    pro: { month: euro.format(planTerms.pro.monthly), year: euro.format(planTerms.pro.annual) },
+  },
+  freeNote: page.freeNote.replace('{month}', number.format(planTerms.free.credits.month)),
+  credits: {
+    free: number.format(planTerms.free.credits.month),
+    plus: number.format(planTerms.plus.credits.month),
+    pro: number.format(planTerms.pro.credits.month),
+  },
 };
 ---
 
 <Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.account} altPath={other.routes.account}>
   <section class="sheet">
-    <h1>{page.title}</h1>
-    <p class="lead">{page.lead}</p>
-    <div data-panel>
-      <p data-signed-out>{page.signedOut}</p>
-      <p><a class="button" data-signin href={copy.login}>{page.signIn}</a></p>
+    <header class="head">
+      <h1>{page.title}</h1>
+      <p class="lead">{page.lead}</p>
+    </header>
+
+    <p class="muted" data-loading>{page.loading}</p>
+
+    <div class="card signed-out" data-signed-out hidden>
+      <p>{page.signedOut}</p>
+      <a class="button" href={copy.login}>{page.signIn}</a>
+    </div>
+
+    <p class="card done" data-deleted hidden>{page.deleted}</p>
+
+    <div class="stack" data-signed-in hidden>
+      <article class="card plan" aria-labelledby="plan-name">
+        <div class="plan-top">
+          <div>
+            <p class="eyebrow">{page.planLabel}</p>
+            <h2 id="plan-name" data-plan-name></h2>
+            <p class="muted" data-plan-price></p>
+          </div>
+          <span class="badge" data-plan-status></span>
+        </div>
+        <p class="muted small" data-plan-period hidden></p>
+        <p class="alert" role="status" data-past-due hidden>{page.pastDue}</p>
+
+        <div class="meters">
+          <h3 class="eyebrow">{page.usageTitle}</h3>
+          <div class="meter" data-meter="monthly">
+            <div class="meter-row"><span>{page.monthLabel}</span><span class="figure" data-figure></span></div>
+            <div class="bar" role="progressbar" aria-label={page.monthLabel} aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            <p class="muted small" data-resets></p>
+          </div>
+          <div class="meter-pair">
+            <div class="meter" data-meter="weekly">
+              <div class="meter-row"><span>{page.weekLabel}</span><span class="figure" data-figure></span></div>
+              <div class="bar" role="progressbar" aria-label={page.weekLabel} aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            </div>
+            <div class="meter" data-meter="daily">
+              <div class="meter-row"><span>{page.dayLabel}</span><span class="figure" data-figure></span></div>
+              <div class="bar" role="progressbar" aria-label={page.dayLabel} aria-valuemin="0" aria-valuemax="100"><span></span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="paid-actions" data-paid hidden>
+          <button type="button" class="button" data-manage>{page.manage}</button>
+          <p class="muted small">{page.manageNote}</p>
+        </div>
+        <p class="status" role="status" data-manage-status></p>
+      </article>
+
+      <article class="card offer" data-offer-free hidden>
+        <h3>{page.upgradeTitle}</h3>
+        <p class="muted">{page.upgradeBody.replace('{plus}', copy.credits.plus).replace('{pro}', copy.credits.pro)}</p>
+        <div class="actions">
+          <a class="button" href={copy.checkoutPlus}>{page.upgradePlus.replace('{price}', copy.prices.plus.month)}</a>
+          <a class="button is-ink" href={copy.checkoutPro}>{page.upgradePro.replace('{price}', copy.prices.pro.month)}</a>
+          <a class="link" href={copy.pricing}>{page.comparePlans}</a>
+        </div>
+      </article>
+
+      <article class="card offer" data-offer-pro hidden>
+        <h3>{page.proTitle}</h3>
+        <p class="muted">{page.proBody.replace('{pro}', copy.credits.pro)}</p>
+      </article>
+
+      <article class="card">
+        <h3>{page.accountTitle}</h3>
+        <dl class="facts">
+          <dt>{page.emailLabel}</dt>
+          <dd data-email></dd>
+        </dl>
+        <button type="button" class="button is-quiet" data-signout>{page.signOut}</button>
+      </article>
+
+      <details class="card danger">
+        <summary>{page.deleteTitle}</summary>
+        <p class="muted">{page.deleteBody}</p>
+        <label>
+          {page.deleteLabel}
+          <input type="email" autocomplete="off" data-delete-email />
+        </label>
+        <button type="button" class="button is-danger" data-delete>{page.delete}</button>
+        <p class="status" role="status" data-delete-status></p>
+      </details>
     </div>
   </section>
   <script type="application/json" id="account-copy" set:html={JSON.stringify(copy)} />
@@ -32,123 +130,164 @@ const copy = {
 <script>
   import { api, errorCode, fill, paddleHost, readCopy } from '../scripts/api';
 
-  const copy = readCopy<Record<string, string>>("account-copy");
-  const panel = document.querySelector<HTMLElement>("[data-panel]");
+  type Window = { usedUsdMicros: number; limitUsdMicros: number; resetsAt: string };
+  type Me = {
+    user: { email: string };
+    plan: { id: string; status?: string; interval?: 'month' | 'year' | null; renewsAt?: string | null };
+    usage: { daily?: Window; weekly?: Window; monthly?: Window };
+  };
+  type Copy = Record<string, string> & {
+    prices: Record<'plus' | 'pro', { month: string; year: string }>;
+  };
+
+  const copy = readCopy<Copy>('account-copy');
+  const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector);
+  const credits = new Intl.NumberFormat(copy.lang, { maximumFractionDigits: 0 });
+  const dateFormat = new Intl.DateTimeFormat(copy.lang, { day: 'numeric', month: 'long' });
+  const fullDate = new Intl.DateTimeFormat(copy.lang, { day: 'numeric', month: 'long', year: 'numeric' });
+  // One credit is one cent of model cost, as in the app (backend accountPayload: monthlyLimit).
+  const MICROS_PER_CREDIT = 10_000;
+
+  const show = (selector: string, visible: boolean) => {
+    const node = $(selector);
+    if (node) node.hidden = !visible;
+  };
 
   const signedOut = () => {
-    if (!panel) return;
-    panel.innerHTML = "";
-    const note = document.createElement("p");
-    note.textContent = copy.signedOut;
-    const link = document.createElement("a");
-    link.className = "button";
-    link.href = copy.login;
-    link.textContent = copy.signIn;
-    const wrap = document.createElement("p");
-    wrap.append(link);
-    panel.append(note, wrap);
+    show('[data-loading]', false);
+    show('[data-signed-in]', false);
+    show('[data-signed-out]', true);
   };
 
-  const line = (label: string, value: string) => {
-    const row = document.createElement("p");
-    const strong = document.createElement("strong");
-    strong.textContent = label;
-    row.append(strong, document.createTextNode(` ${value}`));
-    return row;
-  };
-
-  const button = (label: string, run: () => void) => {
-    const control = document.createElement("button");
-    control.type = "button";
-    control.className = "button is-ink";
-    control.textContent = label;
-    control.addEventListener("click", run);
-    return control;
-  };
-
-  const load = async () => {
-    const response = await api("/v1/me");
-    if (response.status === 401) {
-      signedOut();
+  const meter = (name: string, window: Window | undefined) => {
+    const root = $(`[data-meter="${name}"]`);
+    if (!root || !window) {
+      if (root) root.hidden = true;
       return;
     }
-    const body = await response.json().catch(() => null);
-    if (!response.ok || !body || typeof body !== "object" || !panel) {
-      signedOut();
-      return;
+    const used = window.usedUsdMicros / MICROS_PER_CREDIT;
+    const limit = window.limitUsdMicros / MICROS_PER_CREDIT;
+    const share = limit > 0 ? Math.min(1, used / limit) : 0;
+    const figure = root.querySelector<HTMLElement>('[data-figure]');
+    if (figure) figure.textContent = fill(copy.used, { used: credits.format(Math.min(used, limit)), limit: credits.format(limit) });
+    const bar = root.querySelector<HTMLElement>('.bar');
+    if (bar) {
+      bar.setAttribute('aria-valuenow', String(Math.round(share * 100)));
+      bar.classList.toggle('is-high', share >= 0.8);
+      bar.querySelector<HTMLElement>('span')!.style.width = `${(share * 100).toFixed(1)}%`;
     }
-    const me = body as {
-      user: { email: string };
-      plan: { id: string };
-      usage: { monthlyRequests: number; monthlyLimit: number; dailyRequests: number; dailyLimit: number };
-    };
-    panel.innerHTML = "";
-    panel.append(
-      line(copy.plan, me.plan.id === "pro" ? "Pro" : me.plan.id === "free" ? copy.free : "Plus"),
-      line(copy.usage, fill(copy.explanations, { used: me.usage.monthlyRequests, limit: me.usage.monthlyLimit })),
-      line("", fill(copy.daily, { used: me.usage.dailyRequests, limit: me.usage.dailyLimit })),
-    );
-    const actions = document.createElement("div");
-    actions.className = "actions";
-    const status = document.createElement("p");
-    status.className = "status";
-    actions.append(
-      button(copy.manage, async () => {
-        status.textContent = "";
-        const result = await api("/v1/billing/portal", { method: "POST" });
-        const payload = await result.json().catch(() => ({}));
-        if (result.status === 409) {
-          status.textContent = copy.noSubscription;
-          return;
-        }
-        const url = payload && typeof payload === "object" && "url" in payload ? String((payload as { url?: unknown }).url ?? "") : "";
-        if (result.ok && paddleHost(url)) {
-          location.href = url;
-          return;
-        }
-        status.textContent = copy.paddleMissing;
-      }),
-      button(copy.signOut, async () => {
-        await api("/v1/auth/logout", { method: "POST", body: "{}" });
-        signedOut();
-      }),
-    );
-    if (me.plan.id === "free") {
-      const upgrade = document.createElement("a");
-      upgrade.className = "button";
-      upgrade.href = copy.checkout;
-      upgrade.textContent = copy.upgrade;
-      actions.prepend(upgrade);
+    const resets = root.querySelector<HTMLElement>('[data-resets]');
+    if (resets) resets.textContent = fill(copy.resets, { date: dateFormat.format(new Date(window.resetsAt)) });
+  };
+
+  const render = (me: Me) => {
+    const plan = me.plan.id === 'pro' ? 'pro' : me.plan.id === 'free' ? 'free' : 'plus';
+    const paid = plan !== 'free';
+    const interval = me.plan.interval === 'year' ? 'year' : 'month';
+    const status = me.plan.status ?? 'active';
+
+    $('[data-plan-name]')!.textContent = plan === 'free' ? copy.free : plan === 'pro' ? 'Pro' : 'Plus';
+    $('[data-plan-price]')!.textContent = paid
+      ? `${copy.prices[plan][interval]}${interval === 'year' ? copy.perYear : copy.perMonth} · ${interval === 'year' ? copy.yearly : copy.monthly}`
+      : copy.freeNote;
+
+    const badge = $('[data-plan-status]')!;
+    badge.hidden = !paid;
+    badge.textContent = copy[`status_${status}`] ?? status;
+    badge.dataset.tone = status === 'past_due' || status === 'paused' ? 'warn' : paid ? 'ok' : 'neutral';
+
+    const period = $('[data-plan-period]')!;
+    if (paid && me.plan.renewsAt) {
+      period.textContent = fill(copy.periodEnds, { date: fullDate.format(new Date(me.plan.renewsAt)) });
+      period.hidden = false;
     }
-    const deleteTitle = document.createElement("h2");
-    deleteTitle.textContent = copy.deleteTitle;
-    const deleteBody = document.createElement("p");
-    deleteBody.textContent = copy.deleteBody;
-    const label = document.createElement("label");
-    label.textContent = copy.deleteLabel;
-    const input = document.createElement("input");
-    input.type = "email";
-    input.autocomplete = "off";
-    input.value = "";
-    label.append(input);
-    const remove = button(copy.delete, async () => {
-      status.textContent = "";
-      const result = await api("/v1/account/delete", {
-        method: "POST",
-        body: JSON.stringify({ confirm: input.value.trim() }),
-      });
-      if (result.ok) {
-        panel.innerHTML = "";
-        const done = document.createElement("p");
-        done.textContent = copy.deleted;
-        panel.append(done);
+    show('[data-past-due]', paid && status === 'past_due');
+    show('[data-paid]', paid);
+    show('[data-offer-free]', !paid);
+    show('[data-offer-pro]', plan === 'plus');
+
+    meter('monthly', me.usage.monthly);
+    meter('weekly', me.usage.weekly);
+    meter('daily', me.usage.daily);
+
+    $('[data-email]')!.textContent = me.user.email;
+
+    show('[data-loading]', false);
+    show('[data-signed-out]', false);
+    show('[data-signed-in]', true);
+  };
+
+  const busy = async (button: HTMLButtonElement, run: () => Promise<void>) => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await run();
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  $<HTMLButtonElement>('[data-manage]')?.addEventListener('click', (event) => {
+    const status = $('[data-manage-status]')!;
+    void busy(event.currentTarget as HTMLButtonElement, async () => {
+      status.textContent = '';
+      const result = await api('/v1/billing/portal', { method: 'POST' }).catch(() => null);
+      if (!result) {
+        status.textContent = copy.network;
         return;
       }
-      const code = errorCode(await result.json().catch(() => ({})));
-      status.textContent = code === "confirm_email" ? copy.confirmEmail : copy.network;
+      if (result.status === 409) {
+        status.textContent = copy.noSubscription;
+        return;
+      }
+      const payload = await result.json().catch(() => ({}));
+      const url = payload && typeof payload === 'object' && 'url' in payload ? String((payload as { url?: unknown }).url ?? '') : '';
+      if (result.ok && paddleHost(url)) {
+        location.href = url;
+        return;
+      }
+      status.textContent = copy.paddleMissing;
     });
-    remove.classList.add("is-quiet");
-    panel.append(actions, status, deleteTitle, deleteBody, label, remove);
+  });
+
+  $<HTMLButtonElement>('[data-signout]')?.addEventListener('click', (event) => {
+    void busy(event.currentTarget as HTMLButtonElement, async () => {
+      await api('/v1/auth/logout', { method: 'POST', body: '{}' }).catch(() => null);
+      signedOut();
+    });
+  });
+
+  $<HTMLButtonElement>('[data-delete]')?.addEventListener('click', (event) => {
+    const status = $('[data-delete-status]')!;
+    const input = $<HTMLInputElement>('[data-delete-email]')!;
+    void busy(event.currentTarget as HTMLButtonElement, async () => {
+      status.textContent = '';
+      const result = await api('/v1/account/delete', {
+        method: 'POST',
+        body: JSON.stringify({ confirm: input.value.trim() }),
+      }).catch(() => null);
+      if (result?.ok) {
+        show('[data-signed-in]', false);
+        show('[data-deleted]', true);
+        return;
+      }
+      const code = result ? errorCode(await result.json().catch(() => ({}))) : 'network';
+      status.textContent = code === 'confirm_email' ? copy.confirmEmail : code === 'cancel_failed' ? copy.cancelFailed : copy.network;
+    });
+  });
+
+  const load = async () => {
+    const response = await api('/v1/me');
+    if (!response.ok) {
+      signedOut();
+      return;
+    }
+    const body = (await response.json().catch(() => null)) as Me | null;
+    if (!body || typeof body !== 'object' || !body.user || !body.plan) {
+      signedOut();
+      return;
+    }
+    render(body);
   };
 
   load().catch(signedOut);
@@ -156,7 +295,7 @@ const copy = {
 
 <style>
   .sheet {
-    max-width: 560px;
+    max-width: 640px;
     margin: clamp(28px, 6vw, 72px) auto 80px;
     padding-inline: var(--margin);
   }
@@ -167,30 +306,225 @@ const copy = {
   }
 
   h2 {
-    margin-top: 28px;
-    font-size: var(--step-h3);
+    font-size: var(--step-head);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+    letter-spacing: -0.01em;
   }
 
   .lead,
+  .muted,
   .status {
     color: var(--muted);
   }
 
   .lead {
-    margin: 10px 0 22px;
+    margin: 10px 0 28px;
+  }
+
+  .small {
+    font-size: var(--step-small);
+  }
+
+  .stack {
+    display: grid;
+    gap: 16px;
+  }
+
+  .card {
+    display: grid;
+    gap: 14px;
+    padding: clamp(20px, 3vw, 28px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+
+  .card[hidden],
+  .stack[hidden],
+  .meter[hidden] {
+    display: none;
+  }
+
+  .signed-out {
+    justify-items: start;
+  }
+
+  .eyebrow {
+    color: var(--muted);
+    font-size: var(--step-small);
+    font-weight: 560;
+    letter-spacing: 0.02em;
+  }
+
+  .plan-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .plan-top h2 {
+    margin: 4px 0 2px;
+  }
+
+  .badge[hidden] {
+    display: none;
+  }
+
+  .badge {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--stage);
+    font-size: var(--step-small);
+    font-weight: 560;
+    white-space: nowrap;
+  }
+
+  .badge[data-tone='ok'] {
+    background: #e3f3e8;
+    color: #14612f;
+  }
+
+  .badge[data-tone='warn'] {
+    background: #fdecd5;
+    color: #8a4b00;
+  }
+
+  .alert {
+    padding: 12px 14px;
+    border-radius: var(--radius-ui);
+    background: #fdecd5;
+    color: #6b3a00;
+    font-size: 0.9375rem;
+  }
+
+  .alert[hidden] {
+    display: none;
+  }
+
+  .meters {
+    display: grid;
+    gap: 14px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .meter {
+    display: grid;
+    gap: 6px;
+  }
+
+  .meter-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .meter-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.9375rem;
+    font-weight: 560;
+  }
+
+  .figure {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+
+  .bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--stage);
+  }
+
+  .bar span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width var(--slow) var(--ease-out);
+  }
+
+  .bar.is-high span {
+    background: #c2410c;
+  }
+
+  .paid-actions {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .paid-actions[hidden] {
+    display: none;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .offer {
+    background: var(--band);
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 10px;
-    margin-top: 18px;
+  }
+
+  .link {
+    margin-left: 4px;
+    color: var(--accent);
+    font-weight: 560;
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 16px;
+    font-size: 0.9375rem;
+  }
+
+  .facts dt {
+    color: var(--muted);
+  }
+
+  .facts dd {
+    overflow-wrap: anywhere;
+  }
+
+  .card > .button {
+    justify-self: start;
+  }
+
+  .danger summary {
+    cursor: pointer;
+    font-weight: 560;
+    color: #a1261b;
+  }
+
+  .danger:not([open]) {
+    gap: 0;
   }
 
   label {
     display: grid;
     gap: 6px;
-    margin: 12px 0;
     font-size: 0.875rem;
     font-weight: 560;
   }
@@ -201,5 +535,20 @@ const copy = {
     border: 1px solid var(--line);
     border-radius: 12px;
     font: inherit;
+  }
+
+  .button.is-danger {
+    background: #a1261b;
+    color: #fff;
+  }
+
+  .button.is-danger:hover {
+    background: #851f16;
+  }
+
+  @media (max-width: 520px) {
+    .meter-pair {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
