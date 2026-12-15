@@ -65,16 +65,42 @@ fn show_main(app: AppHandle, route: Option<String>) {
     show_main_window(&app, route.as_deref());
 }
 
-/// How the LearnLayer window looks. `card`: only the introduction's card, 520 × 620, with no title bar, frame or
-/// background (the window is transparent, tauri.conf.json); `stage`: the same, as large as the normal window, while
-/// the introduction's sample question is open; anything else: the normal window. Same on Windows and Mac.
+/// The frameless onboarding card uses the desktop behind the webview as its glass backdrop.
 #[tauri::command]
 fn main_window_shape(app: AppHandle, shape: String) {
     use tauri::{LogicalSize, Size};
     let Some(window) = app.get_webview_window(MAIN) else {
         return;
     };
-    let bare = shape == "card" || shape == "stage";
+    let bare = shape == "card";
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{apply_vibrancy, clear_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+        // AppKit composites the desktop behind the window. Keep this on its UI thread.
+        let card = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            let _ = clear_vibrancy(&card);
+            if bare {
+                if let Err(error) = apply_vibrancy(
+                    &card,
+                    NSVisualEffectMaterial::Sidebar,
+                    Some(NSVisualEffectState::Active),
+                    Some(30.0),
+                ) {
+                    eprintln!("Could not apply the introduction backdrop: {error:?}");
+                }
+            }
+        });
+    }
+    #[cfg(target_os = "windows")]
+    if bare {
+        let _ = window_vibrancy::apply_acrylic(&window, Some((110, 115, 125, 24)));
+    } else {
+        let _ = window_vibrancy::clear_acrylic(&window);
+    }
+    if shape == "depart" {
+        return;
+    }
     let (width, height) = match shape.as_str() {
         "card" => (520.0, 620.0),
         _ => (1100.0, 720.0),
@@ -105,8 +131,6 @@ fn main_window_shape(app: AppHandle, shape: String) {
             let _ = window.center();
         }
     }
-    // On a Mac the window had no keyboard focus after the ⌥-click that opens the sample question: the card and its
-    // stage take the keys back.
     #[cfg(target_os = "macos")]
     if bare {
         // After AppKit has applied the new style and size, which drop the web view's focus.
@@ -114,6 +138,40 @@ fn main_window_shape(app: AppHandle, shape: String) {
             std::thread::sleep(std::time::Duration::from_millis(150));
             platform::macos::take_keyboard(&window);
         });
+    }
+}
+
+/// Carry the shrinking card to the pill, without changing its webview's layout during the animation.
+/// The caller restores the normal window only after the last move.
+#[tauri::command]
+async fn onboarding_depart(app: AppHandle, bottom: bool) -> Option<()> {
+    use tauri::PhysicalPosition;
+    let card = app.get_webview_window(MAIN)?;
+    let pill = app.get_webview_window("pill")?;
+    if !pill.is_visible().ok()? {
+        return None;
+    }
+    let from = card.outer_position().ok()?;
+    let size = card.outer_size().ok()?;
+    let target = pill.outer_position().ok()?;
+    let pill_size = pill.outer_size().ok()?;
+    let x = target.x + (pill_size.width as i32 - size.width as i32) / 2;
+    let y = if bottom {
+        target.y + pill_size.height as i32 - size.height as i32
+    } else {
+        target.y
+    };
+    let start = std::time::Instant::now();
+    loop {
+        let t = (start.elapsed().as_secs_f64() / 0.62).min(1.0);
+        let ease = t * t * (3.0 - 2.0 * t);
+        let lerp = |a: i32, b: i32| a + (f64::from(b - a) * ease).round() as i32;
+        card.set_position(PhysicalPosition::new(lerp(from.x, x), lerp(from.y, y)))
+            .ok()?;
+        if t >= 1.0 {
+            return Some(());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(16)).await;
     }
 }
 
@@ -257,6 +315,7 @@ pub fn run() {
             app_config,
             show_main,
             main_window_shape,
+            onboarding_depart,
             session_status,
             session_access_token,
             session_save,

@@ -8,9 +8,10 @@
 
   /* The system blue one step darker (Dinis's choice, 2026-11-22): #0066DD on light, #0A74E0 on dark (the system's
      #007AFF and #0A84FF before). The only accent;
-     a surface that is always dark (stage, pill, onboarding) uses --accent-dark whatever the system appearance. */
+     a surface that is always dark (stage, pill) uses --accent-dark whatever the system appearance. */
   --accent-dark: #0a74e0;
-  --accent: #0066dd;
+  --accent-light: #0066dd;
+  --accent: var(--accent-light);
   /* The one exception to the one blue (Dinis, 2026-11-22): a text answer's quotes are marked in the system yellow, as
      the Swift app's EvidenceAnswerView marks them (Color.yellow at 38 %, 70 % when its point is pointed at, 75 % for
      the numbers). */

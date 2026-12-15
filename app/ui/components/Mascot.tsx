@@ -266,6 +266,7 @@ export function AnimatedMascot({
       }
       parts.push(
         <ellipse
+          className="mascot-eye"
           key={`eye${side}`}
           cx={cx + side * 14 * share + glanceX}
           cy={cy - 6 * share + glanceY}

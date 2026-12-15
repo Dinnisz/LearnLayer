@@ -5,7 +5,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { PlanDefaults } from "@core/account/accountModel";
-import { examQuestionFromScreen, ScreenQuestions } from "@core/anywhere/screenQuestion";
 import type { Language } from "@core/i18n";
 import {
   onboardingChoiceKeys,
@@ -15,7 +14,6 @@ import {
   type OnboardingStep,
 } from "@core/onboarding/onboarding";
 import { SpeechCheck } from "@core/onboarding/speechCheck";
-import { QuestionSession } from "@core/problems/questionSession";
 import { useAccount } from "../account/accountStore";
 import {
   AnimatedMascot,
@@ -26,7 +24,9 @@ import {
 } from "../components/Mascot";
 import { LocalizationProvider, useLanguage, usePlatformName, useT } from "../i18n";
 import {
-  onOptionClickInWindow,
+  departToPill,
+  isTauri,
+  pillPlacement,
   onTalkKey,
   openMicrophoneSettings,
   setMainWindowShape,
@@ -34,10 +34,13 @@ import {
   systemPermissions,
   type SystemPermissions,
 } from "../native";
-import { sessionServices, Stage, type StageSource } from "../stage/Stage";
-import { usesMock } from "../ai/solver";
+import { usePracticeShortcut } from "./usePracticeShortcut";
 import { Recorder } from "../voice/recorder";
-import { playClip } from "../voice/speaker";
+import { TutorVoicePlan } from "@core/voice/tutorVoices";
+import { voicesFor, galleryVoice } from "../voice/voiceGallery";
+import { usePreview, formatTime } from "../voice/usePreview";
+import { VoicePlanet } from "../voice/VoicePlanet";
+import { playClip, premiumVoiceKey, tutorVoice } from "../voice/speaker";
 
 const read = (key: string) => {
   try {
@@ -82,6 +85,8 @@ function useVoice(language: "pt" | "en"): Voice {
   const play = useCallback(
     (clip: OnboardingStep | "talkReply", delay = 0) => {
       stop();
+      // Keep the microphone calibration free of the tutor’s own voice.
+      if (clip === "mic") return;
       const path = onboardingClip(clip, language, platform);
       if (!path || read(onboardingMutedKey) === "1") return;
       const controller = new AbortController();
@@ -148,7 +153,14 @@ function CardBody({
   const state = coordinator.state;
   const voice = useVoice(language);
   const [confirmingSkipAll, setConfirmingSkipAll] = useState(false);
-  const [stage, setStage] = useState<StageSource | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [bottom, setBottom] = useState(false);
+  useEffect(() => {
+    if (step === "plan")
+      void pillPlacement()
+        .then((spot) => setBottom(spot?.edge === "bottom"))
+        .catch(() => {});
+  }, [step]);
   const [name, setNameState] = useState(() => read(onboardingChoiceKeys.name) ?? "");
   const setName = (value: string) => {
     write(onboardingChoiceKeys.name, value);
@@ -161,19 +173,29 @@ function CardBody({
     play(step);
   }, [step, play]);
 
-  const next = () => coordinator.send({ kind: "next" });
+  const next = useCallback(() => {
+    if (step === "plan" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) setLeaving(true);
+    else coordinator.send({ kind: "next" });
+  }, [coordinator, step]);
+  useEffect(() => {
+    if (!leaving) return;
+    let active = true;
+    const animation = new Promise<void>((resolve) => window.setTimeout(resolve, 650));
+    void Promise.all([animation, departToPill(bottom).catch(() => {})]).then(() => {
+      if (active) coordinator.send({ kind: "next" });
+    });
+    return () => {
+      active = false;
+    };
+  }, [leaving, coordinator, bottom]);
   const back = () => coordinator.send({ kind: "back" });
   const skip = () => {
     if (OnboardingPresentation.skipEndsFlow(state)) setConfirmingSkipAll(true);
     else coordinator.send({ kind: "skip" });
   };
 
-  // The window is only the card: no title bar, frame or background around it (Mac and Windows). The sample question,
-  // when open, has the room of the normal window; the window comes back as it was when the introduction ends.
   useEffect(() => {
-    void setMainWindowShape(stage ? "stage" : "card");
-  }, [stage]);
-  useEffect(() => {
+    void setMainWindowShape("card");
     document.documentElement.classList.add("onboarding-window");
     return () => {
       document.documentElement.classList.remove("onboarding-window");
@@ -181,28 +203,9 @@ function CardBody({
     };
   }, []);
 
-  // An ⌥-click the Mac's tap kept from the window comes back here: it goes to what is under it, as the click it was.
   useEffect(() => {
-    let stop = () => {};
-    let cancelled = false;
-    void onOptionClickInWindow((x, y) => {
-      const target = document.elementFromPoint(x, y);
-      target?.dispatchEvent(
-        new MouseEvent("click", { bubbles: true, cancelable: true, altKey: true, clientX: x, clientY: y }),
-      );
-    }).then((unlisten) => (cancelled ? unlisten() : (stop = unlisten)));
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, []);
-
-  // Enter is the big button, Esc closes the card (counted: twice and it stops opening by itself). The stage over
-  // the card has its own keys.
-  useEffect(() => {
-    if (stage) return;
+    if (leaving) return;
     const onKey = (event: KeyboardEvent) => {
-      // A key the stage already took (its Esc closed it, and this listener came back while the key was on its way).
       if (event.defaultPrevented) return;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -210,42 +213,41 @@ function CardBody({
         else coordinator.send({ kind: "dismiss" });
       } else if (event.key === "Enter" && !confirmingSkipAll && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
-        coordinator.send({ kind: "next" });
+        next();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [coordinator, confirmingSkipAll, stage]);
+  }, [coordinator, confirmingSkipAll, leaving, next]);
 
-  const openSample = () => {
-    const screen = ScreenQuestions.make({
-      text: t(sampleQuestion),
-      frame: { x: 0, y: 0, width: 400, height: 60 },
-      appName: "LearnLayer",
-      hasImage: false,
-      method: "selection",
-    });
-    const question = examQuestionFromScreen(screen);
-    setStage({
-      kind: "picture",
-      question,
-      picture: null,
-      figureBoxes: [],
-      draft: null,
-      transcribes: false,
-      ocrText: "",
-      session: () => new QuestionSession({ question }, sessionServices()),
-    });
-  };
-
+  const platform = usePlatformName();
   const position = OnboardingPresentation.position(state);
   const muteLabel = voice.muted ? t("Unmute") : t("Mute");
 
   return (
-    <div className="onboarding-backdrop">
+    <div className="onboarding-backdrop" data-native-glass={isTauri ? platform : undefined}>
       {/* The card's own empty space (its top edge included) moves the window, which has no title bar. */}
       <section
         className="onboarding-card"
+        data-step={step}
+        inert={leaving}
+        data-leaving={leaving}
+        data-bottom={bottom}
+        onPointerMove={(event) => {
+          const card = event.currentTarget;
+          const face = card.querySelector(".onboarding-mascot");
+          if (!face) return;
+          const rect = face.getBoundingClientRect();
+          const dx = event.clientX - rect.left - rect.width / 2,
+            dy = event.clientY - rect.top - rect.height / 2;
+          const distance = Math.max(80, Math.hypot(dx, dy));
+          card.style.setProperty("--look-x", (dx * 6) / distance + "px");
+          card.style.setProperty("--look-y", (dy * 5) / distance + "px");
+        }}
+        onPointerLeave={(event) => {
+          event.currentTarget.style.removeProperty("--look-x");
+          event.currentTarget.style.removeProperty("--look-y");
+        }}
         role="dialog"
         aria-modal="true"
         aria-label="LearnLayer"
@@ -256,7 +258,17 @@ function CardBody({
           <div className="onboarding-top-side" data-tauri-drag-region>
             {OnboardingPresentation.canGoBack(state) && (
               <button type="button" className="onboarding-quiet" onClick={back}>
-                <span aria-hidden="true">‹</span> {t("Back")}
+                <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M10 3 5 8l5 5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {t("Back")}
               </button>
             )}
           </div>
@@ -293,7 +305,6 @@ function CardBody({
               setLanguage(chosen);
               write("appLanguage", chosen === "pt" ? "pt-PT" : "en");
             }}
-            openSample={openSample}
           />
         </div>
 
@@ -309,8 +320,16 @@ function CardBody({
           </button>
           <button type="button" className="onboarding-primary" onClick={next}>
             {t(OnboardingPresentation.primaryTitle(step))}
+            <svg width="19" height="19" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M3 10h13m-5-5 5 5-5 5"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.7"
+              />
+            </svg>
           </button>
-          <span className="onboarding-mute" aria-hidden="true" />
         </footer>
 
         {confirmingSkipAll && (
@@ -335,11 +354,6 @@ function CardBody({
           </div>
         )}
       </section>
-      {stage && (
-        <div className="onboarding-stage">
-          <Stage source={stage} close={() => setStage(null)} />
-        </div>
-      )}
     </div>
   );
 }
@@ -368,16 +382,49 @@ function Header({
   title,
   subtitle,
   scale = 1,
+  success = false,
+  colour,
+  listeningLevel,
 }: {
   voice: Voice;
   title: string;
   subtitle?: string;
   scale?: number;
+  success?: boolean;
+  colour?: MascotColor;
+  listeningLevel?: number;
 }) {
   return (
     <div className="onboarding-header">
-      <div className="onboarding-mascot" style={{ height: 84 * scale }} aria-hidden="true">
-        <AnimatedMascot size={Math.round(64 * scale)} level={voice.level} speaking={voice.speaking} />
+      <div
+        className="onboarding-mascot"
+        style={
+          {
+            height: 84 * scale,
+            "--glow": success ? "var(--success)" : colour ? mascotColors[colour][0] : undefined,
+          } as React.CSSProperties
+        }
+        aria-hidden="true"
+      >
+        <div className="onboarding-art">
+          {listeningLevel !== undefined && (
+            <div
+              className="onboarding-signal"
+              style={{ "--pulse": Math.min(1, listeningLevel * 4) } as React.CSSProperties}
+            >
+              {[1, 2, 3].map((n) => (
+                <i key={n} />
+              ))}
+            </div>
+          )}
+        </div>
+        <AnimatedMascot
+          color={colour}
+          transient={success ? "correct" : null}
+          size={Math.round(64 * scale)}
+          level={voice.level}
+          speaking={voice.speaking}
+        />
       </div>
       <h1>{title}</h1>
       {subtitle && <p>{subtitle}</p>}
@@ -422,7 +469,6 @@ interface ScreenProps {
   name: string;
   setName: (name: string) => void;
   chooseLanguage: (language: "pt" | "en") => void;
-  openSample: () => void;
 }
 
 function Screen(props: ScreenProps) {
@@ -431,6 +477,8 @@ function Screen(props: ScreenProps) {
       return <Welcome {...props} />;
     case "language":
       return <LanguageChoice {...props} />;
+    case "voice":
+      return <VoiceChoice {...props} />;
     case "mic":
       return <Mic {...props} />;
     case "talk":
@@ -444,8 +492,6 @@ function Screen(props: ScreenProps) {
       return <Look {...props} />;
     case "plan":
       return <Plan {...props} />;
-    case "done":
-      return <Done {...props} />;
   }
 }
 
@@ -455,10 +501,23 @@ function Welcome({ voice, name, setName }: ScreenProps) {
     <Layout
       voice={voice}
       title={t("Hi! I’m LearnLayer.")}
-      subtitle={t("I explain any question step by step, with voice and strokes. Takes 2 minutes.")}
-      scale={1.35}
+      subtitle={t("I’ll show you how to ask a question and follow the answer.")}
+      scale={1.85}
     >
-      <div className="onboarding-row">
+      <div className="onboarding-name">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="8" r="3.8" />
+          <path d="M4.5 20c0-7.5 15-7.5 15 0" />
+        </svg>
         <input
           className="onboarding-field"
           placeholder={t("Your name (optional)")}
@@ -491,12 +550,14 @@ function LanguageChoice({ voice, language, chooseLanguage }: ScreenProps) {
       aria-pressed={language === value}
       onClick={() => chooseLanguage(value)}
     >
+      <img alt="" src={value === "pt" ? "/voices/pt.svg" : "/voices/gb.svg"} />
       <strong>{title}</strong>
       <span>{detail}</span>
+      <i aria-hidden="true">{language === value ? "✓" : ""}</i>
     </button>
   );
   return (
-    <Layout voice={voice} title={t("Which language should we use?")} subtitle={t("You can change this later.")}>
+    <Layout voice={voice} title={t("Choose your language")} subtitle={t("You can change this later.")}>
       <div className="onboarding-row">
         {card("pt", "Português (Portugal)", "Voz e texto em português europeu")}
         {card("en", "English", "Voice and text in English")}
@@ -506,16 +567,21 @@ function LanguageChoice({ voice, language, chooseLanguage }: ScreenProps) {
 }
 
 function LevelBars({ level }: { level: number }) {
-  const count = 15;
+  // Animate from the microphone envelope. No audio samples are kept.
+  const count = 23;
   return (
     <div className="onboarding-bars" aria-hidden="true">
-      {Array.from({ length: count }, (_, index) => (
-        <span
-          key={index}
-          className={level > index / count ? "on" : undefined}
-          style={{ height: 12 + 22 * Math.sin((index / (count - 1)) * Math.PI) }}
-        />
-      ))}
+      {Array.from({ length: count }, (_, index) => {
+        const centre = Math.sin((index * Math.PI) / (count - 1));
+        const energy = Math.min(1, level * 3) * (0.25 + 0.75 * centre) * (0.65 + 0.35 * Math.sin(index * 2.2) ** 2);
+        return (
+          <span
+            key={index}
+            className={energy > 0.06 ? "on" : undefined}
+            style={{ height: 5 + 6 * centre + 25 * energy }}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -527,15 +593,27 @@ function Mic({ voice }: ScreenProps) {
   const t = useT();
   const [status, setStatus] = useState<"waiting" | "allowed" | "denied" | "noAnswer">("waiting");
   const [level, setLevel] = useState(0);
+  const [heard, setHeard] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    const check = new SpeechCheck();
+    let elapsed = 0;
     // Asking for the microphone is what shows Windows' (or macOS') prompt; the samples only move the bars. The
     // screen never waits on it: Continue, Skip and Back work the whole time, and after a few seconds with no answer
     // it says so and offers to try again.
     const recorder = new Recorder();
     let live = true;
     void recorder
-      .start((value) => live && setLevel(value), { timeoutMs: microphoneAnswerTimeoutMs })
+      .start(
+        (value, seconds) => {
+          if (!live) return;
+          setLevel(value);
+          elapsed += seconds;
+          check.add(value, seconds, elapsed > 0.25);
+          if (check.heard) setHeard(true);
+        },
+        { timeoutMs: microphoneAnswerTimeoutMs, keepSamples: false },
+      )
       .then((started) => {
         if (!live) {
           if (started) void recorder.stop();
@@ -551,14 +629,28 @@ function Mic({ voice }: ScreenProps) {
   return (
     <Layout
       voice={voice}
-      title={t("First, can I hear you?")}
-      subtitle={t(
-        "Say anything out loud. If the bars move, your mic works. Built-in or wired mics work best; Bluetooth ones can be flaky.",
-      )}
+      listeningLevel={level}
+      title={t("Test your microphone")}
+      success={heard}
+      subtitle={t("Say “Hello, LearnLayer” and watch the sound waves.")}
     >
       <div className="onboarding-stack">
-        <LevelBars level={level} />
-        <Chip text={t("“Testing, one, two, three”")} />
+        <div className="onboarding-mic-meter" data-active={heard}>
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <rect x="9" y="2" width="6" height="13" rx="3" />
+            <path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6" />
+          </svg>
+          <LevelBars level={level} />
+        </div>
         {status === "denied" || status === "noAnswer" ? (
           <div className="onboarding-stack tight">
             <Status
@@ -582,7 +674,11 @@ function Mic({ voice }: ScreenProps) {
             <span className="onboarding-dim">{t("You can go on now and allow the microphone later.")}</span>
           </div>
         ) : status === "allowed" ? (
-          <Status text={t("Allowed")} positive />
+          heard ? (
+            <Verified text={t("I can hear you!")} />
+          ) : (
+            <Status text={t("listening…")} positive />
+          )
         ) : (
           <Status text={t("Waiting for your permission…")} />
         )}
@@ -701,10 +797,10 @@ function Talk({ voice }: ScreenProps) {
   return (
     <Layout
       voice={voice}
-      title={t("This is how you talk to me")}
-      subtitle={t(
-        "Hold Control and Option together, say hi, then let go. I’m listening the whole time you hold them. Once you allow it in the next step, it works in any app.",
-      )}
+      success={verified}
+      listeningLevel={listening ? level : voice.level}
+      title={t("Talk to LearnLayer")}
+      subtitle={t("Hold both keys, say hello, then release them.")}
     >
       <div className="onboarding-stack">
         <div className="onboarding-row">
@@ -713,14 +809,14 @@ function Talk({ voice }: ScreenProps) {
           ) : (
             <Keycap symbol="Ctrl" down={listening} verified={verified} />
           )}
-          <span className="onboarding-dim">{t("and")}</span>
+          <span className="onboarding-dim">+</span>
           {mac ? (
             <Keycap symbol="⌥" label={t("option")} down={listening} verified={verified} />
           ) : (
             <Keycap symbol="Win" down={listening} verified={verified} />
           )}
         </div>
-        {listening ? <LevelBars level={level} /> : <Chip text={t("“Hi, what is a derivative?”")} />}
+        {listening ? <LevelBars level={level} /> : <Chip text={t("“Hello, LearnLayer!”")} />}
         {phase === "waiting" ? (
           <Status text={t("waiting for you…")} />
         ) : phase === "listening" ? (
@@ -800,37 +896,25 @@ function Permissions({ voice }: ScreenProps) {
   );
 }
 
-function TryIt({ voice, openSample }: ScreenProps) {
+function TryIt({ voice }: ScreenProps) {
   const t = useT();
   const mac = usePlatformName() === "macos";
-  // Explanations need an account (launch report I5): said here, before the sample, with a way to sign in, rather than
-  // on the stage after the student asked for the solution. Not with the mock answers, which need none.
-  const { state, model } = useAccount();
-  const needsSignIn = model !== null && !state.isSignedIn && !usesMock();
+  const held = usePracticeShortcut(true);
   const [attempt, setAttempt] = useState<"none" | "plainClick" | "done">("none");
   const [nudge, setNudge] = useState(0);
   return (
     <Layout
       voice={voice}
+      success={attempt === "done"}
       title={t("Try it on a question")}
-      subtitle={t("Hold ⌥ and click the question below. I’ll explain it step by step.")}
+      subtitle={t("Hold Alt while you click the question.")}
     >
       <div className="onboarding-stack">
-        {needsSignIn && (
-          <div className="onboarding-stack tight" role="note">
-            <span className="onboarding-dim">
-              {t("Explanations need a LearnLayer account. Sign in first, or try this later from Settings › General.")}
-            </span>
-            <button type="button" className="onboarding-secondary" onClick={() => void model?.beginBrowserSignIn()}>
-              {t("Sign in or create an account")}
-            </button>
-          </div>
-        )}
         {/* A click in LearnLayer's own window is never taken by the hook: the card answers Alt-click (⌥-click on a
             Mac) itself. A plain click only says to hold the key: the point of the screen is the real gesture. */}
         <button
           type="button"
-          className={`onboarding-sample${attempt === "done" ? " verified" : ""}`}
+          className={`onboarding-sample${attempt === "done" ? " verified" : held ? " held" : ""}`}
           onClick={(event) => {
             if (!event.altKey) {
               setAttempt((now) => (now === "done" ? now : "plainClick"));
@@ -838,7 +922,6 @@ function TryIt({ voice, openSample }: ScreenProps) {
               return;
             }
             setAttempt("done");
-            openSample();
           }}
         >
           <small>{t("Sample question")}</small>
@@ -846,9 +929,9 @@ function TryIt({ voice, openSample }: ScreenProps) {
         </button>
         <div className="onboarding-row">
           {mac ? (
-            <Keycap symbol="⌥" label={t("option")} verified={attempt === "done"} />
+            <Keycap symbol="⌥" label={t("option")} down={held && attempt !== "done"} verified={attempt === "done"} />
           ) : (
-            <Keycap symbol="Alt" verified={attempt === "done"} />
+            <Keycap symbol="Alt" down={held && attempt !== "done"} verified={attempt === "done"} />
           )}
           <span className="onboarding-dim">+</span>
           <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
@@ -875,6 +958,7 @@ function Look({ voice }: ScreenProps) {
   return (
     <Layout
       voice={voice}
+      colour={colour}
       title={t("Pick a colour")}
       subtitle={t("This only changes my colour. The rest of the app stays the same.")}
     >
@@ -1009,41 +1093,108 @@ function Plan({ voice }: ScreenProps) {
   );
 }
 
-function Done({ voice, name }: ScreenProps) {
+function VoiceChoice({ language, voice }: ScreenProps) {
   const t = useT();
-  const trimmed = name.trim();
-  const tip = (icon: ReactNode, text: string) => (
-    <li>
-      <span className="onboarding-tip-icon" aria-hidden="true">
-        {icon}
-      </span>
-      {text}
-    </li>
-  );
+  const preview = usePreview();
+  const { stop } = preview;
+  useEffect(() => {
+    if (voice.muted) stop();
+  }, [voice.muted, stop]);
+  const [chosen, setChosen] = useState(() => tutorVoice(language).id);
+  const current = galleryVoice(chosen);
+  const duration = current.levels.length / 40;
+  const playing = preview.playing === chosen;
+  const time = playing ? preview.clock.time : 0;
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
-    <Layout voice={voice} title={trimmed === "" ? t("You’re all set.") : t("You’re all set, %@.", trimmed)} scale={1.2}>
-      <ul className="onboarding-tips">
-        {tip(
-          <svg width="18" height="18" viewBox="0 0 26 26">
-            <path d="M8 4l12 9-5.5 1 3 6-2.4 1.1-3-6L8 19z" fill="currentColor" />
-          </svg>,
-          t("Hold ⌥ and click any question."),
-        )}
-        {tip(
-          <svg width="18" height="18" viewBox="0 0 18 18">
-            <rect x="6" y="2" width="6" height="10" rx="3" fill="currentColor" />
-            <path d="M3.5 8.5a5.5 5.5 0 0 0 11 0M9 14v2.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
-          </svg>,
-          t("Hold Control + Option to talk to me."),
-        )}
-        {tip(
-          <svg width="18" height="18" viewBox="0 0 18 18">
-            <rect x="3" y="2" width="12" height="5" rx="2.5" fill="currentColor" />
-            <path d="M9 9v6M6.5 12.5L9 15l2.5-2.5" stroke="currentColor" strokeWidth="1.4" fill="none" />
-          </svg>,
-          t("Hover the pill to capture a question or open a PDF."),
-        )}
-      </ul>
-    </Layout>
+    <div className="onboarding-layout onboarding-voices">
+      <div className="onboarding-header">
+        <h1>{t("Choose a voice")}</h1>
+        <p>{t("Select a voice to hear a free sample.")}</p>
+      </div>
+      <div
+        className="onboarding-options"
+        data-language={language}
+        style={{ "--planet": current.colors[1] } as React.CSSProperties}
+      >
+        {voicesFor([language]).map((item) => {
+          const active = item.id === chosen;
+          return (
+            <button
+              type="button"
+              className="onboarding-voice"
+              key={item.id}
+              aria-pressed={active}
+              onClick={() => {
+                write(TutorVoicePlan.settingKey(language), item.id);
+                write(premiumVoiceKey, "1");
+                setChosen(item.id);
+                if (!voice.muted) preview.play({ kind: "premium", voice: item });
+              }}
+            >
+              <VoicePlanet
+                colors={item.colors}
+                resolution={language === "pt" ? 160 : 96}
+                time={active && !still ? time : 0}
+                energy={active && !still ? preview.clock.energy : 0}
+              />
+              <span>
+                <strong>
+                  {item.name}
+                  <img src={item.flag} alt="" />
+                </strong>
+                <small>{t(item.kind)}</small>
+              </span>
+              {item.id === "kokoro-us" && <span className="onboarding-economy">{t("Most economical")}</span>}
+              {active && (
+                <span className="onboarding-check" aria-hidden="true">
+                  ✓
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="onboarding-player">
+        <button
+          type="button"
+          aria-label={playing ? t("Stop") : t("Play sample")}
+          onClick={() => {
+            if (voice.muted) voice.setMuted(false);
+            preview.play({ kind: "premium", voice: current });
+          }}
+        >
+          {playing ? "■" : "▶"}
+        </button>
+        <span>{formatTime(time)}</span>
+        <div className="onboarding-wave">
+          {Array.from({ length: 44 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                height: 4 + 24 * (current.levels[Math.floor((i * current.levels.length) / 44)] ?? 0),
+                opacity: i < (44 * time) / duration ? 1 : 0.32,
+              }}
+            />
+          ))}
+          <input
+            type="range"
+            min={0}
+            max={duration}
+            step={0.1}
+            value={time}
+            aria-label={t("Playback position")}
+            aria-valuetext={formatTime(time)}
+            disabled={!playing}
+            onChange={(event) => preview.seek(event.target.valueAsNumber)}
+          />
+        </div>
+        <span>{formatTime(duration)}</span>
+        <button type="button" aria-label={t("Playback speed") + " · " + preview.rate + "×"} onClick={preview.cycleRate}>
+          {preview.rate}×
+        </button>
+      </div>
+      {preview.failed && <span role="alert">{t("Couldn’t play the sample.")}</span>}
+    </div>
   );
 }

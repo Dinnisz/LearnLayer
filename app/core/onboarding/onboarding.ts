@@ -10,13 +10,13 @@ import type { PlatformName } from "../platform";
 export const onboardingSteps = [
   "welcome",
   "language",
+  "voice",
   "mic",
   "talk",
   "permissions",
   "tryIt",
   "look",
   "plan",
-  "done",
 ] as const;
 export type OnboardingStep = (typeof onboardingSteps)[number];
 
@@ -24,13 +24,13 @@ export type OnboardingStep = (typeof onboardingSteps)[number];
 const addedIn: Record<OnboardingStep, number> = {
   welcome: 1,
   language: 1,
+  voice: 1,
   mic: 1,
   talk: 1,
   permissions: 1,
   tryIt: 1,
   look: 1,
   plan: 1,
-  done: 1,
 };
 
 export const onboardingVersion = 1;
@@ -252,8 +252,13 @@ export class OnboardingStore {
     try {
       const state = JSON.parse(text) as OnboardingState;
       if (!Array.isArray(state.steps) || !state.steps.includes(state.current)) return null;
+      // Legacy saves may point at the removed worked example or PDF handoff.
+      const current: string = state.current;
       return {
         ...state,
+        current: current === "demo" ? "look" : current === "done" ? "plan" : state.current,
+        // Keep the resume point of an unfinished introduction without replaying it for existing users.
+        steps: state.version === 1 ? platformSteps(this.platform) : state.steps,
         permissions: state.permissions ?? {},
         resumeAfterRelaunch: state.resumeAfterRelaunch ?? false,
       };
@@ -397,6 +402,7 @@ export function onboardingClip(
   platform: PlatformName,
   recorded: ReadonlySet<string> = windowsClips,
 ): string | null {
+  if (step === "voice") return null;
   // These speak of Control + Option, ⌥-click and the Mac's permissions: Windows plays its own recording of the line
   // with its keys, when there is one (no permissions screen on Windows).
   if (platform === "windows" && (step === "talk" || step === "permissions" || step === "tryIt")) {
@@ -426,8 +432,7 @@ export const OnboardingPresentation = {
   /** The big button's label key. Screens with a better verb say it. */
   primaryTitle(step: OnboardingStep): string {
     if (step === "welcome") return "Start";
-    if (step === "plan") return "Use for free";
-    if (step === "done") return "Start learning";
+    if (step === "plan") return "Finish";
     return "Continue";
   },
   /** Steps whose own Skip-like secondary action says "Not now" instead of the top-right Skip. */

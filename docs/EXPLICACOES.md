@@ -2,7 +2,9 @@
 
 > **Regra:** sempre que se mexer em explicações ou figuras, atualiza este documento no mesmo commit/PR: o que passou a existir, o que mudou e o que ainda falta.
 
-**Última atualização:** 2026-12-08 (branch `claude/project-thread-0nwewx`: nas cenas de física a mascote já não faz de bola, carro ou bloco; aparece logo um objeto simples. As figuras animadas deixam de repetir: correm uma vez, ficam no fim e têm um botão para voltar a ver).
+**Última atualização:** 2026-12-15. O treino de Option/Alt + clique confirma o gesto a verde e avança para a cor da mascote, sem resolução guiada. A introdução termina nos planos. Foi removida a ficha final de movimento uniforme. Não se abre um PDF, não se inicia uma explicação nem se usam créditos. O leitor e as explicações normais mantêm o comportamento habitual.
+
+**Atualização anterior:** 2026-12-08 (branch `claude/project-thread-0nwewx`: nas cenas de física a mascote já não faz de bola, carro ou bloco; aparece logo um objeto simples. As figuras animadas deixam de repetir: correm uma vez, ficam no fim e têm um botão para voltar a ver).
 
 Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Parcial** (existe, mas só cobre parte do tema), **Falta** (nada no código).
 

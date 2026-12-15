@@ -167,9 +167,14 @@ export async function showMain(route: string | null): Promise<void> {
   else window.open(route ? `/?route=${route}` : "/", "learnlayer-main");
 }
 
-/** How the LearnLayer window looks (lib.rs `main_window_shape`): only the introduction's card, the card's sample
- *  question opened large, or the normal window. */
-export type MainWindowShape = "card" | "stage" | "normal";
+/** How the LearnLayer window looks (lib.rs `main_window_shape`): the introduction card or the normal window. */
+export type MainWindowShape = "card" | "depart" | "normal";
+
+export async function departToPill(bottom: boolean): Promise<void> {
+  if (!isTauri) return;
+  await setMainWindowShape("depart");
+  await invoke("onboarding_depart", { bottom });
+}
 
 export async function setMainWindowShape(shape: MainWindowShape): Promise<void> {
   if (isTauri) await invoke<void>("main_window_shape", { shape });

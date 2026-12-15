@@ -43,17 +43,17 @@ const fresh = () => freshOnboarding(mac);
 const newUser: ExistingUserSignals = { hasStudyData: false, hasAPIKey: false };
 
 describe("OnboardingFlow", () => {
-  it("has nine steps and no subject step", () => {
+  it("has eleven steps and no subject step", () => {
     expect([...onboardingSteps]).toEqual([
       "welcome",
       "language",
+      "voice",
       "mic",
       "talk",
       "permissions",
       "tryIt",
       "look",
       "plan",
-      "done",
     ]);
     expect(onboardingSteps).not.toContain("subject");
   });
@@ -78,7 +78,7 @@ describe("OnboardingFlow", () => {
   });
 
   it("entering the mic and talk screens asks for their permission", () => {
-    const [state, all] = reduce(fresh(), next, next, next);
+    const [state, all] = reduce(fresh(), next, next, next, next);
     expect(state.current).toBe("talk");
     expect(all).toEqual([
       { kind: "requestPermission", permission: "microphone" },
@@ -103,13 +103,13 @@ describe("OnboardingFlow", () => {
   });
 
   it("skip marks the step skipped and moves on", () => {
-    const [state] = reduce(fresh(), next, next, skip);
+    const [state] = reduce(fresh(), next, next, next, skip);
     expect(state.current).toBe("talk");
     expect(stepStatus(state, "mic")).toBe("skipped");
   });
 
   it("skipping the last step still finishes", () => {
-    const state = { ...fresh(), current: "done" as const };
+    const state = { ...fresh(), current: "plan" as const };
     const [end, effects] = reduce(state, skip);
     expect(end.finished).toBe(true);
     expect(effects).toEqual([{ kind: "complete" }]);
@@ -122,7 +122,7 @@ describe("OnboardingFlow", () => {
     expect(effects).toEqual([{ kind: "complete" }]);
     expect(stepStatus(state, "welcome")).toBe("done");
     expect(stepStatus(state, "mic")).toBe("skipped");
-    expect(stepStatus(state, "done")).toBe("skipped");
+    expect(stepStatus(state, "plan")).toBe("skipped");
   });
 
   it("a blocked step keeps its mark on next but skip overrides it", () => {
@@ -183,7 +183,7 @@ describe("OnboardingFlow", () => {
   });
 
   it("reset starts over", () => {
-    const state = { ...fresh(), finished: true, current: "done" as const, dismissCount: 2 };
+    const state = { ...fresh(), finished: true, current: "plan" as const, dismissCount: 2 };
     const [after] = reduce(state, { kind: "reset" });
     expect(after.current).toBe("welcome");
     expect(after.finished).toBe(false);
@@ -246,6 +246,36 @@ describe("OnboardingStore", () => {
     expect(store.launchDecision(newUser)).toEqual({ kind: "none" });
   });
 
+  it("adds the voice selection to an unfinished older introduction at its saved position", () => {
+    const store = new OnboardingStore(memoryKeyValueStore(), mac);
+    const old = fresh();
+    old.steps = old.steps.filter((step) => step !== "voice");
+    old.current = "language";
+    store.save(old);
+    expect(store.savedState?.current).toBe("language");
+    expect(store.savedState?.steps).toEqual(platformSteps(mac));
+    expect(reduce(store.savedState!, next)[0].current).toBe("voice");
+  });
+
+  it("resumes a retired demonstration at the next step", () => {
+    const values = memoryKeyValueStore();
+    const store = new OnboardingStore(values, mac);
+    values.set(
+      OnboardingStore.stateKey,
+      JSON.stringify({ ...fresh(), current: "demo", steps: ["tryIt", "demo", "look"] }),
+    );
+    expect(store.savedState?.current).toBe("look");
+    expect(store.savedState?.steps).toEqual(platformSteps(mac));
+  });
+
+  it("resumes a retired PDF handoff on the final plan screen", () => {
+    const values = memoryKeyValueStore();
+    const store = new OnboardingStore(values, mac);
+    values.set(OnboardingStore.stateKey, JSON.stringify({ ...fresh(), current: "done", steps: ["plan", "done"] }));
+    expect(store.savedState?.current).toBe("plan");
+    expect(reduce(store.savedState!, next)[0].finished).toBe(true);
+  });
+
   it("a killed flow resumes at the saved step", () => {
     const store = new OnboardingStore(memoryKeyValueStore(), mac);
     const state = reduce(fresh(), next, next, next)[0];
@@ -295,6 +325,7 @@ describe("OnboardingCoordinator", () => {
     expect(coordinator.isActive).toBe(true);
     coordinator.send(next);
     coordinator.send(next);
+    coordinator.send(next);
     expect(asked).toEqual(["microphone"]);
     expect(store.savedState?.current).toBe("mic");
     coordinator.send(next);
@@ -321,7 +352,7 @@ describe("OnboardingCoordinator", () => {
 
 describe("Windows path", () => {
   it("leaves out the permissions screen and keeps the rest in order", () => {
-    expect(platformSteps("windows")).toEqual(["welcome", "language", "mic", "talk", "tryIt", "look", "plan", "done"]);
+    expect(platformSteps("windows")).toEqual(["welcome", "language", "voice", "mic", "talk", "tryIt", "look", "plan"]);
     let state = freshOnboarding("windows");
     const visited = [state.current];
     while (!state.finished) {
@@ -361,7 +392,7 @@ describe("OnboardingPresentation", () => {
     const [state] = reduce(fresh(), next, next);
     const dots = OnboardingPresentation.dots(state);
     expect(dots.length).toBe(9);
-    expect(dots.map((dot) => dot.isCurrent)).toEqual([false, false, true, false, false, false, false, false, false]);
+    expect(dots.filter((dot) => dot.isCurrent).map((dot) => dot.step)).toEqual(["voice"]);
     expect(dots.filter((dot) => dot.isPast).length).toBe(2);
     expect(OnboardingPresentation.position(state)).toEqual({ index: 3, total: 9 });
   });
@@ -374,7 +405,7 @@ describe("OnboardingPresentation", () => {
     expect(OnboardingPresentation.canGoBack(middle)).toBe(true);
     expect(OnboardingPresentation.skipEndsFlow(middle)).toBe(false);
     expect(OnboardingPresentation.canSkip(middle)).toBe(true);
-    expect(OnboardingPresentation.canSkip({ ...first, current: "done" })).toBe(false);
+    expect(OnboardingPresentation.canSkip({ ...first, current: "plan" })).toBe(false);
     expect(OnboardingPresentation.hasNotNow("mic")).toBe(true);
     expect(OnboardingPresentation.hasNotNow("talk")).toBe(false);
     expect(OnboardingPresentation.primaryTitle("welcome")).toBe("Start");
@@ -388,7 +419,7 @@ describe("OnboardingPresentation", () => {
     expect(OnboardingPresentation.initialLanguage([])).toBe("en");
   });
 
-  it("the Windows card has eight dots", () => {
+  it("the Windows card has ten dots", () => {
     expect(OnboardingPresentation.dots(freshOnboarding("windows")).length).toBe(8);
   });
 });

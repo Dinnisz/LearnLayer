@@ -3,7 +3,7 @@
 // trying a voice costs nothing; the free voice is said by this computer. The mascot is shown in every colour, and the
 // chosen one says the sample along with the voice. Before 2026-12-12 these lived in General as pop-up menus and dots.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   AnimatedMascot,
   mascotColorKey,
@@ -17,8 +17,9 @@ import { usePlatformName, useT } from "../../../i18n";
 import { setTalkKey, talkKeyChoice, type TalkKeyChoice } from "../../../native";
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import { TutorVoicePlan, type TutorVoiceID } from "@core/voice/tutorVoices";
-import { premiumVoiceKey, previewFreeVoice, stopSpeaking, tutorVoice } from "../../../voice/speaker";
-import { galleryVoice, voicesFor, type GalleryVoice } from "../../../voice/voiceGallery";
+import { premiumVoiceKey, tutorVoice } from "../../../voice/speaker";
+import { galleryVoice, voicesFor } from "../../../voice/voiceGallery";
+import { usePreview, choiceId, formatTime, type Choice } from "../../../voice/usePreview";
 import { VoicePlanet } from "../../../voice/VoicePlanet";
 import { preferences } from "./GeneralPane";
 
@@ -39,128 +40,6 @@ const write = (key: string, value: string) => {
 
 /** The free voice drawn as a planet too: grey, as the computer's own voice. */
 const freeColors = ["#f2f2f5", "#b4b8c2", "#6b707c", "#2e3038"];
-const freeSample: Record<TutorLanguage, string> = {
-  pt: "Olá! Eu sou o teu tutor. Vamos resolver isto passo a passo.",
-  en: "Hi! I'm your tutor. Let's work through this one step by step.",
-};
-
-type Choice = { kind: "premium"; voice: GalleryVoice } | { kind: "free"; language: TutorLanguage };
-const choiceId = (choice: Choice) => (choice.kind === "premium" ? choice.voice.id : `free-${choice.language}`);
-
-/** What plays now: the sample of a voice, or the free voice saying a line. Time and loudness for the planet. */
-function usePreview() {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const stopFree = useRef<AbortController | null>(null);
-  const [playing, setPlaying] = useState<string | null>(null);
-  const [clock, setClock] = useState({ time: 0, energy: 0, duration: 0 });
-  const [failed, setFailed] = useState<string | null>(null);
-  // The landing page's speed button: 0.75×, 1×, 1.25×, 1.5×, kept for every sample played here.
-  const [rate, setRate] = useState(1);
-  const level = useRef(0);
-
-  const stop = useCallback(() => {
-    audio.current?.pause();
-    stopFree.current?.abort();
-    stopFree.current = null;
-    stopSpeaking();
-    setPlaying(null);
-    level.current = 0;
-    setClock((last) => ({ ...last, energy: 0 }));
-  }, []);
-
-  useEffect(() => stop, [stop]);
-
-  // The planet and the mascot move with the voice, about 30 times a second.
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let last = 0;
-    let energy = 0;
-    const started = performance.now();
-    const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      if (now - last < 32) return;
-      last = now;
-      const element = audio.current;
-      const sampleTime = element && !element.paused ? element.currentTime : (now - started) / 1000;
-      const target = level.current;
-      energy += (target - energy) * (target > energy ? 0.52 : 0.16);
-      setClock({
-        time: sampleTime,
-        energy,
-        duration: element && Number.isFinite(element.duration) ? element.duration : 0,
-      });
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
-
-  const play = useCallback(
-    (choice: Choice) => {
-      const id = choiceId(choice);
-      if (playing === id) return stop();
-      stop();
-      setFailed(null);
-      setPlaying(id);
-      if (choice.kind === "premium") {
-        const voice = choice.voice;
-        const element = (audio.current ??= new Audio());
-        element.src = voice.sample;
-        element.defaultPlaybackRate = element.playbackRate = rate;
-        element.ontimeupdate = () => {
-          level.current = voice.levels[Math.floor(element.currentTime * 40)] ?? 0;
-        };
-        element.onended = () => stop();
-        element.play().catch((reason: Error) => {
-          if (reason.name === "AbortError") return;
-          setFailed(id);
-          stop();
-        });
-        // The loudness read 40 times a second, finer than timeupdate.
-        const follow = () => {
-          if (element.paused) return;
-          level.current = voice.levels[Math.floor(element.currentTime * 40)] ?? 0;
-          requestAnimationFrame(follow);
-        };
-        element.onplay = () => requestAnimationFrame(follow);
-      } else {
-        const controller = new AbortController();
-        stopFree.current = controller;
-        void previewFreeVoice(freeSample[choice.language], choice.language, {
-          signal: controller.signal,
-          onLevel: (value) => (level.current = value),
-        }).then((said) => {
-          if (controller.signal.aborted) return;
-          if (!said) setFailed(id);
-          stop();
-        });
-      }
-    },
-    [playing, rate, stop],
-  );
-
-  const cycleRate = useCallback(() => {
-    setRate((last) => {
-      const next = last >= 1.5 ? 0.75 : last + 0.25;
-      if (audio.current) audio.current.defaultPlaybackRate = audio.current.playbackRate = next;
-      return next;
-    });
-  }, []);
-
-  /** Moves the sample that plays to `seconds` (the landing page's seek bar over the waveform). */
-  const seek = useCallback((seconds: number) => {
-    const element = audio.current;
-    if (!element || element.paused) return;
-    element.currentTime = seconds;
-  }, []);
-
-  return { playing, clock, failed, play, stop, rate, cycleRate, seek };
-}
-
-function formatTime(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
-}
-
 export function TutorPane() {
   const t = useT();
   const mac = usePlatformName() === "macos";

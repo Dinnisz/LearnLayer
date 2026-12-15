@@ -464,6 +464,7 @@ async function systemVoice(locale: string): Promise<SpeechSynthesisVoice | null>
 async function speakWithSystem(text: string, locale: string, options: SpeakOptions): Promise<boolean> {
   if (typeof speechSynthesis === "undefined" || text === "") return false;
   const voice = await systemVoice(locale);
+  if (options.signal?.aborted) return false;
   // A Portuguese voice of the wrong country is never used for pt-PT: then there is no system voice for it.
   if (!voice && locale.startsWith("pt")) return false;
   return new Promise<boolean>((resolve) => {
