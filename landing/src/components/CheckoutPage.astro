@@ -55,6 +55,24 @@ const copy = {
       if (status) status.textContent = text;
     };
     const query = new URLSearchParams(location.search);
+    // Paddle's own links (card update, a payment it retries by email) come back here with ?_ptxn=…: Paddle.js opens
+    // that transaction by itself once initialised, so no new checkout is started.
+    if (query.get("_ptxn")) {
+      const site = await fetch("/v1/site").then((r) => (r.ok ? r.json() : null)).catch(() => null) as
+        | { paddle?: { environment?: string; clientToken?: string | null } }
+        | null;
+      const paddle = site?.paddle?.clientToken ? await loadPaddle() : null;
+      if (!paddle || !site?.paddle?.clientToken) return say(copy.paddleMissing);
+      if (site.paddle.environment === "sandbox") paddle.Environment.set("sandbox");
+      paddle.Initialize({
+        token: site.paddle.clientToken,
+        eventCallback: (event) => {
+          if (event.name === "checkout.completed") say(copy.done);
+        },
+      });
+      say(copy.opening);
+      return;
+    }
     const interval = query.get("interval") === "year" ? "year" : "month";
     const plan = query.get("plan") ?? "plus";
     if (plan !== "plus" && plan !== "pro") {
