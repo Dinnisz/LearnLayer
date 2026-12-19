@@ -635,19 +635,6 @@ export async function speak(text: string, options: SpeakOptions = {}): Promise<S
   return { engine, notice: null, spoken, silent: !said && !options.signal?.aborted };
 }
 
-/** A recorded opener line, played as it is (nothing bought): "Vamos lá ver isto." */
-export async function playOpener(fileName: string, options: SpeakOptions = {}): Promise<boolean> {
-  const extension = fileName.startsWith("opener-en-") ? "m4a" : "mp3";
-  try {
-    const response = await fetch(`/clips/opener/${fileName}.${extension}`);
-    if (!response.ok) return false;
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    return playAudio(bytes, () => {}, options.onLevel, options.signal);
-  } catch {
-    return false;
-  }
-}
-
 /** A recorded line of the app (an onboarding screen's), played as it is: nothing is bought. */
 export async function playClip(path: string, options: SpeakOptions = {}): Promise<boolean> {
   try {

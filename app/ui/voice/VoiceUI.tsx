@@ -1,6 +1,8 @@
 // Talking to the tutor on the stage (the Mac's VoiceTutorSession @ ref 2026-11-04): hold the talk key (or the
-// microphone button), speak, let go. What was said is transcribed, a recorded opener is said at once ("Vamos ao ponto
-// 2."), and the tutor's answer is spoken with its marks lit on the words they stand before.
+// microphone button), speak, let go. What was said is transcribed and the tutor's answer is spoken, in the voice the
+// student chose, with its marks lit on the words they stand before. The recorded openers ("Vamos ao ponto 2.") are no
+// longer played (Dinis, 2026-12-19): they were recorded in the old voice (Joana) and started every answer in a voice
+// that was not the student's. The model's own opening is said first instead, in the chosen voice.
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { TutorLanguage } from "@core/problems/solutionRequest";
@@ -8,13 +10,7 @@ import type { QuestionSession } from "@core/problems/questionSession";
 import { SpeechToText } from "@core/voice/speechToText";
 import { SpeechCheck } from "@core/onboarding/speechCheck";
 import { VoiceLocale } from "@core/voice/speechPlan";
-import {
-  combineDirectives,
-  pointingDirective,
-  stepDetail,
-  StepRequests,
-  VoiceTutorOpener,
-} from "@core/voice/voiceTutorOpener";
+import { combineDirectives, pointingDirective, stepDetail, StepRequests } from "@core/voice/voiceTutorOpener";
 import { ConceptSlug, type MemoryStore } from "@core/memory/memory";
 import { memoryStore } from "../memory/memory";
 import { VoiceTutorPrompt, VoiceTutorRouting } from "@core/voice/voiceTutorPrompt";
@@ -28,7 +24,7 @@ import { modelClient, usesMock } from "../ai/solver";
 import { publishIsland } from "../island";
 import { dataFiles, onTalkKey } from "../native";
 import { Recorder } from "./recorder";
-import { playOpener, speak, tutorLanguage } from "./speaker";
+import { speak, tutorLanguage } from "./speaker";
 
 export type VoicePhase = "idle" | "listening" | "thinking" | "speaking";
 
@@ -152,7 +148,6 @@ export function useVoiceTutor(
   /** Whether a voice was heard in this turn's recording (only its loudness is read). */
   const speech = useRef(new SpeechCheck());
   const turn = useRef<AbortController | null>(null);
-  const variant = useRef(0);
   const levels = useRef<number[]>([]);
   /** Lets go of the talk key for the student when its release never came (`VoiceDeadlines.listeningMs`). */
   const listeningLimit = useRef<number | undefined>(undefined);
@@ -215,9 +210,9 @@ export function useVoiceTutor(
     }
   }, [session, update]);
 
-  /** The voice's own answer to what was said, spoken with its marks; `opener` is the recorded opener under way. */
+  /** The voice's own answer to what was said, spoken with its marks, its opening first and in the same voice. */
   const respond = useCallback(
-    async (transcript: string, controller: AbortController, opener: Promise<boolean>) => {
+    async (transcript: string, controller: AbortController) => {
       if (!session) return;
       const language = tutorLanguage(session.statementText);
       try {
@@ -227,12 +222,9 @@ export function useVoiceTutor(
           (signal) => reply(session, transcript, signal),
           controller.signal,
         );
-        const saidOpener = await settledWithin(opener, VoiceDeadlines.openerMs, false);
         if (controller.signal.aborted) return;
-        // The app already said its own opener: the model's is left out; else it is said first, in the same voice.
-        const ready = VoiceTutorReplies.droppingUnlitMarks(
-          saidOpener ? { ...answer, opening: null } : VoiceTutorReplies.speakingTheOpening(answer),
-        );
+        // The model's opening is said first, in the same voice as the rest.
+        const ready = VoiceTutorReplies.droppingUnlitMarks(VoiceTutorReplies.speakingTheOpening(answer));
         // The formula that holds the symbol explained, from the question, when the answer writes none.
         const question = session.statementText;
         const context = VoiceFormula.holdingTheSymbol(ready, question, "");
@@ -284,7 +276,7 @@ export function useVoiceTutor(
       const controller = new AbortController();
       turn.current = controller;
       update({ phase: "thinking", heard: transcript, level: 0 });
-      await respond(transcript, controller, Promise.resolve(false));
+      await respond(transcript, controller);
     },
     [respond, update],
   );
@@ -337,18 +329,12 @@ export function useVoiceTutor(
         return;
       }
       update({ heard: transcript });
-      // The opener is said while the answer is written: recorded, so nothing is bought to say it.
-      const line = VoiceTutorOpener.lineFor(transcript, session.question.text, variant.current++, language);
-      const opener = line
-        ? playOpener(VoiceTutorOpener.clipName(line, language), { signal: controller.signal })
-        : Promise.resolve(false);
       // With the written solution on screen, the question is answered as a lesson, which has all of it to point at.
       if (explainDoubt?.(transcript, () => void ask(transcript))) {
-        await settledWithin(opener, VoiceDeadlines.openerMs, false);
         if (!controller.signal.aborted) update({ ...idle });
         return;
       }
-      await respond(transcript, controller, opener);
+      await respond(transcript, controller);
     } catch {
       if (!controller.signal.aborted) update({ ...idle, notice: "Couldn’t reach LearnLayer. Try again." });
     }
