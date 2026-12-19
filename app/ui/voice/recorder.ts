@@ -2,9 +2,13 @@
 // mono samples, a level for the waveform, and a 16 kHz WAV when the key is let go.
 
 import { encodeWAV, resample, SpeechToText } from "@core/voice/speechToText";
+import { borrowAudio, returnAudio } from "./speaker";
 
-/** Why `start` gave false: refused (or no microphone), or the system never answered within the time given. */
-export type RecorderFailure = "unavailable" | "timeout";
+/**
+ * Why `start` gave false: refused (or no microphone), the system never answered within the time given, or the page's
+ * audio would not wake without a click on it (`asleep`).
+ */
+export type RecorderFailure = "unavailable" | "timeout" | "asleep";
 
 export class Recorder {
   /** Set when `start` gives false. */
@@ -13,9 +17,12 @@ export class Recorder {
   private stopped = false;
   private stream: MediaStream | null = null;
   private context: AudioContext | null = null;
+  private source: MediaStreamAudioSourceNode | null = null;
   private processor: ScriptProcessorNode | null = null;
   private chunks: Float32Array[] = [];
   private startedAt = 0;
+  /** When the key went down (`start` was called), on `performance.now()`'s clock. */
+  startedAtMs = 0;
 
   /**
    * Starts listening; false when there is no microphone, it is not allowed, or (with `timeoutMs`) the system's
@@ -27,6 +34,7 @@ export class Recorder {
     options: { timeoutMs?: number; keepSamples?: boolean } = {},
   ): Promise<boolean> {
     const keep = options.keepSamples ?? true;
+    this.startedAtMs = performance.now();
     this.failure = null;
     this.stopped = false;
     const request = navigator.mediaDevices?.getUserMedia
@@ -60,11 +68,19 @@ export class Recorder {
       this.failure = "unavailable";
       return false;
     }
+    // The page's own context, awake: one made here, on a key pressed in another app, never starts on the Mac.
+    const context = await borrowAudio();
+    if (!context || this.stopped) {
+      if (context) returnAudio(context);
+      release(stream);
+      this.failure = context ? "unavailable" : "asleep";
+      return false;
+    }
     try {
       this.stream = stream;
-      this.context = new AudioContext();
-      const source = this.context.createMediaStreamSource(stream);
-      this.processor = this.context.createScriptProcessor(4096, 1, 1);
+      this.context = context;
+      this.source = context.createMediaStreamSource(stream);
+      this.processor = context.createScriptProcessor(4096, 1, 1);
       this.chunks = [];
       this.startedAt = performance.now();
       this.processor.onaudioprocess = (event) => {
@@ -75,18 +91,26 @@ export class Recorder {
         for (const sample of samples) sum += sample * sample;
         onLevel?.(Math.min(1, Math.sqrt(sum / samples.length) * 6), samples.length / event.inputBuffer.sampleRate);
       };
-      source.connect(this.processor);
-      this.processor.connect(this.context.destination);
+      this.source.connect(this.processor);
+      this.processor.connect(context.destination);
     } catch {
       release(stream);
-      this.stream = null;
-      void this.context?.close().catch(() => {});
-      this.context = null;
-      this.processor = null;
+      this.letGo();
       this.failure = "unavailable";
       return false;
     }
     return true;
+  }
+
+  /** The nodes taken off the page's context, and the context given back (it stays open for the voice). */
+  private letGo() {
+    this.processor?.disconnect();
+    this.source?.disconnect();
+    if (this.processor) this.processor.onaudioprocess = null;
+    if (this.context) returnAudio(this.context);
+    this.processor = null;
+    this.source = null;
+    this.context = null;
   }
 
   /** Stops and returns what was said as WAV, or null when the key was only tapped. */
@@ -94,15 +118,9 @@ export class Recorder {
     this.stopped = true;
     const seconds = (performance.now() - this.startedAt) / 1000;
     const rate = this.context?.sampleRate ?? SpeechToText.sampleRate;
-    this.processor?.disconnect();
     this.stream?.getTracks().forEach((track) => track.stop());
-    // Closing the context may never settle (an input that went away, a virtual device): the samples are already
-    // here, so the recording is not held up by it.
-    const closing = this.context?.close().catch(() => {});
-    if (closing) await Promise.race([closing, new Promise((resolve) => setTimeout(resolve, 300))]);
-    this.processor = null;
     this.stream = null;
-    this.context = null;
+    this.letGo();
     if (seconds < SpeechToText.shortestSeconds || this.chunks.length === 0) return null;
     const total = this.chunks.reduce((sum, chunk) => sum + chunk.length, 0);
     const samples = new Float32Array(total);
