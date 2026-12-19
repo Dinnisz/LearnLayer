@@ -935,6 +935,15 @@ export const PDFQuestionReading = {
           PDFQuestionReading.isPageFooter(line.text) &&
           !inside.some(
             (other) => !PDFQuestionReading.isPageFooter(other.text) && maxY(other.bounds) < minY(line.bounds) - 1,
+          ) &&
+          // And it stands alone on its row: a fraction's denominator («2», «4» of «Σ (k/2) = n(n+1)/4, n ∈ N») has
+          // the sum's «k=1» and the «, n ∈ N.» beside it, and taken for the footer it cut the formula in half on the
+          // stage (Dinis, 2026-12-19, CDI I 1.º teste, question 2).
+          !inside.some(
+            (other) =>
+              !PDFQuestionReading.isPageFooter(other.text) &&
+              minY(other.bounds) < maxY(line.bounds) - 1 &&
+              maxY(other.bounds) > minY(line.bounds) + 1,
           ),
       )
       .sort((a, b) => minY(a.bounds) - minY(b.bounds));
