@@ -2430,3 +2430,39 @@
     animation: none;
   }
 }
+
+/* A written answer's item (AnswerText): its lines one under another, a formula on its own line centred and set apart,
+   lists indented with the accent's markers (Dinis, 2026-12-19: the answers' formulas and lines ran together). */
+.answer-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.answer-text-line {
+  margin: 0;
+}
+
+.answer-text-formula {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.answer-text-formula .katex-display {
+  margin: 2px 0;
+}
+
+.answer-text-list {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.answer-text-list li + li {
+  margin-top: 3px;
+}
+
+.answer-text-list li::marker {
+  color: var(--stage-accent);
+}

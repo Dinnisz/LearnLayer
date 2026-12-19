@@ -74,9 +74,13 @@ describe("TextHelp", () => {
     expect(TextHelpMock.studentQuestion(typed)).toBe("Porquê 2?");
   });
 
-  it("has the system prompt of version 5, word for word", () => {
+  it("has the system prompt of version 5, word for word, with the LaTeX rule of version 6", () => {
     const system = TextHelpPrompt.system("Portuguese (Portugal)");
-    expect(TextHelpPrompt.version).toBe("5");
+    expect(TextHelpPrompt.version).toBe("6");
+    expect(system).toContain("Write maths in LaTeX: inline between single dollar signs");
+    expect(system).toContain("($a = \\frac{\\Delta v}{\\Delta t}$)");
+    expect(system).toContain("($$v = 20 - 4 \\cdot 5 = 0$$)");
+    expect(system).not.toContain("never LaTeX");
     expect(system).toContain('If the context starts with "Selected text"');
     expect(system).toContain('the first item of "explanation" is the direct answer');
     expect(system).toContain("Never solve it again a different way");

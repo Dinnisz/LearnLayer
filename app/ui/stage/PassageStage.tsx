@@ -7,6 +7,7 @@ import { isSignedOut } from "@core/ai/modelClient";
 import { SelectionSession, type SelectionMode } from "@core/problems/selectionSession";
 import { textHelpProvider } from "../ai/solver";
 import { MathText } from "../components/Math";
+import { AnswerText } from "../components/AnswerText";
 import { CurveGraph } from "../figures/CurveGraph";
 import { useT } from "../i18n";
 import { showMain } from "../native";
@@ -112,9 +113,7 @@ export function PassageStage({ source, close }: { source: PassageSource; close: 
     body = (
       <div className="stage-panel" aria-live="polite">
         {session.shown.map((paragraph, index) => (
-          <p key={index} className="stage-paragraph">
-            <MathText text={paragraph} />
-          </p>
+          <AnswerText key={index} text={paragraph} className="stage-paragraph" />
         ))}
         {session.showsGraph && session.graph && <CurveGraph graph={session.graph} session={session} height={240} />}
         <div className="stage-action-row">
