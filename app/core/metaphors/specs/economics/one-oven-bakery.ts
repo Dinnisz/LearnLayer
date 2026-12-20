@@ -60,6 +60,8 @@ export default spec({
     return [
       p("oven", "block", 0, 0, -0.76, [1.78, 1.91, 1.37]),
       p("oven.door", "block", 0, -0.16, 0.09, [1.31, 1.12, 0.08], 0, true, { look: "shade" }),
+      // The one resource is the heat: a single blue element, so the oven itself stays white.
+      p("oven.heat", "block", 0, 0.33, 0.15, [1.05, 0.07, 0.06], 0, true, { look: "accent" }),
       p("loaf", "sphere", -1.86 + 1.38 * (1 - ramp(u, 0, 0.67)), -0.46, 0.61, [0.82, 0.48, 0.53]),
       p("cake", "disc", 2 - 2 * ramp(u, 0.25, 1), -0.37, 0.37, [0.79, 2, 0.81]),
     ];

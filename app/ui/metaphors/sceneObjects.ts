@@ -169,8 +169,18 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     materials.set(key, m);
     return m;
   }
+  const within = (id: string) => !!focus && (id === focus || id.startsWith(focus + "."));
+  // One strong blue: when the focus is a numbered set (twelve eggs, four wheels, five dolls), only its newest member
+  // is blue; when the focused piece carries its own blue detail, only that detail is.
+  const member = (id: string) => (focus ? /^\.[a-z]*(\d+)(\.|$)/i.exec(id.slice(focus.length))?.[1] : undefined);
+  const numbers = scene.parts.map((p) => (within(p.id) ? member(p.id) : undefined)).filter((n) => n != null);
+  const newest = new Set(numbers).size >= 3 ? String(Math.max(...numbers.map(Number))) : undefined;
+  const marked = scene.parts.some((p) => within(p.id) && p.id !== focus && p.look.startsWith("accent"));
+  const marking = marked && !scene.parts.every((p) => !within(p.id) || p.look.startsWith("accent"));
   const active = (id: string) =>
-    !!focus && (positions.get(id)?.detail ?? true) && (id === focus || id.startsWith(focus + "."));
+    within(id) &&
+    (positions.get(id)?.detail ?? true) &&
+    (marking ? !!positions.get(id)?.look.startsWith("accent") : !newest || member(id) == null || member(id) === newest);
   for (const { primitive: p, position, rotation, id, look } of scene.parts) {
     if (p.kind === "label") continue;
     let obj: T.Object3D;

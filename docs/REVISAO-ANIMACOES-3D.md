@@ -17,9 +17,9 @@ Revisão de 20 de dezembro de 2026, por cima da onda D do Astra (`c46d6b72`). Vi
 - **Saída.** O inverso em 250 ms, a esbater no lugar.
 - **Movimento reduzido.** Só um esbatimento de 200 ms, sem escala, subida nem montagem.
 - **Enquadramento por ação.** Antes, a distância da câmara vinha do centro das peças, com um mínimo fixo, e muitas cenas ficavam pequenas num quadro vazio. Agora a app mede o contorno de cada peça no início, a ¼, a ½, a ¾ e no fim da ação. A figura enche o centro do palco e deixa os lados aos rótulos. Gira em torno do seu próprio centro e a câmara desliza cerca de meio segundo entre ações, sem cortes.
-- **Contenção do azul.** Com uma peça em foco, as outras peças azuis descansam num azul pálido do mesmo tom. Só a peça de que se fala fica no azul pleno. O alto contraste mantém o azul pleno em todas.
+- **Contenção do azul.** Com uma peça em foco, as outras peças azuis descansam num azul pálido do mesmo tom. Só a peça de que se fala fica no azul pleno. Quando o foco é um conjunto numerado (ovos, rodas, bonecas, jornais, degraus, pares), só o membro mais recente fica azul e os outros ficam brancos. Quando a peça em foco tem um detalhe azul próprio (a resistência do forno, os poros da esponja), só esse detalhe fica azul. O alto contraste mantém o azul pleno e continua a distinguir a peça em foco.
 
-Nada disto muda as poses das especificações. Só três cenas, as C, mudaram de pose final (ver a tabela). As restantes 120 assinaturas de referência ficaram iguais.
+Nada disto muda as poses das especificações. Mudaram de pose final, de propósito, quatro assinaturas: as três cenas C e o Forno da padaria (ganhou a resistência). As restantes 119 ficaram iguais.
 
 ## Cena a cena
 
@@ -27,17 +27,17 @@ Nada disto muda as poses das especificações. Só três cenas, as C, mudaram de
 
 | Cena | Nota | O que estava mal | O que mudei |
 |---|---|---|---|
-| Balões num nó (`balloons-vsepr`) | B | Pequena no quadro e com muito vazio; ao começar «inflate» os pares livres nascem como pontos soltos longe do nó. | Enquadramento por ação e rotação em torno do centro; azul pálido nos pares livres fora do foco. Falta: fazer nascer os pares livres no nó. |
+| Balões num nó (`balloons-vsepr`) | B | Pequena no quadro e com muito vazio; ao começar «inflate» os pares livres nascem como pontos soltos longe do nó. | Enquadramento por ação. Os pares livres nascem no nó e crescem ao longo da sua direção em «inflate» e «addLonePair»; fora do foco ficam em azul pálido. |
 | Pares de dança (`dance-couples-equilibrium`) | B | Grupo apertado no centro de uma pista grande; difícil ver quem troca de par. | Enquadramento por ação (a pista enche o centro). |
 | Carrinhos de choque (`dodgem-collisions`) | B | Carrinhos são caixas lisas; só as rodas são azuis; cena pequena. | Enquadramento por ação. |
-| Caixa de ovos (`egg-carton-mole`) | B | Massa de ovos toda em azul saturado; pequena ao lado da balança. | Enquadramento por ação (maior). |
+| Caixa de ovos (`egg-carton-mole`) | B | Massa de ovos toda em azul saturado; pequena ao lado da balança. | Enquadramento por ação (maior). Só o ovo mais recente fica azul; os outros ficam brancos. |
 | Autocarro cheio (`full-bus-saturation`) | A | Lê-se bem: o passageiro a mais fica de fora. | Entrada e enquadramento. |
 | Bolas de mão em mão (`hand-off-redox`) | A | Passagem clara da bola entre as duas pessoas. | Entrada e enquadramento. |
 | Ímanes em rede (`magnets-bonds`) | B | Os cubos que se afastam não dizem que são ímanes; pequena. | Enquadramento por ação. |
 | Passagem na serra (`mountain-pass-activation`) | A | Serra e passagem legíveis; movimento suave. | Entrada e enquadramento. |
 | Hotel das orbitais (`orbital-hotel`) | B | Setas finas dentro de uma caixa translúcida; leitura fraca. | Enquadramento por ação (maior). |
 | Bancada de sandes (`sandwich-limiting`) | A | Pão e recheio legíveis; o que sobra vê-se. | Entrada e enquadramento. |
-| Esponja (`sponge-buffer`) | B | Esponja toda azul e gotas pequenas. | Enquadramento por ação. |
+| Esponja (`sponge-buffer`) | B | Esponja toda azul e gotas pequenas. | Enquadramento por ação. A esponja fica branca e os poros, que retêm o ácido, são o detalhe azul. |
 | Disco na paisagem (`ball-landscape`) | A | Paisagem e barras de energia claras. | Entrada e enquadramento. |
 | Bola num fio (`ball-on-string`) | C | Sem a órbita desenhada, o corte não se lê como saída pela tangente; quase só uma bola num quadro vazio. | Órbita esbatida durante toda a ação (pose final atualizada de propósito); enquadramento por ação. |
 | Travagem no autocarro (`bus-brake-inertia`) | A | O passageiro inclina-se para a frente; lê-se sem rótulos. | Entrada e enquadramento. |
@@ -97,20 +97,20 @@ Nada disto muda as poses das especificações. Só três cenas, as C, mudaram de
 | Caixas com etiquetas (`labeled-boxes-variables`) | B | Caixas pequenas no centro de um quadro vazio. | Enquadramento por ação (maior). |
 | Interruptores (`light-switches-logic`) | B | Interruptores finos; a lâmpada só se lê no fim. | Enquadramento por ação. |
 | Parede de cacifos (`lockers-hash`) | A | Chave e cacifos claros. | Entrada e enquadramento. |
-| Contador binário (`odometer-binary`) | B | Rodas todas em azul saturado; dígitos pequenos. | Enquadramento por ação (maior). |
+| Contador binário (`odometer-binary`) | B | Rodas todas em azul saturado; dígitos pequenos. | Enquadramento por ação (maior). Só a roda que vira primeiro (o bit menos significativo) fica azul. |
 | Lista telefónica (`phone-book-binary`) | A | Páginas e índice médio claros. | Entrada e enquadramento. |
 | Receita à letra (`recipe-algorithm`) | B | Mesa grande, receita e prato pequenos. | Enquadramento por ação. |
 | O restaurante (`restaurant-queue`) | A | Fila, balcão e pratos claros em sete ações. | Entrada e enquadramento; câmara desliza entre ações. |
 | Mapa de estradas (`road-map-graph`) | A | O GPS percorre o grafo; claro. | Entrada e enquadramento. |
-| Bonecas russas (`russian-dolls-recursion`) | B | Todas as bonecas em azul saturado. | Enquadramento por ação. |
+| Bonecas russas (`russian-dolls-recursion`) | B | Todas as bonecas em azul saturado. | Enquadramento por ação. Só a boneca mais pequena (a última chamada) fica azul. |
 | Comboio de carruagens (`train-cars-linked-list`) | B | Carruagens pequenas e etiquetas soltas. | Enquadramento por ação (maior). |
 | Ponte do argumento (`bridge-argument`) | A | Pilares e ponte; claro. | Entrada e enquadramento. |
 | Tribunal (`courtroom`) | A | Balança, juiz e tribuna claros. | Entrada e enquadramento. |
 | Caixas dentro de caixas (`nested-boxes-classes`) | A | Caixas dentro de caixas; claro. | Entrada e enquadramento. |
 | Circuito do rendimento (`circular-flow-pipes`) | A | Fábrica, casa e canos em círculo. | Entrada e enquadramento. |
 | Bancas de mercado (`market-stalls`) | B | Clientes e bancas apertados; preço pouco visível. | Enquadramento por ação. |
-| Forno da padaria (`one-oven-bakery`) | B | Forno todo azul; bolo e pão pequenos. | Enquadramento por ação. |
-| Elástico da procura (`rubber-band-elasticity`) | C | Um anel fino com duas pontas; não se lê como elástico a esticar. | Anel estreita à medida que estica (pose final atualizada de propósito); enquadramento por ação. |
+| Forno da padaria (`one-oven-bakery`) | B | Forno todo azul; bolo e pão pequenos. | Enquadramento por ação. O forno fica branco e a resistência é o único elemento azul (pose final atualizada de propósito). |
+| Elástico da procura (`rubber-band-elasticity`) | C | Um anel fino com duas pontas; não se lê como elástico a esticar. | Elástico com espessura real (tubo de 0,14) que estreita e afina ao esticar (pose final atualizada de propósito); enquadramento por ação. |
 
 ### Onda D
 
@@ -127,7 +127,7 @@ Nada disto muda as poses das especificações. Só três cenas, as C, mudaram de
 | Duas bombas (`two-pumps-circulation`) | A | Dois circuitos com bombas; claro. | Entrada e enquadramento. |
 | Fecho de correr (`zipper-dna`) | A | Fecho abre e dentes novos entram. | Entrada e enquadramento. |
 | Carro ao sol (`car-greenhouse`) | B | Carro e raios legíveis, mas o carro é quase todo azul. | Enquadramento por ação. |
-| Jornais por ordem (`newspaper-pile-strata`) | B | Pilha toda em azul saturado. | Enquadramento por ação (maior). |
+| Jornais por ordem (`newspaper-pile-strata`) | B | Pilha toda em azul saturado. | Enquadramento por ação (maior). Só o jornal do topo, o mais recente, fica azul. |
 | Reciclagem das rochas (`recycling-rock-cycle`) | A | Contentores e caminhos; ciclo claro. | Entrada e enquadramento. |
 | Sopa em convecção (`soup-convection-plates`) | B | Panela e setas de convecção pequenas. | Enquadramento por ação. |
 | Tambor do verso (`drumbeat-meter`) | B | Tambor bom, mas as sílabas são pontos pequenos no topo. | Enquadramento por ação. |
@@ -136,11 +136,8 @@ Nada disto muda as poses das especificações. Só três cenas, as C, mudaram de
 
 ## O que fica por fazer
 
-- Os pares livres dos Balões num nó ainda nascem como pontos soltos longe do nó no início de «inflate». Deviam sair do próprio nó.
-- Algumas cenas B pintam quase tudo de azul: Caixa de ovos, Contador binário, Bonecas russas, Jornais por ordem e Forno da padaria. O azul pálido só ajuda quando a lição põe outra peça em foco. Deviam ter um único elemento azul de origem.
-- O Elástico da procura lê-se melhor, mas o anel continua fino. Mãos nas pontas ajudavam.
 - Rever no Windows e num portátil lento: a entrada usa o relógio real e a câmara desliza a cada fotograma.
-
+- A regra do membro mais recente é geral. Se uma lição quiser realçar o conjunto inteiro, precisa de uma opção própria.
 
 ## Ficheiros
 

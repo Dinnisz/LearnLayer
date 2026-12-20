@@ -45,7 +45,8 @@ export default spec({
       p("sponge", "block", 0, -0.71, 0, [2.6, 0.68 + ramp(u, 0.21, 0.65) * 0.36, 1.85]),
       ...seq(15, (i) =>
         p("sponge.pore" + i, "sphere", ((i % 5) - 2) * 0.61, -0.97 + Math.floor(i / 5) * 0.24, 1.1, 0.12, 0, true, {
-          look: "detail",
+          // The pores are what hold the acid: the one blue detail, so the sponge itself stays white.
+          look: "accentFaint",
         }),
       ),
       p(

@@ -84,3 +84,5 @@ export const plane = prop("plane", () => [
   drum("", [0, -0.36, 0], 0.39, 0.03, "accentFaint"),
 ]);
 export const rim = prop("rim", () => [ring("", O, 1, 0.028)]);
+/** A rubber band with real thickness: scaled down in height and depth, its strands thin as it stretches. */
+export const band = prop("band", () => [ring("", O, 1, 0.14, blue)]);
