@@ -12,13 +12,14 @@ export type Extent = { center: T.Vector3; corners: T.Vector3[] };
  * Adds the corners of every drawn piece's own box to `points`, in the group's frame: a close outline of the figure
  * (one box around a star-shaped figure would frame mostly empty corners).
  */
-export function addOutline(group: T.Object3D, points: T.Vector3[]) {
+export function addOutline(group: T.Object3D, points: T.Vector3[], only?: string | null) {
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
   const m = new T.Matrix4();
   group.traverse((o) => {
     if (!(o instanceof T.Mesh) || !o.visible || !o.geometry || o.name.includes(".cue")) return;
     if ((o.userData.presence ?? 1) < 0.05 || o.parent?.name === "effects") return;
+    if (only && o.name !== only && !o.name.startsWith(only + ".")) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const { min, max } = o.geometry.boundingBox!;
     if (!Number.isFinite(min.x)) return;
@@ -78,6 +79,7 @@ export function labels(
   scene: MetaphorScene,
   t: Translator,
   focus?: string | null,
+  symbols: Record<string, string> = {},
 ) {
   const rows = spec.mapping.flatMap((m) => {
     const id = spec.parts.find((p) => p.labelKey === m.thingKey)?.id;
@@ -92,10 +94,50 @@ export function labels(
       {
         id,
         part,
-        text: t(m.thingKey) + " ↔ " + t(m.conceptKey) + (val ? " · " + val : ""),
+        // The exercise's own letter ties the thing to the equation: «Saco ↔ Incógnita x = 2».
+        text:
+          t(m.thingKey) +
+          " ↔ " +
+          t(m.conceptKey) +
+          (m.param && symbols[m.param] ? " " + symbols[m.param] + (val ? " = " + val : "") : val ? " · " + val : ""),
         priority: id === focus ? 3 : val ? 2 : m.param ? 1 : 0,
       },
     ];
   });
   return rows.sort((a, b) => b.priority - a.priority);
+}
+/**
+ * The screen rectangle of a part and its pieces (`id` or `id.*`), skipping fading cues: where the focus ring goes.
+ * Writes into `out` and returns false when nothing of the part is drawn. Allocates nothing per call.
+ */
+const corner = new T.Vector3();
+export function screenBox(
+  group: T.Object3D,
+  id: string,
+  camera: T.Camera,
+  w: number,
+  h: number,
+  out: { x0: number; y0: number; x1: number; y1: number },
+) {
+  out.x0 = out.y0 = Infinity;
+  out.x1 = out.y1 = -Infinity;
+  for (const o of group.children) {
+    if (!(o instanceof T.Mesh) || o instanceof T.InstancedMesh || !o.visible) continue;
+    if ((o.name !== id && !o.name.startsWith(id + ".")) || o.name.includes(".cue")) continue;
+    if ((o.userData.presence ?? 1) < 0.5) continue;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const { min, max } = o.geometry.boundingBox!;
+    if (!Number.isFinite(min.x)) continue;
+    for (let i = 0; i < 8; i++) {
+      corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z);
+      corner.applyMatrix4(o.matrixWorld).project(camera);
+      const x = ((1 + corner.x) * w) / 2,
+        y = ((1 - corner.y) * h) / 2;
+      out.x0 = Math.min(out.x0, x);
+      out.x1 = Math.max(out.x1, x);
+      out.y0 = Math.min(out.y0, y);
+      out.y1 = Math.max(out.y1, y);
+    }
+  }
+  return out.x1 > out.x0;
 }

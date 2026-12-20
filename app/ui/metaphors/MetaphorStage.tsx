@@ -46,6 +46,7 @@ export function MetaphorStage({ moment: m }: { moment: Moment }) {
           startFrame={m.start}
           duration={m.duration}
           yaw={m.yaw}
+          symbols={m.symbols}
           t={t}
           reduced={matchMedia("(prefers-reduced-motion: reduce)").matches}
           contrast={

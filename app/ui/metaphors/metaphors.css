@@ -43,6 +43,41 @@
   border: 1px solid #fff3;
   border-radius: 0.65em;
 }
+/* The part being talked about leads; the other labels stay readable but step back. */
+.met-view.focused > span:not(.focus) {
+  color: #ffffffa6;
+  border-color: #ffffff1a;
+}
+.met-view.focused .met-leaders g:not(.focus) {
+  fill: #ffffff80;
+  stroke: #ffffff38;
+}
+.met-view.contrast.focused > span:not(.focus) {
+  color: white;
+}
+/* Drawn on like a pen stroke once the ring has found its part. */
+.met-leaders .met-ring {
+  fill: none;
+  stroke: var(--accent-dark);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.2s;
+}
+.met-leaders .met-ring.on {
+  stroke-dashoffset: 0;
+  opacity: 0.9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .met-leaders .met-ring {
+    transition: opacity 0.2s;
+    stroke-dashoffset: 0;
+  }
+}
 .met-view span.focus {
   outline: 2px solid var(--accent-dark);
   font-weight: 700;
