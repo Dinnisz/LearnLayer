@@ -1,3 +1,4 @@
+import { stagger } from "../../motion";
 // Earle, Physical Geology 2e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -51,16 +52,17 @@ export default spec({
   params: { items: param("count", "", "items", 5, 2, 7, false) },
   calculate: (_v, _mode) => ({}),
   ...compose((state, _a, u) => {
+    const n = state.items?.length ?? 5;
     return seq(state.items?.length ?? 5, (i) =>
       p(
         i ? "papers." + i : "bottom",
         "block",
         0.049 * i,
-        -0.98 + 0.38 * i + (1 - u) * i * 0.25,
+        -0.98 + 0.38 * i + (1 - stagger(i, n, u, 0.77)) * 0.97,
         0,
         [2.56, 0.29, 1.71],
         i * 0.018,
-        true,
+        stagger(i, n, u, 0.77),
         { label: state.items?.[i] },
       ),
     );

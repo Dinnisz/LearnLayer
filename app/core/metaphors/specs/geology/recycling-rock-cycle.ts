@@ -1,3 +1,4 @@
+import { pulse, stepTime } from "../../motion";
 // Earle, Physical Geology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -62,7 +63,15 @@ export default spec({
       ...seq(3, (i) =>
         p("bins." + i, "bucket", 1.87 * Math.cos((2 * pi * i) / 3), -0.37, 1.73 * Math.sin((2 * pi * i) / 3), 0.86),
       ),
-      p("stone", "block", 1.87 * Math.cos(2 * pi * u), 0.55, 1.73 * Math.sin(2 * pi * u), 0.47, u * pi),
+      p(
+        "stone",
+        "block",
+        1.87 * Math.cos(2 * pi * stepTime(u, 3)),
+        0.55 + 0.41 * pulse((u * 3) % 1),
+        1.73 * Math.sin(2 * pi * stepTime(u, 3)),
+        0.47,
+        u * pi,
+      ),
     ];
   }),
 });

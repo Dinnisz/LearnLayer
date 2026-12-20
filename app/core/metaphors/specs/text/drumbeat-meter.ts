@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Writing Guide / IAVE Português e História
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -38,12 +39,23 @@ export default spec({
   actions: [{ id: "beat", shows: "beat", sets: ["n"], seconds: 3 }],
   params: { n: param("count", "", "n", 10, 1, 16, false), beats: param("count", "", "beats", 0, 0, 1e30, true) },
   calculate: (v, _mode) => ({ beats: v.n }),
-  ...compose((state, _a, u) => {
+  ...compose((state, _a, _u, u) => {
     const v = state.values;
     return [
       p("drum", "disc", 0, -0.62, 0, [1.55, 6.12, 1.55]),
       p("stick", "block", 0.63, 0.32 + 0.43 * Math.abs(Math.sin(v.n * pi * u)), 0, [1.31, 0.085, 0.085], 0.39),
-      ...seq(v.n, (i) => p("stick." + i, "sphere", (i - (v.n - 1) / 2) * 0.34, 1.51, 0, 0.16, 0, u > i / v.n)),
+      ...seq(v.n, (i) =>
+        p(
+          "stick." + i,
+          "sphere",
+          (i - (v.n - 1) / 2) * 0.34,
+          1.51,
+          0,
+          0.16 + (i === v.n - 1 ? 0.14 : 0.06) * pulse(u * v.n - i),
+          0,
+          ramp(u * v.n - i, 0, 0.52),
+        ),
+      ),
     ];
   }),
 });

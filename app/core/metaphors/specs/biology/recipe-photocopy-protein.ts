@@ -1,3 +1,4 @@
+import { stagger, ramp } from "../../motion";
 // OpenStax Biology 2e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -70,12 +71,22 @@ export default spec({
   ...compose((state, _a, u) => {
     return [
       p("library", "shelf", -1.82, 0.05, 0, 1.28),
-      p("copy", "card", -1.75 + 2.56 * u, 0.51, 0.5, 0.75),
+      p("copy", "card", -1.75 + 2.56 * ramp(u, 0, 0.45), 0.51, 0.5, 0.75),
       p("cook", "person", 1.77, 0.25, 0, 1.42, 0, true, { pose: "point" }),
       ...seq(6, (i) =>
-        p("chain." + i, "sphere", 0.16 + i * 0.38, -0.67 + 0.12 * Math.sin(i), 0.72, 0.26, 0, u > i / 7, {
-          label: state.items?.[i],
-        }),
+        p(
+          "chain." + i,
+          "sphere",
+          0.16 + i * 0.38,
+          -0.67 + 0.12 * Math.sin(i),
+          0.72,
+          0.26,
+          0,
+          stagger(i, 6, ramp(u, 0.32, 1), 0.8),
+          {
+            label: state.items?.[i],
+          },
+        ),
       ),
     ];
   }),

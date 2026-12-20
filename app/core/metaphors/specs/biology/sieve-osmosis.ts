@@ -1,3 +1,4 @@
+import { stagger, pulse } from "../../motion";
 // OpenStax Biology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -55,9 +56,25 @@ export default spec({
         p("mesh.cup" + i, "block", i ? 1.09 : -1.09, 0, 0, [1.49, 1.84, 1.69], 0, true, { look: "faint" }),
       ),
       ...seq(9, (i) =>
-        p("water." + i, "sphere", -1.64 + 2.12 * u + (i % 3) * 0.51, Math.sin(i) * 0.56, Math.cos(i) * 0.66, 0.19),
+        p(
+          "water." + i,
+          "sphere",
+          -1.64 + 2.12 * stagger(i % 3, 3, u, 0.48) + (i % 3) * 0.51,
+          Math.sin(i) * 0.56,
+          Math.cos(i) * 0.66,
+          0.19,
+        ),
       ),
-      ...seq(6, (i) => p("solute." + i, "sphere", 0.62 + (i % 3) * 0.55, -0.77, Math.floor(i / 3) * 0.64 - 0.37, 0.35)),
+      ...seq(6, (i) =>
+        p(
+          "solute." + i,
+          "sphere",
+          0.62 - 0.29 * pulse(u, 0.11, 0.73) + (i % 3) * 0.55,
+          -0.77,
+          Math.floor(i / 3) * 0.64 - 0.37,
+          0.35,
+        ),
+      ),
     ];
   }),
 });

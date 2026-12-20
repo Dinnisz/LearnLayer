@@ -1,3 +1,4 @@
+import { phase, ramp, pulse } from "../../motion";
 // OpenStax Biology 2e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -60,6 +61,17 @@ export default spec({
     const v = state.values;
     return [
       ...["producer", "primary", "secondary"].flatMap((key, i) => [
+        p(
+          key + ".cueHeat",
+          "wave",
+          (i - 1) * 1.84,
+          0.77 - i * 0.78 + phase(u, i * 0.37, i * 0.37 + 0.55),
+          0.46,
+          0.49,
+          0,
+          i < 2 ? (1 - v.efficiency / 100) * pulse(u, i * 0.37 + 0.04, i * 0.37 + 0.56) : 0,
+          { look: "faint" },
+        ),
         p(key, "bucket", (i - 1) * 1.84, 0.77 - i * 0.78, 0, 0.91),
         p(
           key + ".level",
@@ -69,7 +81,7 @@ export default spec({
           0,
           [0.79, 0.084 + 4.4 * (v.efficiency / 100) ** i, 0.79],
           0,
-          u >= i * 0.39,
+          i === 0 ? 1 : ramp(u, i * 0.37 - 0.13, i * 0.37 + 0.14),
           { look: "accentFaint" },
         ),
       ]),

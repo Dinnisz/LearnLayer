@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Biology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -38,14 +39,29 @@ export default spec({
     },
   ],
   variants: ["fit", "blocked"],
-  actions: [{ id: "fit", shows: "fit", sets: [], seconds: 3 }],
+  actions: [{ id: "fit", camera: { focus: "key", dolly: 0.085, orbit: 5 }, shows: "fit", sets: [], seconds: 3 }],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((state, _a, u) => {
     const mode = state.variant;
     return [
       p("lock", "lock", 0.82, 0.31, 0, 1.71),
-      p("key", "key", -2.06 + u * (mode === "blocked" ? 1.43 : 2.08), -0.07, 0.82, 0.97),
+      p("key", "key", -2.06 + ramp(u, 0, 0.55) * (mode === "blocked" ? 1.43 : 2.08), -0.07, 0.82, 0.97, [
+        mode === "fit" ? 1.25 * pulse(u, 0.39, 0.86) : 0,
+        0,
+        0,
+      ]),
+      p(
+        "lock.cueProduct",
+        "sphere",
+        0.9 + 1.54 * ramp(u, 0.58, 1),
+        0.29,
+        0.91,
+        0.39,
+        0,
+        mode === "fit" ? pulse(u, 0.55, 1) : 0,
+        { focused: true },
+      ),
     ];
   }),
 });

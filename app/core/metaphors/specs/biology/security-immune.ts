@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Biology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -55,8 +56,20 @@ export default spec({
   ...compose((_state, _a, u) => {
     return [
       p("entry", "door", 0.27, 0.14, -0.85, 1.68),
-      ...seq(2, (i) => p("guards." + i, "person", i ? 1.69 : -1.43, 0.04, 0.16, 1.51, 0, true, { pose: "point" })),
-      p("badge", "card", -0.92 + 0.71 * u, 0.41, 0.81, 0.56),
+      ...seq(2, (i) =>
+        p(
+          "guards." + i,
+          "person",
+          i ? 1.69 + 0.84 * (1 - ramp(u, 0.55, 0.93)) : -1.43,
+          0.04,
+          0.16,
+          1.51,
+          0,
+          i ? ramp(u, 0.48, 0.79) : 1,
+          { pose: "point" },
+        ),
+      ),
+      p("badge", "card", -0.92 + 0.71 * ramp(u, 0.03, 0.43), 0.41, 0.81, 0.56, [0, 1.05 * pulse(u, 0.23, 0.7), 0]),
     ];
   }),
 });

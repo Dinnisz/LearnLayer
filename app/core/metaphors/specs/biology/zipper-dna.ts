@@ -1,8 +1,8 @@
+import { stagger, ramp } from "../../motion";
 // OpenStax Biology 2e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq } from "../../sceneKit";
-import { clamp } from "../../spec";
 
 export default spec({
   id: "zipper-dna",
@@ -48,13 +48,13 @@ export default spec({
       ...seq(n, (i) =>
         seq(2, (j) => {
           const y = 1.39 - (i * 2.77) / Math.max(1, n - 1),
-            d = clamp(u * 2 - i / n),
+            d = stagger(i, n, u, 0.76),
             x = (j ? 1 : -1) * (0.38 + d * 0.91);
           return [
             p("teeth." + i + "." + j, "block", x, y, 0, [0.51, 0.29, 0.45], 0, true, {
               label: j ? state.ops?.[i] : state.items?.[i],
             }),
-            p("copy." + i + "." + j, "block", x + (j ? -0.69 : 0.69), y, 0, [0.48, 0.29, 0.45], 0, d > 0.85, {
+            p("copy." + i + "." + j, "block", x + (j ? -0.69 : 0.69), y, 0, [0.48, 0.29, 0.45], 0, ramp(d, 0.57, 1), {
               look: "accentFaint",
             }),
           ];

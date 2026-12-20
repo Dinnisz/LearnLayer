@@ -198,3 +198,9 @@ As 27 cenas abrangem os passos discretos, a área acumulada, a curva de previsã
 As 17 cenas apresentam a sequência entre a operação e a resposta. A fila reproduz cada comando antes do seguinte, a pilha levanta o prato do topo e a lâmpada reage 150 ms depois do contacto no relógio nominal. Os testes cobrem FIFO, LIFO e o atraso do interruptor. Falta a onda D.
 
 [Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/C/LEIA-ME.md)
+
+### Onda D · transferências, ciclos naturais e construção do texto
+
+As 17 cenas mostram a passagem entre etapas, a acumulação por estratos, o ritmo e a convergência dos afluentes. A circulação de duas bombas já corria em simultâneo e conserva a animação com a base partilhada. A métrica realça a última sílaba métrica contada. O modelo do guarda só admite o exemplo ilustrativo, sem parâmetro para distinguir cartões. Falta a verificação global de imagem, desempenho e build.
+
+[Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/D/LEIA-ME.md)

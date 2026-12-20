@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Writing Guide / IAVE Português e História
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -64,11 +65,20 @@ export default spec({
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
     return [
-      p("base", "block", 0, -1.03, 0, [2.62, 0.26, 1.82]),
-      p("walls", "room", 0, -0.06, 0, 1.64),
-      p("window", "card", 0.43, 0.11, -1.15, 0.84),
+      p("base", "block", 0, -1.03, 0, [2.62, 0.26, 1.82], 0, ramp(u, 0, 0.25)),
+      p("walls", "room", 0, -0.06, 0, 1.64, 0, ramp(u, 0.19, 0.52)),
+      p("window", "card", 0.43, 0.11, -1.15, 0.84, 0, ramp(u, 0.42, 0.71)),
       ...seq(2, (i) =>
-        p("roof." + i, "block", i ? 0.91 : -0.91, 1.87 - u * 0.58, 0, [1.58, 0.16, 2.32], i ? -0.59 : 0.59),
+        p(
+          "roof." + i,
+          "block",
+          i ? 0.91 : -0.91,
+          1.87 - ramp(u, 0.6, 1) * 0.58,
+          0,
+          [1.58, 0.16, 2.32],
+          i ? -0.59 : 0.59,
+          ramp(u, 0.55, 0.78),
+        ),
       ),
     ];
   }),

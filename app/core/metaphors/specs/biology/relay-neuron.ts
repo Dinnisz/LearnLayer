@@ -1,3 +1,4 @@
+import { pulse, stepTime } from "../../motion";
 // OpenStax Biology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -41,13 +42,13 @@ export default spec({
     { id: "bound-2", text: "Neurons have a refractory period.", cardKey: "metaphor.relay-neuron.breaks.bound-2.card" },
   ],
   variants: ["standard"],
-  actions: [{ id: "relay", shows: "relay", sets: [], seconds: 3 }],
+  actions: [{ id: "relay", camera: { focus: "baton", dolly: 0.085, orbit: 5 }, shows: "relay", sets: [], seconds: 3 }],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
     return [
       ...seq(3, (i) => p("runners." + i, "person", i * 1.74 - 1.74, 0, 0, 1.35, 0, true, { pose: "walk" })),
-      p("baton", "card", 3.42 * u - 1.71, 0.56, 0.58, 0.47),
+      p("baton", "card", 3.42 * stepTime(u, 2) - 1.71, 0.56 + 0.39 * pulse((2 * u) % 1), 0.58, 0.47),
       p("gap", "river", 0.83, -1, 0, [0.41, 0.84, 1.71], [0, pi / 2, 0]),
     ];
   }),

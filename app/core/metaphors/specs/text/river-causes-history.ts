@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Writing Guide / IAVE Português e História
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -53,6 +54,7 @@ export default spec({
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
+    const join = ramp(u, 0, 0.4);
     return [
       p("river", "block", 0, 0, 0, [1.67, 0.42, 0.3]),
       ...seq(4, (i) =>
@@ -66,7 +68,20 @@ export default spec({
           (i < 2 ? 1 : -1) * (i % 2 ? -0.58 : 0.58),
         ),
       ),
-      p("river.flow", "sphere", 4 * u - 2, 0, 0.19, 0.19, 0, true, { focused: true }),
+      ...seq(2, (i) =>
+        p(
+          "river.cue" + i,
+          "sphere",
+          -2.54 + 1.54 * join,
+          (i ? 1 : -1) * 0.95 * (1 - join),
+          0.19,
+          0.18,
+          0,
+          1 - ramp(u, 0.32, 0.42),
+          { focused: true },
+        ),
+      ),
+      p("river.flow", "sphere", 3 * ramp(u, 0.35, 1) - 1, 0, 0.19, 0.19, 0, ramp(u, 0.32, 0.42), { focused: true }),
     ];
   }),
 });

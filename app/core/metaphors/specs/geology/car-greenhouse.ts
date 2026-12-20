@@ -1,3 +1,4 @@
+import { stagger, phase, ramp, spring } from "../../motion";
 // Earle, Physical Geology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -38,11 +39,26 @@ export default spec({
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
+    const lift = spring(phase(u, 0.42, 0.86));
     return [
       p("car", "cart", 0, -0.65, 0, 1.89),
       p("car.roof", "block", -0.18, 0.35, 0, [1.52, 1.03, 1.38], 0, true, { look: "structure" }),
-      ...seq(3, (i) => p("sun." + i, "arrow", -1.98 + i * 0.54, 1.62 - u * 0.64, 0.22, 0.92, -0.94)),
-      p("heat", "wave", 0.31, 0.31, 0.71, 0.73, 0, u > 0.51, { focused: true }),
+      ...seq(3, (i) =>
+        p(
+          "sun." + i,
+          "arrow",
+          -1.98 + i * 0.54,
+          1.62 - stagger(i, 3, ramp(u, 0, 0.57), 0.32) * 0.64,
+          0.22,
+          0.92,
+          -0.94,
+        ),
+      ),
+      p("heat.cueTube", "block", 2, 0, 0.17, [0.19, 1.97, 0.2], 0, 1 - ramp(u, 0.88, 1), { look: "faint" }),
+      p("heat.cueGauge", "block", 2, lift - 1, 0.17, [0.12, 1.74 * lift, 0.14], 0, 1 - ramp(u, 0.88, 1), {
+        focused: true,
+      }),
+      p("heat", "wave", 0.31, 0.31, 0.71, 0.73, 0, ramp(u, 0.32, 0.72), { focused: true }),
     ];
   }),
 });
