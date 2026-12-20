@@ -1,3 +1,6 @@
+import type { MetaphorCandidate } from "../metaphors/selection";
+import { catalogMessage } from "../metaphors/metaphorPrompt";
+import { review, validate, validBeat, type Review } from "../metaphors/metaphorLesson";
 // Port of LearnLayer/Lesson/MascotLessonProvider.swift and LessonFeed (LearnLayer/Lesson/LessonRun.swift)
 // @ ref 2026-11-04: one lesson call, streamed beat by beat, kept in a cache, asked once however often it is wanted,
 // and asked of Sonnet when the lesson model's reply is not a lesson.
@@ -22,6 +25,8 @@ import { figureUseV15 } from "./mascotLessonPromptV15";
 
 /** Everything one lesson call needs. Equal requests have the same key, so a lesson asked twice is bought once. */
 export interface LessonRequest {
+  metaphors?: MetaphorCandidate[];
+  analogyEmphasis?: "more" | "less" | "default";
   doubt: string | null;
   questionText: string;
   optionLines: Readonly<Record<string, string>>;
@@ -59,6 +64,9 @@ export const LessonRequests = {
       request.figure3D ?? "",
       // Only when there is one, so the Mac's keys (and lessons already saved) stay the same without it.
       ...(request.figure2D && !request.figure3D ? [request.figure2D] : []),
+      ...(request.metaphors?.length
+        ? ["metaphors:" + request.metaphors.map((c) => c.id).join(",") + "@" + request.metaphors[0].version]
+        : []),
       ...(request.graph ? [`graph:${request.graph}`] : []),
     );
   },
@@ -110,7 +118,8 @@ export const LessonRequests = {
         figure3D: request.figure3D ?? null,
       }) +
         (request.figure3D ? "" : (request.figure2D ?? "")) +
-        (request.graph ?? ""),
+        (request.graph ?? "") +
+        catalogMessage(request),
     );
   },
 
@@ -119,16 +128,20 @@ export const LessonRequests = {
   },
 
   sanitize(request: LessonRequest, lesson: MascotLesson): MascotLesson {
-    return MascotLessons.sanitized(lesson, {
-      solutionTexts: request.solutionTexts,
-      withholding: request.correctOption,
-      hasOptions: request.optionLetters.length > 0,
-    });
+    return validate(
+      request,
+      MascotLessons.sanitized(lesson, {
+        solutionTexts: request.solutionTexts,
+        withholding: request.correctOption,
+        hasOptions: request.optionLetters.length > 0,
+      }),
+    );
   },
 };
 
 /** The beats of a lesson as they arrive, its closing at the end, and who is listening. */
 export class LessonFeed {
+  review?: Review;
   beats: LessonBeat[] = [];
   summary: LessonSummary | null = null;
   isFinished = false;
@@ -154,6 +167,7 @@ export class LessonFeed {
     if (this.isFinished) return;
     this.beats = [...lesson.beats];
     this.summary = lesson.summary;
+    this.review = lesson.review;
     this.lesson = lesson;
     this.isFinished = true;
     this.notify();
@@ -289,6 +303,11 @@ export class MascotLessonProvider {
   /** The streamed call. Before the first beat, a failure or a weak reply is asked again (of Sonnet when it was the
    * lesson model's); after it, what arrived is played without a closing. */
   private async stream(request: LessonRequest, feed: LessonFeed, signal?: AbortSignal): Promise<void> {
+    let count = 0;
+    const append = (beat: LessonBeat) => {
+      if (beat.kind === "analogy") count++;
+      feed.append(validBeat(feed.review ?? review(request, null), beat, count));
+    };
     const reader = new LessonStreamReader(
       new LessonStream(request.solutionTexts, request.correctOption, request.optionLetters.length > 0),
     );
@@ -306,22 +325,29 @@ export class MascotLessonProvider {
           maxTokens: MascotLessonPrompt.maxTokens,
           timeout: 60,
           ...(signal ? { signal } : {}),
-          onContent: (content) => reader.read(content).forEach((beat) => feed.append(beat)),
+          onContent: (content) => {
+            if (!feed.review && content.includes('"beats"')) {
+              const root = PartialJSON.value(content) as { analogy?: unknown } | null;
+              if (root?.analogy) feed.review = review(request, root.analogy);
+            }
+            reader.read(content).forEach(append);
+          },
         });
       const whole = MascotLessons.decode(completion.content);
       const last = reader.read(completion.content, true);
       // Nothing is being said yet: a reply short of a lesson, or one that skips a step, is Sonnet's to give.
       tooWeak = feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, last);
       if (!tooWeak) {
-        last.forEach((beat) => feed.append(beat));
-        feed.finish(MascotLessons.finished(whole, feed.beats));
+        feed.review = review(request, whole.analogy);
+        last.forEach(append);
+        feed.finish(validate(request, MascotLessons.finished(whole, feed.beats)));
       }
     } catch (error) {
       if (signal?.aborted) throw error;
       const again = fallback ?? (isWorthAskingAgain(error) ? request : null);
       if (feed.beats.length === 0 && again) return feed.finish(await this.lesson(again));
       if (feed.beats.length === 0) throw error;
-      reader.finish().forEach((beat) => feed.append(beat));
+      reader.finish().forEach(append);
       feed.end(error);
     }
     if (tooWeak && fallback) feed.finish(await this.lesson(fallback));

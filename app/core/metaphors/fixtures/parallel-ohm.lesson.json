@@ -1,0 +1,172 @@
+{
+  "angle": "Em paralelo, a mesma diferença de potencial empurra corrente pelos dois ramos e as correntes somam-se; carregado pela água em dois canos lado a lado.",
+  "analogy": {
+    "id": "water-circuit",
+    "why": "The question turns on parallel branches sharing one voltage, which the catalog's parallel2 variant shows exactly.",
+    "variant": "parallel2",
+    "breaks": "cut-wire",
+    "bindings": [
+      {
+        "param": "head",
+        "symbol": "12 V",
+        "value": 12,
+        "unit": "V"
+      },
+      {
+        "param": "r1",
+        "symbol": "R₁",
+        "value": 6,
+        "unit": "Ω"
+      },
+      {
+        "param": "r2",
+        "symbol": "R₂",
+        "value": 3,
+        "unit": "Ω"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "calc": null,
+      "check": null,
+      "kind": "explain",
+      "say": "Pedem-te a corrente que sai da pilha, e as duas resistências estão lado a lado, em paralelo.",
+      "scene": null,
+      "show": [
+        {
+          "op": "underline",
+          "quote": "em paralelo",
+          "option": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "step": null,
+          "term": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    },
+    {
+      "calc": null,
+      "check": null,
+      "kind": "analogy",
+      "say": "Imagina dois canos lado a lado ligados à mesma bomba: a bomba é a pilha e cada gargalo é uma resistência. O de três ohms é mais largo, por isso passa mais água.",
+      "scene": {
+        "action": "open",
+        "part": "narrow2",
+        "set": []
+      },
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": "R_{eq}",
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    },
+    {
+      "calc": null,
+      "check": null,
+      "kind": "limit",
+      "say": "Mas atenção: se cortares um cano, a água verte; se cortares um fio, a corrente simplesmente para. Num circuito, a carga precisa de um caminho fechado.",
+      "scene": {
+        "action": "cutPipe",
+        "part": "pipe",
+        "set": []
+      },
+      "show": []
+    },
+    {
+      "kind": "explain",
+      "say": "Os inversos das resistências somam-se e dão meio por ohm. A resistência equivalente é de dois ohms.",
+      "calc": null,
+      "check": null,
+      "scene": null,
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    },
+    {
+      "kind": "explain",
+      "say": "Divide a tensão de doze volts por esses dois ohms. A pilha fornece seis amperes.",
+      "calc": null,
+      "check": null,
+      "scene": null,
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    },
+    {
+      "kind": "explain",
+      "say": "Confirma pelos ramos. Dois amperes num deles e quatro no outro dão os mesmos seis amperes.",
+      "calc": null,
+      "check": null,
+      "scene": null,
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    }
+  ],
+  "mistake": "Somar as resistências como se estivessem em série e obter 9 Ω.",
+  "summary": {
+    "say": "Em paralelo, a tensão é a mesma e as correntes somam-se.",
+    "key": "correntes somam-se"
+  }
+}

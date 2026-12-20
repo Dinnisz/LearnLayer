@@ -1,0 +1,74 @@
+import { MetaphorCatalog } from "./catalog";
+import { concepts } from "./concepts";
+import type { Emphasis } from "../memory/memory";
+export type MetaphorCandidate = { id: string; version: number };
+export type Selection = {
+  question: string;
+  work?: string | null;
+  area?: string;
+  subject?: string | null;
+  doubt?: string | null;
+  emphasis?: Emphasis;
+};
+const fold = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu)
+    ?.join(" ") ?? "";
+export const requested = (doubt?: string | null) =>
+  /\b(analogia|compar[a-z]*|dia a dia|analogy|analogies|nao percebo o que|everyday)\b/.test(fold(doubt ?? ""));
+const index = new Map<string, Set<string>>();
+for (const ids of concepts.values())
+  for (const id of ids) {
+    const { triggers } = MetaphorCatalog.byId(id)!;
+    for (const word of [...triggers.pt, ...triggers.en]) {
+      const term = fold(word),
+        matches = index.get(term) ?? new Set<string>();
+      matches.add(id);
+      index.set(term, matches);
+    }
+  }
+const longest = Math.max(1, ...Array.from(index.keys(), (s) => s.split(" ").length));
+export const MetaphorSelector = {
+  candidates({ question, work, area, subject, doubt, emphasis }: Selection): MetaphorCandidate[] {
+    const asked = requested(doubt);
+    const reading = area === "reading" || /portugues|historia|ingles|lingua|english|history/.test(fold(subject ?? ""));
+    if (!asked && (reading || emphasis === "less")) return [];
+    const text = fold([question, work, doubt].join(" ")),
+      tokens = text.split(" ");
+    const matches = new Map<string, Set<string>>();
+    for (let i = 0; i < tokens.length; i++)
+      for (let n = 1; n <= longest && i + n <= tokens.length; n++) {
+        const phrase = tokens.slice(i, i + n).join(" ");
+        for (const id of index.get(phrase) ?? []) {
+          const hits = matches.get(id) ?? new Set<string>();
+          hits.add(phrase);
+          matches.set(id, hits);
+        }
+      }
+    const has = (word: string) => (" " + text + " ").includes(" " + fold(word) + " ");
+    const choices = Array.from(matches).flatMap(([id, terms]) => {
+      const s = MetaphorCatalog.byId(id)!;
+      if (
+        (reading && !s.areas.includes("reading")) ||
+        (!reading && area && area !== "other" && !s.areas.includes(area))
+      )
+        return [];
+      if ([...s.antiTriggers.pt, ...s.antiTriggers.en].some(has)) return [];
+      const numeric = /\d/.test(text);
+      const bonus =
+        numeric && Object.values(s.params).some((p) => p.unit && has(p.unit) && p.symbols.some(has)) ? 3 : 0;
+      return [
+        { id, tier: s.tier, score: terms.size * 10 + bonus + (numeric && s.tier === "Q" ? 2 : 0) + (asked ? 1 : 0) },
+      ];
+    });
+    const strong = choices.some((c) => c.tier !== "I");
+    return choices
+      .filter((c) => !strong || c.tier !== "I")
+      .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+      .slice(0, emphasis === "more" ? 3 : 2)
+      .map(({ id }) => ({ id, version: MetaphorCatalog.version }));
+  },
+};

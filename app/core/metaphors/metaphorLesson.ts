@@ -1,0 +1,135 @@
+import { translatorFor } from "../i18n";
+import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
+import type { LessonRequest } from "../lesson/mascotLessonProvider";
+import { grounded, within, plain } from "./binding";
+import { MetaphorCatalog } from "./catalog";
+import { invariantFailure } from "./invariants";
+import { initial, type Values } from "./spec";
+import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
+import { replay } from "./specs/computing/restaurant-queue";
+export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
+export type Review = {
+  level: "R0" | "R1" | "R2";
+  declaration: AnalogyDeclaration;
+  state?: MetaphorState;
+  reason?: string;
+  inserted?: boolean;
+};
+const record = (o: unknown): Record<string, unknown> =>
+  o && typeof o === "object" ? (o as Record<string, unknown>) : {};
+const string = (v: unknown) => (typeof v === "string" ? v : null);
+export function declaration(raw: unknown): AnalogyDeclaration {
+  const o = record(raw);
+  return {
+    id: string(o.id),
+    why: string(o.why) ?? "",
+    variant: string(o.variant),
+    breaks: string(o.breaks),
+    bindings: Array.isArray(o.bindings)
+      ? o.bindings.slice(0, 32).flatMap((item) => {
+          const b = record(item);
+          return typeof b.param === "string" &&
+            typeof b.symbol === "string" &&
+            (b.value === null || typeof b.value === "number")
+            ? [{ param: b.param, symbol: b.symbol, value: b.value, unit: string(b.unit) }]
+            : [];
+        })
+      : [],
+  };
+}
+export function decodeScene(value: unknown): BeatScene | null {
+  const o = record(value);
+  if (typeof o.action !== "string" || !Array.isArray(o.set) || (o.part !== null && typeof o.part !== "string"))
+    return null;
+  const set = o.set.flatMap((raw) => {
+    const a = record(raw);
+    return typeof a.param === "string" && typeof a.value === "number" ? [{ param: a.param, value: a.value }] : [];
+  });
+  return set.length === o.set.length ? { action: o.action, part: o.part, set } : null;
+}
+export function review(ctx: Context, raw: unknown): Review {
+  const a = declaration(raw),
+    s = a.id && MetaphorCatalog.byId(a.id);
+  if (!s || !ctx.metaphors?.some((c) => c.id === a.id && c.version === MetaphorCatalog.version))
+    return { level: "R2", declaration: declaration({ why: a.why }), reason: "No candidate" };
+  const page = ctx.questionText + "\n" + (ctx.work ?? "");
+  const inferred =
+    s.id === "water-circuit" && /paral|série|series/i.test(page)
+      ? (/paral/i.test(page) ? "parallel" : "series") + (/R3/.test(plain(page)) ? 3 : 2)
+      : s.id === "bucket-rate" && /condensador|RC\b|capacitor/i.test(page)
+        ? "exponential"
+        : s.id === "restaurant-queue" && /lifo|push|pop/i.test(page)
+          ? "lifo"
+          : s.variants[0];
+  const variant = a.variant && s.variants.includes(a.variant) ? a.variant : inferred;
+  a.variant = variant;
+  a.breaks = s.breaks.find((b) => b.id === a.breaks)?.id ?? s.breaks[0].id;
+  a.bindings = a.bindings.filter(
+    (b) =>
+      Object.hasOwn(s.params, b.param) &&
+      s.tier !== "I" &&
+      (s.tier === "E" && variant !== "rates"
+        ? b.value === null && !!b.symbol && page.includes(b.symbol)
+        : grounded(b, s.params[b.param], page)),
+  );
+  const v: Values = Object.fromEntries(a.bindings.filter((b) => b.value !== null).map((b) => [b.param, b.value!]));
+  let reason = invariantFailure(s, v, variant, ctx.work ?? "");
+  if (s.id === "water-circuit" && inferred !== "single" && variant !== inferred) reason = "Topology mismatch";
+  const derived = s.derive(v, variant);
+  const readouts: Record<string, string> = {};
+  for (const [k, n] of Object.entries({ ...derived, ...v })) {
+    const p = s.params[k];
+    if (n == null || !p || !within(p, n)) continue;
+    const unit = s.id === "bucket-rate" && variant === "exponential" && p.unit === "m³" ? "V" : p.unit;
+    readouts[k] =
+      n.toLocaleString(ctx.language === "en" ? "en" : "pt-PT", { maximumSignificantDigits: 5 }) +
+      (unit ? " " + unit : "");
+  }
+  const state = initial(s, variant, v, readouts);
+  if (s.id === "restaurant-queue" && variant !== "rates") {
+    const items = a.bindings.filter((b) => b.param === "items").map((b) => b.symbol);
+    const ops = a.bindings.filter((b) => b.param === "ops").map((b) => b.symbol);
+    const result = replay(items, ops, variant === "lifo");
+    if (!result || !ops.length || result.removed.some((id) => !ctx.work?.includes(id)))
+      reason = "Unconfirmed operations";
+    else Object.assign(state, { items, ops });
+  }
+  if (reason || (s.tier === "Q" && !Object.keys(v).length))
+    return { level: "R1", reason: reason ?? "Missing values", declaration: a, state: initial(s, variant) };
+  return { level: "R0", declaration: a, state };
+}
+export function validBeat(info: Review, beat: LessonBeat, index: number): LessonBeat {
+  const a = info.declaration,
+    s = a.id && MetaphorCatalog.byId(a.id),
+    scene = beat.scene;
+  if (!scene) return beat;
+  const action = s && s.actions.find((item) => item.id === scene.action);
+  const limit = s && s.breaks.find((b) => b.visual === scene.action);
+  const ok =
+    s &&
+    action &&
+    ["analogy", "play", "limit"].includes(beat.kind) &&
+    (beat.kind !== "analogy" || index <= 2) &&
+    (beat.kind === "limit" ? limit && limit.id === a.breaks : !limit) &&
+    (scene.part === null || s.parts.some((p) => p.id === scene.part)) &&
+    scene.set.every(
+      ({ param, value }) =>
+        action.sets.includes(param) &&
+        within(s.params[param], value) &&
+        a.bindings.some((b) => b.param === param && b.value === value),
+    );
+  return { ...beat, scene: ok ? scene : null };
+}
+export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
+  const info = review(ctx, lesson.analogy);
+  let count = 0;
+  const beats = lesson.beats.map((beat) => validBeat(info, beat, beat.kind === "analogy" ? ++count : count));
+  if (count && !beats.some((b) => b.kind === "limit")) {
+    const a = info.declaration,
+      t = translatorFor(ctx.language === "en" ? "en" : "pt-PT", "windows");
+    const say = t(a.id ? "metaphor." + a.id + ".breaks." + a.breaks + ".spoken" : "metaphor.limit.generic");
+    beats.push({ kind: "limit", say, show: [], scene: null });
+    info.inserted = true;
+  }
+  return { ...lesson, beats, analogy: info.declaration, review: info };
+}

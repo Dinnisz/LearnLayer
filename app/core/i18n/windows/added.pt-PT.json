@@ -323,5 +323,9 @@
   "metaphor.bucket-rate.breaks.capacitor-charge.spoken": "As placas de um condensador neutro adquirem cargas opostas. A energia fica no campo elétrico.",
   "metaphor.bucket-rate.title": "O balde e a torneira",
   "metaphor.props.hoop": "Aro",
-  "metaphor.props.graph": "Grafo"
+  "metaphor.props.graph": "Grafo",
+  "metaphor.limit.generic": "Esta comparação ajuda a ver a ideia, mas tem limites. Fica-te com a regra do passo.",
+  "metaphor.limit": "Onde a analogia deixa de valer",
+  "metaphor.spoken": "Só voz",
+  "metaphor.validation": "Validação da lição"
 }

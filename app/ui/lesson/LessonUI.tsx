@@ -1,3 +1,5 @@
+import { MetaphorSelector } from "@core/metaphors/selection";
+import { ModelRouting } from "@core/ai/modelRouting";
 // «Explica-me» on the stage (the Mac's QuestionSession+Lesson and LessonLayer, @ ref 2026-11-04): the mascot teaches
 // the question from the written solution, beat by beat, with the voice; each beat lights its step of the solution and
 // marks the question while it is said. With no lesson (no session, offline) the mascot walks the steps on screen
@@ -190,7 +192,18 @@ function lessonRequest(session: QuestionSession, doubt: string | null = null): L
     figureNote: session.figureNote,
   });
   const letters = part ? [...ChoiceCheck.options(part.label, question.groupText, session.partLabels)].sort() : [];
+  const analogyEmphasis = questionPlan(session)?.emphasisAnalogy ?? "default";
+  const metaphors = MetaphorSelector.candidates({
+    question: session.statementText,
+    work,
+    area: ModelRouting.area(session.routeSubject),
+    subject: session.routeSubject,
+    doubt,
+    emphasis: analogyEmphasis,
+  });
   return {
+    analogyEmphasis,
+    metaphors,
     doubt,
     questionText: session.statementText,
     optionLines: optionLinesOf(question.text),

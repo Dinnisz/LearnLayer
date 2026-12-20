@@ -124,3 +124,7 @@ O documento de referência passa a ser docs/PROMPT-ASTRA-BIBLIOTECA-3D.md. O ane
 O pedido posterior acrescenta estados neutro e em foco, revisão das silhuetas e das legendas, separação do grafo e do aro, restrições à câmara, alterações às três cenas e uma seleção mais curta de fotografias. O ramo mantém os commits das fases 0 a 2. A implementação parcial da v16 foi guardada à parte para os commits visuais não a incluírem. A seguir vêm a fase 3 (v16), a 4 (palco), as ondas 5 a 8, a fase 9 (acessibilidade e desempenho) e a 10 (entrega). Os três ficheiros de referência ficam fora do Git.
 
 Revisões concluídas. [Adereços e escala](capturas-metaforas/fase-1-revisao/LEIA-ME.md) e [dez variantes e comparações](capturas-metaforas/fase-2-revisao/LEIA-ME.md). Fase atual 3. Retomar a v16 e os testes de recuo.
+
+## Fase 3 · Escolha e validação
+
+Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de dados e [três recuos](capturas-metaforas/fase-3/LEIA-ME.md). Testes, lint e build passam na cópia limpa. Próximo passo — palco e reprodução com a lição gravada.

@@ -31,7 +31,7 @@ export default spec({
     en: ["queue", "stack", "push", "pop", "enqueue", "dequeue", "BFS", "Little’s law"],
   },
   antiTriggers: {
-    pt: ["prioridade", "árvore", "dispersão", "complexidade", "M/M/1"],
+    pt: ["resistências", "circuito", "Ω", "prioridade", "árvore", "dispersão", "complexidade", "M/M/1"],
     en: ["priority", "heap", "tree", "hash", "complexity", "M/M/1"],
   },
   holds: ["FIFO, LIFO, BFS, deterministic service, Little’s law"],

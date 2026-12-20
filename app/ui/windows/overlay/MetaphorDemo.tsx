@@ -1,3 +1,4 @@
+import { MetaphorFixture } from "./MetaphorFixture";
 import * as T from "three";
 import { useEffect, useRef } from "react";
 import * as props from "@core/metaphors/props";
@@ -110,6 +111,7 @@ import { MetaphorCatalog } from "@core/metaphors/catalog";
 import { initial } from "@core/metaphors/spec";
 import MetaphorCanvas from "../../metaphors/MetaphorCanvas";
 export function MetaphorDemo() {
+  if (q.has("fixture")) return <MetaphorFixture level={q.get("level") ?? "R0"} />;
   return q.has("props") ? <Gallery /> : <Preview />;
 }
 function Preview() {

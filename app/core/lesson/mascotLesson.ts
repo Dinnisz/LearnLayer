@@ -1,3 +1,5 @@
+import type { BeatScene, AnalogyDeclaration } from "../metaphors/types";
+import { declaration, decodeScene, type Review } from "../metaphors/metaphorLesson";
 // Port of LearnLayer/Lesson/MascotLesson.swift @ ref 2026-11-04.
 //
 // What the mascot says and shows when the student taps «Explica-me»: a short script of beats. The model picks from a
@@ -59,6 +61,7 @@ export interface LessonCheck {
 
 /** One spoken unit (one or two short sentences) and what is shown while it is said. */
 export interface LessonBeat {
+  scene?: BeatScene | null;
   /** "explain", "analogy", "wrong", "check" or "play". */
   kind: string;
   say: string;
@@ -73,6 +76,8 @@ export interface LessonSummary {
 }
 
 export interface MascotLesson {
+  analogy?: AnalogyDeclaration;
+  review?: Review;
   beats: LessonBeat[];
   summary: LessonSummary | null;
   /** What the model chose to teach and the mistake it builds on: not spoken, kept for the log. */
@@ -169,6 +174,7 @@ export function decodeBeat(value: unknown): LessonBeat | null {
   const record = asRecord(value);
   if (!record) return null;
   return {
+    ...(record.scene !== undefined ? { scene: decodeScene(record.scene) } : {}),
     kind: asString(record["kind"]) ?? "explain",
     say: asString(record["say"]) ?? "",
     show: Array.isArray(record["show"]) ? record["show"].map(decodeShow).filter((show) => show !== null) : [],
@@ -209,6 +215,7 @@ export const MascotLessons = {
     const summarySay = asString(summaryRecord?.["say"]);
     return {
       beats,
+      analogy: declaration(object.analogy),
       summary: summarySay === null ? null : { say: summarySay, key: asString(summaryRecord?.["key"]) },
       angle: asString(object["angle"]),
       mistake: asString(object["mistake"]),
@@ -245,7 +252,7 @@ export const MascotLessons = {
       if (summary.say === "") summary = null;
       else if (summary.key && !fold(summary.say).includes(fold(summary.key))) summary.key = null;
     }
-    return { beats, summary, angle: lesson.angle ?? null, mistake: lesson.mistake ?? null };
+    return { ...lesson, beats, summary, angle: lesson.angle ?? null, mistake: lesson.mistake ?? null };
   },
 
   /** The guards that need only the beat itself; null when nothing in it can be played. `counters` counts the «Watch
@@ -344,7 +351,14 @@ export const MascotLessons = {
     const rest = sentences.slice(cut).join(" ");
     if (first === "" || rest === "") return [beat];
     return [
-      { kind: beat.kind === "check" ? "explain" : beat.kind, say: first, show: beat.show, calc: null, check: null },
+      {
+        ...beat,
+        kind: beat.kind === "check" ? "explain" : beat.kind,
+        say: first,
+        show: beat.show,
+        calc: null,
+        check: null,
+      },
       { kind: beat.kind, say: rest, show: [], calc: beat.calc ?? null, check: beat.check ?? null },
     ];
   },

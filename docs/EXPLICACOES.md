@@ -191,3 +191,5 @@ Na fase 1, a galeria de desenvolvimento `overlay.html?demo=metaphors&props=1` re
 Na fase 2, a galeria permite rodar o circuito hidráulico, o restaurante e o balde, correr ações, ver limites e recorrer ao poster SVG. O circuito distingue série e paralelo. O restaurante distingue FIFO e LIFO. O balde mostra acumulação e aproximação exponencial. Falta a escolha pela lição.
 
 Na revisão das fases 1 e 2 há 60 adereços, três poses sem rosto e instâncias por pose, materiais físicos e luz de recorte, contornos no alto contraste e setas em movimento reduzido. O aluno pode rodar e inclinar a cena dentro dos limites. A lição ainda não escolhe as cenas.
+
+Fase 3. A v16 substitui a obrigação de dar sempre uma analogia pela escolha de uma candidata ou nenhuma. O pedido tem em conta a memória. O descodificador reconhece as cenas e o limite e a aplicação acrescenta a frase em falta. A galeria permite comparar R0, R1 e R2. A v15 continua disponível para os testes. Falta integrar a subida e a descida no palco.

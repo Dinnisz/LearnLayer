@@ -323,5 +323,9 @@
   "metaphor.bucket-rate.breaks.capacitor-charge.spoken": "Opposite plate charges store energy in the electric field.",
   "metaphor.bucket-rate.title": "Bucket and tap",
   "metaphor.props.hoop": "Hoop",
-  "metaphor.props.graph": "Graph"
+  "metaphor.props.graph": "Graph",
+  "metaphor.limit.generic": "This comparison has limits. Keep the rule from the step in mind.",
+  "metaphor.limit": "Where the analogy breaks down",
+  "metaphor.spoken": "Voice only",
+  "metaphor.validation": "Lesson validation"
 }
