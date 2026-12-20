@@ -9,6 +9,41 @@ import { cameraFor, project, labels } from "./anchors";
 import { animator } from "./animators";
 import { MetaphorPoster } from "./MetaphorPoster";
 import "./metaphors.css";
+const built = new WeakMap<MetaphorState, ReturnType<MetaphorSpec["build"]>>();
+function sceneFor(spec: MetaphorSpec, state: MetaphorState) {
+  const cached = built.get(state) ?? spec.build(state);
+  built.set(state, cached);
+  return cached;
+}
+function createRenderer() {
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  return renderer;
+}
+let prepared: T.WebGLRenderer | undefined, expiry: number | undefined;
+export function warm(spec: MetaphorSpec, state: MetaphorState) {
+  if (prepared) return;
+  const scene = sceneFor(spec, state);
+  try {
+    prepared = createRenderer();
+    const world = lit(prepared);
+    const { group, dispose } = objects(scene);
+    try {
+      world.add(group);
+      prepared.setSize(96, 64, false);
+      prepared.render(world, cameraFor(scene, 96, 64));
+    } finally {
+      dispose();
+    }
+    expiry = window.setTimeout(() => {
+      prepared?.dispose();
+      prepared = undefined;
+    }, 15000);
+  } catch {
+    prepared?.dispose();
+    prepared = undefined;
+  }
+}
 export interface ViewProps {
   spec: MetaphorSpec;
   state: MetaphorState;
@@ -35,11 +70,11 @@ export default function MetaphorCanvas({
   yaw,
   onSpot,
 }: ViewProps) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const [failed, fail] = useState(false);
   const fallback = failed || poster;
-  const scene = useMemo(() => spec.build(state), [spec, state]);
+  const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const rows = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
   const tilt = useRef<number | null>(null);
   const view = useRef<number | null>(null);
@@ -54,18 +89,26 @@ export default function MetaphorCanvas({
   const last = useMemo(() => spec.simulate(state, action, seconds), [state, action, seconds, spec]);
   useEffect(() => {
     const el = host.current!;
-    const surface = canvas.current;
+    const target = canvas.current;
+    let surface: HTMLCanvasElement | undefined;
+    let world: T.Scene;
     let renderer: T.WebGLRenderer | undefined;
-    if (surface && !fallback) {
+    if (target && !fallback) {
       try {
-        renderer = new T.WebGLRenderer({ canvas: surface, alpha: true, antialias: true });
+        window.clearTimeout(expiry);
+        renderer = prepared ?? createRenderer();
+        prepared = undefined;
+        surface = renderer.domElement;
+        target.append(surface);
+        world = lit(renderer);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       } catch {
+        renderer?.dispose();
+        surface?.remove();
         queueMicrotask(() => fail(true));
         return;
       }
-    }
-    const world = lit(renderer);
+    } else world = lit();
     const { group, dispose, sync } = objects(scene, contrast, focus, reduced);
     world.add(group);
     const update = animator(scene, group, sync, reduced);
@@ -212,6 +255,7 @@ export default function MetaphorCanvas({
       surface?.removeEventListener("webglcontextlost", lost);
       dispose();
       renderer?.dispose();
+      surface?.remove();
     };
   }, [spec, scene, state, reduced, contrast, fallback, focus]);
   return (
@@ -221,7 +265,7 @@ export default function MetaphorCanvas({
       aria-label={[t(spec.titleKey), ...rows.map((r) => r.text)].join(". ")}
       className={"met-view figure-turn" + (contrast ? " contrast" : "")}
     >
-      {fallback ? <MetaphorPoster scene={scene} frame={last} yaw={angle} /> : <canvas ref={canvas} />}
+      {fallback ? <MetaphorPoster scene={scene} frame={last} yaw={angle} /> : <div ref={canvas} />}
       <svg className="met-leaders">
         {rows.map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>

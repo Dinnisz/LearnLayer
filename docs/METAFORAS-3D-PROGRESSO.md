@@ -128,3 +128,7 @@ Revisões concluídas. [Adereços e escala](capturas-metaforas/fase-1-revisao/LE
 ## Fase 3 · Escolha e validação
 
 Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de dados e [três recuos](capturas-metaforas/fase-3/LEIA-ME.md). Testes, lint e build passam na cópia limpa. Próximo passo — palco e reprodução com a lição gravada.
+
+## Fase 4 · Palco
+
+[Reprodução com dados locais](capturas-metaforas/fase-4/LEIA-ME.md), encerramento pelo Esc e regresso no fim. A narração foi simulada. PR #109 em rascunho. Segue-se a fase 5, Física e Química.

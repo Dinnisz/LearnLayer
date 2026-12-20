@@ -1,0 +1,43 @@
+import type { LessonBeat } from "../lesson/mascotLesson";
+import type { Review } from "./metaphorLesson";
+import type { MetaphorState, BeatScene } from "./types";
+import { MetaphorCatalog } from "./catalog";
+import { initial } from "./spec";
+export interface Moment {
+  id: string;
+  state: MetaphorState;
+  scene: BeatScene;
+  limit: string | null;
+  progress?: number;
+  yaw?: number | null;
+  symbols: Record<string, string>;
+}
+export function moment(review: Review | undefined, beat: LessonBeat, previous: Moment | null): Moment | null {
+  const id = review?.declaration.id;
+  if (!id || !review?.state) return null;
+  const spec = MetaphorCatalog.byId(id);
+  if (!spec) return null;
+  const limit =
+    beat.kind === "limit" ? (spec.breaks.find((b) => b.id === review.declaration.breaks)?.cardKey ?? null) : null;
+  const scene = beat.scene ?? (limit ? previous?.scene : null);
+  if (!scene) return null;
+  let state = previous?.state ?? review.state;
+  if (scene.set.length && review.level === "R0") {
+    const values = { ...state.values, ...Object.fromEntries(scene.set.map((b) => [b.param, b.value])) };
+    state = { ...state, ...initial(spec, state.variant, values, state.readouts as Record<string, string>) };
+  }
+  const symbols = Object.fromEntries(
+    review.declaration.bindings
+      .filter((b) => review.level === "R0" && /^[\p{L}][\p{L}\p{N}_]{0,12}$/u.test(b.symbol))
+      .map((b) => [b.param, b.symbol]),
+  );
+  return {
+    id,
+    state,
+    scene,
+    limit,
+    symbols,
+    progress: beat.scene ? undefined : 1,
+    yaw: beat.show.find((s) => s.yaw != null)?.yaw,
+  };
+}

@@ -1,3 +1,7 @@
+import fixture from "@core/metaphors/fixtures/parallel-ohm.lesson.json";
+import { validate } from "@core/metaphors/metaphorLesson";
+import { MascotLessons } from "@core/lesson/mascotLesson";
+import { MetaphorSelector } from "@core/metaphors/selection";
 // Port of the lesson tests of LearnLayerTests/LessonPitfallMorphTests.swift @ ref 2026-11-04 that play a lesson
 // (aBeatThatMovesToAnotherLineMorphsFromTheOneBefore, theAnswerWaitsForTheLessonToWorkItOut,
 // thePitfallIsFoldedOnItsStepAndOpenOnlyWhileItsBeatIsSaid, aMoveWaitsForItsVoiceToBeHeard and the heard voice of
@@ -250,5 +254,30 @@ describe("a lesson played beat by beat", () => {
     said.heard(0.45, 1.2);
     expect(player.state.figure3D).toEqual(end);
     player.stop();
+  });
+  it("tracks the validated scene, spoken limit, progress and stop", async () => {
+    const questionText = "R₁ = 6 Ω e R₂ = 3 Ω em paralelo a uma pilha de 12 V";
+    const lesson = validate(
+      {
+        questionText,
+        language: "pt",
+        work: "I = 6 A",
+        metaphors: MetaphorSelector.candidates({ question: questionText }),
+      },
+      MascotLessons.decode(JSON.stringify(fixture)),
+    );
+    const player = new LessonPlayer(),
+      said = voice();
+    void player.play(LessonFeed.of(lesson), said.narrate);
+    expect(player.state.metaphor).toBeNull();
+    await said.next();
+    expect(player.state.metaphor?.scene.part).toBe("narrow2");
+    said.heard(0.5, 1);
+    expect(player.state.metaphor?.progress).toBe(0.5);
+    await said.next();
+    expect(player.state.metaphor?.limit).toContain("cut-wire");
+    player.stop();
+    expect(player.state.metaphor).toBeNull();
+    expect(player.state.previousMetaphor).toBeNull();
   });
 });

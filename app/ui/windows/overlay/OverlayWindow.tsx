@@ -1,3 +1,4 @@
+import { metaphorSample, parallelQuestion } from "../../metaphors/sample";
 // Port of AnywhereController's stage (LearnLayer/Anywhere/AnywhereController.swift @ ref 2026-11-04): a borderless
 // window over the monitor of an Alt-click, the app below dimmed and blurred by the system (acrylic), and the same
 // stage as the reader's. Nothing shows before the click; a word near the cursor says «Reading…» only if reading
@@ -486,7 +487,7 @@ export function OverlayWindow() {
                 index: 0,
                 nodes: [
                   {
-                    text: demoKind === "code" ? codeQuestion : sampleQuestion,
+                    text: metaphorSample() ? parallelQuestion : demoKind === "code" ? codeQuestion : sampleQuestion,
                     frame: { x: 120, y: 160, width: 560, height: demoKind === "code" ? 320 : 22 },
                     kind: "text",
                     hasImage: false,

@@ -1,3 +1,4 @@
+import { moment, type Moment } from "@core/metaphors/metaphorScript";
 // The playing half of LearnLayer/Lesson/LessonRun.swift @ ref 2026-11-04: a lesson said beat by beat, each beat's
 // marks shown while its words are said (the step of the written solution lit, words of the question marked, an option
 // crossed out or ringed, a box on the figure) and its calculation, then the closing sentence. The view only
@@ -15,6 +16,8 @@ import { LessonMorphs, morphSeconds, MorphPacer, type LessonMorph } from "@core/
 import { lessonFigure, type LessonFigure3D, type LessonFigureBeat } from "@core/lesson/lessonFigure";
 
 export interface LessonState {
+  metaphor: Moment | null;
+  previousMetaphor: Moment | null;
   /** The beat being said, from 0; -1 before the first. */
   beat: number;
   /** The line of the written solution the beat is about, from 0. */
@@ -50,6 +53,8 @@ export type Narrate = (
 ) => Promise<void>;
 
 export const idleLessonState: LessonState = {
+  metaphor: null,
+  previousMetaphor: null,
   beat: -1,
   step: null,
   shows: [],
@@ -144,6 +149,8 @@ export class LessonPlayer {
       // This line first, so its clips are made before the next one's.
       this.prepare?.(beat.say);
       if (next) this.prepare?.(next);
+      const current = moment(feed.review, beat, this.state.previousMetaphor);
+      this.set({ metaphor: current, previousMetaphor: current ?? this.state.previousMetaphor });
       await this.playBeat(beat, index, narrate);
       index += 1;
     }
@@ -157,6 +164,7 @@ export class LessonPlayer {
         hidesAnswer: false,
         morph: null,
         figure3D: null,
+        metaphor: null,
         closing: feed.summary,
       });
       await this.say(feed.summary.say, narrate);
@@ -173,12 +181,14 @@ export class LessonPlayer {
     const step = steps.length > 0 ? steps[0]! - 1 : previous;
     if (previous !== null && previous === this.answerStep && step !== previous) this.answerReached = true;
     // The 3D figure rises only where it shows something new (`LessonFigurePicker`); a join waits for the voice.
-    const planned = this.figureForBeat
-      ? this.figureForBeat(beat, step)
-      : (() => {
-          const asked = lessonFigure(beat.show);
-          return asked ? { start: asked, end: null } : null;
-        })();
+    const planned = this.state.metaphor
+      ? null
+      : this.figureForBeat
+        ? this.figureForBeat(beat, step)
+        : (() => {
+            const asked = lessonFigure(beat.show);
+            return asked ? { start: asked, end: null } : null;
+          })();
     this.figureLater = planned?.end ? { beat: index, figure: planned.end } : null;
     window.clearTimeout(this.figureTimer);
     if (this.figureLater) {
@@ -230,6 +240,8 @@ export class LessonPlayer {
    * voice began. Rows not yet begun move to when the voice reaches them.
    */
   voiceProgressed(fraction: number, elapsed: number): void {
+    const m = this.state.metaphor;
+    if (m && m.progress !== 1 && !this.stopped) this.set({ metaphor: { ...m, progress: fraction } });
     // The figure's join lands as the voice gets to it.
     if (this.figureLater && this.figureLater.beat === this.state.beat && fraction >= LessonPlayer.figureJoinFraction)
       this.landFigure(this.figureLater.beat);

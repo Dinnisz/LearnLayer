@@ -1,3 +1,5 @@
+import { metaphorSample, sampleNarration } from "../metaphors/sample";
+import { prepareMetaphor } from "../metaphors/MetaphorStage";
 import { MetaphorSelector } from "@core/metaphors/selection";
 import { ModelRouting } from "@core/ai/modelRouting";
 // «Explica-me» on the stage (the Mac's QuestionSession+Lesson and LessonLayer, @ ref 2026-11-04): the mascot teaches
@@ -285,11 +287,17 @@ export function useLessonControl(session: QuestionSession | null) {
       next.answerStep = cards.length > 0 ? cards.length - 1 : null;
       next.voiceIsOn = voiceEnabled();
       next.figureForBeat = figurePicker(session);
-      next.prepare = (text) => void prepareSpeech(text, request.language);
+      if (!metaphorSample()) next.prepare = (text) => void prepareSpeech(text, request.language);
       current.current = next;
       setPlayer(next);
       void (async () => {
         const feed = lessonProvider().feed(request);
+        if (request.metaphors?.length) {
+          void prepareMetaphor();
+          feed.onReview = (review) => {
+            if (!next.stopped) void prepareMetaphor(review);
+          };
+        }
         while (feed.beats.length === 0 && !feed.isFinished && !next.stopped) await feed.changed();
         if (next.stopped) return;
         // No lesson could be made: the mascot walks the steps on screen instead.
@@ -302,7 +310,7 @@ export function useLessonControl(session: QuestionSession | null) {
           else noLesson?.();
           return;
         }
-        await next.play(feed, narrateIn(request.language));
+        await next.play(feed, metaphorSample() ? sampleNarration : narrateIn(request.language));
         if (current.current === next) {
           current.current = null;
           setPlayer(null);

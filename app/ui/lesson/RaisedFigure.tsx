@@ -64,11 +64,13 @@ const reducedMotion = () => {
  */
 export function RaisableFigure({
   raise,
+  suppress = false,
   spins = true,
   caption = null,
   children,
 }: {
   raise: boolean;
+  suppress?: boolean;
   spins?: boolean;
   /** Drawn under the raised figure: the step of the solution the beat explains with it. */
   caption?: ReactNode;
@@ -156,7 +158,7 @@ export function RaisableFigure({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  const up = phase !== "down";
+  const up = phase !== "down" && !suppress;
   const room: FigureRaiseState = {
     raised: true,
     width: frame.width - 24,

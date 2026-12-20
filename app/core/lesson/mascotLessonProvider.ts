@@ -142,6 +142,7 @@ export const LessonRequests = {
 /** The beats of a lesson as they arrive, its closing at the end, and who is listening. */
 export class LessonFeed {
   review?: Review;
+  onReview?: (review: Review) => void;
   beats: LessonBeat[] = [];
   summary: LessonSummary | null = null;
   isFinished = false;
@@ -167,6 +168,7 @@ export class LessonFeed {
     if (this.isFinished) return;
     this.beats = [...lesson.beats];
     this.summary = lesson.summary;
+    if (!this.review && lesson.review) this.onReview?.(lesson.review);
     this.review = lesson.review;
     this.lesson = lesson;
     this.isFinished = true;
@@ -328,7 +330,10 @@ export class MascotLessonProvider {
           onContent: (content) => {
             if (!feed.review && content.includes('"beats"')) {
               const root = PartialJSON.value(content) as { analogy?: unknown } | null;
-              if (root?.analogy) feed.review = review(request, root.analogy);
+              if (root?.analogy) {
+                feed.review = review(request, root.analogy);
+                feed.onReview?.(feed.review);
+              }
             }
             reader.read(content).forEach(append);
           },
