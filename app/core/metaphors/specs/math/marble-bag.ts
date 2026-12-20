@@ -9,7 +9,7 @@ export default spec({
   tier: "E",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.marble-bag.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["marble-bag"],
   triggers: {
     pt: ["regra de laplace", "sem reposição", "com reposição", "probabilidade condicionada", "combinações"],

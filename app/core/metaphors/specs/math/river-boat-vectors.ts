@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.river-boat-vectors.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["river-boat-vectors"],
   triggers: {
     pt: ["soma de vetores", "velocidade relativa", "regra do paralelogramo"],

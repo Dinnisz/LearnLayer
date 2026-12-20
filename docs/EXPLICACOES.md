@@ -203,3 +203,5 @@ Fase 6. Há 16 novas analogias de Matemática e oito de Cálculo, incluindo a va
 Fase 7. As cenas de estruturas reutilizam as simulações discretas da aplicação. As legendas podem identificar elementos do exercício na fila, lista e pesquisa. A variante stockFlow do balde permite falar de stocks e fluxos sem mostrar unidades de volume. O grafo ainda usa uma topologia fixa.
 
 Fase 8. As analogias passam a cobrir também Biologia, Geologia e texto. Em Português, línguas e História, a seleção exige uma dúvida explícita. Em métrica a cena acompanha a contagem confirmada na resolução. O relatório de cobertura mede a seleção, sem avaliar a narração. Seguem-se as verificações de acessibilidade e desempenho.
+
+Fase 9. A seleção e o palco carregam à parte. Há poster SVG, materiais opacos em Alto Contraste, setas e estado final ao reduzir o movimento. A cena para em repouso e fica em pausa quando o documento está oculto. O perfil da galeria mede o tempo até à primeira chamada de desenho concluída. A apresentação em hardware Windows e a leitura em voz alta pelo Narrador continuam por confirmar.

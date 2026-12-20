@@ -14,7 +14,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.galton-board.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["galton-board"],
   triggers: {
     pt: ["distribuição binomial", "ensaios de bernoulli", "tábua de galton"],

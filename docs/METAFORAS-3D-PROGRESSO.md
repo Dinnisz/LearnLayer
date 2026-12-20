@@ -152,3 +152,7 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Fase 8 · Biologia, Geologia e texto
 
 [Últimas 17 cenas](capturas-metaforas/fase-8/LEIA-ME.md). Catálogo com 91 entradas e 123 combinações de cena e variante. [Cobertura da amostra](METAFORAS-3D-COBERTURA.md). Segue-se a fase 9, com a verificação de acessibilidade e desempenho.
+
+## Fase 9 · Acessibilidade e desempenho
+
+[Seis cenas em quatro modos e perfil](capturas-metaforas/fase-9/LEIA-ME.md). Verificadas 123 variantes em três modos, a lição local e a saída com Esc. O primeiro desenho demorou 40,1 a 112,5 ms no ensaio da galeria com SwiftShader. Falta confirmar em Windows com gráfica integrada. A fase seguinte reúne as 91 cenas e a documentação para revisão.

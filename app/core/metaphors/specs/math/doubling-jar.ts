@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.doubling-jar.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["doubling-jar"],
   triggers: {
     pt: ["crescimento exponencial", "tempo de duplicação", "duplicar a população"],

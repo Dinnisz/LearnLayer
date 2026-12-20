@@ -1,8 +1,8 @@
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
-import { requested } from "./selection";
-import { MetaphorCatalog } from "./catalog";
+import { requested } from "./intent";
+import { registry } from "./registry";
 export function candidateBlock(id: string) {
-  const s = MetaphorCatalog.byId(id);
+  const s = registry.byId(id);
   if (!s) return "";
   const maps = s.parts.map((p) => p.id + "=" + p.standsFor).join(",");
   const params =

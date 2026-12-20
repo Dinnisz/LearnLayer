@@ -21,9 +21,23 @@ const entries: MetaphorSpec[] = [
   ...physics,
   ...text,
 ];
-const byId = new Map(entries.map((s) => [s.id, s]));
+import { registry } from "./registry";
+import { structure } from "./structural";
+import { additions } from "../i18n";
+import en from "../i18n/windows/metaphors.en.json";
+import pt from "../i18n/windows/metaphors.pt-PT.json";
+for (const [lang, strings] of [
+  ["en", en],
+  ["pt-PT", pt],
+] as const) {
+  const target = additions[lang];
+  Object.assign(target, strings);
+  for (const [key, value] of Object.entries(strings))
+    if (key.endsWith(".card")) target[key.slice(0, -4) + "spoken"] ??= value;
+}
+registry.install(entries, structure);
 export const MetaphorCatalog = {
-  version: 5,
+  version: registry.version,
+  byId: registry.byId,
   all: (): readonly MetaphorSpec[] => entries,
-  byId: (id: string) => byId.get(id),
 };

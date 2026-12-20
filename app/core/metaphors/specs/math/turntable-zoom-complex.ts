@@ -10,7 +10,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.turntable-zoom-complex.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["turntable-zoom-complex"],
   triggers: {
     pt: ["números complexos", "forma trigonométrica", "moivre", "argumento de z"],

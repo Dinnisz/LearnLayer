@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.stairs-slope.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["stairs-slope"],
   triggers: {
     pt: ["declive de uma reta", "taxa média de variação", "coeficiente angular"],

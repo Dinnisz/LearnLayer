@@ -10,7 +10,7 @@ export default spec({
   tier: "E",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.dominoes-induction.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["dominoes-induction"],
   triggers: {
     pt: ["indução matemática", "passo indutivo", "princípio de indução", "recorrência"],

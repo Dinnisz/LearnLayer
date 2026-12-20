@@ -1,6 +1,6 @@
 import { metaphorSample, sampleNarration } from "../metaphors/sample";
 import { prepareMetaphor } from "../metaphors/MetaphorStage";
-import { MetaphorSelector } from "@core/metaphors/selection";
+
 import { ModelRouting } from "@core/ai/modelRouting";
 // «Explica-me» on the stage (the Mac's QuestionSession+Lesson and LessonLayer, @ ref 2026-11-04): the mascot teaches
 // the question from the written solution, beat by beat, with the voice; each beat lights its step of the solution and
@@ -195,17 +195,8 @@ function lessonRequest(session: QuestionSession, doubt: string | null = null): L
   });
   const letters = part ? [...ChoiceCheck.options(part.label, question.groupText, session.partLabels)].sort() : [];
   const analogyEmphasis = questionPlan(session)?.emphasisAnalogy ?? "default";
-  const metaphors = MetaphorSelector.candidates({
-    question: session.statementText,
-    work,
-    area: ModelRouting.area(session.routeSubject),
-    subject: session.routeSubject,
-    doubt,
-    emphasis: analogyEmphasis,
-  });
   return {
     analogyEmphasis,
-    metaphors,
     doubt,
     questionText: session.statementText,
     optionLines: optionLinesOf(question.text),
@@ -291,6 +282,21 @@ export function useLessonControl(session: QuestionSession | null) {
       current.current = next;
       setPlayer(next);
       void (async () => {
+        try {
+          const { MetaphorSelector } = await import("@core/metaphors/selection");
+          request.metaphors = MetaphorSelector.candidates({
+            question: request.questionText,
+            work: request.work,
+            area: ModelRouting.area(request.subject),
+            subject: request.subject,
+            doubt,
+            emphasis: request.analogyEmphasis,
+          });
+        } catch {
+          // A missing optional chunk must not prevent a spoken lesson.
+          request.metaphors = [];
+        }
+        if (next.stopped || current.current !== next) return;
         const feed = lessonProvider().feed(request);
         if (request.metaphors?.length) {
           void prepareMetaphor();

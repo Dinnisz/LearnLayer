@@ -1,6 +1,6 @@
 import type { Review } from "@core/metaphors/metaphorLesson";
 import { lazy, Suspense, useEffect } from "react";
-import { MetaphorCatalog } from "@core/metaphors/catalog";
+import { registry } from "@core/metaphors/registry";
 import type { Moment } from "@core/metaphors/metaphorScript";
 import { useT } from "../i18n";
 
@@ -10,7 +10,7 @@ const load = () => import("./MetaphorCanvas");
 export const Canvas = lazy(load);
 export function prepareMetaphor(review?: Review) {
   const id = review?.declaration.id,
-    spec = id && MetaphorCatalog.byId(id);
+    spec = id && registry.byId(id);
   return load().then((module) => {
     if (spec && review?.state) module.warm(spec, review.state);
   });
@@ -31,7 +31,7 @@ export function MetaphorLimit({ card }: { card: string }) {
 export function MetaphorStage({ moment: m }: { moment: Moment }) {
   const { raised } = useFigureRaise();
   const t = useT();
-  const spec = MetaphorCatalog.byId(m.id);
+  const spec = registry.byId(m.id);
   useEffect(() => () => GuideSpots.setLesson(null, true), []);
   if (!spec || !raised) return null;
   return (

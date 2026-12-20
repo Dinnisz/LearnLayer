@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.half-cake-series.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["half-cake-series"],
   triggers: {
     pt: ["série geométrica", "soma infinita", "progressão geométrica convergente", "progressão geométrica"],

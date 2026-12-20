@@ -11,7 +11,7 @@ export default spec({
   tier: "E",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.function-machine.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["function-machine"],
   triggers: {
     pt: ["função composta", "composição de funções", "função inversa", "domínio de uma função"],

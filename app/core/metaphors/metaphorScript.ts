@@ -1,7 +1,7 @@
 import type { LessonBeat } from "../lesson/mascotLesson";
 import type { Review } from "./metaphorLesson";
 import type { MetaphorState, BeatScene } from "./types";
-import { MetaphorCatalog } from "./catalog";
+import { registry } from "./registry";
 import { initial } from "./spec";
 export interface Moment {
   id: string;
@@ -15,7 +15,7 @@ export interface Moment {
 export function moment(review: Review | undefined, beat: LessonBeat, previous: Moment | null): Moment | null {
   const id = review?.declaration.id;
   if (!id || !review?.state) return null;
-  const spec = MetaphorCatalog.byId(id);
+  const spec = registry.byId(id);
   if (!spec) return null;
   const limit =
     beat.kind === "limit" ? (spec.breaks.find((b) => b.id === review.declaration.breaks)?.cardKey ?? null) : null;

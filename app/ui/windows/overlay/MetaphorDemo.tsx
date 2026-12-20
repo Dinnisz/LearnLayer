@@ -109,10 +109,13 @@ function Gallery() {
 import { useState } from "react";
 import { MetaphorCatalog } from "@core/metaphors/catalog";
 import { initial } from "@core/metaphors/spec";
-import MetaphorCanvas from "../../metaphors/MetaphorCanvas";
+import MetaphorCanvas, { warm } from "../../metaphors/MetaphorCanvas";
 export function MetaphorDemo() {
   if (q.has("fixture")) return <MetaphorFixture level={q.get("level") ?? "R0"} />;
-  return q.has("props") ? <Gallery /> : <Preview />;
+  return q.has("props") ? <Gallery /> : q.has("profile") ? <Profile /> : <Preview />;
+}
+function galleryArea(s: ReturnType<typeof MetaphorCatalog.all>[number]) {
+  return s.id === "hiking-map" || s.id === "bucket-rate" ? "calculus" : s.areas.at(-1);
 }
 function Preview() {
   const [params, set] = useState(q);
@@ -219,10 +222,16 @@ function Preview() {
         ) : (
           <>
             <select value={spec.id} onChange={(e) => pick("id", e.target.value)}>
-              {MetaphorCatalog.all().map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.areas.at(-1)} · {t(s.titleKey)}
-                </option>
+              {Array.from(new Set(MetaphorCatalog.all().map(galleryArea))).map((area) => (
+                <optgroup key={area} label={t(`metaphor.area.${area}`)}>
+                  {MetaphorCatalog.all()
+                    .filter((s) => galleryArea(s) === area)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {t(s.titleKey)}
+                      </option>
+                    ))}
+                </optgroup>
               ))}
             </select>
             {Object.entries({
@@ -263,5 +272,26 @@ function Preview() {
               .join(" · ")}
       </footer>
     </main>
+  );
+}
+
+// The same preparation as a streamed lesson, with the start of the beat marked independently.
+function Profile() {
+  const spec = MetaphorCatalog.byId(q.get("id") ?? "water-circuit")!;
+  const [state] = useState(() => initial(spec, q.get("variant") ?? spec.variants[0]));
+  const [start, begin] = useState(0);
+  useEffect(() => {
+    warm(spec, state);
+    const timer = setTimeout(() => begin(performance.now()), 350);
+    return () => clearTimeout(timer);
+  }, [spec, state]);
+  return (
+    <div style={{ background: "#101114", width: "100vw", height: "100vh", display: "grid", placeItems: "center" }}>
+      <div data-start={start} style={{ width: "70vw", height: "76vh" }}>
+        {start > 0 && (
+          <MetaphorCanvas spec={spec} state={state} t={t} action={spec.actions[0].id} focus={spec.parts[0].id} />
+        )}
+      </div>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { MetaphorCatalog } from "./catalog";
+import { candidateBlock } from "./metaphorPrompt";
 import { concepts } from "./concepts";
 import type { Emphasis } from "../memory/memory";
 export type MetaphorCandidate = { id: string; version: number };
@@ -10,15 +11,7 @@ export type Selection = {
   doubt?: string | null;
   emphasis?: Emphasis;
 };
-const fold = (s: string) =>
-  s
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .match(/[\p{L}\p{N}]+/gu)
-    ?.join(" ") ?? "";
-export const requested = (doubt?: string | null) =>
-  /\b(analogia|compar[a-z]*|dia a dia|analogy|analogies|nao percebo o que|everyday)\b/.test(fold(doubt ?? ""));
+import { fold, requested } from "./intent";
 const index = new Map<string, Set<string>>();
 for (const ids of concepts.values())
   for (const id of ids) {
@@ -65,9 +58,16 @@ export const MetaphorSelector = {
       ];
     });
     const strong = choices.some((c) => c.tier !== "I");
+    let remaining = 1830;
     return choices
       .filter((c) => !strong || c.tier !== "I")
       .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+      .filter((c) => {
+        const size = candidateBlock(c.id).length;
+        if (size > remaining) return false;
+        remaining -= size;
+        return true;
+      })
       .slice(0, emphasis === "more" ? 3 : 2)
       .map(({ id }) => ({ id, version: MetaphorCatalog.version }));
   },

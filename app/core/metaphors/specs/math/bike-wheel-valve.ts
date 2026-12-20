@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.bike-wheel-valve.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["bike-wheel-valve"],
   triggers: {
     pt: ["círculo trigonométrico", "radiano", "seno de um ângulo", "cosseno"],

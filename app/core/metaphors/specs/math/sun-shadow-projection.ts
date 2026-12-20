@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.sun-shadow-projection.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["sun-shadow-projection"],
   triggers: {
     pt: ["produto escalar", "projeção ortogonal", "projeção escalar"],

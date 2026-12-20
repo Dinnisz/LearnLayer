@@ -10,7 +10,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.graph-sheet-moves.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["graph-sheet-moves"],
   triggers: {
     pt: ["transformações de gráficos", "translação do gráfico", "dilatação vertical"],

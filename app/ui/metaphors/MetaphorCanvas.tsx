@@ -20,9 +20,10 @@ function createRenderer() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   return renderer;
 }
+let active = false;
 let prepared: T.WebGLRenderer | undefined, expiry: number | undefined;
 export function warm(spec: MetaphorSpec, state: MetaphorState) {
-  if (prepared) return;
+  if (prepared || active) return;
   const scene = sceneFor(spec, state);
   try {
     prepared = createRenderer();
@@ -38,7 +39,7 @@ export function warm(spec: MetaphorSpec, state: MetaphorState) {
     expiry = window.setTimeout(() => {
       prepared?.dispose();
       prepared = undefined;
-    }, 15000);
+    }, 45000);
   } catch {
     prepared?.dispose();
     prepared = undefined;
@@ -72,33 +73,34 @@ export default function MetaphorCanvas({
 }: ViewProps) {
   const canvas = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const [aspect, setAspect] = useState(16 / 9);
   const [failed, fail] = useState(false);
   const fallback = failed || poster;
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const map = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
+  const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
+  const last = useMemo(() => spec.simulate(state, action, seconds), [state, action, seconds, spec]);
   const rows = useMemo(
     () =>
       map
         .filter(({ part }) => {
-          const frame = spec.simulate(state, action, 3).parts;
+          const frame = last.parts;
           let id = part.id;
           while (!(id in frame) && id.includes(".")) id = id.slice(0, id.lastIndexOf("."));
           return frame[id]?.visible !== false;
         })
         .slice(0, onSpot ? 3 : 4),
-    [map, onSpot, spec, state, action],
+    [map, onSpot, last],
   );
   const tilt = useRef<number | null>(null);
   const view = useRef<number | null>(null);
-  const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
-  const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds });
+  const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds, last });
   const refresh = useRef<() => void>(() => {});
   useEffect(() => {
-    pose.current = { progress, yaw, focus, onSpot, rows, action, seconds };
+    pose.current = { progress, yaw, focus, onSpot, rows, action, seconds, last };
     refresh.current();
-  }, [progress, yaw, focus, onSpot, rows, action, seconds]);
+  }, [progress, yaw, focus, onSpot, rows, action, seconds, last]);
   const angle = yaw == null ? scene.camera.yaw : (yaw * Math.PI) / 180;
-  const last = useMemo(() => spec.simulate(state, action, seconds), [state, action, seconds, spec]);
   useEffect(() => {
     const el = host.current!;
     const target = canvas.current;
@@ -110,12 +112,14 @@ export default function MetaphorCanvas({
         window.clearTimeout(expiry);
         renderer = prepared ?? createRenderer();
         prepared = undefined;
+        active = true;
         surface = renderer.domElement;
         target.append(surface);
         world = lit(renderer);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       } catch {
         renderer?.dispose();
+        active = false;
         surface?.remove();
         queueMicrotask(() => fail(true));
         return;
@@ -131,10 +135,19 @@ export default function MetaphorCanvas({
     let w = 0,
       h = 0,
       camera: T.PerspectiveCamera;
+    let hiddenAt: number | null = null;
     const draw = () => {
       cancelAnimationFrame(token);
-      if (document.hidden || !el.clientWidth || !el.clientHeight) return;
-      const { action, seconds, progress, focus, rows, yaw, onSpot } = pose.current;
+      if (document.hidden) {
+        hiddenAt ??= performance.now();
+        return;
+      }
+      if (hiddenAt != null) {
+        start += performance.now() - hiddenAt;
+        hiddenAt = null;
+      }
+      if (!el.clientWidth || !el.clientHeight) return;
+      const { action, seconds, progress, focus, rows, yaw, onSpot, last } = pose.current;
       if (previous !== action) {
         previous = action;
         start = performance.now();
@@ -142,12 +155,13 @@ export default function MetaphorCanvas({
       if (w !== el.clientWidth || h !== el.clientHeight) {
         w = el.clientWidth;
         h = el.clientHeight;
+        if (fallback) setAspect(w / h);
         renderer?.setSize(w, h, false);
         camera = cameraFor(scene, w, h);
       }
       const time =
         reduced || fallback ? seconds : progress != null ? progress * seconds : (performance.now() - start) / 1000;
-      const frame = spec.simulate(state, action, time);
+      const frame = time >= seconds ? last : spec.simulate(state, action, time);
       group.rotation.set(
         tilt.current ?? scene.camera.pitch,
         constrainedYaw(
@@ -160,6 +174,11 @@ export default function MetaphorCanvas({
       group.updateMatrixWorld();
       renderer?.render(world, camera);
       el.dataset.frames = String(++frames);
+      if (import.meta.env.DEV && !el.dataset.ready) {
+        el.dataset.first = performance.now().toFixed(2);
+        el.dataset.calls = String(renderer?.info.render.calls ?? 0);
+        el.dataset.triangles = String(renderer?.info.render.triangles ?? 0);
+      }
       el.dataset.ready = "1";
       const points = rows
         .map(({ part, id }, i) => {
@@ -284,6 +303,8 @@ export default function MetaphorCanvas({
       surface?.removeEventListener("webglcontextlost", lost);
       dispose();
       renderer?.dispose();
+      renderer?.forceContextLoss();
+      active = false;
       surface?.remove();
     };
   }, [spec, scene, state, reduced, contrast, fallback, focus]);
@@ -291,10 +312,24 @@ export default function MetaphorCanvas({
     <div
       ref={host}
       role="img"
-      aria-label={[t(spec.titleKey), ...map.map((r) => r.text)].join(". ")}
+      aria-label={[
+        t("metaphor.description") + " · " + t(spec.titleKey),
+        ...map.map((r) => r.text.replace("↔", t("metaphor.represents"))),
+      ].join(". ")}
       className={"met-view figure-turn" + (contrast ? " contrast" : "")}
     >
-      {fallback ? <MetaphorPoster scene={scene} frame={last} yaw={angle} /> : <div ref={canvas} />}
+      {fallback ? (
+        <MetaphorPoster
+          aspect={aspect}
+          contrast={contrast}
+          focus={focus}
+          scene={scene}
+          frame={last}
+          yaw={constrainedYaw(angle, scene.camera.yaw)}
+        />
+      ) : (
+        <div ref={canvas} />
+      )}
       <svg className="met-leaders">
         {rows.map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>

@@ -9,7 +9,7 @@ export default spec({
   tier: "I",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.paper-fold-mirror.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["paper-fold-mirror"],
   triggers: {
     pt: ["simetria axial", "função par", "função ímpar", "reflexão no eixo"],

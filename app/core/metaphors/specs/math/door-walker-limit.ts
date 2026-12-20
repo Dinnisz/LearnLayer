@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.door-walker-limit.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["door-walker-limit"],
   triggers: {
     pt: ["limite de uma sucessão", "limite de uma função", "limite lateral"],

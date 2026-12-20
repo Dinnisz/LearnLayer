@@ -125,7 +125,13 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     if (cached) return cached;
     const alpha = contrast ? 1 : opacity[look];
     const options = {
-      color: look.startsWith("accent") ? blue : look === "shade" ? 0x141414 : look === "detail" ? 0xababab : 0xeeeeee,
+      color: look.startsWith("accent")
+        ? blue
+        : look === "shade" || (look === "floor" && contrast)
+          ? 0x141414
+          : look === "detail"
+            ? 0xababab
+            : 0xeeeeee,
       transparent: alpha < 1,
       opacity: alpha,
       depthWrite: alpha === 1,
@@ -134,6 +140,24 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     const m = basic
       ? new T.MeshBasicMaterial({ ...options, toneMapped: false })
       : new T.MeshStandardMaterial({ ...options, roughness: 0.43, metalness: 0.06 });
+    // Estimate silhouette distance in screen pixels inside the same material pass.
+    // Avoid cloning every mesh (and every instance) to draw the contrast outline.
+    if (contrast && !basic) {
+      m.onBeforeCompile = (shader, renderer) => {
+        shader.uniforms.outlinePixels = { value: 1.5 * renderer.getPixelRatio() };
+        shader.fragmentShader =
+          "uniform float outlinePixels;\n" +
+          shader.fragmentShader.replace(
+            "#include <colorspace_fragment>",
+            `
+          #include <colorspace_fragment>
+          float facing=abs(dot(normal,normalize(vViewPosition)));
+          float d=facing/max(fwidth(facing),0.00001);
+          gl_FragColor.rgb=mix(vec3(1.),gl_FragColor.rgb,smoothstep(outlinePixels-.5,outlinePixels+.5,d));
+        `,
+          );
+      };
+    }
     m.forceSinglePass = true;
     materials.set(key, m);
     return m;
@@ -237,41 +261,6 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
       );
       shadows.instanceMatrix.needsUpdate = true;
     });
-  }
-  // An expanded back-facing shell gives a constant-width outline even on WebGL
-  // implementations which clamp native line widths to one pixel.
-  if (contrast) {
-    const outline = new T.ShaderMaterial({
-      side: T.BackSide,
-      uniforms: { resolution: { value: new T.Vector2(1600, 1200) } },
-      vertexShader: `
-uniform vec2 resolution;
-void main(){
- vec4 p=vec4(position,1.0);vec3 n=normal;
- #ifdef USE_INSTANCING
- p=instanceMatrix*p;n=mat3(instanceMatrix)*n;
- #endif
- vec4 clip=projectionMatrix*modelViewMatrix*p;
- vec2 dir=(normalMatrix*n).xy;
- clip.xy+=3.0*dir/max(length(dir),0.00001)*clip.w/resolution;
- gl_Position=clip;
-}`,
-      fragmentShader: "void main(){gl_FragColor=vec4(1.0);}",
-    });
-    materials.set("edge", outline);
-    for (const m of [...group.children, ...effects.children]) {
-      if (!(m instanceof T.Mesh) || m === shadows || positions.get(m.name)?.primitive.kind === "particles") continue;
-      const border =
-        m instanceof T.InstancedMesh
-          ? new T.InstancedMesh(m.geometry, outline, m.count)
-          : new T.Mesh(m.geometry, outline);
-      if (border instanceof T.InstancedMesh && m instanceof T.InstancedMesh) border.instanceMatrix = m.instanceMatrix;
-      border.name = m.name;
-      border.onBeforeRender = (renderer) => {
-        renderer.getSize(outline.uniforms.resolution.value);
-      };
-      m.add(border);
-    }
   }
   function sync() {
     batches.forEach((f) => f());

@@ -9,7 +9,7 @@ export default spec({
   tier: "E",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.garden-paths-tree.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["garden-paths-tree"],
   triggers: {
     pt: ["árvore de probabilidades", "diagrama em árvore", "princípio multiplicativo"],

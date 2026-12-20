@@ -9,7 +9,7 @@ export default spec({
   tier: "Q",
   source: "OpenStax Precalculus 2e, Introductory Statistics",
   titleKey: "metaphor.balance-scale.title",
-  areas: ["math", "math"],
+  areas: ["math"],
   concepts: ["balance-scale"],
   triggers: {
     pt: ["equação do primeiro grau", "equação linear", "isolar a incógnita", "inequação linear"],

@@ -2,11 +2,11 @@ import { translatorFor } from "../i18n";
 import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { grounded, within, plain } from "./binding";
-import { MetaphorCatalog } from "./catalog";
+import { registry } from "./registry";
 import { invariantFailure } from "./invariants";
 import { initial, type Values } from "./spec";
 import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
-import { structure } from "./structural";
+
 export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
 export type Review = {
   level: "R0" | "R1" | "R2";
@@ -49,8 +49,8 @@ export function decodeScene(value: unknown): BeatScene | null {
 }
 export function review(ctx: Context, raw: unknown): Review {
   const a = declaration(raw),
-    s = a.id && MetaphorCatalog.byId(a.id);
-  if (!s || !ctx.metaphors?.some((c) => c.id === a.id && c.version === MetaphorCatalog.version))
+    s = a.id && registry.byId(a.id);
+  if (!s || !ctx.metaphors?.some((c) => c.id === a.id && c.version === registry.version))
     return { level: "R2", declaration: declaration({ why: a.why }), reason: "No candidate" };
   const page = ctx.questionText + "\n" + (ctx.work ?? "");
   const inferred =
@@ -98,7 +98,11 @@ export function review(ctx: Context, raw: unknown): Review {
       (unit ? " " + unit : "");
   }
   const state = initial(s, variant, v, readouts);
-  if (s.tier === "E" && variant !== "rates" && !structure(s, state, a.bindings, ctx.questionText, ctx.work ?? ""))
+  if (
+    s.tier === "E" &&
+    variant !== "rates" &&
+    !registry.checkStructure?.(s, state, a.bindings, ctx.questionText, ctx.work ?? "")
+  )
     reason = "Unconfirmed structure";
   if (reason || (s.tier === "Q" && !Object.keys(v).length))
     return { level: "R1", reason: reason ?? "Missing values", declaration: a, state: initial(s, variant) };
@@ -106,7 +110,7 @@ export function review(ctx: Context, raw: unknown): Review {
 }
 export function validBeat(info: Review, beat: LessonBeat, index: number): LessonBeat {
   const a = info.declaration,
-    s = a.id && MetaphorCatalog.byId(a.id),
+    s = a.id && registry.byId(a.id),
     scene = beat.scene;
   if (!scene) return beat;
   const action = s && s.actions.find((item) => item.id === scene.action);

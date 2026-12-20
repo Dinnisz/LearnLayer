@@ -23,18 +23,34 @@ function hull(points: XY[]) {
   points.sort((a, b) => a.x - b.x || a.y - b.y);
   return half(points).concat(half(points.reverse()));
 }
-export function MetaphorPoster({ scene, frame, yaw }: { scene: MetaphorScene; frame: MetaphorFrame; yaw: number }) {
+export function MetaphorPoster({
+  scene,
+  frame,
+  yaw,
+  focus,
+  aspect,
+  contrast,
+}: {
+  focus?: string | null;
+  aspect: number;
+  contrast?: boolean;
+  scene: MetaphorScene;
+  frame: MetaphorFrame;
+  yaw: number;
+}) {
   const { group, dispose, sync } = objects(scene);
   animator(scene, group, sync)(frame);
   group.rotation.set(scene.camera.pitch, yaw, 0);
-  const camera = cameraFor(scene, 960, 540);
+  const width = 540 * aspect;
+  const camera = cameraFor(scene, width, 540);
   group.updateMatrixWorld();
+  const parts = new Map(scene.parts.map((p) => [p.id, p]));
   const paths = group.children
     .slice()
     .sort((a, b) => a.matrixWorld.elements[14] - b.matrixWorld.elements[14])
     .map((obj) => {
-      if (obj.visible && scene.parts.find((p) => p.id === obj.name)?.primitive.kind === "person") {
-        const { x, y } = project(obj.position.toArray(), group, camera, 960, 540);
+      if (obj.visible && parts.get(obj.name)?.primitive.kind === "person") {
+        const { x, y } = project(obj.position.toArray(), group, camera, width, 540);
         return (
           <g key={obj.name} transform={`translate(${x} ${y})`} stroke="white" fill="white" strokeLinecap="round">
             <circle cy="-34" r="9" />
@@ -44,30 +60,39 @@ export function MetaphorPoster({ scene, frame, yaw }: { scene: MetaphorScene; fr
         );
       }
       if (!obj.visible || !(obj instanceof T.Mesh) || obj instanceof T.InstancedMesh) return null;
-      const { primitive: p, look } = scene.parts.find((p) => p.id === obj.name)!;
-      const pixel = (v: Point) => project(v, obj, camera, 960, 540);
+      const { primitive: p, look } = parts.get(obj.name)!;
+      const pixel = (v: Point) => project(v, obj, camera, width, 540);
       const attr = obj.geometry.attributes.position;
-      const coords =
-        p.kind === "tube"
+      const ring = p.kind === "torus";
+      const coords = ring
+        ? Array.from({ length: 49 }, (_, i) => {
+            const a = (i * Math.PI) / 24;
+            return pixel([p.radius * Math.cos(a), p.radius * Math.sin(a), 0]);
+          })
+        : p.kind === "tube"
           ? p.path.map(pixel)
           : hull(Array.from({ length: attr.count }, (_, i) => pixel([attr.getX(i), attr.getY(i), attr.getZ(i)])));
-      const color = look.startsWith("accent") ? SYSTEM_BLUE_DARK : "white";
+      const color =
+        (focus && (parts.get(obj.name)?.detail ?? true) && (obj.name === focus || obj.name.startsWith(focus + "."))) ||
+        look.startsWith("accent")
+          ? SYSTEM_BLUE_DARK
+          : "white";
       return (
         <polyline
           key={obj.name}
           points={coords.map((v) => v.x + "," + v.y).join(" ")}
-          fill={p.kind === "tube" ? "none" : color}
+          fill={ring || p.kind === "tube" ? "none" : color}
           strokeLinejoin="round"
           strokeLinecap="round"
           stroke={color}
-          strokeWidth={p.kind === "tube" ? p.radius * 185 : 1.5}
-          opacity={look === "faint" ? 0.28 : look === "accent" ? 1 : 0.66}
+          strokeWidth={ring ? Math.max(1.5, p.tube * 185) : p.kind === "tube" ? p.radius * 185 : 1.5}
+          opacity={look === "floor" ? 0.1 : contrast ? 1 : look === "faint" ? 0.28 : look === "accent" ? 1 : 0.66}
         />
       );
     });
   dispose();
   return (
-    <svg data-ready="poster" viewBox="0 0 960 540" width="100%" height="100%">
+    <svg data-ready="poster" viewBox={`0 0 ${width} 540`} width="100%" height="100%">
       {paths}
     </svg>
   );
