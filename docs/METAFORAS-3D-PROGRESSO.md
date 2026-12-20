@@ -1,0 +1,110 @@
+# Metáforas 3D da mascote
+
+## Fase 0 · 20 de dezembro de 2026
+
+Ramo `feat/metaphor-library-3d` a partir de `33e0301`. O build de referência contém Three.js no módulo assíncrono SolidCanvas (544,29 kB, 135,58 kB gzip). Overlay ocupa 13,24 kB gzip. Não encontrei a pasta explicacoes-3d. A referência visual disponível é SolidCanvas e a descrição da secção 9.
+
+1. Definir o catálogo de dados, índice e adereços em core/metaphors. Montar a galeria DEV em overlay/main.tsx.
+2. Implementar os três modelos iniciais, reaproveitar Figure3DFraming.distance, beginTurn, continueTurn e draggedView, medir geometrias e libertação.
+3. Integrar a seleção e a v16 em lessonRequest, LessonRequests.key/userText/sanitize, LessonStreamReader, decodeBeat e MascotLessons. Validar também a resposta completa. Abrir PR em rascunho.
+4. Ligar LessonPlayer, useRaisedBeat, SideFigures, RaisableFigure e GuideSpots.setLesson. Testar a lição gravada, Esc e reposição.
+5. Construir as quatro ondas por disciplina com CircuitSolver, divergenceCurl, molecularAngle, surfaceDifferential, parseExpression e evaluate. Medir a cobertura.
+6. Verificar acessibilidade, custo, documentação, revisão e CI Windows.
+
+Próximo passo da fase 1 — adereços e galeria. A validação usa uma cópia dos ficheiros do índice, sem modificar ficheiros locais alheios. O teste local não seguido zzprobe procura um PDF numa pasta diferente e falha também no Prettier.
+
+## Referências previstas por metáfora
+
+| Id | Área | Fonte a consultar |
+|---|---|---|
+| water-circuit | physics | OpenStax University Physics 1–3 |
+| restaurant-queue | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science e MIT 2.810 |
+| bucket-rate | math | OpenStax Precalculus 2e, Introductory Statistics |
+| ball-landscape | physics | OpenStax University Physics 1–3 |
+| paddle-wheel | calculus | OpenStax Calculus 1–3 |
+| rain-net | calculus | OpenStax Calculus 1–3 |
+| balloons-vsepr | chemistry | OpenStax Chemistry 2e |
+| energy-stairs | physics | OpenStax University Physics 1–3 |
+| balance-scale | math | OpenStax Precalculus 2e, Introductory Statistics |
+| function-machine | math | OpenStax Precalculus 2e, Introductory Statistics |
+| graph-sheet-moves | math | OpenStax Precalculus 2e, Introductory Statistics |
+| bike-wheel-valve | math | OpenStax Precalculus 2e, Introductory Statistics |
+| doubling-jar | math | OpenStax Precalculus 2e, Introductory Statistics |
+| dominoes-induction | math | OpenStax Precalculus 2e, Introductory Statistics |
+| half-cake-series | math | OpenStax Precalculus 2e, Introductory Statistics |
+| garden-paths-tree | math | OpenStax Precalculus 2e, Introductory Statistics |
+| marble-bag | math | OpenStax Precalculus 2e, Introductory Statistics |
+| galton-board | math | OpenStax Precalculus 2e, Introductory Statistics |
+| paper-fold-mirror | math | OpenStax Precalculus 2e, Introductory Statistics |
+| river-boat-vectors | math | OpenStax Precalculus 2e, Introductory Statistics |
+| sun-shadow-projection | math | OpenStax Precalculus 2e, Introductory Statistics |
+| turntable-zoom-complex | math | OpenStax Precalculus 2e, Introductory Statistics |
+| door-walker-limit | math | OpenStax Precalculus 2e, Introductory Statistics |
+| stairs-slope | math | OpenStax Precalculus 2e, Introductory Statistics |
+| speedometer-odometer | calculus | OpenStax Calculus 1–3 |
+| zoom-lens-tangent | calculus | OpenStax Calculus 1–3 |
+| bread-slices-volume | calculus | OpenStax Calculus 1–3 |
+| hiking-map | calculus | OpenStax Calculus 1–3 |
+| rubber-grid | calculus | OpenStax Calculus 1–3 |
+| trail-on-hill | calculus | OpenStax Calculus 1–3 |
+| car-prediction-taylor | calculus | OpenStax Calculus 1–3 |
+| cart-in-wind | calculus | OpenStax Calculus 1–3 |
+| spring-mass | physics | OpenStax University Physics 1–3 |
+| rope-wave | physics | OpenStax University Physics 1–3 |
+| duck-doppler | physics | OpenStax University Physics 1–3 |
+| ice-skaters-push | physics | OpenStax University Physics 1–3 |
+| spinning-skater | physics | OpenStax University Physics 1–3 |
+| bus-brake-inertia | physics | OpenStax University Physics 1–3 |
+| ball-on-string | physics | OpenStax University Physics 1–3 |
+| two-balls-drop | physics | OpenStax University Physics 1–3 |
+| dance-floor-heat | physics | OpenStax University Physics 1–3 |
+| particle-box-gas | physics | OpenStax University Physics 1–3 |
+| flywheel-inductor | physics | OpenStax University Physics 1–3 |
+| marching-band-refraction | physics | OpenStax University Physics 1–3 |
+| vending-machine-photoelectric | physics | OpenStax University Physics 1–3 |
+| coin-flip-decay | physics | OpenStax University Physics 1–3 |
+| gears-transformer | physics | OpenStax University Physics 1–3 |
+| piston-ac | physics | OpenStax University Physics 1–3 |
+| dance-couples-equilibrium | chemistry | OpenStax Chemistry 2e |
+| mountain-pass-activation | chemistry | OpenStax Chemistry 2e |
+| orbital-hotel | chemistry | OpenStax Chemistry 2e |
+| sandwich-limiting | chemistry | OpenStax Chemistry 2e |
+| egg-carton-mole | chemistry | OpenStax Chemistry 2e |
+| sponge-buffer | chemistry | OpenStax Chemistry 2e |
+| hand-off-redox | chemistry | OpenStax Chemistry 2e |
+| magnets-bonds | chemistry | OpenStax Chemistry 2e |
+| full-bus-saturation | chemistry | OpenStax Chemistry 2e |
+| dodgem-collisions | chemistry | OpenStax Chemistry 2e |
+| cell-factory | biology | OpenStax Biology 2e |
+| zipper-dna | biology | OpenStax Biology 2e |
+| recipe-photocopy-protein | biology | OpenStax Biology 2e |
+| lock-key-enzyme | biology | OpenStax Biology 2e |
+| relay-neuron | biology | OpenStax Biology 2e |
+| security-immune | biology | OpenStax Biology 2e |
+| two-pumps-circulation | biology | OpenStax Biology 2e |
+| sieve-osmosis | biology | OpenStax Biology 2e |
+| card-decks-meiosis | biology | OpenStax Biology 2e |
+| trophic-relay-energy | biology | OpenStax Biology 2e |
+| soup-convection-plates | geology | Earle, Physical Geology 2e |
+| newspaper-pile-strata | geology | Earle, Physical Geology 2e |
+| car-greenhouse | geology | Earle, Physical Geology 2e |
+| recycling-rock-cycle | geology | Earle, Physical Geology 2e |
+| labeled-boxes-variables | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| russian-dolls-recursion | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| phone-book-binary | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| lockers-hash | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| train-cars-linked-list | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| road-map-graph | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| recipe-algorithm | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| light-switches-logic | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| odometer-binary | computing | Morin, Open Data Structures / OpenStax Introduction to Computer Science |
+| bridge-argument | logic | OpenStax Introduction to Philosophy, cap. 5 |
+| nested-boxes-classes | logic | OpenStax Introduction to Philosophy, cap. 5 |
+| courtroom | logic | OpenStax Introduction to Philosophy, cap. 5 |
+| market-stalls | economics | OpenStax Principles of Economics 3e |
+| one-oven-bakery | economics | OpenStax Principles of Economics 3e |
+| rubber-band-elasticity | economics | OpenStax Principles of Economics 3e |
+| circular-flow-pipes | economics | OpenStax Principles of Economics 3e |
+| house-argumentative-text | text | OpenStax Writing Guide / IAVE Português e História |
+| river-causes-history | text | OpenStax Writing Guide / IAVE Português e História |
+| drumbeat-meter | text | OpenStax Writing Guide / IAVE Português e História |
