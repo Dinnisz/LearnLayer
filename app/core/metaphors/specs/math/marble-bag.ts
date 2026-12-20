@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -42,10 +43,23 @@ export default spec({
   calculate: (v, mode) => ({
     probability: (v.good / v.total) * (mode === "replace" ? v.good / v.total : (v.good - 1) / (v.total - 1)),
   }),
-  ...compose((_state, _a, u) => {
+  ...compose((state, _a, u) => {
     return [
-      p("bag", "bag", -1.21, 0, 0, 1.5),
+      p("bag", "bag", -1.21, 0, 0, 1.5, 0, 1, {
+        label:
+          u < 1 ? String(state.values.total - Number(u > 0.31 && (state.variant === "remove" || u < 0.79))) : undefined,
+      }),
       p("draw", "sphere", -1.12 + 3 * u, 0.48 + 1.16 * Math.sin(pi * u), 0, 0.46),
+      p(
+        "draw.cueReturn",
+        "sphere",
+        1.88 - 3 * ramp(u, 0.58, 0.96),
+        0.48 + pulse(u, 0.58, 0.96),
+        0,
+        0.46,
+        0,
+        state.variant === "replace" ? pulse(u, 0.52, 1) : 0,
+      ),
       ...seq(7, (i) => p("rest." + i, "sphere", 0.77 + (i % 4) * 0.54, -0.48, Math.floor(i / 4) * 0.58, 0.35)),
     ];
   }),

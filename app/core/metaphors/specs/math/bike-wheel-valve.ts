@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -55,7 +56,9 @@ export default spec({
     { id: "bound-2", text: "Tangent requires another line.", cardKey: "metaphor.bike-wheel-valve.breaks.bound-2.card" },
   ],
   variants: ["standard"],
-  actions: [{ id: "turn", shows: "turn", sets: ["angle"], seconds: 3 }],
+  actions: [
+    { id: "turn", camera: { focus: "valve", dolly: 0.085, orbit: 5 }, shows: "turn", sets: ["angle"], seconds: 3 },
+  ],
   params: {
     angle: param("angle", "°", "θ", 53, -3600, 3600, false),
     sine: param("dimensionless", "", "sine", -1, -1, 1, true),
@@ -68,6 +71,11 @@ export default spec({
       x = 1.52 * Math.cos(t),
       y = 1.52 * Math.sin(t);
     return [
+      p("valve.cueTrace", "angle", 0, 0, -0.2, 1, 0, ramp(u, 0, 0.1) * (1 - ramp(u, 0.91, 1)), {
+        draw: u,
+        path: Array.from({ length: 61 }, (_, i) => [-1.95 + i * 0.065, 1.52 * Math.sin((i * v.angle * pi) / 10800), 0]),
+        focused: true,
+      }),
       p("wheel", "wheel", 0, 0, 0, 1.8, t),
       p("valve", "sphere", x, y, 0.23, 0.25),
       p("vertical", "block", x, y / 2, 0.2, [0.045, Math.abs(y) / 1.15, 0.04]),

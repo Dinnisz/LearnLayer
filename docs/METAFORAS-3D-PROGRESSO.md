@@ -186,3 +186,9 @@ A simulação recebe o tempo cúbico e o linear. Na lição, as peças partem da
 O par livre comprime o ângulo calculado a partir da geometria tetraédrica. O traço ideal depende da referência na lição. As outras ações incluem encontros, transferências, enchimento sequencial, trajetórias e leituras dos instrumentos. As engrenagens e a onda na corda conservaram a sequência original com o novo relógio. O catálogo fixa o estado final, pelo que a rejeição da moeda e o ressalto dos carrinhos são demonstrações transitórias. O fotão usa o azul da aplicação e indica o comprimento de onda. Faltam B, C e D.
 
 [Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/A/LEIA-ME.md)
+
+### Onda B · sequências, projeções e acumulação em Matemática e Cálculo
+
+As 27 cenas abrangem os passos discretos, a área acumulada, a curva de previsão e a evolução de grandezas, incluindo o fluxo. O percurso trail-on-hill já acompanhava o relevo e recebeu só a base. As construções auxiliares desaparecem antes da pose final. Faltam C e D.
+
+[Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/B/LEIA-ME.md)

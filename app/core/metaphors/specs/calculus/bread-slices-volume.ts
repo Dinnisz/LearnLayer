@@ -1,3 +1,4 @@
+import { stagger, pulse, stepTime } from "../../motion";
 // OpenStax Calculus 1–3
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -66,15 +67,17 @@ export default spec({
     const f = PlottedFunction.make("1+x-x^2")!;
     return { volume: integral(f, v.a, v.b) ?? NaN, sum: riemannSum(f, v.a, v.b, v.n, "midpoint") ?? NaN };
   },
-  ...compose((_state, _a, u) => {
+  ...compose((state, _a, u) => {
     return [
-      p("board", "block", 0, -0.96, 0, [4.24, 0.11, 2]),
+      p("board", "block", 0, -0.96, 0, [4.24, 0.11, 2], 0, 1, {
+        label: u < 1 ? (state.values.sum * stepTime(u, 12)).toFixed(3) + " m³" : undefined,
+      }),
       ...seq(12, (i) =>
         p(
           i === 7 ? "slice" : "loaf." + i,
           "disc",
-          (i - 5.5) * (0.31 + 0.14 * u),
-          i === 7 ? 0.44 * u : 0,
+          (i - 5.5) * (0.31 + 0.14 * stagger(i, 12, u, 0.78)),
+          (i === 7 ? 0.44 * u : 0) + pulse(stagger(i, 12, u, 0.78)) * 0.55,
           0,
           [1.08 + Math.sin((pi * i) / 11) * 0.19, 1.38, 1.1],
           pi / 2,

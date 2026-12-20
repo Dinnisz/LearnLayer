@@ -1,3 +1,4 @@
+import { ramp, spring, pulse } from "../../motion";
 // OpenStax Calculus 1 §5.3 / University Physics 2 §10.5
 
 import { spec, param, clamp, type Values } from "../../spec";
@@ -200,16 +201,19 @@ export default spec({
                 0.12,
               ),
             ]),
+        ...Array.from({ length: 12 }, (_, i) =>
+          box("levelMark.cue" + i, [-2.65 + 0.18 * i, -1.47, 0.5], [0.17, 1, 0.04], "accentFaint"),
+        ),
         ...gauge({ id: "rateGauge", at: exp ? [-2, 1.52, 0] : [-1.42, 0.11, 0.44], scale: 0.82 }),
       ],
       -0.37,
       0.24,
     );
   },
-  animate(state, action, u) {
+  animate(state, action, u, linear) {
     const v = state.values,
       exp = state.variant === "exponential",
-      t = action === "pause" || action === "balance" ? 1 : u;
+      t = action === "pause" || action === "balance" ? 1 : linear;
     const wide = action === "widenBase" ? 1 + 0.19 * u : 1;
     const at = (x: number) =>
       exp
@@ -219,13 +223,31 @@ export default spec({
       low = Math.min(0, v.level0, at(1)),
       high = Math.max(1, exp ? v.sourceLevel : 0, v.level0, at(1));
     const h = 0.04 + 1.93 * clamp((level - low) / (high - low) - (action === "drainMore" ? u * 0.55 : 0));
+    const area: import("../../types").MetaphorFrame["parts"] = {};
+    if (action === "markArea" && u < 1)
+      for (let i = 0; i < 12; i++) {
+        const x = i / 12,
+          rate = (at(x + 1 / 12) - at(x)) * 12;
+        const height = rate / (1 + Math.abs(rate));
+        area["levelMark.cue" + i] = {
+          position: [-2.65 + 0.18 * i, -1.18 + height / 2, 0.5],
+          level: Math.abs(height),
+          presence: ramp(u, x * 0.85, (x + 1 / 12) * 0.85) * (1 - ramp(u, 0.91, 1)),
+        };
+      }
     return {
-      "bucket.liquid": { level: h, position: [0.72, -1.5 + h / 2, 0], scale: [wide, 1, wide] },
+      ...area,
+      "bucket.liquid": {
+        angle: u === 1 ? undefined : 0.064 * pulse(u, 0, 0.6),
+        level: h,
+        position: [0.72, -1.5 + h / 2, 0],
+        scale: [wide, 1, wide],
+      },
       bucket: { scale: [wide, 1, wide] },
       levelMark: { position: [0.72 + wide * 1.05, -1.5 + h, 0] },
       "bucket.drops": { offset: t, presence: Number(action !== "pause" && action !== "markArea") },
       "rateGauge.needle": {
-        angle: action === "balance" ? 0 : -Math.atan(exp ? (v.sourceLevel - level) / v.tau : v.rate),
+        angle: action === "balance" ? 0 : -spring(u) * Math.atan(exp ? (v.sourceLevel - level) / v.tau : v.rate),
       },
     };
   },

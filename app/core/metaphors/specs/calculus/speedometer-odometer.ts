@@ -68,6 +68,10 @@ export default spec({
     return [
       p("dial", "gauge", -1.26, 0.11, 0, 1.3, -1.7 * u),
       p("length", "count", 1.24, 0.15, 0, 1.17, 0, true, {
+        label:
+          u < 1
+            ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toFixed(2) + " m"
+            : undefined,
         display:
           state.readouts.distance &&
           Number.isInteger(state.values.distance) &&

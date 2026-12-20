@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Calculus 1–3
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -51,7 +52,7 @@ export default spec({
     { id: "bound-3", text: "Linearization is local.", cardKey: "metaphor.zoom-lens-tangent.breaks.bound-3.card" },
   ],
   variants: ["square", "sine"],
-  actions: [{ id: "zoom", shows: "zoom", sets: ["x"], seconds: 3 }],
+  actions: [{ id: "zoom", camera: { focus: "lens", dolly: 0.085, orbit: 5 }, shows: "zoom", sets: ["x"], seconds: 3 }],
   params: {
     x: param("dimensionless", "", "x", 0.4, -10, 10, false),
     slope: param("dimensionless", "", "slope", -1e10, -1e10, 1e30, true),
@@ -65,7 +66,7 @@ export default spec({
     return [
       p("lens", "rim", 0, 0, 0.26, 0.56 + 0.87 * u),
       p("lens.handle", "block", 1.43, -1.23, 0.26, [0.94, 0.13, 0.12], -0.72),
-      p("line", "arrow", 0, 0, 0.1, 2.4, angle),
+      p("line", "arrow", 0, 0, 0.1, 2.4, angle, ramp(u, 0.36, 0.83)),
       ...seq(29, (i) => {
         const t = (i - 14) / 7;
         return p(

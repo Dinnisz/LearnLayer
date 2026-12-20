@@ -71,7 +71,9 @@ export default spec({
     return [
       p("pole", "block", Math.cos(t) - 0.9, Math.sin(t) - 0.61, 0, [1.49, 0.07, 0.07], t),
       p("shadow", "arrow", Math.cos(t) - 0.9, -0.65, 0, Math.abs(1.18 * Math.cos(t)), Math.cos(t) < 0 ? pi : 0),
-      ...seq(4, (i) => p("sun." + i, "arrow", -0.91 + i * 0.47, 0.65, 0, 1.4, -pi / 2)),
+      ...seq(4, (i) =>
+        p("sun." + i, "arrow", -0.91 + i * 0.47 - 1.25 * (1 - u), 0.65, 0, 1.4, -pi / 2 + 0.4 * (1 - u)),
+      ),
       p("shadow.ground", "block", 0, -0.78, 0, [3.85, 0.07, 1.42], 0, true, { look: "faint" }),
     ];
   }),

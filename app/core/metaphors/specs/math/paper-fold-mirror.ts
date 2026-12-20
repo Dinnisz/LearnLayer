@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -58,7 +59,7 @@ export default spec({
       p("paper.flap", "block", -Math.cos(pi * u), 0, Math.sin(pi * u), [1.48, 2.4, 0.046], [0, pi * (1 - u), 0]),
       p("fold", "block", 0, 0, 0.07, [0.036, 2.59, 0.04]),
       p("ink", "sphere", -1.43, 0.44, 0.12, [0.42, 0.63, 0.1]),
-      p("ink.copy", "sphere", 1.43, 0.44, 0.12, [0.42, 0.63, 0.1], 0, u > 0.51),
+      p("ink.copy", "sphere", 1.43, 0.44, 0.12, [0.42, 0.63, 0.1], 0, ramp(u, 0.5, 0.87)),
     ];
   }),
 });

@@ -1,3 +1,4 @@
+import { stagger, ramp, pulse } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -58,12 +59,12 @@ export default spec({
   ...compose((state, _a, u) => {
     const v = state.values;
     return [
-      p("bead", "sphere", 0.33 * Math.sin(6 * pi * u), 1.81 - 2.37 * u, 0, 0.21),
+      p("bead", "sphere", 0.33 * Math.sin(6 * pi * u), 1.81 - 2.37 * u + 0.14 * pulse((u * 6) % 1), 0, 0.21),
       ...seq(6, (i) =>
         seq(i + 1, (j) => p("pegs." + i + "." + j, "sphere", (j - i * 0.5) * 0.69, 1.39 - i * 0.38, 0, 0.125)),
       ).flat(),
       ...seq(7, (i) => {
-        const h = binomial(6, i, v.p) * 2.75;
+        const h = binomial(6, i, v.p) * 2.75 * stagger(Math.abs(i - 3), 4, ramp(u, 0.37, 1), 0.47);
         return p("bins." + i, "block", (i - 3) * 0.69, -1.69 + h / 2, 0, [0.46, h * 0.87, 0.41]);
       }),
     ];

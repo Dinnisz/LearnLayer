@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -72,6 +73,13 @@ export default spec({
       y = clamp(v.c, -1, 1) * u;
     return [
       p("sheet", "block", x, y, 0, [1.98, 1.72, 0.035], 0, true, { look: "faint" }),
+      p("curve.cueOrigin", "angle", 0, 0, 0.04, 1, 0, 1 - ramp(u, 0.84, 1), {
+        path: seq(23, (i) => {
+          const t = i / 11 - 1;
+          return [1.4 * t, t * t - 0.52, 0];
+        }),
+        look: "faint",
+      }),
       p("grid", "grid", 0, 0, -0.26, 1.68, [pi / 2, 0, 0]),
       ...seq(23, (i) => {
         const t = i / 11 - 1;

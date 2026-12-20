@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Calculus 1–3
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -76,6 +77,22 @@ export default spec({
           );
         }),
       ).flat(),
+      ...seq(4, (i) => {
+        const corners = [point(0, 0), point(1 / 3, 0), point(1 / 3, 1 / 3), point(0, 1 / 3)];
+        const a = corners[i],
+          b = corners[(i + 1) % 4];
+        return p(
+          "patch.cue" + i,
+          "block",
+          (a[0] + b[0]) / 2,
+          (a[1] + b[1]) / 2,
+          0.06,
+          [Math.hypot(a[0] - b[0], a[1] - b[1]) / 1.34, 0.04, 0.04],
+          Math.atan2(b[1] - a[1], b[0] - a[0]),
+          1 - ramp(u, 0.88, 1),
+          { focused: true },
+        );
+      }),
       p("patch", "anchor", 0, 0, 0.04, 0.32),
     ];
   }),

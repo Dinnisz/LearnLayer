@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -63,10 +64,11 @@ export default spec({
   calculate: (v, _mode) => ({ output: apply("2*x+1", "x^2", v.input) }),
   ...compose((_state, _a, u) => {
     return [
-      p("input", "sphere", -2.41 + 2 * u, 0.46, 0, 0.34, 0, u < 0.55),
+      p("input", "sphere", -2.41 + 2 * ramp(u, 0, 0.46), 0.46, 0, 0.34, 0, 1 - ramp(u, 0.35, 0.47)),
       p("machine", "factory", 0, 0, 0, 1.28),
       p("machine.gear", "gear", 0, -0.13, 0.77, 0.59, 6 * u),
-      p("output", "block", 0.41 + 1.94 * u, -0.37, 0, 0.47, 0, u >= 0.55),
+      p("output", "block", 0.41 + 1.94 * ramp(u, 0.47, 0.97), -0.37, 0, 0.47, 0, ramp(u, 0.43, 0.57)),
+      p("machine.cueSecond", "factory", 1.94, -0.1, 0, 0.62, 0, pulse(u, 0.23, 1)),
       p("output.slide", "ramp", 1.86, -0.78, 0, 0.74, -0.49),
     ];
   }),

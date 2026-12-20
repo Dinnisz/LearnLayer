@@ -1,3 +1,4 @@
+import { stagger, ramp } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -61,10 +62,32 @@ export default spec({
     };
   },
   ...compose((_state, _a, u) => {
+    const sway = 0.19 * Math.sin(5 * Math.PI * u) * (1 - ramp(u, 0.18, 0.72));
     return [
-      p("scale", "scale", 0, -0.22, 0, 1.66),
-      p("bag", "bag", -1.42, 0.09, 0, 0.61),
-      ...seq(3, (i) => p("weights." + i, "disc", 1.43, -0.23 + 0.14 * i + (1 - u) * i * 0.69, 0, 0.49)),
+      p("scale", "scale", 0, -0.22, 0, 1.66, sway),
+      p("bag", "bag", -1.42, 0.09 - sway * 1.42, 0, 0.61),
+      ...seq(2, (i) =>
+        p(
+          "weights.cue" + i,
+          "disc",
+          i ? 1.43 : -1.42,
+          0.51 + 0.65 * ramp(u, 0.69, 1),
+          0,
+          0.41,
+          0,
+          1 - ramp(u, 0.71, 0.99),
+        ),
+      ),
+      ...seq(3, (i) =>
+        p(
+          "weights." + i,
+          "disc",
+          1.43,
+          -0.23 + 0.14 * i + sway * 1.43 + (1 - stagger(i, 3, u, 0.4)) * i * 0.69,
+          0,
+          0.49,
+        ),
+      ),
     ];
   }),
 });

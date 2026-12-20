@@ -1,3 +1,4 @@
+import { pulse, stepTime } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -56,7 +57,17 @@ export default spec({
     const v = state.values;
     return [
       p("door", "door", 1.94, 0.28, 0, 1.41),
-      p("walker", "person", 1.49 - 3.63 * 2 ** (-v.n * u), 0, 0.38, 1.16, 0, true, { pose: "walk" }),
+      p(
+        "walker",
+        "person",
+        1.49 - 3.63 * 2 ** (-v.n * stepTime(u, v.n)),
+        0.065 * pulse((u * v.n) % 1),
+        0.38,
+        1.16,
+        0,
+        true,
+        { pose: "walk" },
+      ),
       ...seq(5, (i) => p("walker.step" + i, "disc", 1.49 - 3.63 * 2 ** -i, -1, 0, 0.15)),
     ];
   }),

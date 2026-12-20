@@ -1,3 +1,4 @@
+import { stepTime } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -72,8 +73,8 @@ export default spec({
   },
   ...compose((state, _a, u) => {
     const v = state.values;
-    const t = v.theta * (1 + (v.n - 1) * u),
-      r = clamp(v.r ** (1 + (v.n - 1) * u), 0.23, 1.83);
+    const t = v.theta * (1 + (v.n - 1) * stepTime(u, Math.abs(v.n - 1))),
+      r = clamp(v.r ** (1 + (v.n - 1) * stepTime(u, Math.abs(v.n - 1))), 0.23, 1.83);
     return [
       p("turntable", "disc", 0, -0.17, 0, 2.47),
       p("arm", "arrow", r * 0.5 * Math.cos(t), 0.17, -r * 0.5 * Math.sin(t), r / 1.7, [0, t, 0]),

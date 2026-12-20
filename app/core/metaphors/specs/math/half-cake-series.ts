@@ -1,3 +1,4 @@
+import { stagger } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -65,7 +66,9 @@ export default spec({
   ...compose((state, _a, u) => {
     const v = state.values;
     return [
-      p("plate", "disc", 0, -0.62, 0, [3.32, 0.49, 1.91]),
+      p("plate", "disc", 0, -0.62, 0, [3.32, 0.49, 1.91], 0, 1, {
+        label: u < 1 ? (v.sum * (1 - v.r ** Math.floor(u * 6))).toFixed(3) : undefined,
+      }),
       ...seq(6, (i) => {
         const width = v.r ** i * (1 - v.r);
         return p(
@@ -75,6 +78,8 @@ export default spec({
           -0.08 + 0.58 * u * (i === 0 ? 1 : 0),
           i === 0 ? u * 0.91 : 0,
           [3.22 * width, 0.79, 1.3],
+          0,
+          stagger(i, 6, u, 0.8),
         );
       }),
     ];

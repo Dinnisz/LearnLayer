@@ -1,3 +1,4 @@
+import { stagger, phase, ramp } from "../../motion";
 // OpenStax Calculus 1–3
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -47,9 +48,19 @@ export default spec({
   ...compose((state, _a, u) => {
     const v = state.values;
     return [
-      p("cart", "cart", -2 + 4 * u, -0.28, 0, 0.87),
+      p("cart", "cart", -2 + 4 * phase(u, 0.08, 1) ** 2, -0.28, 0, 0.87),
+      p("path.cueWork", "angle", 0, 0, 0.47, 1, 0, ramp(u, 0.06, 0.18) * (1 - ramp(u, 0.88, 1)), {
+        draw: u * u,
+        path: [
+          [-2, -1.34, 0],
+          [2, -1.34 + Math.tanh(v.work), 0],
+        ],
+        focused: true,
+      }),
       p("path", "road", 0, -0.86, 0, 2.08),
-      ...seq(6, (i) => p("wind." + i, "arrow", i * 0.86 - 2.1, 1.06, 0, 0.58, (v.angle * pi) / 180)),
+      ...seq(6, (i) =>
+        p("wind." + i, "arrow", i * 0.86 - 2.1, 1.06, 0, 0.58, (v.angle * pi) / 180, stagger(i, 6, u, 0.5)),
+      ),
     ];
   }),
 });

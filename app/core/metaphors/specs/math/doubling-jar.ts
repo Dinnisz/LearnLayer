@@ -1,3 +1,4 @@
+import { ramp, stepTime } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -52,7 +53,9 @@ export default spec({
           0.88 * Math.cos(i * 2.39),
           0.34,
           0,
-          i < v.N0 * 2 ** ((v.t * u) / v.T),
+          u === 1
+            ? Number(i < v.N0 * 2 ** (v.t / v.T))
+            : ramp(v.N0 * 2 ** ((v.t * stepTime(u, Math.ceil(v.t / v.T))) / v.T) - i, 0, 1),
         ),
       ),
     ];

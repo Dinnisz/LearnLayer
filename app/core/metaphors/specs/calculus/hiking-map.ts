@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Calculus 1–3
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -53,7 +54,15 @@ export default spec({
     },
   ],
   variants: ["gradient", "potential"],
-  actions: [{ id: "climb", shows: "climb", sets: ["x", "y", "angle"], seconds: 3 }],
+  actions: [
+    {
+      id: "climb",
+      camera: { focus: "walker", dolly: 0.085, orbit: 5 },
+      shows: "climb",
+      sets: ["x", "y", "angle"],
+      seconds: 3,
+    },
+  ],
   params: {
     x: param("dimensionless", "", "x", 0.5, -2, 2, false),
     y: param("dimensionless", "", "y", 0.5, -2, 2, false),
@@ -74,7 +83,7 @@ export default spec({
   },
   ...compose((state, _a, u) => {
     const mode = state.variant;
-    const x = 1 - u * 0.77;
+    const x = 1 - ramp(u, 0.12, 1) * 0.77;
     return [
       p("hill", "landscape", 0, 0, 0, [1.78, 1, 1.78], 0, true, {
         heights: seq(21, (i) => seq(21, (j) => 0.69 - 0.69 * ((i / 10 - 1) ** 2 + (j / 10 - 1) ** 2))),
@@ -84,7 +93,7 @@ export default spec({
         pose: "walk",
       }),
       p("map", "contours", 0, -1.13, 0, [1.87, 0.13, 1.87]),
-      p("direction", "arrow", -0.91, -0.97, 0.28, 0.84),
+      p("direction", "arrow", -0.91, -0.97, 0.28, 0.84, 0, ramp(u, 0, 0.21)),
     ];
   }),
 });

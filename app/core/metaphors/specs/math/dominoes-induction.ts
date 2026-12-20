@@ -1,8 +1,8 @@
+import { stagger } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq } from "../../sceneKit";
-import { clamp } from "../../spec";
 
 export default spec({
   id: "dominoes-induction",
@@ -55,7 +55,7 @@ export default spec({
   ...compose((state, _a, u) => {
     const v = state.values;
     return seq(v.n, (i) => {
-      const a = -1.05 * clamp((v.n + 1) * u - i);
+      const a = -1.05 * stagger(i, v.n, u, (v.n - 1) / (v.n + 0.55));
       return p(
         i ? "row." + i : "first",
         "block",

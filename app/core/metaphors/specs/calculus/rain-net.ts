@@ -1,3 +1,4 @@
+import { ramp, mix } from "../../motion";
 // OpenStax UP2 §6
 import { Params } from "../../../illustrations/animated/figureCanvas";
 import { surfaceIntegral, surfaceOf } from "../../../illustrations/animated/surfaceFlux";
@@ -83,22 +84,33 @@ export default spec({
     const mode = state.variant;
     const closed = mode === "closed" || !!v.closed || a === "close" || a === "addSource",
       theta = ((v.angle * pi) / 180) * (a === "tilt" ? u : 1),
-      flip = mode === "flip" || a === "flip";
+      flip = a === "flip" ? ramp(u, 0.12, 0.76) : Number(mode === "flip"),
+      cover = closed ? (a === "close" ? ramp(u, 0.11, 0.73) : 1) : 0,
+      source = closed && (v.charge !== 0 || a === "addSource") ? ramp(u, 0.12, 0.55) : 0,
+      flow = (i: number) => (u * 0.9 + i * 0.39) % 1;
     return [
-      p("ring", "rim", 0, 0, 0, 1.49, [pi / 2, theta, 0], !closed),
-      p("normal", "arrow", 0, 0, 0, 1.2, theta - pi / 2 + (flip ? pi : 0), !closed),
-      p("box", "block", 0, 0, 0, 1.8, 0, closed, { look: "faint" }),
-      p("source", "sphere", 0, 0, 0, 0.4, 0, closed && (v.charge !== 0 || a === "addSource")),
+      p("ring", "rim", 0, 0, 0, 1.49, [pi / 2, theta, 0], 1 - cover),
+      p("normal", "arrow", 0, 0, 0, 1.2, theta - pi / 2 + flip * pi, 1 - cover, {
+        label: u < 1 ? (v.field * v.area * Math.cos(theta + pi * flip)).toFixed(1) : undefined,
+      }),
+      p("box", "block", 0, 0, 0, 1.8, 0, cover, { look: "faint" }),
+      p("source", "sphere", 0, 0, 0, 0.4, 0, source),
       ...seq(12, (i) =>
         p(
           "rain." + i,
           "drops",
           ((i % 4) - 1.5) * 0.8,
-          1.75 - 3.5 * ((u * 0.9 + i * 0.39) % 1),
+          1.75 - 3.5 * flow(i),
           Math.floor(i / 4) - 1,
           0.35,
           0,
-          true,
+          u === 1
+            ? 1
+            : mix(
+                ramp(flow(i), 0, 0.09) * (1 - ramp(flow(i), 0.89, 1)) * (a === "addSource" ? 0.22 + 0.78 * source : 1),
+                1,
+                ramp(u, 0.91, 1),
+              ),
           { focused: true },
         ),
       ),

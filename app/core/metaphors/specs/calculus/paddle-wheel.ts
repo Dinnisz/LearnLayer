@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Calculus 3 §6.7
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -79,11 +80,15 @@ export default spec({
     const v = state.values;
     const mode = state.variant;
     const x = a === "move" ? u : a === "compare" ? -1 : 0,
-      spin = 3 * u * v.omega;
+      spin = 3 * (a === "drop" ? ramp(u, 0.32, 1) : a === "tiltAxis" ? Math.sin((u * pi) / 2) : u) * v.omega;
     return [
-      p("wheel", "wheel", x, 0, a === "drop" ? 1 - u : 0, v.wheelSize, [0, a === "tiltAxis" ? (u * pi) / 2 : 0, spin]),
-      p("wheel.other", "wheel", 1.15, 0, 0, 0.72, spin, a === "compare"),
-      p("axisArrow", "arrow", x, 0, 0.82, 0.77, [0, -pi / 2, 0]),
+      p("wheel", "wheel", x, 0, a === "drop" ? 1 - ramp(u, 0, 0.45) : 0, v.wheelSize, [
+        0,
+        a === "tiltAxis" ? (u * pi) / 2 : 0,
+        spin,
+      ]),
+      p("wheel.other", "wheel", 1.15, 0, 0, 0.72, spin, a === "compare" ? ramp(u, 0.06, 0.34) : 0),
+      p("axisArrow", "arrow", x, 0, 0.82, 0.77, [0, -pi / 2 + (a === "tiltAxis" ? (pulse(u) * pi) / 3 : 0), 0]),
       p("probePoint", "sphere", x, 0, 0.12, 0.19),
       ...seq(24, (i) => {
         const X = (i % 6) - 2.5,

@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -62,13 +63,25 @@ export default spec({
   calculate: (v, _mode) => ({ norm: Math.hypot(v.x, v.y) }),
   ...compose((state, _a, u) => {
     const v = state.values;
-    const x = ((u - 0.5) * 3 * v.x) / (v.norm || 1),
-      z = ((u - 0.5) * 2.7 * v.y) / (v.norm || 1);
+    const x = ((ramp(u, 0.4, 1) - 0.5) * 3 * v.x) / (v.norm || 1),
+      z = ((ramp(u, 0.4, 1) - 0.5) * 2.7 * v.y) / (v.norm || 1);
     return [
       p("river", "river", 0, -0.45, 0, [2.45, 1.23, 2.06]),
       p("boat", "disc", x, -0.29, z, [0.48, 1.62, 0.87]),
       p("boat.sail", "block", x, 0.28, z, [0.06, 0.84, 0.83]),
-      p("motor", "arrow", x, 0.18, z + 0.84, 0.81, [0, -pi / 2, 0]),
+      p("motor", "arrow", x, 0.18, z + 0.84, 0.81, [0, -pi / 2, 0], ramp(u, 0, 0.17)),
+      p("motor.cueFlow", "arrow", x + 0.5, 0.18, z, 0.73, 0, ramp(u, 0.12, 0.27) * (1 - ramp(u, 0.78, 1))),
+      p(
+        "motor.cueSum",
+        "arrow",
+        x,
+        0.32,
+        z,
+        1.18,
+        [0, -Math.atan2(v.y, v.x), 0],
+        ramp(u, 0.24, 0.39) * (1 - ramp(u, 0.84, 1)),
+        { focused: true },
+      ),
     ];
   }),
 });
