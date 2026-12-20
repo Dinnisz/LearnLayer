@@ -8,8 +8,7 @@ export default spec({
   id: "bike-wheel-valve",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.bike-wheel-valve.title",
+
   areas: ["math"],
   concepts: ["bike-wheel-valve"],
   triggers: {
@@ -20,30 +19,26 @@ export default spec({
   holds: ["Unit circle and radians"],
   neverFor: ["trigonometric identities"],
   parts: [
-    { id: "valve", labelKey: "metaphor.bike-wheel-valve.valve.thing", standsFor: "Angle" },
-    { id: "vertical", labelKey: "metaphor.bike-wheel-valve.vertical.thing", standsFor: "Sine" },
-    { id: "horizontal", labelKey: "metaphor.bike-wheel-valve.horizontal.thing", standsFor: "Cosine" },
-    { id: "wheel", labelKey: "metaphor.bike-wheel-valve.wheel.thing", standsFor: "Circle" },
+    { id: "valve", standsFor: "Angle" },
+    { id: "vertical", standsFor: "Sine" },
+    { id: "horizontal", standsFor: "Cosine" },
+    { id: "wheel", standsFor: "Circle" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.bike-wheel-valve.valve.thing",
-      conceptKey: "metaphor.bike-wheel-valve.valve.concept",
+      part: "valve",
       param: "angle",
     },
     {
-      thingKey: "metaphor.bike-wheel-valve.vertical.thing",
-      conceptKey: "metaphor.bike-wheel-valve.vertical.concept",
+      part: "vertical",
       param: "sine",
     },
     {
-      thingKey: "metaphor.bike-wheel-valve.horizontal.thing",
-      conceptKey: "metaphor.bike-wheel-valve.horizontal.concept",
+      part: "horizontal",
       param: "cosine",
     },
     {
-      thingKey: "metaphor.bike-wheel-valve.wheel.thing",
-      conceptKey: "metaphor.bike-wheel-valve.wheel.concept",
+      part: "wheel",
       param: null,
     },
   ],
@@ -51,9 +46,8 @@ export default spec({
     {
       id: "bound-1",
       text: "A rolling wheel traces a cycloid.",
-      cardKey: "metaphor.bike-wheel-valve.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Tangent requires another line.", cardKey: "metaphor.bike-wheel-valve.breaks.bound-2.card" },
+    { id: "bound-2", text: "Tangent requires another line." },
   ],
   variants: ["standard"],
   actions: [

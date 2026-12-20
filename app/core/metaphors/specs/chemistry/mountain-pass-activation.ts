@@ -9,8 +9,7 @@ export default spec({
   id: "mountain-pass-activation",
   version: 1,
   tier: "Q",
-  source: "OpenStax Chemistry 2e §12",
-  titleKey: "metaphor.mountain-pass-activation.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["mountain-pass-activation"],
   triggers: {
@@ -21,30 +20,26 @@ export default spec({
   holds: ["Activation energy and catalysts"],
   neverFor: ["gibbs"],
   parts: [
-    { id: "runner", labelKey: "metaphor.mountain-pass-activation.runner.thing", standsFor: "Reaction" },
-    { id: "ridge", labelKey: "metaphor.mountain-pass-activation.ridge.thing", standsFor: "Barrier" },
-    { id: "tunnel", labelKey: "metaphor.mountain-pass-activation.tunnel.thing", standsFor: "Alternative route" },
-    { id: "end", labelKey: "metaphor.mountain-pass-activation.end.thing", standsFor: "Enthalpy change" },
+    { id: "runner", standsFor: "Reaction" },
+    { id: "ridge", standsFor: "Barrier" },
+    { id: "tunnel", standsFor: "Alternative route" },
+    { id: "end", standsFor: "Enthalpy change" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.mountain-pass-activation.runner.thing",
-      conceptKey: "metaphor.mountain-pass-activation.runner.concept",
+      part: "runner",
       param: null,
     },
     {
-      thingKey: "metaphor.mountain-pass-activation.ridge.thing",
-      conceptKey: "metaphor.mountain-pass-activation.ridge.concept",
+      part: "ridge",
       param: "Ea",
     },
     {
-      thingKey: "metaphor.mountain-pass-activation.tunnel.thing",
-      conceptKey: "metaphor.mountain-pass-activation.tunnel.concept",
+      part: "tunnel",
       param: null,
     },
     {
-      thingKey: "metaphor.mountain-pass-activation.end.thing",
-      conceptKey: "metaphor.mountain-pass-activation.end.concept",
+      part: "end",
       param: "delta",
     },
   ],
@@ -52,12 +47,10 @@ export default spec({
     {
       id: "bound-1",
       text: "A catalyst changes neither enthalpy nor equilibrium.",
-      cardKey: "metaphor.mountain-pass-activation.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Collisions also require the right orientation.",
-      cardKey: "metaphor.mountain-pass-activation.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

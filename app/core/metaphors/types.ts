@@ -68,7 +68,8 @@ export interface MappingRow {
 
 export interface MetaphorSpec<P extends string = string> {
   variants: readonly string[];
-  source: string;
+  /** The textbook the scene follows: a comment at the top of its file. */
+  source?: string;
   id: MetaphorId;
   version: number;
   tier: MetaphorTier;

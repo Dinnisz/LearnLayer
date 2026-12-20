@@ -8,8 +8,7 @@ export default spec({
   id: "security-immune",
   version: 1,
   tier: "I",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.security-immune.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["security-immune"],
   triggers: {
@@ -20,33 +19,29 @@ export default spec({
   holds: ["Immune memory"],
   neverFor: ["molecular mechanism"],
   parts: [
-    { id: "guards", labelKey: "metaphor.security-immune.guards.thing", standsFor: "Lymphocytes" },
-    { id: "entry", labelKey: "metaphor.security-immune.entry.thing", standsFor: "Barrier" },
-    { id: "badge", labelKey: "metaphor.security-immune.badge.thing", standsFor: "Memory" },
+    { id: "guards", standsFor: "Lymphocytes" },
+    { id: "entry", standsFor: "Barrier" },
+    { id: "badge", standsFor: "Memory" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.security-immune.guards.thing",
-      conceptKey: "metaphor.security-immune.guards.concept",
+      part: "guards",
       param: null,
     },
     {
-      thingKey: "metaphor.security-immune.entry.thing",
-      conceptKey: "metaphor.security-immune.entry.concept",
+      part: "entry",
       param: null,
     },
     {
-      thingKey: "metaphor.security-immune.badge.thing",
-      conceptKey: "metaphor.security-immune.badge.concept",
+      part: "badge",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Lymphocytes are selected.", cardKey: "metaphor.security-immune.breaks.bound-1.card" },
+    { id: "bound-1", text: "Lymphocytes are selected." },
     {
       id: "bound-2",
       text: "Immune responses may target the body.",
-      cardKey: "metaphor.security-immune.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

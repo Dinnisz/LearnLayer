@@ -8,8 +8,7 @@ export default spec({
   id: "zipper-dna",
   version: 1,
   tier: "E",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.zipper-dna.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["zipper-dna"],
   triggers: {
@@ -20,21 +19,20 @@ export default spec({
   holds: ["Complementary DNA strands"],
   neverFor: ["translation,ribosomes"],
   parts: [
-    { id: "teeth", labelKey: "metaphor.zipper-dna.teeth.thing", standsFor: "Bases" },
-    { id: "runner", labelKey: "metaphor.zipper-dna.runner.thing", standsFor: "Separation" },
-    { id: "copy", labelKey: "metaphor.zipper-dna.copy.thing", standsFor: "Complement" },
+    { id: "teeth", standsFor: "Bases" },
+    { id: "runner", standsFor: "Separation" },
+    { id: "copy", standsFor: "Complement" },
   ],
   mapping: [
-    { thingKey: "metaphor.zipper-dna.teeth.thing", conceptKey: "metaphor.zipper-dna.teeth.concept", param: null },
-    { thingKey: "metaphor.zipper-dna.runner.thing", conceptKey: "metaphor.zipper-dna.runner.concept", param: null },
-    { thingKey: "metaphor.zipper-dna.copy.thing", conceptKey: "metaphor.zipper-dna.copy.concept", param: null },
+    { part: "teeth", param: null },
+    { part: "runner", param: null },
+    { part: "copy", param: null },
   ],
   breaks: [
-    { id: "bound-1", text: "Strands have opposite directions.", cardKey: "metaphor.zipper-dna.breaks.bound-1.card" },
+    { id: "bound-1", text: "Strands have opposite directions." },
     {
       id: "bound-2",
       text: "Each new molecule keeps one original strand.",
-      cardKey: "metaphor.zipper-dna.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

@@ -8,8 +8,7 @@ export default spec({
   id: "hand-off-redox",
   version: 1,
   tier: "E",
-  source: "OpenStax Chemistry 2e §17",
-  titleKey: "metaphor.hand-off-redox.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["hand-off-redox"],
   triggers: {
@@ -20,35 +19,31 @@ export default spec({
   holds: ["Oxidation and reduction"],
   neverFor: ["electrolysis"],
   parts: [
-    { id: "electron", labelKey: "metaphor.hand-off-redox.electron.thing", standsFor: "Electron" },
-    { id: "donor", labelKey: "metaphor.hand-off-redox.donor.thing", standsFor: "Reducer" },
-    { id: "acceptor", labelKey: "metaphor.hand-off-redox.acceptor.thing", standsFor: "Oxidant" },
-    { id: "rail", labelKey: "metaphor.hand-off-redox.rail.thing", standsFor: "Wire" },
+    { id: "electron", standsFor: "Electron" },
+    { id: "donor", standsFor: "Reducer" },
+    { id: "acceptor", standsFor: "Oxidant" },
+    { id: "rail", standsFor: "Wire" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.hand-off-redox.electron.thing",
-      conceptKey: "metaphor.hand-off-redox.electron.concept",
+      part: "electron",
       param: null,
     },
     {
-      thingKey: "metaphor.hand-off-redox.donor.thing",
-      conceptKey: "metaphor.hand-off-redox.donor.concept",
+      part: "donor",
       param: null,
     },
     {
-      thingKey: "metaphor.hand-off-redox.acceptor.thing",
-      conceptKey: "metaphor.hand-off-redox.acceptor.concept",
+      part: "acceptor",
       param: null,
     },
-    { thingKey: "metaphor.hand-off-redox.rail.thing", conceptKey: "metaphor.hand-off-redox.rail.concept", param: null },
+    { part: "rail", param: null },
   ],
   breaks: [
-    { id: "bound-1", text: "Ions move in solution.", cardKey: "metaphor.hand-off-redox.breaks.bound-1.card" },
+    { id: "bound-1", text: "Ions move in solution." },
     {
       id: "bound-2",
       text: "Reduction potential is not a choice.",
-      cardKey: "metaphor.hand-off-redox.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

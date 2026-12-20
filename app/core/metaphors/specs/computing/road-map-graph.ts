@@ -23,8 +23,7 @@ export default spec({
   id: "road-map-graph",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.road-map-graph.title",
+
   areas: ["other", "computing"],
   concepts: ["road-map-graph"],
   triggers: {
@@ -35,18 +34,16 @@ export default spec({
   holds: ["Shortest paths"],
   neverFor: ["search tree,negative weights"],
   parts: [
-    { id: "marker", labelKey: "metaphor.road-map-graph.marker.thing", standsFor: "Vertex" },
-    { id: "roads", labelKey: "metaphor.road-map-graph.roads.thing", standsFor: "Edges" },
+    { id: "marker", standsFor: "Vertex" },
+    { id: "roads", standsFor: "Edges" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.road-map-graph.marker.thing",
-      conceptKey: "metaphor.road-map-graph.marker.concept",
+      part: "marker",
       param: null,
     },
     {
-      thingKey: "metaphor.road-map-graph.roads.thing",
-      conceptKey: "metaphor.road-map-graph.roads.concept",
+      part: "roads",
       param: null,
     },
   ],
@@ -54,12 +51,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Dijkstra requires nonnegative weights.",
-      cardKey: "metaphor.road-map-graph.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Real routing also considers traffic.",
-      cardKey: "metaphor.road-map-graph.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

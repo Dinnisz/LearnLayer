@@ -8,8 +8,7 @@ export default spec({
   id: "sponge-buffer",
   version: 1,
   tier: "I",
-  source: "OpenStax Chemistry 2e §14",
-  titleKey: "metaphor.sponge-buffer.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["sponge-buffer"],
   triggers: { pt: ["solução tampão", "capacidade tampão"], en: ["buffer solution", "buffer capacity"] },
@@ -17,24 +16,22 @@ export default spec({
   holds: ["Buffer capacity"],
   neverFor: ["calculate ph,titration"],
   parts: [
-    { id: "sponge", labelKey: "metaphor.sponge-buffer.sponge.thing", standsFor: "Buffer" },
-    { id: "acid", labelKey: "metaphor.sponge-buffer.acid.thing", standsFor: "Acid" },
+    { id: "sponge", standsFor: "Buffer" },
+    { id: "acid", standsFor: "Acid" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.sponge-buffer.sponge.thing",
-      conceptKey: "metaphor.sponge-buffer.sponge.concept",
+      part: "sponge",
       param: null,
     },
-    { thingKey: "metaphor.sponge-buffer.acid.thing", conceptKey: "metaphor.sponge-buffer.acid.concept", param: null },
+    { part: "acid", param: null },
   ],
   breaks: [
     {
       id: "bound-1",
       text: "Buffering involves chemical equilibria.",
-      cardKey: "metaphor.sponge-buffer.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "pH still changes slightly.", cardKey: "metaphor.sponge-buffer.breaks.bound-2.card" },
+    { id: "bound-2", text: "pH still changes slightly." },
   ],
   variants: ["standard"],
   actions: [{ id: "absorb", shows: "absorb", sets: [], seconds: 3 }],

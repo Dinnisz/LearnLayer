@@ -7,8 +7,7 @@ export default spec({
   id: "lockers-hash",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.lockers-hash.title",
+
   areas: ["other", "computing"],
   concepts: ["lockers-hash"],
   triggers: { pt: ["tabela de dispersão", "tabela hash", "colisão de chaves"], en: ["hash table", "hash collision"] },
@@ -16,21 +15,20 @@ export default spec({
   holds: ["Hash table buckets"],
   neverFor: ["tree"],
   parts: [
-    { id: "key", labelKey: "metaphor.lockers-hash.key.thing", standsFor: "Input" },
-    { id: "lockers", labelKey: "metaphor.lockers-hash.lockers.thing", standsFor: "Buckets" },
+    { id: "key", standsFor: "Input" },
+    { id: "lockers", standsFor: "Buckets" },
   ],
   mapping: [
-    { thingKey: "metaphor.lockers-hash.key.thing", conceptKey: "metaphor.lockers-hash.key.concept", param: null },
+    { part: "key", param: null },
     {
-      thingKey: "metaphor.lockers-hash.lockers.thing",
-      conceptKey: "metaphor.lockers-hash.lockers.concept",
+      part: "lockers",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Distinct keys may collide.", cardKey: "metaphor.lockers-hash.breaks.bound-1.card" },
-    { id: "bound-2", text: "Order is lost.", cardKey: "metaphor.lockers-hash.breaks.bound-2.card" },
-    { id: "bound-3", text: "A full table needs resizing.", cardKey: "metaphor.lockers-hash.breaks.bound-3.card" },
+    { id: "bound-1", text: "Distinct keys may collide." },
+    { id: "bound-2", text: "Order is lost." },
+    { id: "bound-3", text: "A full table needs resizing." },
   ],
   variants: ["standard"],
   actions: [

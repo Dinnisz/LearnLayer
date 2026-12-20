@@ -26,14 +26,19 @@ import { structure } from "./structural";
 import { additions } from "../i18n";
 import en from "../i18n/windows/metaphors.en.json";
 import pt from "../i18n/windows/metaphors.pt-PT.json";
-for (const [lang, strings] of [
+// The files group each scene's strings under its id («balance-scale»: {«title», «bag.thing»…}); the keys are
+// «metaphor.<id>.<key>».
+for (const [lang, scenes] of [
   ["en", en],
   ["pt-PT", pt],
 ] as const) {
   const target = additions[lang];
-  Object.assign(target, strings);
-  for (const [key, value] of Object.entries(strings))
-    if (key.endsWith(".card")) target[key.slice(0, -4) + "spoken"] ??= value;
+  for (const [id, strings] of Object.entries(scenes as Record<string, Record<string, string>>))
+    for (const [rest, value] of Object.entries(strings)) {
+      const key = "metaphor." + id + "." + rest;
+      target[key] = value;
+      if (key.endsWith(".card")) target[key.slice(0, -4) + "spoken"] ??= value;
+    }
 }
 registry.install(entries, structure);
 export const MetaphorCatalog = {

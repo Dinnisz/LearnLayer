@@ -8,8 +8,7 @@ export default spec({
   id: "egg-carton-mole",
   version: 1,
   tier: "Q",
-  source: "OpenStax Chemistry 2e §3",
-  titleKey: "metaphor.egg-carton-mole.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["egg-carton-mole"],
   triggers: {
@@ -20,33 +19,29 @@ export default spec({
   holds: ["Moles and molar mass"],
   neverFor: ["concentration"],
   parts: [
-    { id: "eggs", labelKey: "metaphor.egg-carton-mole.eggs.thing", standsFor: "Particles" },
-    { id: "pack", labelKey: "metaphor.egg-carton-mole.pack.thing", standsFor: "Amount" },
-    { id: "scale", labelKey: "metaphor.egg-carton-mole.scale.thing", standsFor: "Mass" },
+    { id: "eggs", standsFor: "Particles" },
+    { id: "pack", standsFor: "Amount" },
+    { id: "scale", standsFor: "Mass" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.egg-carton-mole.eggs.thing",
-      conceptKey: "metaphor.egg-carton-mole.eggs.concept",
+      part: "eggs",
       param: "N",
     },
     {
-      thingKey: "metaphor.egg-carton-mole.pack.thing",
-      conceptKey: "metaphor.egg-carton-mole.pack.concept",
+      part: "pack",
       param: "n",
     },
     {
-      thingKey: "metaphor.egg-carton-mole.scale.thing",
-      conceptKey: "metaphor.egg-carton-mole.scale.concept",
+      part: "scale",
       param: "m",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "A mole is unimaginably large.", cardKey: "metaphor.egg-carton-mole.breaks.bound-1.card" },
+    { id: "bound-1", text: "A mole is unimaginably large." },
     {
       id: "bound-2",
       text: "Equal amounts may have different masses.",
-      cardKey: "metaphor.egg-carton-mole.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

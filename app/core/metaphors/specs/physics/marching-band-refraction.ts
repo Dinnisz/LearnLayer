@@ -8,8 +8,7 @@ export default spec({
   id: "marching-band-refraction",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP3 §1",
-  titleKey: "metaphor.marching-band-refraction.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["marching-band-refraction"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Snell law"],
   neverFor: ["lens,lenses"],
   parts: [
-    { id: "row", labelKey: "metaphor.marching-band-refraction.row.thing", standsFor: "Wavefront" },
-    { id: "road", labelKey: "metaphor.marching-band-refraction.road.thing", standsFor: "First medium" },
-    { id: "sand", labelKey: "metaphor.marching-band-refraction.sand.thing", standsFor: "Second medium" },
+    { id: "row", standsFor: "Wavefront" },
+    { id: "road", standsFor: "First medium" },
+    { id: "sand", standsFor: "Second medium" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.marching-band-refraction.row.thing",
-      conceptKey: "metaphor.marching-band-refraction.row.concept",
+      part: "row",
       param: "refracted",
     },
     {
-      thingKey: "metaphor.marching-band-refraction.road.thing",
-      conceptKey: "metaphor.marching-band-refraction.road.concept",
+      part: "road",
       param: "n1",
     },
     {
-      thingKey: "metaphor.marching-band-refraction.sand.thing",
-      conceptKey: "metaphor.marching-band-refraction.sand.concept",
+      part: "sand",
       param: "n2",
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Light is not slowed by friction.",
-      cardKey: "metaphor.marching-band-refraction.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Frequency stays constant.",
-      cardKey: "metaphor.marching-band-refraction.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

@@ -8,8 +8,7 @@ export default spec({
   id: "orbital-hotel",
   version: 1,
   tier: "E",
-  source: "OpenStax Chemistry 2e §6",
-  titleKey: "metaphor.orbital-hotel.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["orbital-hotel"],
   triggers: {
@@ -20,25 +19,23 @@ export default spec({
   holds: ["Pauli and Hund rules"],
   neverFor: ["molecular orbitals"],
   parts: [
-    { id: "guests", labelKey: "metaphor.orbital-hotel.guests.thing", standsFor: "Electrons" },
-    { id: "rooms", labelKey: "metaphor.orbital-hotel.rooms.thing", standsFor: "Orbitals" },
+    { id: "guests", standsFor: "Electrons" },
+    { id: "rooms", standsFor: "Orbitals" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.orbital-hotel.guests.thing",
-      conceptKey: "metaphor.orbital-hotel.guests.concept",
+      part: "guests",
       param: null,
     },
-    { thingKey: "metaphor.orbital-hotel.rooms.thing", conceptKey: "metaphor.orbital-hotel.rooms.concept", param: null },
+    { part: "rooms", param: null },
   ],
   breaks: [
     {
       id: "bound-1",
       text: "Chromium and copper are exceptions.",
-      cardKey: "metaphor.orbital-hotel.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Orbitals are states not rooms.", cardKey: "metaphor.orbital-hotel.breaks.bound-2.card" },
-    { id: "bound-3", text: "Ions lose 4s before 3d.", cardKey: "metaphor.orbital-hotel.breaks.bound-3.card" },
+    { id: "bound-2", text: "Orbitals are states not rooms." },
+    { id: "bound-3", text: "Ions lose 4s before 3d." },
   ],
   variants: ["subshellP"],
   actions: [{ id: "fill", shows: "fill", sets: ["electrons"], seconds: 3 }],

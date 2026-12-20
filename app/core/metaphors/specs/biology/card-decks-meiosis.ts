@@ -8,8 +8,7 @@ export default spec({
   id: "card-decks-meiosis",
   version: 1,
   tier: "E",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.card-decks-meiosis.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["card-decks-meiosis"],
   triggers: {
@@ -20,18 +19,16 @@ export default spec({
   holds: ["Mendelian inheritance"],
   neverFor: ["population genetics"],
   parts: [
-    { id: "draw", labelKey: "metaphor.card-decks-meiosis.draw.thing", standsFor: "Alleles" },
-    { id: "decks", labelKey: "metaphor.card-decks-meiosis.decks.thing", standsFor: "Parents" },
+    { id: "draw", standsFor: "Alleles" },
+    { id: "decks", standsFor: "Parents" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.card-decks-meiosis.draw.thing",
-      conceptKey: "metaphor.card-decks-meiosis.draw.concept",
+      part: "draw",
       param: null,
     },
     {
-      thingKey: "metaphor.card-decks-meiosis.decks.thing",
-      conceptKey: "metaphor.card-decks-meiosis.decks.concept",
+      part: "decks",
       param: null,
     },
   ],
@@ -39,17 +36,14 @@ export default spec({
     {
       id: "bound-1",
       text: "Linked genes may travel together.",
-      cardKey: "metaphor.card-decks-meiosis.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Crossing over exchanges segments.",
-      cardKey: "metaphor.card-decks-meiosis.breaks.bound-2.card",
     },
     {
       id: "bound-3",
       text: "Dominance need not be complete.",
-      cardKey: "metaphor.card-decks-meiosis.breaks.bound-3.card",
     },
   ],
   variants: ["standard"],

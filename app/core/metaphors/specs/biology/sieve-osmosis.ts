@@ -8,8 +8,7 @@ export default spec({
   id: "sieve-osmosis",
   version: 1,
   tier: "I",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.sieve-osmosis.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["sieve-osmosis"],
   triggers: {
@@ -20,16 +19,15 @@ export default spec({
   holds: ["Osmosis"],
   neverFor: ["water potential"],
   parts: [
-    { id: "water", labelKey: "metaphor.sieve-osmosis.water.thing", standsFor: "Water" },
-    { id: "mesh", labelKey: "metaphor.sieve-osmosis.mesh.thing", standsFor: "Membrane" },
-    { id: "solute", labelKey: "metaphor.sieve-osmosis.solute.thing", standsFor: "Solute" },
+    { id: "water", standsFor: "Water" },
+    { id: "mesh", standsFor: "Membrane" },
+    { id: "solute", standsFor: "Solute" },
   ],
   mapping: [
-    { thingKey: "metaphor.sieve-osmosis.water.thing", conceptKey: "metaphor.sieve-osmosis.water.concept", param: null },
-    { thingKey: "metaphor.sieve-osmosis.mesh.thing", conceptKey: "metaphor.sieve-osmosis.mesh.concept", param: null },
+    { part: "water", param: null },
+    { part: "mesh", param: null },
     {
-      thingKey: "metaphor.sieve-osmosis.solute.thing",
-      conceptKey: "metaphor.sieve-osmosis.solute.concept",
+      part: "solute",
       param: null,
     },
   ],
@@ -37,12 +35,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Net movement favours the more concentrated side.",
-      cardKey: "metaphor.sieve-osmosis.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Membranes are selective beyond size.",
-      cardKey: "metaphor.sieve-osmosis.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

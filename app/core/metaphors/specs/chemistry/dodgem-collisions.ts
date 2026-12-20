@@ -8,8 +8,7 @@ export default spec({
   id: "dodgem-collisions",
   version: 1,
   tier: "I",
-  source: "OpenStax Chemistry 2e §12",
-  titleKey: "metaphor.dodgem-collisions.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["dodgem-collisions"],
   triggers: {
@@ -20,27 +19,24 @@ export default spec({
   holds: ["Collision theory"],
   neverFor: ["rate law"],
   parts: [
-    { id: "cart", labelKey: "metaphor.dodgem-collisions.cart.thing", standsFor: "Reactants" },
-    { id: "arena", labelKey: "metaphor.dodgem-collisions.arena.thing", standsFor: "Medium" },
+    { id: "cart", standsFor: "Reactants" },
+    { id: "arena", standsFor: "Medium" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.dodgem-collisions.cart.thing",
-      conceptKey: "metaphor.dodgem-collisions.cart.concept",
+      part: "cart",
       param: null,
     },
     {
-      thingKey: "metaphor.dodgem-collisions.arena.thing",
-      conceptKey: "metaphor.dodgem-collisions.arena.concept",
+      part: "arena",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Molecules have no drivers.", cardKey: "metaphor.dodgem-collisions.breaks.bound-1.card" },
+    { id: "bound-1", text: "Molecules have no drivers." },
     {
       id: "bound-2",
       text: "Only some collisions reach activation energy.",
-      cardKey: "metaphor.dodgem-collisions.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

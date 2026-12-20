@@ -9,8 +9,7 @@ export default spec({
   id: "dance-couples-equilibrium",
   version: 1,
   tier: "Q",
-  source: "OpenStax Chemistry 2e §13",
-  titleKey: "metaphor.dance-couples-equilibrium.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["dance-couples-equilibrium"],
   triggers: {
@@ -21,24 +20,21 @@ export default spec({
   holds: ["Dynamic equilibrium"],
   neverFor: ["reaction order"],
   parts: [
-    { id: "pairs", labelKey: "metaphor.dance-couples-equilibrium.pairs.thing", standsFor: "Product" },
-    { id: "solo", labelKey: "metaphor.dance-couples-equilibrium.solo.thing", standsFor: "Reactants" },
-    { id: "floor", labelKey: "metaphor.dance-couples-equilibrium.floor.thing", standsFor: "Constant" },
+    { id: "pairs", standsFor: "Product" },
+    { id: "solo", standsFor: "Reactants" },
+    { id: "floor", standsFor: "Constant" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.dance-couples-equilibrium.pairs.thing",
-      conceptKey: "metaphor.dance-couples-equilibrium.pairs.concept",
+      part: "pairs",
       param: "product",
     },
     {
-      thingKey: "metaphor.dance-couples-equilibrium.solo.thing",
-      conceptKey: "metaphor.dance-couples-equilibrium.solo.concept",
+      part: "solo",
       param: null,
     },
     {
-      thingKey: "metaphor.dance-couples-equilibrium.floor.thing",
-      conceptKey: "metaphor.dance-couples-equilibrium.floor.concept",
+      part: "floor",
       param: "K",
     },
   ],
@@ -46,17 +42,14 @@ export default spec({
     {
       id: "bound-1",
       text: "Molecules do not choose partners.",
-      cardKey: "metaphor.dance-couples-equilibrium.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Only temperature changes K.",
-      cardKey: "metaphor.dance-couples-equilibrium.breaks.bound-2.card",
     },
     {
       id: "bound-3",
       text: "Rates depend on collisions and energy.",
-      cardKey: "metaphor.dance-couples-equilibrium.breaks.bound-3.card",
     },
   ],
   variants: ["standard"],

@@ -7,8 +7,7 @@ export default spec({
   id: "two-pumps-circulation",
   version: 1,
   tier: "I",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.two-pumps-circulation.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["two-pumps-circulation"],
   triggers: {
@@ -19,24 +18,21 @@ export default spec({
   holds: ["Pulmonary and systemic circulation"],
   neverFor: ["blood pressure"],
   parts: [
-    { id: "heart", labelKey: "metaphor.two-pumps-circulation.heart.thing", standsFor: "Heart" },
-    { id: "lungs", labelKey: "metaphor.two-pumps-circulation.lungs.thing", standsFor: "Lungs" },
-    { id: "body", labelKey: "metaphor.two-pumps-circulation.body.thing", standsFor: "Body" },
+    { id: "heart", standsFor: "Heart" },
+    { id: "lungs", standsFor: "Lungs" },
+    { id: "body", standsFor: "Body" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.two-pumps-circulation.heart.thing",
-      conceptKey: "metaphor.two-pumps-circulation.heart.concept",
+      part: "heart",
       param: null,
     },
     {
-      thingKey: "metaphor.two-pumps-circulation.lungs.thing",
-      conceptKey: "metaphor.two-pumps-circulation.lungs.concept",
+      part: "lungs",
       param: null,
     },
     {
-      thingKey: "metaphor.two-pumps-circulation.body.thing",
-      conceptKey: "metaphor.two-pumps-circulation.body.concept",
+      part: "body",
       param: null,
     },
   ],
@@ -44,9 +40,8 @@ export default spec({
     {
       id: "bound-1",
       text: "Blood exchanges substances with tissues.",
-      cardKey: "metaphor.two-pumps-circulation.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Vessels are elastic.", cardKey: "metaphor.two-pumps-circulation.breaks.bound-2.card" },
+    { id: "bound-2", text: "Vessels are elastic." },
   ],
   variants: ["standard"],
   actions: [{ id: "circulate", shows: "circulate", sets: [], seconds: 3 }],

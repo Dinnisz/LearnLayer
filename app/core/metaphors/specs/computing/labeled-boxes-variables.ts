@@ -18,8 +18,7 @@ export default spec({
   id: "labeled-boxes-variables",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.labeled-boxes-variables.title",
+
   areas: ["other", "computing"],
   concepts: ["labeled-boxes-variables"],
   triggers: { pt: ["atribuição", "variáveis", "passagem por referência"], en: ["assignment", "variables", "aliasing"] },
@@ -27,18 +26,16 @@ export default spec({
   holds: ["Assignments and aliasing"],
   neverFor: ["low level memory"],
   parts: [
-    { id: "tag", labelKey: "metaphor.labeled-boxes-variables.tag.thing", standsFor: "Name" },
-    { id: "box", labelKey: "metaphor.labeled-boxes-variables.box.thing", standsFor: "Object" },
+    { id: "tag", standsFor: "Name" },
+    { id: "box", standsFor: "Object" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.labeled-boxes-variables.tag.thing",
-      conceptKey: "metaphor.labeled-boxes-variables.tag.concept",
+      part: "tag",
       param: null,
     },
     {
-      thingKey: "metaphor.labeled-boxes-variables.box.thing",
-      conceptKey: "metaphor.labeled-boxes-variables.box.concept",
+      part: "box",
       param: null,
     },
   ],
@@ -46,12 +43,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Python names refer to objects.",
-      cardKey: "metaphor.labeled-boxes-variables.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Type and storage size omitted.",
-      cardKey: "metaphor.labeled-boxes-variables.breaks.bound-2.card",
     },
   ],
   variants: ["values", "references"],

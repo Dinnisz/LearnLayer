@@ -9,8 +9,7 @@ export default spec({
   id: "zoom-lens-tangent",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.zoom-lens-tangent.title",
+
   areas: ["math", "calculus"],
   concepts: ["zoom-lens-tangent"],
   triggers: {
@@ -21,24 +20,21 @@ export default spec({
   holds: ["Tangent and linearization"],
   neverFor: ["integral"],
   parts: [
-    { id: "lens", labelKey: "metaphor.zoom-lens-tangent.lens.thing", standsFor: "Point" },
-    { id: "line", labelKey: "metaphor.zoom-lens-tangent.line.thing", standsFor: "Derivative" },
-    { id: "curve", labelKey: "metaphor.zoom-lens-tangent.curve.thing", standsFor: "Function" },
+    { id: "lens", standsFor: "Point" },
+    { id: "line", standsFor: "Derivative" },
+    { id: "curve", standsFor: "Function" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.zoom-lens-tangent.lens.thing",
-      conceptKey: "metaphor.zoom-lens-tangent.lens.concept",
+      part: "lens",
       param: "x",
     },
     {
-      thingKey: "metaphor.zoom-lens-tangent.line.thing",
-      conceptKey: "metaphor.zoom-lens-tangent.line.concept",
+      part: "line",
       param: "slope",
     },
     {
-      thingKey: "metaphor.zoom-lens-tangent.curve.thing",
-      conceptKey: "metaphor.zoom-lens-tangent.curve.concept",
+      part: "curve",
       param: null,
     },
   ],
@@ -46,10 +42,9 @@ export default spec({
     {
       id: "bound-1",
       text: "The corner of the absolute value function at zero persists under magnification.",
-      cardKey: "metaphor.zoom-lens-tangent.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Zooming is not a proof.", cardKey: "metaphor.zoom-lens-tangent.breaks.bound-2.card" },
-    { id: "bound-3", text: "Linearization is local.", cardKey: "metaphor.zoom-lens-tangent.breaks.bound-3.card" },
+    { id: "bound-2", text: "Zooming is not a proof." },
+    { id: "bound-3", text: "Linearization is local." },
   ],
   variants: ["square", "sine"],
   actions: [{ id: "zoom", camera: { focus: "lens", dolly: 0.085, orbit: 5 }, shows: "zoom", sets: ["x"], seconds: 3 }],

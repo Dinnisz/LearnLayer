@@ -8,8 +8,7 @@ export default spec({
   id: "house-argumentative-text",
   version: 1,
   tier: "I",
-  source: "OpenStax Writing Guide / IAVE Português e História",
-  titleKey: "metaphor.house-argumentative-text.title",
+
   areas: ["reading", "text"],
   concepts: ["house-argumentative-text"],
   triggers: {
@@ -20,30 +19,26 @@ export default spec({
   holds: ["Argumentative text structure"],
   neverFor: ["poetry"],
   parts: [
-    { id: "roof", labelKey: "metaphor.house-argumentative-text.roof.thing", standsFor: "Conclusion" },
-    { id: "base", labelKey: "metaphor.house-argumentative-text.base.thing", standsFor: "Thesis" },
-    { id: "walls", labelKey: "metaphor.house-argumentative-text.walls.thing", standsFor: "Arguments" },
-    { id: "window", labelKey: "metaphor.house-argumentative-text.window.thing", standsFor: "Example" },
+    { id: "roof", standsFor: "Conclusion" },
+    { id: "base", standsFor: "Thesis" },
+    { id: "walls", standsFor: "Arguments" },
+    { id: "window", standsFor: "Example" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.house-argumentative-text.roof.thing",
-      conceptKey: "metaphor.house-argumentative-text.roof.concept",
+      part: "roof",
       param: null,
     },
     {
-      thingKey: "metaphor.house-argumentative-text.base.thing",
-      conceptKey: "metaphor.house-argumentative-text.base.concept",
+      part: "base",
       param: null,
     },
     {
-      thingKey: "metaphor.house-argumentative-text.walls.thing",
-      conceptKey: "metaphor.house-argumentative-text.walls.concept",
+      part: "walls",
       param: null,
     },
     {
-      thingKey: "metaphor.house-argumentative-text.window.thing",
-      conceptKey: "metaphor.house-argumentative-text.window.concept",
+      part: "window",
       param: null,
     },
   ],
@@ -51,12 +46,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Other structures can work.",
-      cardKey: "metaphor.house-argumentative-text.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Emotion also persuades.",
-      cardKey: "metaphor.house-argumentative-text.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

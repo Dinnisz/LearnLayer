@@ -7,8 +7,7 @@ export default spec({
   id: "speedometer-odometer",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.speedometer-odometer.title",
+
   areas: ["math", "calculus"],
   concepts: ["speedometer-odometer"],
   triggers: {
@@ -19,24 +18,21 @@ export default spec({
   holds: ["Fundamental theorem of calculus"],
   neverFor: ["partial derivative"],
   parts: [
-    { id: "dial", labelKey: "metaphor.speedometer-odometer.dial.thing", standsFor: "Speed" },
-    { id: "length", labelKey: "metaphor.speedometer-odometer.length.thing", standsFor: "Displacement" },
-    { id: "road", labelKey: "metaphor.speedometer-odometer.road.thing", standsFor: "End time" },
+    { id: "dial", standsFor: "Speed" },
+    { id: "length", standsFor: "Displacement" },
+    { id: "road", standsFor: "End time" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.speedometer-odometer.dial.thing",
-      conceptKey: "metaphor.speedometer-odometer.dial.concept",
+      part: "dial",
       param: "speed",
     },
     {
-      thingKey: "metaphor.speedometer-odometer.length.thing",
-      conceptKey: "metaphor.speedometer-odometer.length.concept",
+      part: "length",
       param: "distance",
     },
     {
-      thingKey: "metaphor.speedometer-odometer.road.thing",
-      conceptKey: "metaphor.speedometer-odometer.road.concept",
+      part: "road",
       param: "b",
     },
   ],
@@ -44,12 +40,10 @@ export default spec({
     {
       id: "bound-1",
       text: "An odometer adds distance even when the car reverses. Displacement can decrease.",
-      cardKey: "metaphor.speedometer-odometer.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Speedometers omit the sign.",
-      cardKey: "metaphor.speedometer-odometer.breaks.bound-2.card",
     },
   ],
   variants: ["linearSpeed"],

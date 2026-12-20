@@ -8,8 +8,7 @@ export default spec({
   id: "door-walker-limit",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.door-walker-limit.title",
+
   areas: ["math"],
   concepts: ["door-walker-limit"],
   triggers: {
@@ -20,18 +19,16 @@ export default spec({
   holds: ["Sequence limits"],
   neverFor: ["oscillation"],
   parts: [
-    { id: "walker", labelKey: "metaphor.door-walker-limit.walker.thing", standsFor: "Term" },
-    { id: "door", labelKey: "metaphor.door-walker-limit.door.thing", standsFor: "Limit" },
+    { id: "walker", standsFor: "Term" },
+    { id: "door", standsFor: "Limit" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.door-walker-limit.walker.thing",
-      conceptKey: "metaphor.door-walker-limit.walker.concept",
+      part: "walker",
       param: "term",
     },
     {
-      thingKey: "metaphor.door-walker-limit.door.thing",
-      conceptKey: "metaphor.door-walker-limit.door.concept",
+      part: "door",
       param: "limit",
     },
   ],
@@ -39,10 +36,9 @@ export default spec({
     {
       id: "bound-1",
       text: "A limit concerns values not travel time.",
-      cardKey: "metaphor.door-walker-limit.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "The point may be undefined.", cardKey: "metaphor.door-walker-limit.breaks.bound-2.card" },
-    { id: "bound-3", text: "Some limits do not exist.", cardKey: "metaphor.door-walker-limit.breaks.bound-3.card" },
+    { id: "bound-2", text: "The point may be undefined." },
+    { id: "bound-3", text: "Some limits do not exist." },
   ],
   variants: ["standard"],
   actions: [{ id: "approach", shows: "approach", sets: ["limit", "start", "n"], seconds: 3 }],

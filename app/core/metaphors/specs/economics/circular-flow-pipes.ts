@@ -8,8 +8,7 @@ export default spec({
   id: "circular-flow-pipes",
   version: 1,
   tier: "I",
-  source: "OpenStax Principles of Economics 3e",
-  titleKey: "metaphor.circular-flow-pipes.title",
+
   areas: ["other", "economics"],
   concepts: ["circular-flow-pipes"],
   triggers: {
@@ -20,30 +19,27 @@ export default spec({
   holds: ["Circular flow of income"],
   neverFor: ["multiplier"],
   parts: [
-    { id: "firm", labelKey: "metaphor.circular-flow-pipes.firm.thing", standsFor: "Firms" },
-    { id: "home", labelKey: "metaphor.circular-flow-pipes.home.thing", standsFor: "Households" },
-    { id: "flow", labelKey: "metaphor.circular-flow-pipes.flow.thing", standsFor: "Income" },
+    { id: "firm", standsFor: "Firms" },
+    { id: "home", standsFor: "Households" },
+    { id: "flow", standsFor: "Income" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.circular-flow-pipes.firm.thing",
-      conceptKey: "metaphor.circular-flow-pipes.firm.concept",
+      part: "firm",
       param: null,
     },
     {
-      thingKey: "metaphor.circular-flow-pipes.home.thing",
-      conceptKey: "metaphor.circular-flow-pipes.home.concept",
+      part: "home",
       param: null,
     },
     {
-      thingKey: "metaphor.circular-flow-pipes.flow.thing",
-      conceptKey: "metaphor.circular-flow-pipes.flow.concept",
+      part: "flow",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Economies are not machines.", cardKey: "metaphor.circular-flow-pipes.breaks.bound-1.card" },
-    { id: "bound-2", text: "Credit can create money.", cardKey: "metaphor.circular-flow-pipes.breaks.bound-2.card" },
+    { id: "bound-1", text: "Economies are not machines." },
+    { id: "bound-2", text: "Credit can create money." },
   ],
   variants: ["standard"],
   actions: [{ id: "circulate", shows: "circulate", sets: [], seconds: 3 }],

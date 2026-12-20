@@ -8,8 +8,7 @@ export default spec({
   id: "ice-skaters-push",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §9",
-  titleKey: "metaphor.ice-skaters-push.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["ice-skaters-push"],
   triggers: {
@@ -20,30 +19,27 @@ export default spec({
   holds: ["Linear momentum"],
   neverFor: ["rocket"],
   parts: [
-    { id: "left", labelKey: "metaphor.ice-skaters-push.left.thing", standsFor: "Mass" },
-    { id: "right", labelKey: "metaphor.ice-skaters-push.right.thing", standsFor: "Final velocity" },
-    { id: "ice", labelKey: "metaphor.ice-skaters-push.ice.thing", standsFor: "Isolated system" },
+    { id: "left", standsFor: "Mass" },
+    { id: "right", standsFor: "Final velocity" },
+    { id: "ice", standsFor: "Isolated system" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.ice-skaters-push.left.thing",
-      conceptKey: "metaphor.ice-skaters-push.left.concept",
+      part: "left",
       param: "m1",
     },
     {
-      thingKey: "metaphor.ice-skaters-push.right.thing",
-      conceptKey: "metaphor.ice-skaters-push.right.concept",
+      part: "right",
       param: "v2",
     },
     {
-      thingKey: "metaphor.ice-skaters-push.ice.thing",
-      conceptKey: "metaphor.ice-skaters-push.ice.concept",
+      part: "ice",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Ice has friction.", cardKey: "metaphor.ice-skaters-push.breaks.bound-1.card" },
-    { id: "bound-2", text: "Kinetic energy can decrease.", cardKey: "metaphor.ice-skaters-push.breaks.bound-2.card" },
+    { id: "bound-1", text: "Ice has friction." },
+    { id: "bound-2", text: "Kinetic energy can decrease." },
   ],
   variants: ["push", "collision"],
   actions: [{ id: "push", shows: "push", sets: ["m1", "m2", "v"], seconds: 3 }],

@@ -7,8 +7,7 @@ export default spec({
   id: "vending-machine-photoelectric",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP3 §6.2",
-  titleKey: "metaphor.vending-machine-photoelectric.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["vending-machine-photoelectric"],
   triggers: {
@@ -19,24 +18,21 @@ export default spec({
   holds: ["Photoelectric threshold"],
   neverFor: ["compton"],
   parts: [
-    { id: "token", labelKey: "metaphor.vending-machine-photoelectric.token.thing", standsFor: "Photon" },
-    { id: "machine", labelKey: "metaphor.vending-machine-photoelectric.machine.thing", standsFor: "Work function" },
-    { id: "sweet", labelKey: "metaphor.vending-machine-photoelectric.sweet.thing", standsFor: "Maximum energy" },
+    { id: "token", standsFor: "Photon" },
+    { id: "machine", standsFor: "Work function" },
+    { id: "sweet", standsFor: "Maximum energy" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.vending-machine-photoelectric.token.thing",
-      conceptKey: "metaphor.vending-machine-photoelectric.token.concept",
+      part: "token",
       param: "f",
     },
     {
-      thingKey: "metaphor.vending-machine-photoelectric.machine.thing",
-      conceptKey: "metaphor.vending-machine-photoelectric.machine.concept",
+      part: "machine",
       param: "W",
     },
     {
-      thingKey: "metaphor.vending-machine-photoelectric.sweet.thing",
-      conceptKey: "metaphor.vending-machine-photoelectric.sweet.concept",
+      part: "sweet",
       param: "kinetic",
     },
   ],
@@ -44,12 +40,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Each photon is absorbed whole.",
-      cardKey: "metaphor.vending-machine-photoelectric.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Energy losses reduce the actual kinetic energy.",
-      cardKey: "metaphor.vending-machine-photoelectric.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

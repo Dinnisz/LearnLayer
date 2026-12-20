@@ -8,8 +8,7 @@ export default spec({
   id: "recipe-algorithm",
   version: 1,
   tier: "I",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.recipe-algorithm.title",
+
   areas: ["other", "computing"],
   concepts: ["recipe-algorithm"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Algorithm steps"],
   neverFor: ["complexity,sorting,dijkstra"],
   parts: [
-    { id: "cook", labelKey: "metaphor.recipe-algorithm.cook.thing", standsFor: "Processor" },
-    { id: "steps", labelKey: "metaphor.recipe-algorithm.steps.thing", standsFor: "Instructions" },
-    { id: "dish", labelKey: "metaphor.recipe-algorithm.dish.thing", standsFor: "Result" },
+    { id: "cook", standsFor: "Processor" },
+    { id: "steps", standsFor: "Instructions" },
+    { id: "dish", standsFor: "Result" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.recipe-algorithm.cook.thing",
-      conceptKey: "metaphor.recipe-algorithm.cook.concept",
+      part: "cook",
       param: null,
     },
     {
-      thingKey: "metaphor.recipe-algorithm.steps.thing",
-      conceptKey: "metaphor.recipe-algorithm.steps.concept",
+      part: "steps",
       param: null,
     },
     {
-      thingKey: "metaphor.recipe-algorithm.dish.thing",
-      conceptKey: "metaphor.recipe-algorithm.dish.concept",
+      part: "dish",
       param: null,
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Computers do exactly what is written.",
-      cardKey: "metaphor.recipe-algorithm.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Programs cannot rely on ambiguity.",
-      cardKey: "metaphor.recipe-algorithm.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

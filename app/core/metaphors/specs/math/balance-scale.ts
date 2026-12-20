@@ -8,8 +8,7 @@ export default spec({
   id: "balance-scale",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.balance-scale.title",
+
   areas: ["math"],
   concepts: ["balance-scale"],
   triggers: {
@@ -20,16 +19,15 @@ export default spec({
   holds: ["Linear equations"],
   neverFor: ["quadratic,absolute value,exponential"],
   parts: [
-    { id: "bag", labelKey: "metaphor.balance-scale.bag.thing", standsFor: "Unknown" },
-    { id: "scale", labelKey: "metaphor.balance-scale.scale.thing", standsFor: "Equality" },
-    { id: "weights", labelKey: "metaphor.balance-scale.weights.thing", standsFor: "Right side" },
+    { id: "bag", standsFor: "Unknown" },
+    { id: "scale", standsFor: "Equality" },
+    { id: "weights", standsFor: "Right side" },
   ],
   mapping: [
-    { thingKey: "metaphor.balance-scale.bag.thing", conceptKey: "metaphor.balance-scale.bag.concept", param: "x" },
-    { thingKey: "metaphor.balance-scale.scale.thing", conceptKey: "metaphor.balance-scale.scale.concept", param: null },
+    { part: "bag", param: "x" },
+    { part: "scale", param: null },
     {
-      thingKey: "metaphor.balance-scale.weights.thing",
-      conceptKey: "metaphor.balance-scale.weights.concept",
+      part: "weights",
       param: "right",
     },
   ],
@@ -37,10 +35,9 @@ export default spec({
     {
       id: "bound-1",
       text: "No negative weights or sign reversal.",
-      cardKey: "metaphor.balance-scale.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Division by zero is undefined.", cardKey: "metaphor.balance-scale.breaks.bound-2.card" },
-    { id: "bound-3", text: "Only linear equations.", cardKey: "metaphor.balance-scale.breaks.bound-3.card" },
+    { id: "bound-2", text: "Division by zero is undefined." },
+    { id: "bound-3", text: "Only linear equations." },
   ],
   variants: ["standard"],
   actions: [

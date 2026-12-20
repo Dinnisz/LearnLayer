@@ -8,8 +8,7 @@ export default spec({
   id: "train-cars-linked-list",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.train-cars-linked-list.title",
+
   areas: ["other", "computing"],
   concepts: ["train-cars-linked-list"],
   triggers: { pt: ["lista ligada", "lista encadeada", "apontador seguinte"], en: ["linked list", "next pointer"] },
@@ -17,18 +16,16 @@ export default spec({
   holds: ["Linked list insertion"],
   neverFor: ["vectors"],
   parts: [
-    { id: "car", labelKey: "metaphor.train-cars-linked-list.car.thing", standsFor: "Node" },
-    { id: "link", labelKey: "metaphor.train-cars-linked-list.link.thing", standsFor: "Link" },
+    { id: "car", standsFor: "Node" },
+    { id: "link", standsFor: "Link" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.train-cars-linked-list.car.thing",
-      conceptKey: "metaphor.train-cars-linked-list.car.concept",
+      part: "car",
       param: null,
     },
     {
-      thingKey: "metaphor.train-cars-linked-list.link.thing",
-      conceptKey: "metaphor.train-cars-linked-list.link.concept",
+      part: "link",
       param: null,
     },
   ],
@@ -36,12 +33,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Nodes may be far apart in memory.",
-      cardKey: "metaphor.train-cars-linked-list.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "No direct access by index.",
-      cardKey: "metaphor.train-cars-linked-list.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

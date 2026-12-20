@@ -7,8 +7,7 @@ export default spec({
   id: "sun-shadow-projection",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.sun-shadow-projection.title",
+
   areas: ["math"],
   concepts: ["sun-shadow-projection"],
   triggers: {
@@ -19,24 +18,21 @@ export default spec({
   holds: ["Scalar product and projection"],
   neverFor: ["cross product"],
   parts: [
-    { id: "shadow", labelKey: "metaphor.sun-shadow-projection.shadow.thing", standsFor: "Projection" },
-    { id: "pole", labelKey: "metaphor.sun-shadow-projection.pole.thing", standsFor: "Norm" },
-    { id: "sun", labelKey: "metaphor.sun-shadow-projection.sun.thing", standsFor: "Angle" },
+    { id: "shadow", standsFor: "Projection" },
+    { id: "pole", standsFor: "Norm" },
+    { id: "sun", standsFor: "Angle" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.sun-shadow-projection.shadow.thing",
-      conceptKey: "metaphor.sun-shadow-projection.shadow.concept",
+      part: "shadow",
       param: "projection",
     },
     {
-      thingKey: "metaphor.sun-shadow-projection.pole.thing",
-      conceptKey: "metaphor.sun-shadow-projection.pole.concept",
+      part: "pole",
       param: "length",
     },
     {
-      thingKey: "metaphor.sun-shadow-projection.sun.thing",
-      conceptKey: "metaphor.sun-shadow-projection.sun.concept",
+      part: "sun",
       param: "angle",
     },
   ],
@@ -44,12 +40,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Scalar projections can be negative.",
-      cardKey: "metaphor.sun-shadow-projection.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "A nearby source distorts the shadow.",
-      cardKey: "metaphor.sun-shadow-projection.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

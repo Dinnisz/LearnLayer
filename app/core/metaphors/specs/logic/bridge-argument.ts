@@ -8,8 +8,7 @@ export default spec({
   id: "bridge-argument",
   version: 1,
   tier: "I",
-  source: "OpenStax Introduction to Philosophy, cap. 5",
-  titleKey: "metaphor.bridge-argument.title",
+
   areas: ["other", "logic"],
   concepts: ["bridge-argument"],
   triggers: {
@@ -20,7 +19,7 @@ export default spec({
   holds: ["Premises and conclusion"],
   neverFor: ["truth table,syllogism"],
   parts: [
-    { id: "deck", labelKey: "metaphor.bridge-argument.deck.thing", standsFor: "Conclusion" },
+    { id: "deck", standsFor: "Conclusion" },
     {
       id: "support",
       labelKey: "metaphor.bridge-argument.support.thing",
@@ -29,13 +28,11 @@ export default spec({
   ],
   mapping: [
     {
-      thingKey: "metaphor.bridge-argument.deck.thing",
-      conceptKey: "metaphor.bridge-argument.deck.concept",
+      part: "deck",
       param: null,
     },
     {
-      thingKey: "metaphor.bridge-argument.support.thing",
-      conceptKey: "metaphor.bridge-argument.support.concept",
+      part: "support",
       param: null,
     },
   ],
@@ -43,12 +40,10 @@ export default spec({
     {
       id: "bound-1",
       text: "False premises can lead to true conclusions.",
-      cardKey: "metaphor.bridge-argument.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Inductive support admits degrees.",
-      cardKey: "metaphor.bridge-argument.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

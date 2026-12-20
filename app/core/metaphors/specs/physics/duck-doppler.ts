@@ -8,8 +8,7 @@ export default spec({
   id: "duck-doppler",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §17.7",
-  titleKey: "metaphor.duck-doppler.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["duck-doppler"],
   triggers: { pt: ["doppler", "frequência ouvida"], en: ["doppler", "observed frequency"] },
@@ -17,20 +16,19 @@ export default spec({
   holds: ["Doppler shift"],
   neverFor: ["relativistic,mach cone"],
   parts: [
-    { id: "duck", labelKey: "metaphor.duck-doppler.duck.thing", standsFor: "Source" },
-    { id: "front", labelKey: "metaphor.duck-doppler.front.thing", standsFor: "Observed frequency" },
+    { id: "duck", standsFor: "Source" },
+    { id: "front", standsFor: "Observed frequency" },
   ],
   mapping: [
-    { thingKey: "metaphor.duck-doppler.duck.thing", conceptKey: "metaphor.duck-doppler.duck.concept", param: "source" },
+    { part: "duck", param: "source" },
     {
-      thingKey: "metaphor.duck-doppler.front.thing",
-      conceptKey: "metaphor.duck-doppler.front.concept",
+      part: "front",
       param: "heard",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Light requires relativity.", cardKey: "metaphor.duck-doppler.breaks.bound-1.card" },
-    { id: "bound-2", text: "Moving the listener is different.", cardKey: "metaphor.duck-doppler.breaks.bound-2.card" },
+    { id: "bound-1", text: "Light requires relativity." },
+    { id: "bound-2", text: "Moving the listener is different." },
   ],
   variants: ["towards", "away"],
   actions: [{ id: "swim", shows: "swim", sets: ["source", "speed", "f"], seconds: 3 }],

@@ -7,8 +7,7 @@ export default spec({
   id: "trophic-relay-energy",
   version: 1,
   tier: "Q",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.trophic-relay-energy.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["trophic-relay-energy"],
   triggers: {
@@ -19,33 +18,29 @@ export default spec({
   holds: ["Trophic energy transfer"],
   neverFor: ["biogeochemical cycles"],
   parts: [
-    { id: "producer", labelKey: "metaphor.trophic-relay-energy.producer.thing", standsFor: "Producer" },
-    { id: "primary", labelKey: "metaphor.trophic-relay-energy.primary.thing", standsFor: "Primary consumer" },
-    { id: "secondary", labelKey: "metaphor.trophic-relay-energy.secondary.thing", standsFor: "Secondary consumer" },
+    { id: "producer", standsFor: "Producer" },
+    { id: "primary", standsFor: "Primary consumer" },
+    { id: "secondary", standsFor: "Secondary consumer" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.trophic-relay-energy.producer.thing",
-      conceptKey: "metaphor.trophic-relay-energy.producer.concept",
+      part: "producer",
       param: "energy",
     },
     {
-      thingKey: "metaphor.trophic-relay-energy.primary.thing",
-      conceptKey: "metaphor.trophic-relay-energy.primary.concept",
+      part: "primary",
       param: "first",
     },
     {
-      thingKey: "metaphor.trophic-relay-energy.secondary.thing",
-      conceptKey: "metaphor.trophic-relay-energy.secondary.concept",
+      part: "secondary",
       param: "second",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Ten percent is an average.", cardKey: "metaphor.trophic-relay-energy.breaks.bound-1.card" },
+    { id: "bound-1", text: "Ten percent is an average." },
     {
       id: "bound-2",
       text: "Matter cycles while energy dissipates.",
-      cardKey: "metaphor.trophic-relay-energy.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

@@ -7,8 +7,7 @@ export default spec({
   id: "trail-on-hill",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.trail-on-hill.title",
+
   areas: ["math", "calculus"],
   concepts: ["trail-on-hill"],
   triggers: {
@@ -19,30 +18,27 @@ export default spec({
   holds: ["Lagrange multipliers"],
   neverFor: ["unconstrained"],
   parts: [
-    { id: "peak", labelKey: "metaphor.trail-on-hill.peak.thing", standsFor: "Multiplier" },
-    { id: "trail", labelKey: "metaphor.trail-on-hill.trail.thing", standsFor: "Constraint" },
-    { id: "mountain", labelKey: "metaphor.trail-on-hill.mountain.thing", standsFor: "Objective" },
+    { id: "peak", standsFor: "Multiplier" },
+    { id: "trail", standsFor: "Constraint" },
+    { id: "mountain", standsFor: "Objective" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.trail-on-hill.peak.thing",
-      conceptKey: "metaphor.trail-on-hill.peak.concept",
+      part: "peak",
       param: "lambda",
     },
-    { thingKey: "metaphor.trail-on-hill.trail.thing", conceptKey: "metaphor.trail-on-hill.trail.concept", param: "c" },
+    { part: "trail", param: "c" },
     {
-      thingKey: "metaphor.trail-on-hill.mountain.thing",
-      conceptKey: "metaphor.trail-on-hill.mountain.concept",
+      part: "mountain",
       param: "value",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Compare all critical values.", cardKey: "metaphor.trail-on-hill.breaks.bound-1.card" },
-    { id: "bound-2", text: "Endpoints may be extrema.", cardKey: "metaphor.trail-on-hill.breaks.bound-2.card" },
+    { id: "bound-1", text: "Compare all critical values." },
+    { id: "bound-2", text: "Endpoints may be extrema." },
     {
       id: "bound-3",
       text: "Requires a nonzero constraint gradient.",
-      cardKey: "metaphor.trail-on-hill.breaks.bound-3.card",
     },
   ],
   variants: ["circle"],

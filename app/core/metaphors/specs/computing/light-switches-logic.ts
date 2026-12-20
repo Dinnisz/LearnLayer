@@ -8,8 +8,7 @@ export default spec({
   id: "light-switches-logic",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.light-switches-logic.title",
+
   areas: ["other", "computing"],
   concepts: ["light-switches-logic"],
   triggers: {
@@ -20,30 +19,27 @@ export default spec({
   holds: ["Boolean gates"],
   neverFor: ["sequential"],
   parts: [
-    { id: "lamp", labelKey: "metaphor.light-switches-logic.lamp.thing", standsFor: "Output" },
-    { id: "switch", labelKey: "metaphor.light-switches-logic.switch.thing", standsFor: "Inputs" },
-    { id: "base", labelKey: "metaphor.light-switches-logic.base.thing", standsFor: "Operation" },
+    { id: "lamp", standsFor: "Output" },
+    { id: "switch", standsFor: "Inputs" },
+    { id: "base", standsFor: "Operation" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.light-switches-logic.lamp.thing",
-      conceptKey: "metaphor.light-switches-logic.lamp.concept",
+      part: "lamp",
       param: null,
     },
     {
-      thingKey: "metaphor.light-switches-logic.switch.thing",
-      conceptKey: "metaphor.light-switches-logic.switch.concept",
+      part: "switch",
       param: null,
     },
     {
-      thingKey: "metaphor.light-switches-logic.base.thing",
-      conceptKey: "metaphor.light-switches-logic.base.concept",
+      part: "base",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Real gates need power.", cardKey: "metaphor.light-switches-logic.breaks.bound-1.card" },
-    { id: "bound-2", text: "Signals take time.", cardKey: "metaphor.light-switches-logic.breaks.bound-2.card" },
+    { id: "bound-1", text: "Real gates need power." },
+    { id: "bound-2", text: "Signals take time." },
   ],
   variants: ["and", "or", "not"],
   actions: [{ id: "toggle", phases: [0, 0.4, 0.69, 1], shows: "toggle", sets: ["A", "B"], seconds: 3 }],

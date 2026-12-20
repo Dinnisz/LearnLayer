@@ -7,8 +7,7 @@ export default spec({
   id: "rope-wave",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §16",
-  titleKey: "metaphor.rope-wave.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["rope-wave"],
   triggers: {
@@ -19,19 +18,19 @@ export default spec({
   holds: ["Wave propagation"],
   neverFor: ["double slit,photon,balmer"],
   parts: [
-    { id: "crest", labelKey: "metaphor.rope-wave.crest.thing", standsFor: "Wavelength" },
-    { id: "rope", labelKey: "metaphor.rope-wave.rope.thing", standsFor: "Frequency" },
-    { id: "travel", labelKey: "metaphor.rope-wave.travel.thing", standsFor: "Speed" },
+    { id: "crest", standsFor: "Wavelength" },
+    { id: "rope", standsFor: "Frequency" },
+    { id: "travel", standsFor: "Speed" },
   ],
   mapping: [
-    { thingKey: "metaphor.rope-wave.crest.thing", conceptKey: "metaphor.rope-wave.crest.concept", param: "wavelength" },
-    { thingKey: "metaphor.rope-wave.rope.thing", conceptKey: "metaphor.rope-wave.rope.concept", param: "f" },
-    { thingKey: "metaphor.rope-wave.travel.thing", conceptKey: "metaphor.rope-wave.travel.concept", param: "speed" },
+    { part: "crest", param: "wavelength" },
+    { part: "rope", param: "f" },
+    { part: "travel", param: "speed" },
   ],
   breaks: [
-    { id: "bound-1", text: "People choose when to stand.", cardKey: "metaphor.rope-wave.breaks.bound-1.card" },
-    { id: "bound-2", text: "Light needs no medium.", cardKey: "metaphor.rope-wave.breaks.bound-2.card" },
-    { id: "bound-3", text: "Sound in air is longitudinal.", cardKey: "metaphor.rope-wave.breaks.bound-3.card" },
+    { id: "bound-1", text: "People choose when to stand." },
+    { id: "bound-2", text: "Light needs no medium." },
+    { id: "bound-3", text: "Sound in air is longitudinal." },
   ],
   variants: ["rope", "stadium", "slinky"],
   actions: [{ id: "travel", shows: "travel", sets: ["wavelength", "f"], seconds: 3 }],

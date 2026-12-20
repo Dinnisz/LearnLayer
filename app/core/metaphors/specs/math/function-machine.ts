@@ -10,8 +10,7 @@ export default spec({
   id: "function-machine",
   version: 1,
   tier: "E",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.function-machine.title",
+
   areas: ["math"],
   concepts: ["function-machine"],
   triggers: {
@@ -22,24 +21,21 @@ export default spec({
   holds: ["Function composition"],
   neverFor: ["continuity,limits"],
   parts: [
-    { id: "input", labelKey: "metaphor.function-machine.input.thing", standsFor: "Argument" },
-    { id: "machine", labelKey: "metaphor.function-machine.machine.thing", standsFor: "Function" },
-    { id: "output", labelKey: "metaphor.function-machine.output.thing", standsFor: "Image" },
+    { id: "input", standsFor: "Argument" },
+    { id: "machine", standsFor: "Function" },
+    { id: "output", standsFor: "Image" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.function-machine.input.thing",
-      conceptKey: "metaphor.function-machine.input.concept",
+      part: "input",
       param: null,
     },
     {
-      thingKey: "metaphor.function-machine.machine.thing",
-      conceptKey: "metaphor.function-machine.machine.concept",
+      part: "machine",
       param: null,
     },
     {
-      thingKey: "metaphor.function-machine.output.thing",
-      conceptKey: "metaphor.function-machine.output.concept",
+      part: "output",
       param: null,
     },
   ],
@@ -47,12 +43,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Only injective functions have inverses on their image.",
-      cardKey: "metaphor.function-machine.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "A function always returns the same image.",
-      cardKey: "metaphor.function-machine.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

@@ -9,8 +9,7 @@ export default spec({
   id: "bread-slices-volume",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.bread-slices-volume.title",
+
   areas: ["math", "calculus"],
   concepts: ["bread-slices-volume"],
   triggers: {
@@ -21,24 +20,21 @@ export default spec({
   holds: ["Volume by slicing"],
   neverFor: ["improper"],
   parts: [
-    { id: "slice", labelKey: "metaphor.bread-slices-volume.slice.thing", standsFor: "Slices" },
-    { id: "loaf", labelKey: "metaphor.bread-slices-volume.loaf.thing", standsFor: "Volume" },
-    { id: "board", labelKey: "metaphor.bread-slices-volume.board.thing", standsFor: "Sum" },
+    { id: "slice", standsFor: "Slices" },
+    { id: "loaf", standsFor: "Volume" },
+    { id: "board", standsFor: "Sum" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.bread-slices-volume.slice.thing",
-      conceptKey: "metaphor.bread-slices-volume.slice.concept",
+      part: "slice",
       param: "n",
     },
     {
-      thingKey: "metaphor.bread-slices-volume.loaf.thing",
-      conceptKey: "metaphor.bread-slices-volume.loaf.concept",
+      part: "loaf",
       param: "volume",
     },
     {
-      thingKey: "metaphor.bread-slices-volume.board.thing",
-      conceptKey: "metaphor.bread-slices-volume.board.concept",
+      part: "board",
       param: "sum",
     },
   ],
@@ -46,12 +42,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Exact only as slice thickness tends to zero.",
-      cardKey: "metaphor.bread-slices-volume.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Slices must be perpendicular to the axis.",
-      cardKey: "metaphor.bread-slices-volume.breaks.bound-2.card",
     },
   ],
   variants: ["loaf"],

@@ -8,8 +8,7 @@ export default spec({
   id: "full-bus-saturation",
   version: 1,
   tier: "Q",
-  source: "OpenStax Chemistry 2e §11",
-  titleKey: "metaphor.full-bus-saturation.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["full-bus-saturation"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Saturation and solubility"],
   neverFor: ["common ion"],
   parts: [
-    { id: "passengers", labelKey: "metaphor.full-bus-saturation.passengers.thing", standsFor: "Dissolved solute" },
-    { id: "bus", labelKey: "metaphor.full-bus-saturation.bus.thing", standsFor: "Solubility" },
-    { id: "outside", labelKey: "metaphor.full-bus-saturation.outside.thing", standsFor: "Excess" },
+    { id: "passengers", standsFor: "Dissolved solute" },
+    { id: "bus", standsFor: "Solubility" },
+    { id: "outside", standsFor: "Excess" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.full-bus-saturation.passengers.thing",
-      conceptKey: "metaphor.full-bus-saturation.passengers.concept",
+      part: "passengers",
       param: "dissolved",
     },
     {
-      thingKey: "metaphor.full-bus-saturation.bus.thing",
-      conceptKey: "metaphor.full-bus-saturation.bus.concept",
+      part: "bus",
       param: "S",
     },
     {
-      thingKey: "metaphor.full-bus-saturation.outside.thing",
-      conceptKey: "metaphor.full-bus-saturation.outside.concept",
+      part: "outside",
       param: "excess",
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Gas solubility often falls on heating.",
-      cardKey: "metaphor.full-bus-saturation.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Supersaturated solutions exist.",
-      cardKey: "metaphor.full-bus-saturation.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

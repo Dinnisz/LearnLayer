@@ -1,4 +1,13 @@
-import type { MetaphorSpec, ParamSpec, Quantity, MetaphorState, MetaphorFrame } from "./types";
+import type {
+  MetaphorSpec,
+  ParamSpec,
+  Quantity,
+  MetaphorState,
+  MetaphorFrame,
+  PartSpec,
+  MappingRow,
+  BreakSpec,
+} from "./types";
 import { easeInOut } from "./motion";
 export type Values = Record<string, number>;
 export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
@@ -20,13 +29,30 @@ export const param = (
   role: derived ? "derived" : "input",
 });
 type Formula = (values: Values, variant: string) => Values;
+// The translation keys follow the scene's id and its parts' ids, so a scene names them only when they differ: «metaphor.<id>.title»,
+// «metaphor.<id>.<part>.thing» and «.concept», «metaphor.<id>.breaks.<break>.card». Written once here, not 1 100 times.
+type Keyed<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
 export function spec(
-  def: Omit<MetaphorSpec, "check" | "derive" | "simulate"> & {
+  def: Omit<MetaphorSpec, "check" | "derive" | "simulate" | "titleKey" | "parts" | "mapping" | "breaks"> & {
+    titleKey?: string;
+    parts: readonly Keyed<PartSpec, "labelKey">[];
+    mapping: readonly (MappingRow | { part: string; param: string | null })[];
+    breaks: readonly Keyed<BreakSpec, "cardKey">[];
     calculate: Formula;
     animate: (state: MetaphorState, action: string, u: number, linear: number) => MetaphorFrame["parts"];
   },
 ): MetaphorSpec {
-  const { calculate, animate, ...meta } = def;
+  const { calculate, animate, ...rest } = def;
+  const key = "metaphor." + def.id + ".";
+  const meta = {
+    ...rest,
+    titleKey: def.titleKey ?? key + "title",
+    parts: def.parts.map((p) => ({ ...p, labelKey: p.labelKey ?? key + p.id + ".thing" })),
+    mapping: def.mapping.map((m) =>
+      "part" in m ? { thingKey: key + m.part + ".thing", conceptKey: key + m.part + ".concept", param: m.param } : m,
+    ),
+    breaks: def.breaks.map((b) => ({ ...b, cardKey: b.cardKey ?? key + "breaks." + b.id + ".card" })),
+  };
   function derive(values: Partial<Values>, variant = def.variants[0]) {
     const result = calculate(values as Values, variant);
     return Object.fromEntries(Object.entries(result).filter(([, n]) => Number.isFinite(n)));

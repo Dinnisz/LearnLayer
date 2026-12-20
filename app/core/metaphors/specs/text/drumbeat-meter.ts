@@ -8,8 +8,7 @@ export default spec({
   id: "drumbeat-meter",
   version: 1,
   tier: "E",
-  source: "OpenStax Writing Guide / IAVE Português e História",
-  titleKey: "metaphor.drumbeat-meter.title",
+
   areas: ["reading", "text"],
   concepts: ["drumbeat-meter"],
   triggers: {
@@ -20,20 +19,19 @@ export default spec({
   holds: ["Poetic metre"],
   neverFor: ["poem interpretation"],
   parts: [
-    { id: "drum", labelKey: "metaphor.drumbeat-meter.drum.thing", standsFor: "Line" },
-    { id: "stick", labelKey: "metaphor.drumbeat-meter.stick.thing", standsFor: "Metrical syllable" },
+    { id: "drum", standsFor: "Line" },
+    { id: "stick", standsFor: "Metrical syllable" },
   ],
   mapping: [
-    { thingKey: "metaphor.drumbeat-meter.drum.thing", conceptKey: "metaphor.drumbeat-meter.drum.concept", param: null },
+    { part: "drum", param: null },
     {
-      thingKey: "metaphor.drumbeat-meter.stick.thing",
-      conceptKey: "metaphor.drumbeat-meter.stick.concept",
+      part: "stick",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Elision changes the count.", cardKey: "metaphor.drumbeat-meter.breaks.bound-1.card" },
-    { id: "bound-2", text: "Poets break rules deliberately.", cardKey: "metaphor.drumbeat-meter.breaks.bound-2.card" },
+    { id: "bound-1", text: "Elision changes the count." },
+    { id: "bound-2", text: "Poets break rules deliberately." },
   ],
   variants: ["standard"],
   actions: [{ id: "beat", shows: "beat", sets: ["n"], seconds: 3 }],

@@ -9,8 +9,7 @@ export default spec({
   id: "rubber-band-elasticity",
   version: 1,
   tier: "Q",
-  source: "OpenStax Principles of Economics 3e",
-  titleKey: "metaphor.rubber-band-elasticity.title",
+
   areas: ["other", "economics"],
   concepts: ["rubber-band-elasticity"],
   triggers: { pt: ["elasticidade preço", "elasticidade da procura"], en: ["price elasticity", "elasticity of demand"] },
@@ -18,18 +17,16 @@ export default spec({
   holds: ["Midpoint price elasticity"],
   neverFor: ["cross elasticity"],
   parts: [
-    { id: "band", labelKey: "metaphor.rubber-band-elasticity.band.thing", standsFor: "Elasticity" },
-    { id: "ends", labelKey: "metaphor.rubber-band-elasticity.ends.thing", standsFor: "Price" },
+    { id: "band", standsFor: "Elasticity" },
+    { id: "ends", standsFor: "Price" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.rubber-band-elasticity.band.thing",
-      conceptKey: "metaphor.rubber-band-elasticity.band.concept",
+      part: "band",
       param: "elasticity",
     },
     {
-      thingKey: "metaphor.rubber-band-elasticity.ends.thing",
-      conceptKey: "metaphor.rubber-band-elasticity.ends.concept",
+      part: "ends",
       param: "p2",
     },
   ],
@@ -37,12 +34,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Elasticity varies along a linear demand curve.",
-      cardKey: "metaphor.rubber-band-elasticity.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Demand elasticity is often quoted in absolute value.",
-      cardKey: "metaphor.rubber-band-elasticity.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

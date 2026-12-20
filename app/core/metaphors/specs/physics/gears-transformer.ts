@@ -6,8 +6,7 @@ export default spec({
   id: "gears-transformer",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP2 §15",
-  titleKey: "metaphor.gears-transformer.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["gears-transformer"],
   triggers: { pt: ["transformador", "espiras do secundário"], en: ["transformer", "secondary turns"] },
@@ -15,18 +14,16 @@ export default spec({
   holds: ["Ideal transformer"],
   neverFor: ["motor"],
   parts: [
-    { id: "drive", labelKey: "metaphor.gears-transformer.drive.thing", standsFor: "Primary" },
-    { id: "driven", labelKey: "metaphor.gears-transformer.driven.thing", standsFor: "Secondary" },
+    { id: "drive", standsFor: "Primary" },
+    { id: "driven", standsFor: "Secondary" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.gears-transformer.drive.thing",
-      conceptKey: "metaphor.gears-transformer.drive.concept",
+      part: "drive",
       param: "Vp",
     },
     {
-      thingKey: "metaphor.gears-transformer.driven.thing",
-      conceptKey: "metaphor.gears-transformer.driven.concept",
+      part: "driven",
       param: "Vs",
     },
   ],
@@ -34,9 +31,8 @@ export default spec({
     {
       id: "bound-1",
       text: "A transformer requires changing flux.",
-      cardKey: "metaphor.gears-transformer.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Real transformers lose power.", cardKey: "metaphor.gears-transformer.breaks.bound-2.card" },
+    { id: "bound-2", text: "Real transformers lose power." },
   ],
   variants: ["standard"],
   actions: [{ id: "turn", shows: "turn", sets: ["Np", "Ns", "Vp", "Ip"], seconds: 3 }],

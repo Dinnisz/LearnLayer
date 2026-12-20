@@ -8,8 +8,7 @@ export default spec({
   id: "ball-on-string",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §6",
-  titleKey: "metaphor.ball-on-string.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["ball-on-string"],
   triggers: {
@@ -20,20 +19,18 @@ export default spec({
   holds: ["Centripetal force"],
   neverFor: ["elliptical orbit"],
   parts: [
-    { id: "ball", labelKey: "metaphor.ball-on-string.ball.thing", standsFor: "Speed" },
-    { id: "cord", labelKey: "metaphor.ball-on-string.cord.thing", standsFor: "Force" },
-    { id: "centre", labelKey: "metaphor.ball-on-string.centre.thing", standsFor: "Radius" },
+    { id: "ball", standsFor: "Speed" },
+    { id: "cord", standsFor: "Force" },
+    { id: "centre", standsFor: "Radius" },
   ],
   mapping: [
-    { thingKey: "metaphor.ball-on-string.ball.thing", conceptKey: "metaphor.ball-on-string.ball.concept", param: "v" },
+    { part: "ball", param: "v" },
     {
-      thingKey: "metaphor.ball-on-string.cord.thing",
-      conceptKey: "metaphor.ball-on-string.cord.concept",
+      part: "cord",
       param: "force",
     },
     {
-      thingKey: "metaphor.ball-on-string.centre.thing",
-      conceptKey: "metaphor.ball-on-string.centre.concept",
+      part: "centre",
       param: "r",
     },
   ],
@@ -41,9 +38,8 @@ export default spec({
     {
       id: "bound-1",
       text: "No outward force in an inertial frame.",
-      cardKey: "metaphor.ball-on-string.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Weight omitted.", cardKey: "metaphor.ball-on-string.breaks.bound-2.card" },
+    { id: "bound-2", text: "Weight omitted." },
   ],
   variants: ["standard"],
   actions: [{ id: "cut", phases: [0, 0.34, 0.66, 0.72, 0.84, 1], shows: "cut", sets: ["m", "v", "r"], seconds: 3 }],

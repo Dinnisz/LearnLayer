@@ -8,8 +8,7 @@ export default spec({
   id: "odometer-binary",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.odometer-binary.title",
+
   areas: ["other", "computing"],
   concepts: ["odometer-binary"],
   triggers: {
@@ -20,24 +19,22 @@ export default spec({
   holds: ["Binary addition"],
   neverFor: ["floating point,two s complement"],
   parts: [
-    { id: "bits", labelKey: "metaphor.odometer-binary.bits.thing", standsFor: "Bits" },
-    { id: "case", labelKey: "metaphor.odometer-binary.case.thing", standsFor: "Register" },
+    { id: "bits", standsFor: "Bits" },
+    { id: "case", standsFor: "Register" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.odometer-binary.bits.thing",
-      conceptKey: "metaphor.odometer-binary.bits.concept",
+      part: "bits",
       param: null,
     },
     {
-      thingKey: "metaphor.odometer-binary.case.thing",
-      conceptKey: "metaphor.odometer-binary.case.concept",
+      part: "case",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Only unsigned integers.", cardKey: "metaphor.odometer-binary.breaks.bound-1.card" },
-    { id: "bound-2", text: "Bits are electronic.", cardKey: "metaphor.odometer-binary.breaks.bound-2.card" },
+    { id: "bound-1", text: "Only unsigned integers." },
+    { id: "bound-2", text: "Bits are electronic." },
   ],
   variants: ["standard"],
   actions: [{ id: "add", shows: "add", sets: ["left", "right"], seconds: 3 }],

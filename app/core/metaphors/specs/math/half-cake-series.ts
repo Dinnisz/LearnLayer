@@ -8,8 +8,7 @@ export default spec({
   id: "half-cake-series",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.half-cake-series.title",
+
   areas: ["math"],
   concepts: ["half-cake-series"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Convergent geometric series"],
   neverFor: ["alternating,convergence test"],
   parts: [
-    { id: "slice", labelKey: "metaphor.half-cake-series.slice.thing", standsFor: "First term" },
-    { id: "cake", labelKey: "metaphor.half-cake-series.cake.thing", standsFor: "Sum" },
-    { id: "plate", labelKey: "metaphor.half-cake-series.plate.thing", standsFor: "Partial sum" },
+    { id: "slice", standsFor: "First term" },
+    { id: "cake", standsFor: "Sum" },
+    { id: "plate", standsFor: "Partial sum" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.half-cake-series.slice.thing",
-      conceptKey: "metaphor.half-cake-series.slice.concept",
+      part: "slice",
       param: "a",
     },
     {
-      thingKey: "metaphor.half-cake-series.cake.thing",
-      conceptKey: "metaphor.half-cake-series.cake.concept",
+      part: "cake",
       param: "sum",
     },
     {
-      thingKey: "metaphor.half-cake-series.plate.thing",
-      conceptKey: "metaphor.half-cake-series.plate.concept",
+      part: "plate",
       param: "partial",
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Vanishing terms do not imply convergence.",
-      cardKey: "metaphor.half-cake-series.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Real cakes cannot be divided forever.",
-      cardKey: "metaphor.half-cake-series.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

@@ -8,8 +8,7 @@ export default spec({
   id: "sandwich-limiting",
   version: 1,
   tier: "Q",
-  source: "OpenStax Chemistry 2e §4",
-  titleKey: "metaphor.sandwich-limiting.title",
+
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["sandwich-limiting"],
   triggers: {
@@ -20,33 +19,29 @@ export default spec({
   holds: ["Limiting reactant"],
   neverFor: ["chemical equilibrium"],
   parts: [
-    { id: "bread", labelKey: "metaphor.sandwich-limiting.bread.thing", standsFor: "Reactant A" },
-    { id: "filling", labelKey: "metaphor.sandwich-limiting.filling.thing", standsFor: "Reactant B" },
-    { id: "bench", labelKey: "metaphor.sandwich-limiting.bench.thing", standsFor: "Maximum yield" },
+    { id: "bread", standsFor: "Reactant A" },
+    { id: "filling", standsFor: "Reactant B" },
+    { id: "bench", standsFor: "Maximum yield" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.sandwich-limiting.bread.thing",
-      conceptKey: "metaphor.sandwich-limiting.bread.concept",
+      part: "bread",
       param: "A",
     },
     {
-      thingKey: "metaphor.sandwich-limiting.filling.thing",
-      conceptKey: "metaphor.sandwich-limiting.filling.concept",
+      part: "filling",
       param: "B",
     },
     {
-      thingKey: "metaphor.sandwich-limiting.bench.thing",
-      conceptKey: "metaphor.sandwich-limiting.bench.concept",
+      part: "bench",
       param: "product",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Real yield can be lower.", cardKey: "metaphor.sandwich-limiting.breaks.bound-1.card" },
+    { id: "bound-1", text: "Real yield can be lower." },
     {
       id: "bound-2",
       text: "Ratios refer to moles not mass.",
-      cardKey: "metaphor.sandwich-limiting.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

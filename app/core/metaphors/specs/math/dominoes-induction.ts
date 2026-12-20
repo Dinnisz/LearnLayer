@@ -8,8 +8,7 @@ export default spec({
   id: "dominoes-induction",
   version: 1,
   tier: "E",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.dominoes-induction.title",
+
   areas: ["math"],
   concepts: ["dominoes-induction"],
   triggers: {
@@ -20,27 +19,24 @@ export default spec({
   holds: ["Mathematical induction"],
   neverFor: ["direct proof"],
   parts: [
-    { id: "first", labelKey: "metaphor.dominoes-induction.first.thing", standsFor: "Base case" },
-    { id: "row", labelKey: "metaphor.dominoes-induction.row.thing", standsFor: "Inductive step" },
+    { id: "first", standsFor: "Base case" },
+    { id: "row", standsFor: "Inductive step" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.dominoes-induction.first.thing",
-      conceptKey: "metaphor.dominoes-induction.first.concept",
+      part: "first",
       param: null,
     },
     {
-      thingKey: "metaphor.dominoes-induction.row.thing",
-      conceptKey: "metaphor.dominoes-induction.row.concept",
+      part: "row",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Natural numbers do not end.", cardKey: "metaphor.dominoes-induction.breaks.bound-1.card" },
+    { id: "bound-1", text: "Natural numbers do not end." },
     {
       id: "bound-2",
       text: "Strong induction may require several earlier cases.",
-      cardKey: "metaphor.dominoes-induction.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

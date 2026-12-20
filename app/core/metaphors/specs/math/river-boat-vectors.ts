@@ -8,8 +8,7 @@ export default spec({
   id: "river-boat-vectors",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.river-boat-vectors.title",
+
   areas: ["math"],
   concepts: ["river-boat-vectors"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Vector addition"],
   neverFor: ["cross product"],
   parts: [
-    { id: "boat", labelKey: "metaphor.river-boat-vectors.boat.thing", standsFor: "Resultant" },
-    { id: "river", labelKey: "metaphor.river-boat-vectors.river.thing", standsFor: "Current" },
-    { id: "motor", labelKey: "metaphor.river-boat-vectors.motor.thing", standsFor: "Component" },
+    { id: "boat", standsFor: "Resultant" },
+    { id: "river", standsFor: "Current" },
+    { id: "motor", standsFor: "Component" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.river-boat-vectors.boat.thing",
-      conceptKey: "metaphor.river-boat-vectors.boat.concept",
+      part: "boat",
       param: "norm",
     },
     {
-      thingKey: "metaphor.river-boat-vectors.river.thing",
-      conceptKey: "metaphor.river-boat-vectors.river.concept",
+      part: "river",
       param: "x",
     },
     {
-      thingKey: "metaphor.river-boat-vectors.motor.thing",
-      conceptKey: "metaphor.river-boat-vectors.motor.concept",
+      part: "motor",
       param: "y",
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Velocity is not a trajectory.",
-      cardKey: "metaphor.river-boat-vectors.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Free vectors may be translated.",
-      cardKey: "metaphor.river-boat-vectors.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

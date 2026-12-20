@@ -8,8 +8,7 @@ export default spec({
   id: "relay-neuron",
   version: 1,
   tier: "I",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.relay-neuron.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["relay-neuron"],
   triggers: {
@@ -20,26 +19,24 @@ export default spec({
   holds: ["Neural transmission"],
   neverFor: ["millivolts,mv"],
   parts: [
-    { id: "baton", labelKey: "metaphor.relay-neuron.baton.thing", standsFor: "Signal" },
-    { id: "runners", labelKey: "metaphor.relay-neuron.runners.thing", standsFor: "Neurons" },
-    { id: "gap", labelKey: "metaphor.relay-neuron.gap.thing", standsFor: "Synapse" },
+    { id: "baton", standsFor: "Signal" },
+    { id: "runners", standsFor: "Neurons" },
+    { id: "gap", standsFor: "Synapse" },
   ],
   mapping: [
-    { thingKey: "metaphor.relay-neuron.baton.thing", conceptKey: "metaphor.relay-neuron.baton.concept", param: null },
+    { part: "baton", param: null },
     {
-      thingKey: "metaphor.relay-neuron.runners.thing",
-      conceptKey: "metaphor.relay-neuron.runners.concept",
+      part: "runners",
       param: null,
     },
-    { thingKey: "metaphor.relay-neuron.gap.thing", conceptKey: "metaphor.relay-neuron.gap.concept", param: null },
+    { part: "gap", param: null },
   ],
   breaks: [
     {
       id: "bound-1",
       text: "Chemical synapses use neurotransmitters.",
-      cardKey: "metaphor.relay-neuron.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Neurons have a refractory period.", cardKey: "metaphor.relay-neuron.breaks.bound-2.card" },
+    { id: "bound-2", text: "Neurons have a refractory period." },
   ],
   variants: ["standard"],
   actions: [{ id: "relay", camera: { focus: "baton", dolly: 0.085, orbit: 5 }, shows: "relay", sets: [], seconds: 3 }],

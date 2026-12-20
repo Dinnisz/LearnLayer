@@ -9,8 +9,7 @@ export default spec({
   id: "turntable-zoom-complex",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.turntable-zoom-complex.title",
+
   areas: ["math"],
   concepts: ["turntable-zoom-complex"],
   triggers: {
@@ -21,18 +20,16 @@ export default spec({
   holds: ["Complex powers"],
   neverFor: ["complex functions"],
   parts: [
-    { id: "arm", labelKey: "metaphor.turntable-zoom-complex.arm.thing", standsFor: "Argument" },
-    { id: "turntable", labelKey: "metaphor.turntable-zoom-complex.turntable.thing", standsFor: "Modulus" },
+    { id: "arm", standsFor: "Argument" },
+    { id: "turntable", standsFor: "Modulus" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.turntable-zoom-complex.arm.thing",
-      conceptKey: "metaphor.turntable-zoom-complex.arm.concept",
+      part: "arm",
       param: "phase",
     },
     {
-      thingKey: "metaphor.turntable-zoom-complex.turntable.thing",
-      conceptKey: "metaphor.turntable-zoom-complex.turntable.concept",
+      part: "turntable",
       param: "radius",
     },
   ],
@@ -40,12 +37,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Addition translates points.",
-      cardKey: "metaphor.turntable-zoom-complex.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Imaginary numbers are well defined.",
-      cardKey: "metaphor.turntable-zoom-complex.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

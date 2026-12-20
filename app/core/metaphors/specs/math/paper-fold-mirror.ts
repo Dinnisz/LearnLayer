@@ -8,8 +8,7 @@ export default spec({
   id: "paper-fold-mirror",
   version: 1,
   tier: "I",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.paper-fold-mirror.title",
+
   areas: ["math"],
   concepts: ["paper-fold-mirror"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Reflection symmetry"],
   neverFor: ["translation,dilation"],
   parts: [
-    { id: "paper", labelKey: "metaphor.paper-fold-mirror.paper.thing", standsFor: "Plane" },
-    { id: "ink", labelKey: "metaphor.paper-fold-mirror.ink.thing", standsFor: "Image" },
-    { id: "fold", labelKey: "metaphor.paper-fold-mirror.fold.thing", standsFor: "Axis" },
+    { id: "paper", standsFor: "Plane" },
+    { id: "ink", standsFor: "Image" },
+    { id: "fold", standsFor: "Axis" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.paper-fold-mirror.paper.thing",
-      conceptKey: "metaphor.paper-fold-mirror.paper.concept",
+      part: "paper",
       param: null,
     },
     {
-      thingKey: "metaphor.paper-fold-mirror.ink.thing",
-      conceptKey: "metaphor.paper-fold-mirror.ink.concept",
+      part: "ink",
       param: null,
     },
     {
-      thingKey: "metaphor.paper-fold-mirror.fold.thing",
-      conceptKey: "metaphor.paper-fold-mirror.fold.concept",
+      part: "fold",
       param: null,
     },
   ],
@@ -45,9 +41,8 @@ export default spec({
     {
       id: "bound-1",
       text: "An inverse is a function only for injective maps.",
-      cardKey: "metaphor.paper-fold-mirror.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Axes require the same scale.", cardKey: "metaphor.paper-fold-mirror.breaks.bound-2.card" },
+    { id: "bound-2", text: "Axes require the same scale." },
   ],
   variants: ["standard"],
   actions: [{ id: "unfold", shows: "unfold", sets: [], seconds: 3 }],

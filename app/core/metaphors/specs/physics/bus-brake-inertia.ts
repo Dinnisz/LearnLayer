@@ -8,8 +8,7 @@ export default spec({
   id: "bus-brake-inertia",
   version: 1,
   tier: "I",
-  source: "OpenStax UP1 §5",
-  titleKey: "metaphor.bus-brake-inertia.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["bus-brake-inertia"],
   triggers: {
@@ -20,18 +19,16 @@ export default spec({
   holds: ["Inertia during braking"],
   neverFor: ["moment of inertia,net force"],
   parts: [
-    { id: "rider", labelKey: "metaphor.bus-brake-inertia.rider.thing", standsFor: "Inertia" },
-    { id: "bus", labelKey: "metaphor.bus-brake-inertia.bus.thing", standsFor: "Frame" },
+    { id: "rider", standsFor: "Inertia" },
+    { id: "bus", standsFor: "Frame" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.bus-brake-inertia.rider.thing",
-      conceptKey: "metaphor.bus-brake-inertia.rider.concept",
+      part: "rider",
       param: null,
     },
     {
-      thingKey: "metaphor.bus-brake-inertia.bus.thing",
-      conceptKey: "metaphor.bus-brake-inertia.bus.concept",
+      part: "bus",
       param: null,
     },
   ],
@@ -39,12 +36,10 @@ export default spec({
     {
       id: "bound-1",
       text: "The bus stops while the passenger continues.",
-      cardKey: "metaphor.bus-brake-inertia.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Apparent force in a moving frame.",
-      cardKey: "metaphor.bus-brake-inertia.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

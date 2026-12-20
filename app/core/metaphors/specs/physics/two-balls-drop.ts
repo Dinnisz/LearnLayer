@@ -8,8 +8,7 @@ export default spec({
   id: "two-balls-drop",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §4",
-  titleKey: "metaphor.two-balls-drop.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["two-balls-drop"],
   triggers: {
@@ -20,33 +19,29 @@ export default spec({
   holds: ["Projectile motion"],
   neverFor: ["orbits,air drag"],
   parts: [
-    { id: "moving", labelKey: "metaphor.two-balls-drop.moving.thing", standsFor: "Range" },
-    { id: "still", labelKey: "metaphor.two-balls-drop.still.thing", standsFor: "Height" },
-    { id: "ground", labelKey: "metaphor.two-balls-drop.ground.thing", standsFor: "Flight time" },
+    { id: "moving", standsFor: "Range" },
+    { id: "still", standsFor: "Height" },
+    { id: "ground", standsFor: "Flight time" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.two-balls-drop.moving.thing",
-      conceptKey: "metaphor.two-balls-drop.moving.concept",
+      part: "moving",
       param: "range",
     },
     {
-      thingKey: "metaphor.two-balls-drop.still.thing",
-      conceptKey: "metaphor.two-balls-drop.still.concept",
+      part: "still",
       param: "h",
     },
     {
-      thingKey: "metaphor.two-balls-drop.ground.thing",
-      conceptKey: "metaphor.two-balls-drop.ground.concept",
+      part: "ground",
       param: "time",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Air drag changes the motion.", cardKey: "metaphor.two-balls-drop.breaks.bound-1.card" },
+    { id: "bound-1", text: "Air drag changes the motion." },
     {
       id: "bound-2",
       text: "Assumes flat ground and constant gravity.",
-      cardKey: "metaphor.two-balls-drop.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

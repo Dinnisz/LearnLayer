@@ -7,8 +7,7 @@ export default spec({
   id: "nested-boxes-classes",
   version: 1,
   tier: "E",
-  source: "OpenStax Introduction to Philosophy, cap. 5",
-  titleKey: "metaphor.nested-boxes-classes.title",
+
   areas: ["other", "logic"],
   concepts: ["nested-boxes-classes"],
   triggers: { pt: ["silogismo", "inclusão de classes"], en: ["syllogism", "class inclusion"] },
@@ -16,24 +15,21 @@ export default spec({
   holds: ["Categorical syllogisms"],
   neverFor: ["modal,some"],
   parts: [
-    { id: "inner", labelKey: "metaphor.nested-boxes-classes.inner.thing", standsFor: "Subject" },
-    { id: "outer", labelKey: "metaphor.nested-boxes-classes.outer.thing", standsFor: "Predicate" },
-    { id: "middle", labelKey: "metaphor.nested-boxes-classes.middle.thing", standsFor: "Middle term" },
+    { id: "inner", standsFor: "Subject" },
+    { id: "outer", standsFor: "Predicate" },
+    { id: "middle", standsFor: "Middle term" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.nested-boxes-classes.inner.thing",
-      conceptKey: "metaphor.nested-boxes-classes.inner.concept",
+      part: "inner",
       param: null,
     },
     {
-      thingKey: "metaphor.nested-boxes-classes.outer.thing",
-      conceptKey: "metaphor.nested-boxes-classes.outer.concept",
+      part: "outer",
       param: null,
     },
     {
-      thingKey: "metaphor.nested-boxes-classes.middle.thing",
-      conceptKey: "metaphor.nested-boxes-classes.middle.concept",
+      part: "middle",
       param: null,
     },
   ],
@@ -41,9 +37,8 @@ export default spec({
     {
       id: "bound-1",
       text: "Partial overlap needs a Venn diagram.",
-      cardKey: "metaphor.nested-boxes-classes.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "A class may be empty.", cardKey: "metaphor.nested-boxes-classes.breaks.bound-2.card" },
+    { id: "bound-2", text: "A class may be empty." },
   ],
   variants: ["AAA"],
   actions: [{ id: "nest", shows: "nest", sets: ["figure"], seconds: 3 }],

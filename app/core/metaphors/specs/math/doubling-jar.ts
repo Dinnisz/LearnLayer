@@ -8,8 +8,7 @@ export default spec({
   id: "doubling-jar",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.doubling-jar.title",
+
   areas: ["math"],
   concepts: ["doubling-jar"],
   triggers: {
@@ -20,16 +19,16 @@ export default spec({
   holds: ["Exponential growth and logarithms"],
   neverFor: ["radioactive,half life"],
   parts: [
-    { id: "colony", labelKey: "metaphor.doubling-jar.colony.thing", standsFor: "Population" },
-    { id: "jar", labelKey: "metaphor.doubling-jar.jar.thing", standsFor: "Doubling time" },
+    { id: "colony", standsFor: "Population" },
+    { id: "jar", standsFor: "Doubling time" },
   ],
   mapping: [
-    { thingKey: "metaphor.doubling-jar.colony.thing", conceptKey: "metaphor.doubling-jar.colony.concept", param: "N" },
-    { thingKey: "metaphor.doubling-jar.jar.thing", conceptKey: "metaphor.doubling-jar.jar.concept", param: "T" },
+    { part: "colony", param: "N" },
+    { part: "jar", param: "T" },
   ],
   breaks: [
-    { id: "bound-1", text: "Resources limit real growth.", cardKey: "metaphor.doubling-jar.breaks.bound-1.card" },
-    { id: "bound-2", text: "Continuous growth is smooth.", cardKey: "metaphor.doubling-jar.breaks.bound-2.card" },
+    { id: "bound-1", text: "Resources limit real growth." },
+    { id: "bound-2", text: "Continuous growth is smooth." },
   ],
   variants: ["standard"],
   actions: [{ id: "double", shows: "double", sets: ["N0", "T", "t"], seconds: 3 }],

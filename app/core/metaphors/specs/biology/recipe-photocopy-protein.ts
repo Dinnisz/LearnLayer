@@ -8,8 +8,7 @@ export default spec({
   id: "recipe-photocopy-protein",
   version: 1,
   tier: "E",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.recipe-photocopy-protein.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["recipe-photocopy-protein"],
   triggers: {
@@ -20,30 +19,26 @@ export default spec({
   holds: ["Protein synthesis"],
   neverFor: ["gene regulation"],
   parts: [
-    { id: "copy", labelKey: "metaphor.recipe-photocopy-protein.copy.thing", standsFor: "Messenger RNA" },
-    { id: "library", labelKey: "metaphor.recipe-photocopy-protein.library.thing", standsFor: "Nucleus" },
-    { id: "cook", labelKey: "metaphor.recipe-photocopy-protein.cook.thing", standsFor: "Ribosome" },
-    { id: "chain", labelKey: "metaphor.recipe-photocopy-protein.chain.thing", standsFor: "Protein" },
+    { id: "copy", standsFor: "Messenger RNA" },
+    { id: "library", standsFor: "Nucleus" },
+    { id: "cook", standsFor: "Ribosome" },
+    { id: "chain", standsFor: "Protein" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.recipe-photocopy-protein.copy.thing",
-      conceptKey: "metaphor.recipe-photocopy-protein.copy.concept",
+      part: "copy",
       param: null,
     },
     {
-      thingKey: "metaphor.recipe-photocopy-protein.library.thing",
-      conceptKey: "metaphor.recipe-photocopy-protein.library.concept",
+      part: "library",
       param: null,
     },
     {
-      thingKey: "metaphor.recipe-photocopy-protein.cook.thing",
-      conceptKey: "metaphor.recipe-photocopy-protein.cook.concept",
+      part: "cook",
       param: null,
     },
     {
-      thingKey: "metaphor.recipe-photocopy-protein.chain.thing",
-      conceptKey: "metaphor.recipe-photocopy-protein.chain.concept",
+      part: "chain",
       param: null,
     },
   ],
@@ -51,17 +46,14 @@ export default spec({
     {
       id: "bound-1",
       text: "The transcript can be edited.",
-      cardKey: "metaphor.recipe-photocopy-protein.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "A ribosome does not understand a recipe.",
-      cardKey: "metaphor.recipe-photocopy-protein.breaks.bound-2.card",
     },
     {
       id: "bound-3",
       text: "Proteins still need to fold.",
-      cardKey: "metaphor.recipe-photocopy-protein.breaks.bound-3.card",
     },
   ],
   variants: ["standard"],

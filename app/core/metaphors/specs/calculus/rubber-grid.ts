@@ -9,8 +9,7 @@ export default spec({
   id: "rubber-grid",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.rubber-grid.title",
+
   areas: ["math", "calculus"],
   concepts: ["rubber-grid"],
   triggers: {
@@ -21,21 +20,20 @@ export default spec({
   holds: ["Jacobian area scale"],
   neverFor: ["non square"],
   parts: [
-    { id: "grid", labelKey: "metaphor.rubber-grid.grid.thing", standsFor: "Area scale" },
-    { id: "patch", labelKey: "metaphor.rubber-grid.patch.thing", standsFor: "Determinant" },
+    { id: "grid", standsFor: "Area scale" },
+    { id: "patch", standsFor: "Determinant" },
   ],
   mapping: [
-    { thingKey: "metaphor.rubber-grid.grid.thing", conceptKey: "metaphor.rubber-grid.grid.concept", param: "factor" },
-    { thingKey: "metaphor.rubber-grid.patch.thing", conceptKey: "metaphor.rubber-grid.patch.concept", param: "J" },
+    { part: "grid", param: "factor" },
+    { part: "patch", param: "J" },
   ],
   breaks: [
-    { id: "bound-1", text: "Jacobians act locally.", cardKey: "metaphor.rubber-grid.breaks.bound-1.card" },
+    { id: "bound-1", text: "Jacobians act locally." },
     {
       id: "bound-2",
       text: "Negative determinants reverse orientation.",
-      cardKey: "metaphor.rubber-grid.breaks.bound-2.card",
     },
-    { id: "bound-3", text: "Folds may destroy injectivity.", cardKey: "metaphor.rubber-grid.breaks.bound-3.card" },
+    { id: "bound-3", text: "Folds may destroy injectivity." },
   ],
   variants: ["standard"],
   actions: [{ id: "stretch", shows: "stretch", sets: ["a", "b", "c", "d"], seconds: 3 }],

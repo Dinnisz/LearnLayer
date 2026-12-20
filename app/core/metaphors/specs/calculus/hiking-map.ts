@@ -9,8 +9,7 @@ export default spec({
   id: "hiking-map",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.hiking-map.title",
+
   areas: ["math", "calculus", "physicsChemistry"],
   concepts: ["hiking-map"],
   triggers: {
@@ -21,36 +20,32 @@ export default spec({
   holds: ["Gradient and directional derivatives"],
   neverFor: ["surface integral"],
   parts: [
-    { id: "walker", labelKey: "metaphor.hiking-map.walker.thing", standsFor: "Directional derivative" },
-    { id: "hill", labelKey: "metaphor.hiking-map.hill.thing", standsFor: "Value" },
-    { id: "map", labelKey: "metaphor.hiking-map.map.thing", standsFor: "Contours" },
-    { id: "direction", labelKey: "metaphor.hiking-map.direction.thing", standsFor: "Gradient" },
+    { id: "walker", standsFor: "Directional derivative" },
+    { id: "hill", standsFor: "Value" },
+    { id: "map", standsFor: "Contours" },
+    { id: "direction", standsFor: "Gradient" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.hiking-map.walker.thing",
-      conceptKey: "metaphor.hiking-map.walker.concept",
+      part: "walker",
       param: "directional",
     },
-    { thingKey: "metaphor.hiking-map.hill.thing", conceptKey: "metaphor.hiking-map.hill.concept", param: "height" },
-    { thingKey: "metaphor.hiking-map.map.thing", conceptKey: "metaphor.hiking-map.map.concept", param: null },
+    { part: "hill", param: "height" },
+    { part: "map", param: null },
     {
-      thingKey: "metaphor.hiking-map.direction.thing",
-      conceptKey: "metaphor.hiking-map.direction.concept",
+      part: "direction",
       param: "norm",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Height is figurative.", cardKey: "metaphor.hiking-map.breaks.bound-1.card" },
+    { id: "bound-1", text: "Height is figurative." },
     {
       id: "bound-2",
       text: "The gradient belongs in the map plane.",
-      cardKey: "metaphor.hiking-map.breaks.bound-2.card",
     },
     {
       id: "bound-3",
       text: "Negative charges accelerate towards higher potential.",
-      cardKey: "metaphor.hiking-map.breaks.bound-3.card",
     },
   ],
   variants: ["gradient", "potential"],

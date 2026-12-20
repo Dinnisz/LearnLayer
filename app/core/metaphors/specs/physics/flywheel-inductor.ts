@@ -8,8 +8,7 @@ export default spec({
   id: "flywheel-inductor",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP2 §14",
-  titleKey: "metaphor.flywheel-inductor.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["flywheel-inductor"],
   triggers: { pt: ["indutância", "circuito rl", "autoindução"], en: ["inductance", "rl circuit"] },
@@ -17,24 +16,21 @@ export default spec({
   holds: ["Inductance and RL circuits"],
   neverFor: ["capacitor"],
   parts: [
-    { id: "rotor", labelKey: "metaphor.flywheel-inductor.rotor.thing", standsFor: "Inductance" },
-    { id: "torque", labelKey: "metaphor.flywheel-inductor.torque.thing", standsFor: "Voltage" },
-    { id: "axis", labelKey: "metaphor.flywheel-inductor.axis.thing", standsFor: "Time constant" },
+    { id: "rotor", standsFor: "Inductance" },
+    { id: "torque", standsFor: "Voltage" },
+    { id: "axis", standsFor: "Time constant" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.flywheel-inductor.rotor.thing",
-      conceptKey: "metaphor.flywheel-inductor.rotor.concept",
+      part: "rotor",
       param: "L",
     },
     {
-      thingKey: "metaphor.flywheel-inductor.torque.thing",
-      conceptKey: "metaphor.flywheel-inductor.torque.concept",
+      part: "torque",
       param: "voltage",
     },
     {
-      thingKey: "metaphor.flywheel-inductor.axis.thing",
-      conceptKey: "metaphor.flywheel-inductor.axis.concept",
+      part: "axis",
       param: "tau",
     },
   ],
@@ -42,9 +38,8 @@ export default spec({
     {
       id: "bound-1",
       text: "Energy resides in a magnetic field.",
-      cardKey: "metaphor.flywheel-inductor.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Mutual induction omitted.", cardKey: "metaphor.flywheel-inductor.breaks.bound-2.card" },
+    { id: "bound-2", text: "Mutual induction omitted." },
   ],
   variants: ["standard"],
   actions: [{ id: "spinUp", shows: "spin up", sets: ["L", "R", "rate", "I"], seconds: 3 }],

@@ -9,8 +9,7 @@ export default spec({
   id: "paddle-wheel",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 3 §6.7",
-  titleKey: "metaphor.paddle-wheel.title",
+
   areas: ["math", "physicsChemistry", "calculus"],
   concepts: ["curl", "circulation", "irrotational", "stokes-intuition"],
   triggers: {
@@ -21,26 +20,23 @@ export default spec({
   holds: ["Local curl and circulation"],
   neverFor: ["divergence,scalar field"],
   parts: [
-    { id: "wheel", labelKey: "metaphor.paddle-wheel.wheel.thing", standsFor: "Spin" },
-    { id: "river", labelKey: "metaphor.paddle-wheel.river.thing", standsFor: "Field" },
-    { id: "axisArrow", labelKey: "metaphor.paddle-wheel.axisArrow.thing", standsFor: "Curl" },
-    { id: "probePoint", labelKey: "metaphor.paddle-wheel.probePoint.thing", standsFor: "Point" },
+    { id: "wheel", standsFor: "Spin" },
+    { id: "river", standsFor: "Field" },
+    { id: "axisArrow", standsFor: "Curl" },
+    { id: "probePoint", standsFor: "Point" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.paddle-wheel.wheel.thing",
-      conceptKey: "metaphor.paddle-wheel.wheel.concept",
+      part: "wheel",
       param: "omega",
     },
-    { thingKey: "metaphor.paddle-wheel.river.thing", conceptKey: "metaphor.paddle-wheel.river.concept", param: null },
+    { part: "river", param: null },
     {
-      thingKey: "metaphor.paddle-wheel.axisArrow.thing",
-      conceptKey: "metaphor.paddle-wheel.axisArrow.concept",
+      part: "axisArrow",
       param: "curl",
     },
     {
-      thingKey: "metaphor.paddle-wheel.probePoint.thing",
-      conceptKey: "metaphor.paddle-wheel.probePoint.concept",
+      part: "probePoint",
       param: null,
     },
   ],
@@ -48,12 +44,10 @@ export default spec({
     {
       id: "finite-wheel",
       text: "A finite wheel averages nearby motion",
-      cardKey: "metaphor.paddle-wheel.breaks.finite-wheel.card",
     },
     {
       id: "not-a-fluid",
       text: "An electric field is not flowing water",
-      cardKey: "metaphor.paddle-wheel.breaks.not-a-fluid.card",
     },
   ],
   variants: ["rotation", "expansion"],

@@ -7,8 +7,7 @@ export default spec({
   id: "spring-mass",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §15",
-  titleKey: "metaphor.spring-mass.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["spring-mass"],
   triggers: {
@@ -19,19 +18,19 @@ export default spec({
   holds: ["Hooke and harmonic motion"],
   neverFor: ["nonlinear"],
   parts: [
-    { id: "mass", labelKey: "metaphor.spring-mass.mass.thing", standsFor: "Mass" },
-    { id: "coil", labelKey: "metaphor.spring-mass.coil.thing", standsFor: "Stiffness" },
-    { id: "bench", labelKey: "metaphor.spring-mass.bench.thing", standsFor: "Period" },
+    { id: "mass", standsFor: "Mass" },
+    { id: "coil", standsFor: "Stiffness" },
+    { id: "bench", standsFor: "Period" },
   ],
   mapping: [
-    { thingKey: "metaphor.spring-mass.mass.thing", conceptKey: "metaphor.spring-mass.mass.concept", param: "m" },
-    { thingKey: "metaphor.spring-mass.coil.thing", conceptKey: "metaphor.spring-mass.coil.concept", param: "k" },
-    { thingKey: "metaphor.spring-mass.bench.thing", conceptKey: "metaphor.spring-mass.bench.concept", param: "period" },
+    { part: "mass", param: "m" },
+    { part: "coil", param: "k" },
+    { part: "bench", param: "period" },
   ],
   breaks: [
-    { id: "bound-1", text: "Real springs dissipate energy.", cardKey: "metaphor.spring-mass.breaks.bound-1.card" },
-    { id: "bound-2", text: "Linear only for small strains.", cardKey: "metaphor.spring-mass.breaks.bound-2.card" },
-    { id: "bound-3", text: "Spring mass omitted.", cardKey: "metaphor.spring-mass.breaks.bound-3.card" },
+    { id: "bound-1", text: "Real springs dissipate energy." },
+    { id: "bound-2", text: "Linear only for small strains." },
+    { id: "bound-3", text: "Spring mass omitted." },
   ],
   variants: ["standard"],
   actions: [{ id: "release", shows: "release", sets: ["m", "k", "amplitude"], seconds: 3 }],

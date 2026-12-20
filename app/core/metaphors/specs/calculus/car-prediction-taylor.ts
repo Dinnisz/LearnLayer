@@ -8,8 +8,7 @@ export default spec({
   id: "car-prediction-taylor",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.car-prediction-taylor.title",
+
   areas: ["math", "calculus"],
   concepts: ["car-prediction-taylor"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Taylor approximation"],
   neverFor: ["fourier"],
   parts: [
-    { id: "car", labelKey: "metaphor.car-prediction-taylor.car.thing", standsFor: "Point" },
-    { id: "track", labelKey: "metaphor.car-prediction-taylor.track.thing", standsFor: "Prediction" },
-    { id: "arrow", labelKey: "metaphor.car-prediction-taylor.arrow.thing", standsFor: "Order" },
+    { id: "car", standsFor: "Point" },
+    { id: "track", standsFor: "Prediction" },
+    { id: "arrow", standsFor: "Order" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.car-prediction-taylor.car.thing",
-      conceptKey: "metaphor.car-prediction-taylor.car.concept",
+      part: "car",
       param: "x",
     },
     {
-      thingKey: "metaphor.car-prediction-taylor.track.thing",
-      conceptKey: "metaphor.car-prediction-taylor.track.concept",
+      part: "track",
       param: "value",
     },
     {
-      thingKey: "metaphor.car-prediction-taylor.arrow.thing",
-      conceptKey: "metaphor.car-prediction-taylor.arrow.concept",
+      part: "arrow",
       param: "n",
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Predictions can fail far away.",
-      cardKey: "metaphor.car-prediction-taylor.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Some series have finite radius.",
-      cardKey: "metaphor.car-prediction-taylor.breaks.bound-2.card",
     },
   ],
   variants: ["exp", "sin"],

@@ -28,8 +28,7 @@ export default spec({
   id: "river-causes-history",
   version: 1,
   tier: "I",
-  source: "OpenStax Writing Guide / IAVE Português e História",
-  titleKey: "metaphor.river-causes-history.title",
+
   areas: ["reading", "text"],
   concepts: ["river-causes-history"],
   triggers: {
@@ -40,33 +39,29 @@ export default spec({
   holds: ["Multiple historical causes"],
   neverFor: ["chronology"],
   parts: [
-    { id: "tributary", labelKey: "metaphor.river-causes-history.tributary.thing", standsFor: "Causes" },
-    { id: "river", labelKey: "metaphor.river-causes-history.river.thing", standsFor: "Event" },
-    { id: "delta", labelKey: "metaphor.river-causes-history.delta.thing", standsFor: "Consequences" },
+    { id: "tributary", standsFor: "Causes" },
+    { id: "river", standsFor: "Event" },
+    { id: "delta", standsFor: "Consequences" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.river-causes-history.tributary.thing",
-      conceptKey: "metaphor.river-causes-history.tributary.concept",
+      part: "tributary",
       param: null,
     },
     {
-      thingKey: "metaphor.river-causes-history.river.thing",
-      conceptKey: "metaphor.river-causes-history.river.concept",
+      part: "river",
       param: null,
     },
     {
-      thingKey: "metaphor.river-causes-history.delta.thing",
-      conceptKey: "metaphor.river-causes-history.delta.concept",
+      part: "delta",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "People make choices.", cardKey: "metaphor.river-causes-history.breaks.bound-1.card" },
+    { id: "bound-1", text: "People make choices." },
     {
       id: "bound-2",
       text: "Effects can feed back into causes.",
-      cardKey: "metaphor.river-causes-history.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

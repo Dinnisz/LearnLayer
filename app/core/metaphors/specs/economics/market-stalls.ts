@@ -8,8 +8,7 @@ export default spec({
   id: "market-stalls",
   version: 1,
   tier: "Q",
-  source: "OpenStax Principles of Economics 3e",
-  titleKey: "metaphor.market-stalls.title",
+
   areas: ["other", "economics"],
   concepts: ["market-stalls"],
   triggers: {
@@ -20,27 +19,24 @@ export default spec({
   holds: ["Linear supply and demand"],
   neverFor: ["macroeconomics"],
   parts: [
-    { id: "stall", labelKey: "metaphor.market-stalls.stall.thing", standsFor: "Equilibrium price" },
-    { id: "buyers", labelKey: "metaphor.market-stalls.buyers.thing", standsFor: "Quantity" },
+    { id: "stall", standsFor: "Equilibrium price" },
+    { id: "buyers", standsFor: "Quantity" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.market-stalls.stall.thing",
-      conceptKey: "metaphor.market-stalls.stall.concept",
+      part: "stall",
       param: "price",
     },
     {
-      thingKey: "metaphor.market-stalls.buyers.thing",
-      conceptKey: "metaphor.market-stalls.buyers.concept",
+      part: "buyers",
       param: "quantity",
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Other conditions held fixed.", cardKey: "metaphor.market-stalls.breaks.bound-1.card" },
+    { id: "bound-1", text: "Other conditions held fixed." },
     {
       id: "bound-2",
       text: "Power and imperfect information affect markets.",
-      cardKey: "metaphor.market-stalls.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

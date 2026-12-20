@@ -8,8 +8,7 @@ export default spec({
   id: "garden-paths-tree",
   version: 1,
   tier: "E",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.garden-paths-tree.title",
+
   areas: ["math"],
   concepts: ["garden-paths-tree"],
   triggers: {
@@ -20,27 +19,24 @@ export default spec({
   holds: ["Probability trees"],
   neverFor: ["continuous distribution"],
   parts: [
-    { id: "path", labelKey: "metaphor.garden-paths-tree.path.thing", standsFor: "Events" },
-    { id: "walker", labelKey: "metaphor.garden-paths-tree.walker.thing", standsFor: "Outcome" },
+    { id: "path", standsFor: "Events" },
+    { id: "walker", standsFor: "Outcome" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.garden-paths-tree.path.thing",
-      conceptKey: "metaphor.garden-paths-tree.path.concept",
+      part: "path",
       param: null,
     },
     {
-      thingKey: "metaphor.garden-paths-tree.walker.thing",
-      conceptKey: "metaphor.garden-paths-tree.walker.concept",
+      part: "walker",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Chance selects each outcome.", cardKey: "metaphor.garden-paths-tree.breaks.bound-1.card" },
+    { id: "bound-1", text: "Chance selects each outcome." },
     {
       id: "bound-2",
       text: "Conditional probabilities can change at each branch.",
-      cardKey: "metaphor.garden-paths-tree.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

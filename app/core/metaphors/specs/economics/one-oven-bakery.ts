@@ -7,8 +7,7 @@ export default spec({
   id: "one-oven-bakery",
   version: 1,
   tier: "Q",
-  source: "OpenStax Principles of Economics 3e",
-  titleKey: "metaphor.one-oven-bakery.title",
+
   areas: ["other", "economics"],
   concepts: ["one-oven-bakery"],
   triggers: {
@@ -19,24 +18,21 @@ export default spec({
   holds: ["Opportunity cost"],
   neverFor: ["international trade"],
   parts: [
-    { id: "oven", labelKey: "metaphor.one-oven-bakery.oven.thing", standsFor: "Resource" },
-    { id: "loaf", labelKey: "metaphor.one-oven-bakery.loaf.thing", standsFor: "Maximum output" },
-    { id: "cake", labelKey: "metaphor.one-oven-bakery.cake.thing", standsFor: "Opportunity cost" },
+    { id: "oven", standsFor: "Resource" },
+    { id: "loaf", standsFor: "Maximum output" },
+    { id: "cake", standsFor: "Opportunity cost" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.one-oven-bakery.oven.thing",
-      conceptKey: "metaphor.one-oven-bakery.oven.concept",
+      part: "oven",
       param: null,
     },
     {
-      thingKey: "metaphor.one-oven-bakery.loaf.thing",
-      conceptKey: "metaphor.one-oven-bakery.loaf.concept",
+      part: "loaf",
       param: "bread",
     },
     {
-      thingKey: "metaphor.one-oven-bakery.cake.thing",
-      conceptKey: "metaphor.one-oven-bakery.cake.concept",
+      part: "cake",
       param: "cost",
     },
   ],
@@ -44,9 +40,8 @@ export default spec({
     {
       id: "bound-1",
       text: "Reallocation is rarely costless.",
-      cardKey: "metaphor.one-oven-bakery.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Technology shifts the frontier.", cardKey: "metaphor.one-oven-bakery.breaks.bound-2.card" },
+    { id: "bound-2", text: "Technology shifts the frontier." },
   ],
   variants: ["standard"],
   actions: [{ id: "choose", shows: "choose", sets: ["bread", "cake"], seconds: 3 }],

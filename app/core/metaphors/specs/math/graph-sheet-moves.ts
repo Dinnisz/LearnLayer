@@ -9,8 +9,7 @@ export default spec({
   id: "graph-sheet-moves",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.graph-sheet-moves.title",
+
   areas: ["math"],
   concepts: ["graph-sheet-moves"],
   triggers: {
@@ -21,24 +20,21 @@ export default spec({
   holds: ["Graph transformations"],
   neverFor: ["nonlinear composition"],
   parts: [
-    { id: "sheet", labelKey: "metaphor.graph-sheet-moves.sheet.thing", standsFor: "Translation" },
-    { id: "grid", labelKey: "metaphor.graph-sheet-moves.grid.thing", standsFor: "Scale" },
-    { id: "curve", labelKey: "metaphor.graph-sheet-moves.curve.thing", standsFor: "Ordinate" },
+    { id: "sheet", standsFor: "Translation" },
+    { id: "grid", standsFor: "Scale" },
+    { id: "curve", standsFor: "Ordinate" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.graph-sheet-moves.sheet.thing",
-      conceptKey: "metaphor.graph-sheet-moves.sheet.concept",
+      part: "sheet",
       param: "a",
     },
     {
-      thingKey: "metaphor.graph-sheet-moves.grid.thing",
-      conceptKey: "metaphor.graph-sheet-moves.grid.concept",
+      part: "grid",
       param: "b",
     },
     {
-      thingKey: "metaphor.graph-sheet-moves.curve.thing",
-      conceptKey: "metaphor.graph-sheet-moves.curve.concept",
+      part: "curve",
       param: "Y",
     },
   ],
@@ -46,12 +42,10 @@ export default spec({
     {
       id: "bound-1",
       text: "A rotated graph need not be a function.",
-      cardKey: "metaphor.graph-sheet-moves.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "A horizontal multiplier above one compresses the graph.",
-      cardKey: "metaphor.graph-sheet-moves.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

@@ -7,8 +7,7 @@ export default spec({
   id: "dance-floor-heat",
   version: 1,
   tier: "I",
-  source: "OpenStax UP2 §1",
-  titleKey: "metaphor.dance-floor-heat.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["dance-floor-heat"],
   triggers: {
@@ -19,18 +18,16 @@ export default spec({
   holds: ["Thermal agitation"],
   neverFor: ["thermal radiation"],
   parts: [
-    { id: "crowd", labelKey: "metaphor.dance-floor-heat.crowd.thing", standsFor: "Particles" },
-    { id: "floor", labelKey: "metaphor.dance-floor-heat.floor.thing", standsFor: "Volume" },
+    { id: "crowd", standsFor: "Particles" },
+    { id: "floor", standsFor: "Volume" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.dance-floor-heat.crowd.thing",
-      conceptKey: "metaphor.dance-floor-heat.crowd.concept",
+      part: "crowd",
       param: null,
     },
     {
-      thingKey: "metaphor.dance-floor-heat.floor.thing",
-      conceptKey: "metaphor.dance-floor-heat.floor.concept",
+      part: "floor",
       param: null,
     },
   ],
@@ -38,10 +35,9 @@ export default spec({
     {
       id: "bound-1",
       text: "Exact proportionality only in an ideal gas.",
-      cardKey: "metaphor.dance-floor-heat.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Particles make no choices.", cardKey: "metaphor.dance-floor-heat.breaks.bound-2.card" },
-    { id: "bound-3", text: "Heat is not a substance.", cardKey: "metaphor.dance-floor-heat.breaks.bound-3.card" },
+    { id: "bound-2", text: "Particles make no choices." },
+    { id: "bound-3", text: "Heat is not a substance." },
   ],
   variants: ["standard"],
   actions: [{ id: "heat", shows: "heat", sets: [], seconds: 3 }],

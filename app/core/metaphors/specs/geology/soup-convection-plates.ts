@@ -8,8 +8,7 @@ export default spec({
   id: "soup-convection-plates",
   version: 1,
   tier: "I",
-  source: "Earle, Physical Geology 2e",
-  titleKey: "metaphor.soup-convection-plates.title",
+
   areas: ["biologyGeology", "geology"],
   concepts: ["soup-convection-plates"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Plate tectonics"],
   neverFor: ["seismology"],
   parts: [
-    { id: "plates", labelKey: "metaphor.soup-convection-plates.plates.thing", standsFor: "Plates" },
-    { id: "pan", labelKey: "metaphor.soup-convection-plates.pan.thing", standsFor: "Mantle" },
-    { id: "current", labelKey: "metaphor.soup-convection-plates.current.thing", standsFor: "Convection" },
+    { id: "plates", standsFor: "Plates" },
+    { id: "pan", standsFor: "Mantle" },
+    { id: "current", standsFor: "Convection" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.soup-convection-plates.plates.thing",
-      conceptKey: "metaphor.soup-convection-plates.plates.concept",
+      part: "plates",
       param: null,
     },
     {
-      thingKey: "metaphor.soup-convection-plates.pan.thing",
-      conceptKey: "metaphor.soup-convection-plates.pan.concept",
+      part: "pan",
       param: null,
     },
     {
-      thingKey: "metaphor.soup-convection-plates.current.thing",
-      conceptKey: "metaphor.soup-convection-plates.current.concept",
+      part: "current",
       param: null,
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Mantle rock is solid over short times.",
-      cardKey: "metaphor.soup-convection-plates.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Sinking slabs also pull plates.",
-      cardKey: "metaphor.soup-convection-plates.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

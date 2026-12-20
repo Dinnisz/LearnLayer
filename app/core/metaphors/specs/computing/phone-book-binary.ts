@@ -8,8 +8,7 @@ export default spec({
   id: "phone-book-binary",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.phone-book-binary.title",
+
   areas: ["other", "computing"],
   concepts: ["phone-book-binary"],
   triggers: { pt: ["pesquisa binária", "busca binária"], en: ["binary search"] },
@@ -17,18 +16,16 @@ export default spec({
   holds: ["Binary search"],
   neverFor: ["sorting"],
   parts: [
-    { id: "page", labelKey: "metaphor.phone-book-binary.page.thing", standsFor: "Middle index" },
-    { id: "book", labelKey: "metaphor.phone-book-binary.book.thing", standsFor: "Interval" },
+    { id: "page", standsFor: "Middle index" },
+    { id: "book", standsFor: "Interval" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.phone-book-binary.page.thing",
-      conceptKey: "metaphor.phone-book-binary.page.concept",
+      part: "page",
       param: null,
     },
     {
-      thingKey: "metaphor.phone-book-binary.book.thing",
-      conceptKey: "metaphor.phone-book-binary.book.concept",
+      part: "book",
       param: null,
     },
   ],
@@ -36,12 +33,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Requires ordered random access.",
-      cardKey: "metaphor.phone-book-binary.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Duplicates need not yield the first index.",
-      cardKey: "metaphor.phone-book-binary.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

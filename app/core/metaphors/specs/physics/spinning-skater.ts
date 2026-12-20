@@ -7,8 +7,7 @@ export default spec({
   id: "spinning-skater",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP1 §11",
-  titleKey: "metaphor.spinning-skater.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["spinning-skater"],
   triggers: { pt: ["momento angular", "momento de inércia"], en: ["angular momentum", "moment of inertia"] },
@@ -16,24 +15,21 @@ export default spec({
   holds: ["Angular momentum"],
   neverFor: ["precession"],
   parts: [
-    { id: "body", labelKey: "metaphor.spinning-skater.body.thing", standsFor: "Angular speed" },
-    { id: "arms", labelKey: "metaphor.spinning-skater.arms.thing", standsFor: "Inertia" },
-    { id: "track", labelKey: "metaphor.spinning-skater.track.thing", standsFor: "Angular momentum" },
+    { id: "body", standsFor: "Angular speed" },
+    { id: "arms", standsFor: "Inertia" },
+    { id: "track", standsFor: "Angular momentum" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.spinning-skater.body.thing",
-      conceptKey: "metaphor.spinning-skater.body.concept",
+      part: "body",
       param: "omega2",
     },
     {
-      thingKey: "metaphor.spinning-skater.arms.thing",
-      conceptKey: "metaphor.spinning-skater.arms.concept",
+      part: "arms",
       param: "I2",
     },
     {
-      thingKey: "metaphor.spinning-skater.track.thing",
-      conceptKey: "metaphor.spinning-skater.track.concept",
+      part: "track",
       param: "L",
     },
   ],
@@ -41,9 +37,8 @@ export default spec({
     {
       id: "bound-1",
       text: "Pulling the arms in requires work.",
-      cardKey: "metaphor.spinning-skater.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "The body changes shape.", cardKey: "metaphor.spinning-skater.breaks.bound-2.card" },
+    { id: "bound-2", text: "The body changes shape." },
   ],
   variants: ["standard"],
   actions: [{ id: "pullIn", shows: "pull in", sets: ["I1", "I2", "omega1"], seconds: 3 }],

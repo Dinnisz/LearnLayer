@@ -8,8 +8,7 @@ export default spec({
   id: "particle-box-gas",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP2 §2",
-  titleKey: "metaphor.particle-box-gas.title",
+
   areas: ["physicsChemistry", "physics"],
   concepts: ["particle-box-gas"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Ideal gas law"],
   neverFor: ["phase change"],
   parts: [
-    { id: "piston", labelKey: "metaphor.particle-box-gas.piston.thing", standsFor: "Pressure" },
-    { id: "box", labelKey: "metaphor.particle-box-gas.box.thing", standsFor: "Volume" },
-    { id: "gas", labelKey: "metaphor.particle-box-gas.gas.thing", standsFor: "Temperature" },
+    { id: "piston", standsFor: "Pressure" },
+    { id: "box", standsFor: "Volume" },
+    { id: "gas", standsFor: "Temperature" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.particle-box-gas.piston.thing",
-      conceptKey: "metaphor.particle-box-gas.piston.concept",
+      part: "piston",
       param: "P",
     },
     {
-      thingKey: "metaphor.particle-box-gas.box.thing",
-      conceptKey: "metaphor.particle-box-gas.box.concept",
+      part: "box",
       param: "V",
     },
     {
-      thingKey: "metaphor.particle-box-gas.gas.thing",
-      conceptKey: "metaphor.particle-box-gas.gas.concept",
+      part: "gas",
       param: "T",
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Fails at high pressure and low temperature.",
-      cardKey: "metaphor.particle-box-gas.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Only a few particles are drawn.",
-      cardKey: "metaphor.particle-box-gas.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

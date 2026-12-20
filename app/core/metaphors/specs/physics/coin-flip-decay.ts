@@ -8,8 +8,7 @@ export default spec({
   id: "coin-flip-decay",
   version: 1,
   tier: "Q",
-  source: "OpenStax UP3 §10",
-  titleKey: "metaphor.coin-flip-decay.title",
+
   areas: ["physics", "physicsChemistry", "biologyGeology", "geology"],
   concepts: ["coin-flip-decay"],
   triggers: {
@@ -20,18 +19,16 @@ export default spec({
   holds: ["Radioactive decay"],
   neverFor: ["induced reactions"],
   parts: [
-    { id: "coins", labelKey: "metaphor.coin-flip-decay.coins.thing", standsFor: "Remaining nuclei" },
-    { id: "tray", labelKey: "metaphor.coin-flip-decay.tray.thing", standsFor: "Half life" },
+    { id: "coins", standsFor: "Remaining nuclei" },
+    { id: "tray", standsFor: "Half life" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.coin-flip-decay.coins.thing",
-      conceptKey: "metaphor.coin-flip-decay.coins.concept",
+      part: "coins",
       param: "N",
     },
     {
-      thingKey: "metaphor.coin-flip-decay.tray.thing",
-      conceptKey: "metaphor.coin-flip-decay.tray.concept",
+      part: "tray",
       param: "T",
     },
   ],
@@ -39,10 +36,9 @@ export default spec({
     {
       id: "bound-1",
       text: "Individual decays are unpredictable.",
-      cardKey: "metaphor.coin-flip-decay.breaks.bound-1.card",
     },
-    { id: "bound-2", text: "Decay occurs continuously.", cardKey: "metaphor.coin-flip-decay.breaks.bound-2.card" },
-    { id: "bound-3", text: "Small samples fluctuate.", cardKey: "metaphor.coin-flip-decay.breaks.bound-3.card" },
+    { id: "bound-2", text: "Decay occurs continuously." },
+    { id: "bound-3", text: "Small samples fluctuate." },
   ],
   variants: ["standard"],
   actions: [{ id: "toss", phases: [0, 0.3, 0.5, 0.83, 1], shows: "toss", sets: ["N0", "T", "t"], seconds: 3 }],

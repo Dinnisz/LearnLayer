@@ -8,8 +8,7 @@ export default spec({
   id: "recycling-rock-cycle",
   version: 1,
   tier: "I",
-  source: "Earle, Physical Geology 2e",
-  titleKey: "metaphor.recycling-rock-cycle.title",
+
   areas: ["biologyGeology", "geology"],
   concepts: ["recycling-rock-cycle"],
   triggers: {
@@ -20,24 +19,21 @@ export default spec({
   holds: ["Rock cycle"],
   neverFor: ["mineralogy"],
   parts: [
-    { id: "stone", labelKey: "metaphor.recycling-rock-cycle.stone.thing", standsFor: "Rock" },
-    { id: "bins", labelKey: "metaphor.recycling-rock-cycle.bins.thing", standsFor: "Types" },
-    { id: "route", labelKey: "metaphor.recycling-rock-cycle.route.thing", standsFor: "Changes" },
+    { id: "stone", standsFor: "Rock" },
+    { id: "bins", standsFor: "Types" },
+    { id: "route", standsFor: "Changes" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.recycling-rock-cycle.stone.thing",
-      conceptKey: "metaphor.recycling-rock-cycle.stone.concept",
+      part: "stone",
       param: null,
     },
     {
-      thingKey: "metaphor.recycling-rock-cycle.bins.thing",
-      conceptKey: "metaphor.recycling-rock-cycle.bins.concept",
+      part: "bins",
       param: null,
     },
     {
-      thingKey: "metaphor.recycling-rock-cycle.route.thing",
-      conceptKey: "metaphor.recycling-rock-cycle.route.concept",
+      part: "route",
       param: null,
     },
   ],
@@ -45,12 +41,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Geological change can take millions of years.",
-      cardKey: "metaphor.recycling-rock-cycle.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "Many pathways are possible.",
-      cardKey: "metaphor.recycling-rock-cycle.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

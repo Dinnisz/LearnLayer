@@ -9,8 +9,7 @@ export default spec({
   id: "cart-in-wind",
   version: 1,
   tier: "Q",
-  source: "OpenStax Calculus 1–3",
-  titleKey: "metaphor.cart-in-wind.title",
+
   areas: ["math", "calculus"],
   concepts: ["cart-in-wind"],
   triggers: {
@@ -21,18 +20,18 @@ export default spec({
   holds: ["Work and line integrals"],
   neverFor: ["flux"],
   parts: [
-    { id: "cart", labelKey: "metaphor.cart-in-wind.cart.thing", standsFor: "Work" },
-    { id: "wind", labelKey: "metaphor.cart-in-wind.wind.thing", standsFor: "Force" },
-    { id: "path", labelKey: "metaphor.cart-in-wind.path.thing", standsFor: "Distance" },
+    { id: "cart", standsFor: "Work" },
+    { id: "wind", standsFor: "Force" },
+    { id: "path", standsFor: "Distance" },
   ],
   mapping: [
-    { thingKey: "metaphor.cart-in-wind.cart.thing", conceptKey: "metaphor.cart-in-wind.cart.concept", param: "work" },
-    { thingKey: "metaphor.cart-in-wind.wind.thing", conceptKey: "metaphor.cart-in-wind.wind.concept", param: "F" },
-    { thingKey: "metaphor.cart-in-wind.path.thing", conceptKey: "metaphor.cart-in-wind.path.concept", param: "d" },
+    { part: "cart", param: "work" },
+    { part: "wind", param: "F" },
+    { part: "path", param: "d" },
   ],
   breaks: [
-    { id: "bound-1", text: "Wind depends on relative velocity.", cardKey: "metaphor.cart-in-wind.breaks.bound-1.card" },
-    { id: "bound-2", text: "Work may depend on the path.", cardKey: "metaphor.cart-in-wind.breaks.bound-2.card" },
+    { id: "bound-1", text: "Wind depends on relative velocity." },
+    { id: "bound-2", text: "Work may depend on the path." },
   ],
   variants: ["uniform"],
   actions: [{ id: "push", shows: "push", sets: ["F", "d", "angle"], seconds: 3 }],

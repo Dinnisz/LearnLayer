@@ -13,8 +13,7 @@ export default spec({
   id: "galton-board",
   version: 1,
   tier: "Q",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.galton-board.title",
+
   areas: ["math"],
   concepts: ["galton-board"],
   triggers: {
@@ -25,25 +24,23 @@ export default spec({
   holds: ["Binomial distribution"],
   neverFor: ["hypothesis test"],
   parts: [
-    { id: "bead", labelKey: "metaphor.galton-board.bead.thing", standsFor: "Probability" },
-    { id: "pegs", labelKey: "metaphor.galton-board.pegs.thing", standsFor: "Trials" },
-    { id: "bins", labelKey: "metaphor.galton-board.bins.thing", standsFor: "Mean" },
+    { id: "bead", standsFor: "Probability" },
+    { id: "pegs", standsFor: "Trials" },
+    { id: "bins", standsFor: "Mean" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.galton-board.bead.thing",
-      conceptKey: "metaphor.galton-board.bead.concept",
+      part: "bead",
       param: "probability",
     },
-    { thingKey: "metaphor.galton-board.pegs.thing", conceptKey: "metaphor.galton-board.pegs.concept", param: "n" },
-    { thingKey: "metaphor.galton-board.bins.thing", conceptKey: "metaphor.galton-board.bins.concept", param: "mean" },
+    { part: "pegs", param: "n" },
+    { part: "bins", param: "mean" },
   ],
   breaks: [
-    { id: "bound-1", text: "Real collisions may be dependent.", cardKey: "metaphor.galton-board.breaks.bound-1.card" },
+    { id: "bound-1", text: "Real collisions may be dependent." },
     {
       id: "bound-2",
       text: "The normal distribution is an approximation.",
-      cardKey: "metaphor.galton-board.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

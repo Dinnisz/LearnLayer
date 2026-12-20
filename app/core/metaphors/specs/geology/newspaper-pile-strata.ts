@@ -8,8 +8,7 @@ export default spec({
   id: "newspaper-pile-strata",
   version: 1,
   tier: "E",
-  source: "Earle, Physical Geology 2e",
-  titleKey: "metaphor.newspaper-pile-strata.title",
+
   areas: ["biologyGeology", "geology"],
   concepts: ["newspaper-pile-strata"],
   triggers: {
@@ -20,18 +19,16 @@ export default spec({
   holds: ["Relative dating"],
   neverFor: ["absolute dating"],
   parts: [
-    { id: "papers", labelKey: "metaphor.newspaper-pile-strata.papers.thing", standsFor: "Strata" },
-    { id: "bottom", labelKey: "metaphor.newspaper-pile-strata.bottom.thing", standsFor: "Oldest" },
+    { id: "papers", standsFor: "Strata" },
+    { id: "bottom", standsFor: "Oldest" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.newspaper-pile-strata.papers.thing",
-      conceptKey: "metaphor.newspaper-pile-strata.papers.concept",
+      part: "papers",
       param: null,
     },
     {
-      thingKey: "metaphor.newspaper-pile-strata.bottom.thing",
-      conceptKey: "metaphor.newspaper-pile-strata.bottom.concept",
+      part: "bottom",
       param: null,
     },
   ],
@@ -39,12 +36,10 @@ export default spec({
     {
       id: "bound-1",
       text: "Faults and folds can invert layers.",
-      cardKey: "metaphor.newspaper-pile-strata.breaks.bound-1.card",
     },
     {
       id: "bound-2",
       text: "There may be missing intervals.",
-      cardKey: "metaphor.newspaper-pile-strata.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

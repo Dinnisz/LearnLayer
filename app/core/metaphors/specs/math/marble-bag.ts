@@ -8,8 +8,7 @@ export default spec({
   id: "marble-bag",
   version: 1,
   tier: "E",
-  source: "OpenStax Precalculus 2e, Introductory Statistics",
-  titleKey: "metaphor.marble-bag.title",
+
   areas: ["math"],
   concepts: ["marble-bag"],
   triggers: {
@@ -20,18 +19,18 @@ export default spec({
   holds: ["Sampling and combinations"],
   neverFor: ["geometric probability"],
   parts: [
-    { id: "draw", labelKey: "metaphor.marble-bag.draw.thing", standsFor: "Favourable case" },
-    { id: "bag", labelKey: "metaphor.marble-bag.bag.thing", standsFor: "Sample space" },
-    { id: "rest", labelKey: "metaphor.marble-bag.rest.thing", standsFor: "Possible cases" },
+    { id: "draw", standsFor: "Favourable case" },
+    { id: "bag", standsFor: "Sample space" },
+    { id: "rest", standsFor: "Possible cases" },
   ],
   mapping: [
-    { thingKey: "metaphor.marble-bag.draw.thing", conceptKey: "metaphor.marble-bag.draw.concept", param: null },
-    { thingKey: "metaphor.marble-bag.bag.thing", conceptKey: "metaphor.marble-bag.bag.concept", param: null },
-    { thingKey: "metaphor.marble-bag.rest.thing", conceptKey: "metaphor.marble-bag.rest.concept", param: null },
+    { part: "draw", param: null },
+    { part: "bag", param: null },
+    { part: "rest", param: null },
   ],
   breaks: [
-    { id: "bound-1", text: "Assumes equally likely draws.", cardKey: "metaphor.marble-bag.breaks.bound-1.card" },
-    { id: "bound-2", text: "Many events are not equiprobable.", cardKey: "metaphor.marble-bag.breaks.bound-2.card" },
+    { id: "bound-1", text: "Assumes equally likely draws." },
+    { id: "bound-2", text: "Many events are not equiprobable." },
   ],
   variants: ["remove", "replace"],
   actions: [{ id: "draw", shows: "draw", sets: ["total", "good"], seconds: 3 }],

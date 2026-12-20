@@ -8,8 +8,7 @@ export default spec({
   id: "russian-dolls-recursion",
   version: 1,
   tier: "E",
-  source: "Morin, Open Data Structures / OpenStax Introduction to Computer Science",
-  titleKey: "metaphor.russian-dolls-recursion.title",
+
   areas: ["other", "computing"],
   concepts: ["russian-dolls-recursion"],
   triggers: {
@@ -20,27 +19,24 @@ export default spec({
   holds: ["Recursive calls"],
   neverFor: ["simple iteration"],
   parts: [
-    { id: "dolls", labelKey: "metaphor.russian-dolls-recursion.dolls.thing", standsFor: "Calls" },
-    { id: "core", labelKey: "metaphor.russian-dolls-recursion.core.thing", standsFor: "Base case" },
+    { id: "dolls", standsFor: "Calls" },
+    { id: "core", standsFor: "Base case" },
   ],
   mapping: [
     {
-      thingKey: "metaphor.russian-dolls-recursion.dolls.thing",
-      conceptKey: "metaphor.russian-dolls-recursion.dolls.concept",
+      part: "dolls",
       param: null,
     },
     {
-      thingKey: "metaphor.russian-dolls-recursion.core.thing",
-      conceptKey: "metaphor.russian-dolls-recursion.core.concept",
+      part: "core",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Recursion may branch.", cardKey: "metaphor.russian-dolls-recursion.breaks.bound-1.card" },
+    { id: "bound-1", text: "Recursion may branch." },
     {
       id: "bound-2",
       text: "Without a base case calls may never end.",
-      cardKey: "metaphor.russian-dolls-recursion.breaks.bound-2.card",
     },
   ],
   variants: ["standard"],

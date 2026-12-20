@@ -7,8 +7,7 @@ export default spec({
   id: "lock-key-enzyme",
   version: 1,
   tier: "I",
-  source: "OpenStax Biology 2e",
-  titleKey: "metaphor.lock-key-enzyme.title",
+
   areas: ["biologyGeology", "biology"],
   concepts: ["lock-key-enzyme"],
   triggers: {
@@ -19,23 +18,21 @@ export default spec({
   holds: ["Enzyme specificity"],
   neverFor: ["michaelis menten"],
   parts: [
-    { id: "key", labelKey: "metaphor.lock-key-enzyme.key.thing", standsFor: "Substrate" },
-    { id: "lock", labelKey: "metaphor.lock-key-enzyme.lock.thing", standsFor: "Enzyme" },
+    { id: "key", standsFor: "Substrate" },
+    { id: "lock", standsFor: "Enzyme" },
   ],
   mapping: [
-    { thingKey: "metaphor.lock-key-enzyme.key.thing", conceptKey: "metaphor.lock-key-enzyme.key.concept", param: null },
+    { part: "key", param: null },
     {
-      thingKey: "metaphor.lock-key-enzyme.lock.thing",
-      conceptKey: "metaphor.lock-key-enzyme.lock.concept",
+      part: "lock",
       param: null,
     },
   ],
   breaks: [
-    { id: "bound-1", text: "Induced fit changes shape.", cardKey: "metaphor.lock-key-enzyme.breaks.bound-1.card" },
+    { id: "bound-1", text: "Induced fit changes shape." },
     {
       id: "bound-2",
       text: "Temperature and pH affect structure.",
-      cardKey: "metaphor.lock-key-enzyme.breaks.bound-2.card",
     },
   ],
   variants: ["fit", "blocked"],
