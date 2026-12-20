@@ -6,7 +6,7 @@ import { MetaphorCatalog } from "./catalog";
 import { invariantFailure } from "./invariants";
 import { initial, type Values } from "./spec";
 import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
-import { replay } from "./specs/computing/restaurant-queue";
+import { structure } from "./structural";
 export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
 export type Review = {
   level: "R0" | "R1" | "R2";
@@ -61,7 +61,13 @@ export function review(ctx: Context, raw: unknown): Review {
         : s.id === "restaurant-queue" && /lifo|push|pop/i.test(page)
           ? "lifo"
           : s.variants[0];
-  const variant = a.variant && s.variants.includes(a.variant) ? a.variant : inferred;
+  const detected =
+    s.id === "balloons-vsepr"
+      ? s.variants.find((x) => plain(page).includes(x))
+      : s.id === "bucket-rate" && /dívida|défice|nascimentos|debt|births/i.test(page)
+        ? "stockFlow"
+        : undefined;
+  const variant = detected ?? (a.variant && s.variants.includes(a.variant) ? a.variant : inferred);
   a.variant = variant;
   a.breaks = s.breaks.find((b) => b.id === a.breaks)?.id ?? s.breaks[0].id;
   a.bindings = a.bindings.filter(
@@ -79,21 +85,21 @@ export function review(ctx: Context, raw: unknown): Review {
   const readouts: Record<string, string> = {};
   for (const [k, n] of Object.entries({ ...derived, ...v })) {
     const p = s.params[k];
+    if (s.tier === "E" && variant !== "rates") continue;
     if (n == null || !p || !within(p, n)) continue;
-    const unit = s.id === "bucket-rate" && variant === "exponential" && p.unit === "m³" ? "V" : p.unit;
+    const unit =
+      variant === "stockFlow"
+        ? ""
+        : s.id === "bucket-rate" && variant === "exponential" && p.unit === "m³"
+          ? "V"
+          : p.unit;
     readouts[k] =
       n.toLocaleString(ctx.language === "en" ? "en" : "pt-PT", { maximumSignificantDigits: 5 }) +
       (unit ? " " + unit : "");
   }
   const state = initial(s, variant, v, readouts);
-  if (s.id === "restaurant-queue" && variant !== "rates") {
-    const items = a.bindings.filter((b) => b.param === "items").map((b) => b.symbol);
-    const ops = a.bindings.filter((b) => b.param === "ops").map((b) => b.symbol);
-    const result = replay(items, ops, variant === "lifo");
-    if (!result || !ops.length || result.removed.some((id) => !ctx.work?.includes(id)))
-      reason = "Unconfirmed operations";
-    else Object.assign(state, { items, ops });
-  }
+  if (s.tier === "E" && variant !== "rates" && !structure(s, state, a.bindings, ctx.questionText, ctx.work ?? ""))
+    reason = "Unconfirmed structure";
   if (reason || (s.tier === "Q" && !Object.keys(v).length))
     return { level: "R1", reason: reason ?? "Missing values", declaration: a, state: initial(s, variant) };
   return { level: "R0", declaration: a, state };

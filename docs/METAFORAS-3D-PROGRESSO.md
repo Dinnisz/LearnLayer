@@ -144,3 +144,7 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Fase 6 · Matemática e Cálculo
 
 [24 novas cenas](capturas-metaforas/fase-6/LEIA-ME.md), 58 no catálogo. Casos de cobertura, variantes para potencial elétrico e validação adicional de relações. Próxima fase, Programação, Lógica e Economia.
+
+## Fase 7 · Programação, Lógica e Economia
+
+[16 cenas e quatro estados da fila](capturas-metaforas/fase-7/LEIA-ME.md). 74 metáforas registadas. Próxima fase, Biologia, Geologia, texto e relatório de cobertura.

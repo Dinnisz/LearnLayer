@@ -43,8 +43,8 @@ export function compose(layout: (state: MetaphorState, action: string, u: number
     },
     animate(state: MetaphorState, action: string, u: number) {
       const parts: MetaphorFrame["parts"] = {};
-      for (const { id, position, scale, rotation, visible } of layout(state, action, u))
-        parts[id] = { position, scale, rotation, visible };
+      for (const { id, position, scale, rotation, visible, options } of layout(state, action, u))
+        parts[id] = { position, scale, rotation, visible, label: options.label };
       return parts;
     },
   };

@@ -98,3 +98,29 @@ it("rejects mismatched solutions and undefined slopes", () => {
   expect(invariantFailure(slope, { dy: 1, dx: 2 }, "standard", "m=2")).toBeTruthy();
   expect(invariantFailure(slope, { dy: 1, dx: 0 }, "standard", "")).toBeTruthy();
 });
+
+import { structure } from "./structural";
+import { assignments } from "./specs/computing/labeled-boxes-variables";
+it("checks actual binary search input and rejects unordered lists", () => {
+  const spec = MetaphorCatalog.byId("phone-book-binary")!,
+    state = initial(spec);
+  const entries = ["2", "4", "7", "9", "7"].map((symbol, i) => ({
+    symbol,
+    value: null,
+    unit: null,
+    param: i === 4 ? "target" : "items",
+  }));
+  expect(structure(spec, state, entries, "2 4 7 9", "index 2")).toBe(true);
+  expect(state.values.index).toBe(2);
+  expect(structure(spec, state, entries.reverse(), "", "2")).toBe(false);
+  expect(assignments(["x=2", "y=x", "x=5"])).toEqual(["x = 5", "y = 2"]);
+});
+it("simulates discrete steps and checks economic equilibrium", () => {
+  const get = (id: string) => MetaphorCatalog.byId(id)!;
+  expect(get("russian-dolls-recursion").derive({ n: 4 })).toMatchObject({ result: 24 });
+  expect(get("road-map-graph").derive({ cost: 2 })).toMatchObject({ distance: 3 });
+  expect(get("nested-boxes-classes").derive({ figure: 1 })).toMatchObject({ valid: 1 });
+  expect(get("market-stalls").derive({ a: 80, b: 2, c: 20, d: 1 })).toEqual({ price: 20, quantity: 40 });
+  expect(get("restaurant-queue").check({ size: 9, arrivalRate: 3, wait: 3 }, "rates")?.ok).toBe(true);
+  expect(get("restaurant-queue").check({ size: 5, arrivalRate: 3, wait: 3 }, "rates")?.ok).toBe(false);
+});

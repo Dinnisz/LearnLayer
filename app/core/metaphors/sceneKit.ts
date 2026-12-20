@@ -77,6 +77,7 @@ export type Options = {
   path?: Point[];
   count?: number;
   display?: string;
+  label?: string;
   coils?: number;
   pose?: import("./types").Pose;
   width?: number;

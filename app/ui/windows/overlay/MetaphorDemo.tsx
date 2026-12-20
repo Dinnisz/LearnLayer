@@ -154,11 +154,22 @@ function Preview() {
             notation: Math.abs(s.values[id]) >= 1e7 ? "scientific" : "standard",
           }) +
           " " +
-          (spec.id === "bucket-rate" && variant === "exponential" && p.unit === "m³" ? "V" : p.unit);
+          (variant === "stockFlow"
+            ? ""
+            : spec.id === "bucket-rate" && variant === "exponential" && p.unit === "m³"
+              ? "V"
+              : p.unit);
     }
     return {
       ...s,
       readouts,
+      ...(spec.id === "phone-book-binary"
+        ? { items: ["1", "3", "5", "7", "9", "12", "16"] }
+        : spec.id === "train-cars-linked-list"
+          ? { items: ["A", "B", "C"] }
+          : spec.id === "odometer-binary" || spec.id === "labeled-boxes-variables"
+            ? { items: [] }
+            : {}),
       ...(spec.id === "restaurant-queue"
         ? {
             items: ["A", "B", "C"],

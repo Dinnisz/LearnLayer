@@ -1,2 +1,11 @@
-import s0 from "./restaurant-queue";
-export const computing = [s0];
+import s0 from "./labeled-boxes-variables";
+import s1 from "./light-switches-logic";
+import s2 from "./lockers-hash";
+import s3 from "./odometer-binary";
+import s4 from "./phone-book-binary";
+import s5 from "./recipe-algorithm";
+import s6 from "./restaurant-queue";
+import s7 from "./road-map-graph";
+import s8 from "./russian-dolls-recursion";
+import s9 from "./train-cars-linked-list";
+export const computing = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9];
