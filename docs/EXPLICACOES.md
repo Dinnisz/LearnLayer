@@ -205,3 +205,5 @@ Fase 7. As cenas de estruturas reutilizam as simulações discretas da aplicaç�
 Fase 8. As analogias passam a cobrir também Biologia, Geologia e texto. Em Português, línguas e História, a seleção exige uma dúvida explícita. Em métrica a cena acompanha a contagem confirmada na resolução. O relatório de cobertura mede a seleção, sem avaliar a narração. Seguem-se as verificações de acessibilidade e desempenho.
 
 Fase 9. A seleção e o palco carregam à parte. Há poster SVG, materiais opacos em Alto Contraste, setas e estado final ao reduzir o movimento. A cena para em repouso e fica em pausa quando o documento está oculto. O perfil da galeria mede o tempo até à primeira chamada de desenho concluída. A apresentação em hardware Windows e a leitura em voz alta pelo Narrador continuam por confirmar.
+
+Na revisão final, os modelos de Cálculo com uma função predefinida exigem também evidência dessa função para escrever números. O balde exige os dados da variante. Se só houver o ponto ou o instante, mostra-se a estrutura sem valores. A leitura de fórmulas equivalentes escritas de outras formas continua limitada.

@@ -3,7 +3,7 @@ import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { grounded, within, plain } from "./binding";
 import { registry } from "./registry";
-import { invariantFailure } from "./invariants";
+import { invariantFailure, presetMatches } from "./invariants";
 import { initial, type Values } from "./spec";
 import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
 
@@ -80,12 +80,21 @@ export function review(ctx: Context, raw: unknown): Review {
   );
   const v: Values = Object.fromEntries(a.bindings.filter((b) => b.value !== null).map((b) => [b.param, b.value!]));
   let reason = invariantFailure(s, v, variant, ctx.work ?? "");
+  if (!presetMatches(s.id, variant, page)) reason = "Unconfirmed model";
+  if (s.id === "bucket-rate") {
+    const inputs =
+      variant === "exponential"
+        ? ["sourceLevel", "narrowness", "area", "level0", "tEnd"]
+        : ["inflow", "outflow", "level0", "tEnd"];
+    if (!inputs.every((k) => v[k] != null)) reason = "Incomplete rate model";
+  }
   if (s.id === "water-circuit" && inferred !== "single" && variant !== inferred) reason = "Topology mismatch";
   const derived = s.derive(v, variant);
   const readouts: Record<string, string> = {};
   for (const [k, n] of Object.entries({ ...derived, ...v })) {
     const p = s.params[k];
     if (s.tier === "E" && variant !== "rates") continue;
+    if (s.id === "bucket-rate" && variant === "exponential" && ["inflow", "outflow", "rate"].includes(k)) continue;
     if (n == null || !p || !within(p, n)) continue;
     const unit =
       variant === "stockFlow"

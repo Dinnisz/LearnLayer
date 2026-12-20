@@ -7,7 +7,7 @@ import { MascotLessonPrompt } from "../lesson/mascotLessonPrompt";
 import { MascotLessons } from "../lesson/mascotLesson";
 import { LessonRequests, type LessonRequest } from "../lesson/mascotLessonProvider";
 import fixture from "./fixtures/parallel-ohm.lesson.json";
-import { validate } from "./metaphorLesson";
+import { validate, review } from "./metaphorLesson";
 const questionText = "Duas resistências, R₁ = 6 Ω e R₂ = 3 Ω, estão ligadas em paralelo a uma pilha de 12 V.";
 const work = "Step 1: R_eq = 2 Ω\nStep 2: I = 6 A";
 const candidates = MetaphorSelector.candidates({ question: questionText, area: "physicsChemistry" });
@@ -92,4 +92,26 @@ it("keeps the v16 schema strict, compact and stable", async () => {
   expect(await LessonRequests.key({ ...ctx, metaphors: [] })).toBe(
     await LessonRequests.key({ ...ctx, metaphors: undefined }),
   );
+});
+
+it("never labels an unrelated curve with the derivative of the preview curve", () => {
+  const id = "zoom-lens-tangent";
+  const run = (formula: string) =>
+    review(
+      { ...ctx, questionText: formula + "\nx = 2", work: "", metaphors: [{ id, version: MetaphorCatalog.version }] },
+      { id, variant: "square", bindings: [{ param: "x", symbol: "x", value: 2, unit: "" }] },
+    );
+  expect(run("f(x) = x²").level).toBe("R0");
+  expect(run("f(x) = x² + x")).toMatchObject({ level: "R1", state: { readouts: {} } });
+  expect(run("f(x) = 2x²").state?.readouts).toEqual({});
+  expect(run("f(x) = sin(x)").level).toBe("R1");
+});
+it("does not substitute preview flows for an incomplete accumulation", () => {
+  const id = "bucket-rate";
+  const result = review(
+    { ...ctx, questionText: "t = 2 s", work: "", metaphors: [{ id, version: MetaphorCatalog.version }] },
+    { id, variant: "accumulate", bindings: [{ param: "tEnd", symbol: "t", value: 2, unit: "s" }] },
+  );
+  expect(result.level).toBe("R1");
+  expect(result.state?.readouts).toEqual({});
 });

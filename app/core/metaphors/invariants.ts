@@ -44,3 +44,37 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
   }
   return null;
 }
+
+// These scenes use a particular function or field. A grounded point alone
+// cannot establish which function the student is looking at.
+export function presetMatches(id: string, variant: string, page: string) {
+  const lines = page.split(/[\n;]/).map((line) =>
+    plain(line)
+      .toLowerCase()
+      .replace(/\s+|[·*]/g, ""),
+  );
+  const has = (pattern: RegExp) => lines.some((line) => pattern.test(line));
+  switch (id) {
+    case "zoom-lens-tangent":
+      return variant === "sine" ? has(/=(sin|sen)\(x\)(?:$|[.,])/) : has(/=x2(?:$|[.,])/);
+    case "speedometer-odometer":
+      return has(/v\(([tx])\)=2\1(?:$|[.,])/);
+    case "bread-slices-volume":
+      return has(/=1\+x-x2(?:$|[.,])/);
+    case "hiking-map":
+      return has(/=1-x2-y2(?:$|[.,])/);
+    case "trail-on-hill":
+      return has(/f\(x,y\)=x(?:$|[.,])/) && has(/x2\+y2=/);
+    case "car-prediction-taylor":
+      return (
+        (variant === "sin" ? has(/(?:sin|sen)\(x\)(?:$|[.,])/) : has(/(?:exp\(x\)|ex)(?:$|[.,])/)) &&
+        has(/maclaurin|(?:x0|centro|center|a)=0(?:$|[.,])/)
+      );
+    case "paddle-wheel":
+      return variant === "rotation" ? has(/=\(-y,x,0\)/) : has(/=\(x,y,z\)/);
+    case "energy-stairs":
+      return has(/hidrogenio|hydrogen|balmer|lyman|paschen/);
+    default:
+      return true;
+  }
+}
