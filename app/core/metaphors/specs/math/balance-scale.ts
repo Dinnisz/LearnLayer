@@ -1,4 +1,4 @@
-import { stagger, ramp } from "../../motion";
+import { stagger, ramp, easeInOut } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -43,7 +43,11 @@ export default spec({
     { id: "bound-3", text: "Only linear equations.", cardKey: "metaphor.balance-scale.breaks.bound-3.card" },
   ],
   variants: ["standard"],
-  actions: [{ id: "balance", shows: "balance", sets: ["a", "b", "c", "d"], seconds: 3 }],
+  actions: [
+    { id: "balance", shows: "balance", sets: ["a", "b", "c", "d"], seconds: 3 },
+    // The step that teaches: the same weight taken off both pans, and the beam stays level.
+    { id: "subtract", shows: "remove the same from both sides", sets: [], seconds: 3, phases: [0, 0.2, 0.62, 1] },
+  ],
   params: {
     a: param("dimensionless", "", "a", 2, -1e8, 1e30, false),
     b: param("dimensionless", "", "b", 1, -1e8, 1e30, false),
@@ -61,12 +65,27 @@ export default spec({
       right: evaluate(parseExpression("c*x+d"), { c: v.c, x, d: v.d }),
     };
   },
-  ...compose((_state, _a, u) => {
-    const sway = 0.19 * Math.sin(5 * Math.PI * u) * (1 - ramp(u, 0.18, 0.72));
+  ...compose((_state, action, u) => {
+    const taking = action === "subtract";
+    const sway = taking ? 0 : 0.19 * Math.sin(5 * Math.PI * u) * (1 - ramp(u, 0.18, 0.72));
+    // subtract: one weight under the bag and one on top of the stack, both taken away together.
+    const shown = taking ? ramp(u, 0, 0.12) : 0;
+    const off = taking ? easeInOut(ramp(u, 0.2, 0.62)) : 0;
+    const lift = taking ? 0.13 * shown * (1 - off) : 0;
     return [
       p("scale", "scale", 0, -0.22, 0, 1.66, sway),
       // Large enough to read as the unknown, with its blue tie; its bottom still rests where it did on the pan.
-      p("bag", "bag", -1.42, 0.39 - sway * 1.42, 0, 0.98),
+      p("bag", "bag", -1.42, 0.39 + lift - sway * 1.42, 0, 0.98),
+      p(
+        "weights.cueLeft",
+        "disc",
+        -1.42,
+        -0.33 + 0.05 * off,
+        1.1 * off,
+        0.49,
+        0,
+        taking ? shown * (1 - ramp(u, 0.45, 0.66)) : 0,
+      ),
       ...seq(2, (i) =>
         p(
           "weights.cue" + i,
@@ -84,9 +103,14 @@ export default spec({
           "weights." + i,
           "disc",
           1.43,
-          -0.23 + 0.14 * i + sway * 1.43 + (1 - stagger(i, 3, u, 0.4)) * i * 0.69,
+          -0.23 +
+            0.14 * i +
+            sway * 1.43 +
+            (taking ? (i === 2 ? 0.75 * off : 0) : (1 - stagger(i, 3, u, 0.4)) * i * 0.69),
           0,
           0.49,
+          0,
+          taking && i === 2 ? 1 - ramp(u, 0.45, 0.66) : true,
         ),
       ),
     ];

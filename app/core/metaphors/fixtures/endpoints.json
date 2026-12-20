@@ -124,6 +124,7 @@
   "courtroom/standard/weigh": "9b4af87c6f65d21f1301bf45ccfec714b0b8c2157f42e197aabc065a66554ac5",
   "nested-boxes-classes/AAA/nest": "09dfbf1e88e7bc4287a159273f5e2060ede8e38b6c5b166ac5f6cc650afa3a2f",
   "balance-scale/standard/balance": "97b1609f1fd2700f9058eaa5a9e5c48e2f0469ebf09defbbb85cf4612e6cfd9b",
+  "balance-scale/standard/subtract": "96a8aef899c6a6becad4a06cc8e5a3aeb7f4066db583e0b45c13b03d01d54125",
   "bike-wheel-valve/standard/turn": "16a141268187b010d5f2be1a4831b99ff24f5db8104d8c37a10abb24cc6508ae",
   "bucket-rate/accumulate/fill": "0c2fea42ea3379a2da7d945cc6044a9762fb6b1477e2a527ee0287ad72fbbb8b",
   "bucket-rate/accumulate/pause": "94e9cb37fb1af9ec6cd78f9da535f3f640275932a1690134062e8c61b38fc1d1",
