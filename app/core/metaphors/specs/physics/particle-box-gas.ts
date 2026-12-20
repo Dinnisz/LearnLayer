@@ -54,7 +54,11 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "compress", shows: "compress", sets: ["V", "n", "T"], seconds: 3 }],
+  actions: [
+    { id: "compress", shows: "compress", sets: ["V", "n", "T"], seconds: 3 },
+    // The step that teaches: warmer gas moves faster and pushes the piston back up.
+    { id: "heat", shows: "heat the gas", sets: [], seconds: 3 },
+  ],
   params: {
     V: param("volume", "m³", "V", 0.024, 1e-12, 1e30, false),
     n: param("dimensionless", "mol", "n", 1, 1e-12, 1e30, false),
@@ -62,13 +66,18 @@ export default spec({
     P: param("dimensionless", "Pa", "P", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ P: (v.n * 8.314462618 * v.T) / v.V }),
-  ...compose((state, _a, u, t) => {
-    const top = 1.18 - u,
-      bounce = t * (0.46 + 0.54 * t),
+  ...compose((state, action, u, t) => {
+    const warming = action === "heat";
+    const rise = warming ? spring(phase(u, 0.2, 1)) : 0;
+    const top = warming ? 0.18 + 0.55 * rise : 1.18 - u,
+      // Heated, the particles cover more ground in the same time: they move faster.
+      bounce = warming ? t * (0.8 + 1.6 * t) : t * (0.46 + 0.54 * t),
       pressure = spring(phase(u, 0.09, 1));
     return [
+      // heat: the hob under the box, in the scene's one blue while it warms the gas.
+      p("box.cueHeat", "block", 0, -1.33, 0, [2.2, 0.08, 1.4], 0, warming ? ramp(u, 0, 0.15) : 0, { look: "accent" }),
       p("box", "block", 0, 0, 0, [2.7, 2.35, 1.9], 0, true, { look: "faint" }),
-      p("piston.cueGauge", "gauge", 2.21, 0.38, 0, 0.62, 0, ramp(u, 0, 0.1) * (1 - ramp(u, 0.9, 1)), {
+      p("piston.cueGauge", "gauge", 2.21, 0.38, 0, 0.62, 0, warming ? 0 : ramp(u, 0, 0.1) * (1 - ramp(u, 0.9, 1)), {
         label: u < 1 ? Math.round(pressure * state.values.P) + " Pa" : undefined,
       }),
       p(
@@ -79,7 +88,7 @@ export default spec({
         0.13,
         [0.46, 0.04, 0.04],
         1.6 - 2.6 * pressure,
-        ramp(u, 0, 0.1) * (1 - ramp(u, 0.9, 1)),
+        warming ? 0 : ramp(u, 0, 0.1) * (1 - ramp(u, 0.9, 1)),
         { focused: true },
       ),
       p("piston", "block", 0, top, 0, [2.68, 0.14, 1.84]),
