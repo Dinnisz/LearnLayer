@@ -33,6 +33,11 @@ describe("second actions", () => {
       ["zoom-lens-tangent", "secant"],
       ["sieve-osmosis", "flip"],
       ["market-stalls", "demand"],
+      ["coin-flip-decay", "longer"],
+      ["vending-machine-photoelectric", "lowFrequency"],
+      ["gears-transformer", "stepDown"],
+      ["river-boat-vectors", "aimUpstream"],
+      ["mountain-pass-activation", "warm"],
     ]) {
       const spec = scene(id!);
       expect(spec.actions.map((a) => a.id)).toContain(action);
@@ -210,5 +215,60 @@ describe("second actions", () => {
     expect(raised.price!).toBeGreaterThan(v.price!);
     expect(raised.quantity!).toBeGreaterThan(v.quantity!);
     expect(at(spec, state, "demand", 0.95)["stall.sign"]!.label).toBe(raised.price!.toFixed(2) + " €");
+  });
+
+  it("coin-flip: with twice the half-life the tray keeps N0 2^(−t/2T) of its coins", () => {
+    const spec = scene("coin-flip-decay"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    const kept = (action: string) => {
+      const end = at(spec, state, action, 1);
+      return Object.keys(end).filter((k) => k.startsWith("coins.") && end[k]!.presence === 1).length;
+    };
+    const coins = 20;
+    expect(kept("longer")).toBe(Math.ceil((coins * spec.derive({ ...v, T: 2 * v.T! }).N!) / v.N0!));
+    expect(kept("longer")).toBeGreaterThan(kept("toss"));
+  });
+
+  it("vending-machine: below the threshold frequency no coin is accepted and no sweet comes out", () => {
+    const spec = scene("vending-machine-photoelectric"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    expect(spec.derive({ ...v, f: 0.5 * v.threshold! }).kinetic).toBe(0);
+    for (const u of [0.3, 0.6, 1]) expect(at(spec, state, "lowFrequency", u).sweet!.presence).toBe(0);
+  });
+
+  it("gears-transformer: stepping down, the driven gear turns Ns/Np times the drive", () => {
+    const spec = scene("gears-transformer"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    const turned = (u: number) => at(spec, state, "stepDown", u);
+    const drive = turned(1).drive!.rotation![2]! - turned(0.3).drive!.rotation![2]!,
+      driven = turned(1).driven!.rotation![2]! - turned(0.3).driven!.rotation![2]!;
+    const swapped = spec.derive({ ...v, Np: v.Ns!, Ns: v.Np! });
+    expect(-driven / drive).toBeCloseTo(swapped.Is! / v.Ip!, 6);
+    expect(swapped.Vs!).toBeLessThan(v.Vp!);
+  });
+
+  it("river-boat: aimed upstream the boat lands straight across, at √(vy² − vx²)", () => {
+    const spec = scene("river-boat-vectors"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    expect(v.x! ** 2).toBeLessThan(v.y! ** 2);
+    const start = at(spec, state, "aimUpstream", 0).boat!.position!,
+      end = at(spec, state, "aimUpstream", 1).boat!.position!;
+    expect(end[0]).toBeCloseTo(start[0]!, 9);
+    expect(Math.sqrt(v.y! ** 2 - v.x! ** 2)).toBeLessThan(spec.derive(v).norm!);
+  });
+
+  it("mountain-pass: warming keeps the pass as high and sends more runners over it", () => {
+    const spec = scene("mountain-pass-activation"),
+      state = initial(spec, "standard");
+    const warm = at(spec, state, "warm", 1),
+      cold = at(spec, state, "catalyse", 1);
+    expect(warm.ridge!.scale![1]).toBeGreaterThan(cold.ridge!.scale![1]!);
+    const over = Object.keys(warm).filter((k) => k.startsWith("runner.cue") && warm[k]!.position![0]! > 1.9).length;
+    expect(over).toBeGreaterThan(1);
+    expect(over).toBeLessThan(Object.keys(warm).filter((k) => k.startsWith("runner.cue")).length);
   });
 });

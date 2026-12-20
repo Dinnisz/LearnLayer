@@ -1,4 +1,5 @@
 // OpenStax UP2 §15
+import { ramp } from "../../motion";
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 
@@ -35,7 +36,16 @@ export default spec({
     { id: "bound-2", text: "Real transformers lose power." },
   ],
   variants: ["standard"],
-  actions: [{ id: "turn", shows: "turn", sets: ["Np", "Ns", "Vp", "Ip"], seconds: 3 }],
+  actions: [
+    { id: "turn", shows: "turn", sets: ["Np", "Ns", "Vp", "Ip"], seconds: 3 },
+    {
+      id: "stepDown",
+      phases: [0, 0.3, 1],
+      shows: "swap the coils (step-down): the small gear spins faster, less voltage and more current",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {
     Np: param("count", "", "Np", 50, 1, 1e30, false),
     Ns: param("count", "", "Ns", 100, 1, 1e30, false),
@@ -45,11 +55,19 @@ export default spec({
     Is: param("current", "A", "Is", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ Vs: (v.Vp * v.Ns) / v.Np, Is: (v.Ip * v.Np) / v.Ns }),
-  ...compose((state, _a, u) => {
+  ...compose((state, action, raw) => {
     const v = state.values;
+    // stepDown: the turns swap (Np ↔ Ns). The gears trade sizes first, then the driven one turns Np/Ns times as fast,
+    // as Is = Ip Np / Ns does with the turns swapped.
+    const down = action === "stepDown",
+      swap = down ? ramp(raw, 0, 0.3) : 0,
+      u = down ? ramp(raw, 0.3, 1) : raw,
+      ratio = down ? v.Ns / v.Np : v.Np / v.Ns,
+      big = 1.79,
+      gap = -1.21 + 0.31 * swap;
     return [
-      p("drive", "gear", -1.21, 0, 0, 1, 6 * u),
-      p("driven", "gear", 0.9, 0, 0, 1.79, (-6 * u * v.Np) / v.Ns + 0.26),
+      p("drive", "gear", gap, 0, 0, 1 + (big - 1) * swap, 6 * u),
+      p("driven", "gear", 0.9 + 0.31 * swap, 0, 0, big - (big - 1) * swap, -6 * u * ratio + 0.26),
     ];
   }),
 });

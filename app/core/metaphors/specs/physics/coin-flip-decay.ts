@@ -41,7 +41,16 @@ export default spec({
     { id: "bound-3", text: "Small samples fluctuate." },
   ],
   variants: ["standard"],
-  actions: [{ id: "toss", phases: [0, 0.3, 0.5, 0.83, 1], shows: "toss", sets: ["N0", "T", "t"], seconds: 3 }],
+  actions: [
+    { id: "toss", phases: [0, 0.3, 0.5, 0.83, 1], shows: "toss", sets: ["N0", "T", "t"], seconds: 3 },
+    {
+      id: "longer",
+      phases: [0, 0.3, 0.5, 0.83, 1],
+      shows: "twice the half-life: in the same time fewer coins leave the tray",
+      sets: [],
+      seconds: 3,
+    },
+  ],
   params: {
     N0: param("count", "", "N0", 20, 0, 1e30, false),
     T: param("time", "s", "T", 20, 1e-12, 1e30, false),
@@ -49,9 +58,10 @@ export default spec({
     N: param("dimensionless", "", "N", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ N: v.N0 * 2 ** (-v.t / v.T) }),
-  ...compose((state, _a, u) => {
+  ...compose((state, action, u) => {
+    // longer: the same time t with half-life 2T, so t / 2T periods pass.
     const v = state.values,
-      periods = v.t / v.T,
+      periods = v.t / ((action === "longer" ? 2 : 1) * v.T),
       flips = Math.min(6, Math.max(1, Math.ceil(periods))),
       turn = (i: number) => stagger(i % 5, 5, u, 0.28) * flips,
       remaining = (i: number) => 20 * 2 ** ((-periods / flips) * stepTime(turn(i) / flips, flips) * flips);

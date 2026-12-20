@@ -47,7 +47,15 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "insert", shows: "insert", sets: ["f", "W"], seconds: 3 }],
+  actions: [
+    { id: "insert", shows: "insert", sets: ["f", "W"], seconds: 3 },
+    {
+      id: "lowFrequency",
+      shows: "light below the threshold frequency: three coins, none accepted; more light does not help",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {
     f: param("rate", "Hz", "f", 8e14, 0, 1e30, false),
     W: param("energy", "eV", "W", 2, 0, 1e30, false),
@@ -55,11 +63,29 @@ export default spec({
     threshold: param("rate", "Hz", "f0", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ kinetic: Math.max(0, 4.135667696e-15 * v.f - v.W), threshold: v.W / 4.135667696e-15 }),
-  ...compose((state, _a, u) => {
-    const v = state.values,
+  ...compose((state, action, raw) => {
+    // lowFrequency: half the threshold frequency. Each coin is too small, so it falls back out however many come.
+    const low = action === "lowFrequency",
+      u = low ? 0 : raw,
+      v = state.values,
       ok = v.f >= v.threshold,
       entry = ramp(u, 0.04, 0.49);
     return [
+      ...[0, 1, 2].map((i) => {
+        const w = (raw - i * 0.27) / 0.46,
+          go = ramp(w, 0.04, 0.49),
+          back = ramp(w, 0.5, 0.95);
+        return p(
+          "token.cueLow" + i,
+          "coin",
+          -2.1 + 1.57 * go - 1.35 * back,
+          0.58 - 1.16 * back,
+          0.78,
+          0.42,
+          0,
+          low ? ramp(w, 0, 0.08) * (1 - ramp(w, 0.8, 1)) : 0,
+        );
+      }),
       p(
         "token",
         "coin",

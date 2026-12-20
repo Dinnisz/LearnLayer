@@ -1,4 +1,4 @@
-import { ramp, pulse } from "../../motion";
+import { ramp, pulse, phase } from "../../motion";
 // OpenStax Chemistry 2e §12
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -63,6 +63,13 @@ export default spec({
       sets: ["Ea", "delta"],
       seconds: 3,
     },
+    {
+      id: "warm",
+      camera: { focus: "runner", dolly: 0.085, orbit: 5 },
+      shows: "warm it instead: the pass stays as high, but more runners have the energy to cross it",
+      sets: [],
+      seconds: 3.5,
+    },
   ],
   params: {
     Ea: param("dimensionless", "kJ/mol", "Ea", 60, 1e-9, 1e30, false),
@@ -70,12 +77,32 @@ export default spec({
     reverse: param("dimensionless", "kJ/mol", "Ear", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ reverse: v.Ea - v.delta }),
-  ...compose((state, _a, u) => {
+  ...compose((state, action, raw) => {
     const v = state.values;
     const h = (t: number) => Math.sin(pi * t) * 1.6 - 0.42 + t * clamp(v.delta / v.Ea, -0.7, 0.7);
+    // warm: the ridge keeps its height (same Ea). Four runners leave one after another with more energy than in the
+    // cold; three clear the top, one rolls back. The catalyst lowers the pass, heat raises the runners.
+    const warm = action === "warm",
+      u = warm ? 0 : raw,
+      energies = [1.25, 0.72, 1.15, 1.35];
+    const runners = energies.map((e, i) => {
+      const w = phase(raw, 0.08 + i * 0.16, 0.5 + i * 0.16),
+        t = e >= 1 ? w : 0.5 * e * Math.sin(pi * w);
+      return p(
+        "runner.cue" + i,
+        "sphere",
+        4 * t - 2,
+        h(t) + 0.18,
+        0.79 - 0.32 * (i + 1),
+        0.22,
+        0,
+        warm ? ramp(raw, 0.04 + i * 0.16, 0.1 + i * 0.16) : 0,
+      );
+    });
     const lower = ramp(u, 0.32, 0.6),
       x = 0.36 * pulse(u, 0, 0.41) + ramp(u, 0.51, 0.97);
     return [
+      ...runners,
       p("runner", "sphere", 4 * x - 2, h(x) - Math.sin(pi * x) * lower + 0.18, 0.79, 0.27),
       p("ridge", "landscape", 0, 0, -0.1, [2, 1 + 0.6 * (1 - lower), 1.08], 0, true, {
         heights: seq(17, () => seq(33, (j) => h(j / 32))),

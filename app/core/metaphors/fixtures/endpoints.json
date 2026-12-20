@@ -255,5 +255,10 @@
   "sponge-buffer/standard/overload": "b81ece53b3cdf5901c6e8953a1afba92925c52b45e6a189d2f344088eac6a95a",
   "doubling-jar/standard/linear": "27cb1d9f3c284d2a114e7ae363a5b048d0d2c541b6c3bcc38b9eb0ad5e7f7c31",
   "function-machine/standard/inverse": "89495f0cb9824adcc9ac166a5ec631ae69f9b28e611c63465587b6aa8ff2b769",
-  "market-stalls/standard/demand": "a5ec6435d112992a8711c0750474a32902d86d66bbdac1df0a7ced932aebb3c5"
+  "market-stalls/standard/demand": "a5ec6435d112992a8711c0750474a32902d86d66bbdac1df0a7ced932aebb3c5",
+  "mountain-pass-activation/standard/warm": "f07a6f441c474b0657a11cabc3da1a3071632e443c1a339a1ff6fe7d63dc13e8",
+  "river-boat-vectors/standard/aimUpstream": "a054c07f386458a1ba8d785913dd1168fff0b305aab4db6bb4bfce1059d3576c",
+  "coin-flip-decay/standard/longer": "dcd363faafe40ac149859b6420c6ce297bbdf63dadcdbac342a7731113d093a6",
+  "gears-transformer/standard/stepDown": "f4d5e3bda42dbee812aacdc68b9793f5e807de97577ef00e883013e3c34ba03f",
+  "vending-machine-photoelectric/standard/lowFrequency": "72145dd45953673a75548e7926a20758efd2626d6b9fe1831dc718b45645cd1c"
 }

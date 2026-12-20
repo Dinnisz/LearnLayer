@@ -304,3 +304,8 @@ A segunda ação mostra o passo que a primeira deixa de fora. O valor que a cena
 - **Lupa na curva** · `secant`: sem lupa, uma secante por dois pontos vira a tangente quando o segundo ponto chega ao primeiro.
 - **Crivo entre copos** · `flip`: mais soluto no copo da esquerda e a água volta para lá.
 - **Bancas de mercado** · `demand`: a procura sobe 25 %, chegam mais dois clientes e o preço sobe para o novo equilíbrio da fórmula.
+- **Tabuleiro de moedas** · `longer`: com o dobro da meia-vida, no mesmo tempo ficam mais moedas, N₀ 2^(−t/2T). O cartão da linha continua a mostrar o valor do exercício.
+- **Máquina de venda** · `lowFrequency`: três moedas abaixo da frequência limiar, nenhuma aceite e nenhum rebuçado; mais luz não ajuda.
+- **Engrenagens** · `stepDown`: as bobinas trocam, a roda pequena passa a ser a conduzida e gira Ns/Np vezes mais depressa (menos tensão, mais corrente).
+- **Barco no rio** · `aimUpstream`: o motor aponta contra a corrente e o barco atravessa a direito, a √(vy² − vx²).
+- **Passagem na serra** · `warm`: a serra fica igual (mesma Ea) e, com mais energia, três de quatro bolas passam; o catalisador baixa a serra, o calor levanta as bolas.
