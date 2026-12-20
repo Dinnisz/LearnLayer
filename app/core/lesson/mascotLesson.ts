@@ -76,6 +76,8 @@ export interface LessonSummary {
 }
 
 export interface MascotLesson {
+  /** Exact model content for the local development log. Never interpreted as a beat. */
+  rawResponse?: string;
   analogy?: AnalogyDeclaration;
   review?: Review;
   beats: LessonBeat[];

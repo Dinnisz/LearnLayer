@@ -253,7 +253,9 @@ export interface LessonServices {
   cache: DiskCache<MascotLesson>;
   client(options: ModelOptions): ModelClient;
   /** Development without the API: a lesson made from the written solution, after a moment. */
-  mock?(request: LessonRequest): MascotLesson;
+  mock?(request: LessonRequest): MascotLesson | string;
+  /** Only the development host supplies a recorder. */
+  recordReply?(lesson: MascotLesson, content: string): void;
 }
 
 /** A stream that broke, or a reply that was not a lesson: worth asking once more. */
@@ -264,6 +266,12 @@ export class MascotLessonProvider {
   private readonly inFlight = new Map<string, Promise<void>>();
 
   constructor(private readonly services: LessonServices) {}
+
+  private decode(content: string) {
+    const lesson = MascotLessons.decode(content);
+    this.services.recordReply?.(lesson, content);
+    return lesson;
+  }
 
   /** The lesson for `request`, into a feed as it is written: the cache's at once, one on its way joined, else one
    * streamed call (the first beat is said while the model writes the rest). */
@@ -280,7 +288,8 @@ export class MascotLessonProvider {
     const mock = this.services.mock;
     if (mock) {
       await new Promise((resolve) => setTimeout(resolve, 400));
-      const lesson = LessonRequests.sanitize(request, mock(request));
+      const response = mock(request);
+      const lesson = LessonRequests.sanitize(request, typeof response === "string" ? this.decode(response) : response);
       await this.services.cache.store(lesson, key);
       return feed.finish(lesson);
     }
@@ -338,7 +347,7 @@ export class MascotLessonProvider {
             reader.read(content).forEach(append);
           },
         });
-      const whole = MascotLessons.decode(completion.content);
+      const whole = this.decode(completion.content);
       const last = reader.read(completion.content, true);
       // Nothing is being said yet: a reply short of a lesson, or one that skips a step, is Sonnet's to give.
       tooWeak = feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, last);
@@ -387,7 +396,7 @@ export class MascotLessonProvider {
             maxTokens: MascotLessonPrompt.maxTokens,
             timeout: 60,
           });
-        const lesson = LessonRequests.sanitize(request, MascotLessons.decode(completion.content));
+        const lesson = LessonRequests.sanitize(request, this.decode(completion.content));
         // One beat is not a lesson: ask once more, and play what came back only if the second try is no better.
         if (lesson.beats.length < MascotLessons.minimumBeats && attempt + 1 < attempts) {
           lastError = new LessonFailure("empty");

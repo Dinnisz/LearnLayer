@@ -61,9 +61,15 @@ export function review(ctx: Context, raw: unknown): Review {
         : s.id === "restaurant-queue" && /lifo|push|pop/i.test(page)
           ? "lifo"
           : s.variants[0];
+  // A solution may compare the target with other molecules in the catalogue.
+  const formulaIn = (text: string) => {
+    const normalized = plain(text);
+    const matches = s.variants.filter((x) => normalized.includes(x));
+    return matches.find((x) => x === a.variant) ?? (matches.length === 1 ? matches[0] : undefined);
+  };
   const detected =
     s.id === "balloons-vsepr"
-      ? s.variants.find((x) => plain(page).includes(x))
+      ? (formulaIn(ctx.questionText) ?? formulaIn(page))
       : s.id === "bucket-rate" && /dívida|défice|nascimentos|debt|births/i.test(page)
         ? "stockFlow"
         : undefined;
@@ -135,7 +141,9 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
       ({ param, value }) =>
         action.sets.includes(param) &&
         within(s.params[param], value) &&
-        a.bindings.some((b) => b.param === param && b.value === value),
+        (s.tier === "E" && a.variant !== "rates"
+          ? info.level === "R0" && info.state?.values[param] === value && s.id !== "restaurant-queue"
+          : a.bindings.some((b) => b.param === param && b.value === value)),
     );
   return { ...beat, scene: ok ? scene : null };
 }

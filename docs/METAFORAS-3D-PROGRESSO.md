@@ -166,3 +166,11 @@ O estado de integração e revisão fica no [PR 109](https://github.com/Dinnisz/
 ### Verificação da fase 10 com as preferências do sistema
 
 [Antes e depois em duas larguras](capturas-metaforas/fase-10/cores-forcadas.png). Numa lição com cores forçadas e movimento reduzido, o contador passou de 76 desenhos ao fim de 1,2 s para dois no arranque, mantendo-se nos dois durante a narração. A perda do contexto WebGL passou para o poster sem perder a descrição em inglês. Esc fechou a cena e o foco do teclado manteve-se fora dela. Em 91 ensaios com gráfica Apple M4, o segundo pedido de animação ocorreu entre 23,5 e 67,9 ms após o sinal.
+
+### Correção após a fase 10 — lição do NH₃
+
+[Foto do passo dos 107°](capturas-metaforas/nh3/licao-nh3.png). Na reprodução local da pergunta, a resolução menciona primeiro os 109,5° ideais. A cena passa em R0, mantém os dois passos com valores e mostra três balões de ligação e um de par livre. O catálogo passou à versão 7 para evitar reutilizar a validação anterior em cache. O registo em DEV conserva a resposta crua em `script.rawResponse`.
+
+A revisão dos outros casos incluiu a ocupação do subnível p, os resultados da meiose, a ordem dos estratos, a contagem de sílabas métricas e a pesquisa binária. Os testes medem também o arco das sete variantes VSEPR. A lição dos canos manteve a corrente de 6 A. Os dois ensaios usaram respostas locais, sem chamadas pagas.
+
+Na cópia dos ficheiros do ramo passaram 3 347 testes, com 12 ignorados. Lint e build passaram. O acréscimo face a 33e0301 é de cerca de 107,57 kB gzip em JavaScript e CSS. O JavaScript de produção não contém o campo `rawResponse`.

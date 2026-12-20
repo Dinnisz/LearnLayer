@@ -214,3 +214,13 @@ Na revisão final, os modelos de Cálculo com uma função predefinida exigem ta
 Fase 10. O [guia de manutenção](METAFORAS-3D.md) e as [folhas de contacto](capturas-metaforas/fase-10/LEIA-ME.md) reúnem as 91 cenas. Corrigiram-se duas frases de limite truncadas e a preparação guarda os materiais até ao primeiro desenho. Há agora um perfil em gráfica integrada Apple M4. A verificação manual no Narrador do Windows continua em aberto.
 
 O ensaio com cores forçadas mostrou o cano branco sobre uma página branca. A camada escurece mais apenas com a paleta forçada e os rótulos mantêm as cores do sistema. Em janelas estreitas, os rótulos ocupam menos largura. O poster e a cena com movimento reduzido ignoram o progresso da narração enquanto a pose se mantém.
+
+### Balões e geometria molecular do NH₃
+
+A cena começa com três pares ligantes e um par não ligante. A app verifica todos os ângulos citados na resolução. Basta que um deles fique a uma distância de até 1° da referência. Assim, a menção a 109,5° antes dos 107° do NH₃ mantém a cena em R0. Se houver ângulos e nenhum corresponder, a cena recua para R1. O arco acompanha as direções das ligações.
+
+Nas metáforas estruturais, a app compara cada valor de `scene.set` com a estrutura que confirmou. Aceita tanto `{lone: 1}` como `{bonding: 3, lone: 1}` no NH₃ e retira a cena do passo se os valores forem incompatíveis. A variante quantitativa do restaurante continua a usar os valores da resolução.
+
+Em DEV, o registo local da lição em `lessons.json` inclui em `script.rawResponse` o texto que o modelo devolveu antes da validação. Inclui as cenas que a validação retirou. Só há registo quando a resposta pode ser descodificada como lição. Os registos antigos não permitem recuperar a resposta original.
+
+[Foto da lição do NH₃](capturas-metaforas/nh3/licao-nh3.png). Para repetir o ensaio local, abrir `overlay.html?demo=sample&mock=1&metaphors=nh3` em DEV e escolher «Explica-me». A reprodução usa uma resposta de teste. Falta repetir a pergunta ao vivo.

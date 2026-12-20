@@ -54,18 +54,22 @@ export const bar = prop("bar", () => [
   box("", O, [0.45, 1.76, 0.42], dim),
   box("", [0, -0.32, 0], [0.39, 1.1, 0.37], blue),
 ]);
-export const angle = prop("angle", () => [
-  tube("", arc(0.75, 1.21), 0.045, blue),
-  tube(
-    "",
-    [
-      [1, 0, 0],
-      [0, 0, 0],
-      [0.35, 0.96, 0],
-    ],
-    0.023,
-  ),
-]);
+export const angle = prop("angle", ({ path }) =>
+  path
+    ? [tube("", path, 0.023, blue)]
+    : [
+        tube("", arc(0.75, 1.21), 0.045, blue),
+        tube(
+          "",
+          [
+            [1, 0, 0],
+            [0, 0, 0],
+            [0.35, 0.96, 0],
+          ],
+          0.023,
+        ),
+      ],
+);
 export const anchor = prop("anchor", () => [
   ball("", O, 0.225, blue),
   ring("", O, 0.47, 0.047),

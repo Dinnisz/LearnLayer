@@ -1,10 +1,18 @@
+import ammonia from "@core/metaphors/fixtures/ammonia.sample.json";
+import ammoniaLesson from "@core/metaphors/fixtures/ammonia.lesson.json";
+import figure from "@core/metaphors/fixtures/parallel-ohm.figure.json";
+import solution from "@core/metaphors/fixtures/parallel-ohm.solution.json";
+import lesson from "@core/metaphors/fixtures/parallel-ohm.lesson.json";
 import type { Narrate } from "../lesson/lessonPlayer";
-export const parallelQuestion =
+const parallelQuestion =
   "Duas resistências, R₁ = 6 Ω e R₂ = 3 Ω, estão ligadas em paralelo a uma pilha de 12 V. Determine a corrente fornecida pela pilha.";
 export function metaphorSample() {
-  if (!import.meta.env.DEV || typeof window === "undefined" || !window.location) return false;
+  if (!import.meta.env.DEV || typeof window === "undefined" || !window.location) return null;
   const q = new URLSearchParams(location.search);
-  return q.get("demo") === "sample" && q.has("metaphors");
+  if (q.get("demo") !== "sample" || !q.has("metaphors")) return null;
+  return q.get("metaphors") === "nh3"
+    ? { ...ammonia, lesson: ammoniaLesson }
+    : { question: parallelQuestion, solution, figure, lesson };
 }
 // Deterministic local clock, never a speech request.
 export const sampleNarration: Narrate = (_text, _level, signal, tick) =>

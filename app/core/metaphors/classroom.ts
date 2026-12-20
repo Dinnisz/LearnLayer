@@ -18,8 +18,8 @@ export function classroom(
   }
   if (id === "newspaper-pile-strata") {
     if (items.length < 2 || items.length > 7 || !items.every((x) => question.includes(x))) return false;
-    const order = work.split(/[\s,→<]+/).filter((s) => items.includes(s));
-    if (items.join(",") !== order.join(",")) return false;
+    const tokens = work.split(/[\s,→<.;:]+/);
+    if (!tokens.some((_, i) => items.every((item, j) => tokens[i + j] === item))) return false;
     state.items = items;
     return true;
   }
@@ -49,8 +49,11 @@ export function classroom(
     return true;
   }
   if (id === "drumbeat-meter") {
-    const count = Number(work.match(/(\d+)\s*(?:sílabas|syllables)/i)?.[1]);
-    if (!Number.isInteger(count) || count < 1 || count > 16) return false;
+    const counts = Array.from(work.matchAll(/\b(\d+)\s+(sílabas(?:\s+métricas)?|(?:metrical\s+)?syllables)\b/gi));
+    const metric = counts.filter((m) => /métricas|metrical/i.test(m[2]));
+    const candidates = new Set((metric.length ? metric : counts).map((m) => Number(m[1])));
+    const [count] = candidates;
+    if (candidates.size !== 1 || count < 1 || count > 16) return false;
     state.values = { n: count, beats: count };
     return true;
   }

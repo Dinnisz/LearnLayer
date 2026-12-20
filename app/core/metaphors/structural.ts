@@ -1,3 +1,5 @@
+import { citedAngleAgrees } from "../illustrations/molecule";
+import { parseElectronConfig } from "../illustrations/animated/kinds";
 import { classroom } from "./classroom";
 import { binarySearchTrace, linkedListAfter } from "../illustrations/animated/algorithms";
 import { assignments } from "./specs/computing/labeled-boxes-variables";
@@ -15,36 +17,67 @@ export function structure(
   const named = (param: string) => bindings.filter((b) => b.param === param).map((b) => b.symbol);
   const items = named("items"),
     ops = named("ops");
-  const resultText = plain(work).replace(/\s/g, "");
+  const normalized = plain(work);
+  const resultText = normalized.replace(/\s/g, "");
   const matches = (s: string) => resultText.includes(plain(s).replace(/\s/g, ""));
+  const numbers = new Set(
+    Array.from(normalized.matchAll(/(?<![\p{L}\d.])[-+]?\d+(?:\.\d+)?(?![\p{L}\d])/gu), (m) => Number(m[0])),
+  );
   if (items.length > 8 || ops.length > 12 || items.some((x) => x.length > 12) || ops.some((x) => x.length > 40))
     return false;
   const verified = classroom(s.id, state, items, question, work);
-  if (verified !== null) return verified;
+  if (verified !== null) {
+    if (verified && state.items && s.params.items) state.values = { ...state.values, items: state.items.length };
+    return verified;
+  }
   if (s.id === "restaurant-queue") {
     const result = replay(items, ops, state.variant === "lifo");
     if (!result || !ops.length || !work || result.removed.some((id) => !matches(id))) return false;
-    Object.assign(state, { items, ops });
+    Object.assign(state, { items, ops, values: { ...state.values, items: items.length, ops: ops.length } });
     return true;
   }
   if (s.id === "labeled-boxes-variables") {
     const end = assignments(ops);
     if (!end.length || end.length > 2 || !end.every(matches)) return false;
-    Object.assign(state, { ops, items: end });
+    Object.assign(state, { ops, items: end, values: { ...state.values, ops: ops.length } });
     return true;
   }
   if (s.id === "balloons-vsepr") {
     if (!plain(question + " " + work).includes(state.variant)) return false;
-    const angle = work.match(/(\d+(?:[.,]\d+)?)\s*°/);
-    if (angle && Math.abs(Number(angle[1].replace(",", ".")) - state.values.angle) > 1) return false;
-    state.readouts = { angle: (state.variant.startsWith("AX") ? "≈ " : "") + state.values.angle.toFixed(1) + "°" };
+    if (citedAngleAgrees(normalized, state.values.angle) === false) return false;
+    state.readouts = {
+      angle: (state.variant.startsWith("AX") ? "≈ " : "") + Number(state.values.angle.toFixed(1)) + "°",
+    };
+    return true;
+  }
+  if (s.id === "orbital-hotel") {
+    // Match the occupancy of a p subshell, not the atomic number or an s exponent.
+    const shells = parseElectronConfig(normalized).filter(
+      (shell) => shell.kind === "p" && shell.n >= 2 && within(s.params.electrons, shell.electrons),
+    );
+    const targets = named("electrons").map(plain);
+    const selected = shells.filter(
+      ({ n, electrons }) =>
+        !targets.length ||
+        targets.includes(String(electrons)) ||
+        targets.includes(n + "p") ||
+        targets.includes(n + "p" + electrons),
+    );
+    const occupancies = new Set(selected.map((shell) => shell.electrons));
+    if (occupancies.size !== 1) return false;
+    state.values = { electrons: [...occupancies][0] };
     return true;
   }
   const inputs = Object.entries(s.params).filter(([, p]) => p.role === "input");
-  const values = { ...state.values };
+  const values: Record<string, number> = {
+    ...state.values,
+    ...(s.params.items ? { items: items.length } : {}),
+    ...(s.params.ops ? { ops: ops.length } : {}),
+  };
   for (const [key, p] of inputs) {
     if (key === "items" || key === "ops") continue;
-    const raw = named(key)[0];
+    const [raw, duplicate] = [...new Set(named(key))];
+    if (duplicate !== undefined) return false;
     if (!raw || !/^[-+]?\d+(?:[.,]\d+)?$/.test(raw)) return false;
     const n = Number(raw.replace(",", "."));
     if (!within(p, n)) return false;
@@ -54,7 +87,7 @@ export function structure(
     const list = items.map(Number);
     if (!list.length || list.some((x, i) => !Number.isFinite(x) || (i > 0 && x < list[i - 1]))) return false;
     const { found } = binarySearchTrace(list, values.target);
-    if (found === null || !matches(String(found))) return false;
+    if (found === null || !numbers.has(found)) return false;
     Object.assign(state, { items, values: { ...values, index: found } });
     return true;
   }
@@ -65,7 +98,7 @@ export function structure(
     return true;
   }
   const derived = s.derive(values, state.variant);
-  if (!Object.values(derived).some((n) => n != null && matches(String(n)))) return false;
+  if (!Object.values(derived).some((n) => n != null && numbers.has(n))) return false;
   if (s.id === "odometer-binary") state.items = [];
   for (const [k, n] of Object.entries(derived)) if (n !== undefined) values[k] = n;
   state.values = values;

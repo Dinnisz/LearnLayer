@@ -1,0 +1,51 @@
+{
+  "question": "A molécula de amoníaco, NH₃, tem três ligações N–H. Explica a sua geometria molecular e por que razão o ângulo H–N–H é inferior a 109,5°.",
+  "solution": {
+    "subject": "Química",
+    "parts": [
+      {
+        "label": "Q",
+        "topic": "Geometria molecular",
+        "asks": "Explica a geometria do NH₃ e o ângulo H–N–H.",
+        "hint": "Conta os domínios eletrónicos do azoto.",
+        "steps": [
+          "O azoto tem três pares ligantes e um par não ligante. Há quatro domínios, com 109,5° ideais.",
+          "O par livre ocupa mais espaço e comprime o ângulo H–N–H para ≈ 107°."
+        ],
+        "cards": [
+          {
+            "title": "Domínios à volta do azoto",
+            "latex": "3+1=4",
+            "note": "Os quatro domínios distribuem-se em tetraedro, com 109,5° ideais.",
+            "quotes": ["três ligações N–H"]
+          },
+          {
+            "title": "Ângulo entre as ligações",
+            "latex": "\\angle\\mathrm{HNH}\\approx 107^\\circ",
+            "note": "O par livre ocupa mais espaço. A molécula é piramidal trigonal e o ângulo é de ≈ 107°.",
+            "quotes": ["ângulo H–N–H"]
+          }
+        ],
+        "answer": {
+          "text": "Geometria piramidal trigonal, com ângulo de aproximadamente 107°."
+        },
+        "answerLatex": "\\angle\\mathrm{HNH}\\approx107^\\circ",
+        "uses": [],
+        "followUps": []
+      }
+    ],
+    "checks": [],
+    "needsFigure": false,
+    "drawing": false,
+    "formulas": []
+  },
+  "figure": {
+    "title": "Amoníaco",
+    "premade": {
+      "type": "molecule3d",
+      "params": {
+        "formula": "NH3"
+      }
+    }
+  }
+}

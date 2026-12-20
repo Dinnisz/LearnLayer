@@ -22,7 +22,9 @@ export function moment(review: Review | undefined, beat: LessonBeat, previous: M
   const scene = beat.scene ?? (limit ? previous?.scene : null);
   if (!scene) return null;
   let state = previous?.state ?? review.state;
-  if (scene.set.length && review.level === "R0") {
+  // A structural set confirms the existing pose. Rebuilding it from numeric
+  // inputs would drop the verified elements and operation trace.
+  if (scene.set.length && review.level === "R0" && (spec.tier !== "E" || state.variant === "rates")) {
     const values = { ...state.values, ...Object.fromEntries(scene.set.map((b) => [b.param, b.value])) };
     state = { ...state, ...initial(spec, state.variant, values, state.readouts as Record<string, string>) };
   }

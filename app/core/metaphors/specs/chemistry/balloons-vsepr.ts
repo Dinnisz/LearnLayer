@@ -4,11 +4,11 @@ import { compose, place as p } from "../../composition";
 import { seq, pi } from "../../sceneKit";
 import { clamp } from "../../spec";
 import type { Point } from "../../types";
-import { moleculeOf, moleculePositions } from "../../../illustrations/molecule";
+import { bondAngleArc, moleculeOf, moleculePositions } from "../../../illustrations/molecule";
 const reference = (formula: string) => moleculeOf({ premade: { type: "molecule3d", params: { formula } } });
 export default spec({
   id: "balloons-vsepr",
-  version: 1,
+  version: 2,
   tier: "E",
   source: "OpenStax Chemistry 2e §7.6",
   titleKey: "metaphor.balloons-vsepr.title",
@@ -90,51 +90,63 @@ export default spec({
     lone: param("count", "", "lone", 2, 0, 3, false),
     angle: param("angle", "°", "θ", 0, 0, 180, true),
   },
-  calculate: (_v, mode) => ({
-    angle: reference(mode)?.angle ?? (mode === "AX3" ? 120 : mode === "AX2" ? 180 : mode === "AX4" ? 109.47 : 90),
-  }),
-  ...compose((state, a, u) => {
-    const mode = state.variant;
-    const molecule = reference(mode),
-      n = molecule ? moleculePositions(molecule).length - 1 : Number(mode[2]),
-      lone = mode === "H2O" ? 2 : mode === "NH3" ? 1 : 0,
-      real = a === "morphToMolecule" && u > 0.55,
-      s = a === "inflate" ? 0.22 + 0.78 * u : 1;
-    const dirs = molecule
-      ? moleculePositions(molecule).slice(1)
-      : seq(n, (i) => {
-          const t = (2 * pi * i) / (n - 2);
-          return (i >= n - 2 ? [0, 0, i === n - 1 ? -1 : 1] : [Math.cos(t), Math.sin(t), 0]) as Point;
-        });
-    return [
-      p("knot", "sphere", 0, 0, 0, 0.34),
-      p("angleArc", "angle", 0, -0.14, 0.55, 0.56, -2.16, a === "showAngle" || mode === "H2O"),
-      ...dirs.map(([x, y, z], i) => p("molecule." + (i + 1), "sphere", x, y, z, 0.42, 0, real)),
-      ...dirs.map(([x, y, z], i) =>
-        p(
-          "balloon" + (i + 1),
-          "balloon",
-          x * s,
-          y * s,
-          z * s,
-          real ? 0.42 : s,
-          [Math.asin(clamp(z, -1, 1)), 0, Math.atan2(-x, y)],
-          !real,
+  calculate: (_v, mode) => {
+    const molecule = reference(mode);
+    return {
+      bonding: molecule ? moleculePositions(molecule).length - 1 : Number(mode[2]),
+      lone: mode === "H2O" ? 2 : mode === "NH3" ? 1 : 0,
+      angle: molecule?.angle ?? 90,
+    };
+  },
+  ...compose(
+    (state, a, u) => {
+      const mode = state.variant;
+      const molecule = reference(mode),
+        { bonding: n, lone } = state.values,
+        real = a === "morphToMolecule" && u > 0.55,
+        s = a === "inflate" ? 0.22 + 0.78 * u : 1;
+      const dirs = molecule
+        ? moleculePositions(molecule).slice(1)
+        : seq(n, (i) => {
+            const t = (2 * pi * i) / (n - 2);
+            return (i >= n - 2 ? [0, 0, i === n - 1 ? -1 : 1] : [Math.cos(t), Math.sin(t), 0]) as Point;
+          });
+      const ammonia = mode === "NH3";
+      return [
+        p("knot", "sphere", 0, 0, 0, 0.34),
+        p("angleArc", "angle", 0, 0, 0, 1, 0, a === "showAngle" || mode === "H2O", {
+          // In AX5 and AX6 the 90° reference joins an equatorial and an axial direction.
+          path: bondAngleArc(dirs[0], molecule ? dirs[1] : dirs[n - 1]),
+          focused: true,
+        }),
+        ...dirs.map(([x, y, z], i) => p("molecule." + (i + 1), "sphere", x, y, z, 0.42, 0, real)),
+        ...dirs.map(([x, y, z], i) =>
+          p(
+            "balloon" + (i + 1),
+            "balloon",
+            x * s,
+            y * s,
+            z * s,
+            real ? 0.42 : s,
+            [Math.atan2(z, y), 0, -Math.asin(clamp(x, -1, 1))],
+            !real,
+          ),
         ),
-      ),
-      ...seq(lone, (i) =>
-        p(
-          "loneBalloon" + (i + 1),
-          "balloon",
-          i === 0 ? -0.69 : 0.69,
-          0.78,
-          -0.32,
-          1.16 * s,
-          i === 0 ? 0.81 : -0.81,
-          !real && (a !== "addLonePair" || u > 0.35),
-          { look: "accentFaint" },
+        ...seq(lone, (i) =>
+          p(
+            "loneBalloon" + (i + 1),
+            "balloon",
+            ammonia ? 0 : i === 0 ? -0.69 : 0.69,
+            ammonia ? 1.16 * s : 0.78,
+            ammonia ? 0 : -0.32,
+            1.16 * s,
+            ammonia ? 0 : i === 0 ? 0.81 : -0.81,
+            !real && (a !== "addLonePair" || u > 0.35),
+            { look: "accentFaint" },
+          ),
         ),
-      ),
-    ];
-  }),
+      ];
+    },
+    (variant) => (variant === "NH3" ? { yaw: -1.48, pitch: 0.67 } : undefined),
+  ),
 });

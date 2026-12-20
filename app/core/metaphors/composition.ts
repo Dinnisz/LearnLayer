@@ -32,13 +32,19 @@ export function place(
   };
 }
 // A pose is sampled directly, so seeking and reduced motion require no physics history.
-export function compose(layout: (state: MetaphorState, action: string, u: number) => ObjectPose[]) {
+export function compose(
+  layout: (state: MetaphorState, action: string, u: number) => ObjectPose[],
+  view?: (variant: string) => { yaw: number; pitch: number } | undefined,
+) {
   return {
     build(state: MetaphorState) {
+      const camera = view?.(state.variant);
       return scene(
         layout(state, "", 0).flatMap(({ id, shape, position, options }) =>
           props[shape]({ ...options, id, at: position }).map((p) => ({ ...p, pivot: position })),
         ),
+        camera?.yaw,
+        camera?.pitch,
       );
     },
     animate(state: MetaphorState, action: string, u: number) {

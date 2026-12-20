@@ -2,6 +2,9 @@
 // one call per lesson, and the first beat said before the reply has finished arriving. Scripted: nothing is spent.
 
 import { describe, expect, it } from "vitest";
+import ammonia from "../metaphors/fixtures/ammonia.lesson.json";
+import sample from "../metaphors/fixtures/ammonia.sample.json";
+import { MetaphorSelector } from "../metaphors/selection";
 import { DiskCache, type DataFiles } from "../ai/diskCache";
 import { AISettings } from "../ai/modelRouting";
 import type { CompleteRequest, ModelClient, ModelOptions } from "../ai/modelClient";
@@ -48,7 +51,7 @@ const skipping = reply([
 ]);
 
 /** A model that answers `replies[model]`, streaming it in pieces, and counts its calls. */
-function scripted(replies: Record<string, string>) {
+function scripted(replies: Record<string, string>, record = false) {
   const calls: string[] = [];
   const client = (options: ModelOptions): ModelClient =>
     ({
@@ -64,14 +67,61 @@ function scripted(replies: Record<string, string>) {
         return { content, cost: 0 };
       },
     }) as unknown as ModelClient;
+  const files = memoryFiles();
   const provider = new MascotLessonProvider({
-    cache: new DiskCache<MascotLesson>("lessons.json", 100, memoryFiles()),
+    cache: new DiskCache<MascotLesson>("lessons.json", 100, files),
+    ...(record
+      ? {
+          recordReply(lesson: MascotLesson, content: string) {
+            lesson.rawResponse = content;
+          },
+        }
+      : {}),
     client,
   });
-  return { provider, calls };
+  return { provider, calls, files };
 }
 
 describe("MascotLessonProvider", () => {
+  it("keeps both ammonia scenes while streaming and logs the exact reply before validation in development", async () => {
+    const work = sample.solution.parts[0].steps.map((step, i) => `Step ${i + 1}: ${step}`).join("\n");
+    const req = request({
+      questionText: sample.question,
+      work,
+      metaphors: MetaphorSelector.candidates({ question: sample.question, work }),
+    });
+    const raw = structuredClone(ammonia);
+    // This contradictory scene is dropped from playback but must survive in the raw log.
+    raw.beats.splice(3, 0, {
+      ...raw.beats[2],
+      kind: "play",
+      scene: { action: "showAngle", part: "knot", set: [{ param: "lone", value: 2 }] },
+    });
+    const content = "  " + JSON.stringify(raw) + "\n";
+    const { provider, files } = scripted({ [AISettings.lessonModel]: content }, true);
+    const feed = provider.feed(req);
+    while (feed.beats.length < 3 && !feed.isFinished) await feed.changed();
+    expect(feed.isFinished).toBe(false);
+    expect(feed.beats.slice(1, 3).map((b) => b.scene)).toEqual(ammonia.beats.slice(1, 3).map((b) => b.scene));
+    const lesson = await feed.whole();
+    expect(lesson.review).toMatchObject({ level: "R0", state: { values: { bonding: 3, lone: 1, angle: 107 } } });
+    expect(lesson.beats[3].scene).toBeNull();
+    expect(lesson.rawResponse).toBe(content);
+    await provider.feed(req).whole();
+    const disk = JSON.parse((await files.read("lessons.json"))!);
+    expect(disk[await LessonRequests.key(req)].script.rawResponse).toBe(content);
+    expect((await provider.lesson(req)).rawResponse).toBe(content);
+  });
+
+  it("keeps raw content out of the default lesson record, even if the reply supplies that field", async () => {
+    const content = JSON.stringify({ ...JSON.parse(good), rawResponse: "untrusted" });
+    const { provider, files } = scripted({ [AISettings.lessonModel]: content });
+    expect(await provider.feed(request()).whole()).not.toHaveProperty("rawResponse");
+    expect(await provider.lesson(request())).not.toHaveProperty("rawResponse");
+    await provider.feed(request()).whole();
+    expect(await files.read("lessons.json")).not.toContain("rawResponse");
+  });
+
   it("teaches a solved question with the lesson model and Sonnet behind it, an unsolved one by its route", () => {
     expect(LessonRequests.modelID(request())).toBe(AISettings.lessonModel);
     expect(LessonRequests.fallback(request())?.modelOverride).toBe(AISettings.strongModel);

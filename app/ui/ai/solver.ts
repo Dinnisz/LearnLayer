@@ -1,8 +1,4 @@
-import parallelFigure from "@core/metaphors/fixtures/parallel-ohm.figure.json";
 import { metaphorSample } from "../metaphors/sample";
-import parallelSolution from "@core/metaphors/fixtures/parallel-ohm.solution.json";
-import parallelLesson from "@core/metaphors/fixtures/parallel-ohm.lesson.json";
-import { MascotLessons } from "@core/lesson/mascotLesson";
 // The app's solver: the model client through the LearnLayer API with the session's token, the caches in the data
 // folder, and Settings. In development (`npm run dev` in a browser, or `?mock=1`) every solve answers with the Mac's
 // MockSolution.json, so the stage can be worked on without spending anything (CLAUDE.md: mocks first).
@@ -147,15 +143,14 @@ export function solutionProvider(): SolutionProvider {
     mockSolution: mock
       ? (request) =>
           decodeProblemSolution(
-            metaphorSample()
-              ? parallelSolution
-              : codeDemo()
+            metaphorSample()?.solution ??
+              (codeDemo()
                 ? codeSolution
                 : request.labels.includes("Q")
                   ? sampleSolution
                   : typesetDemo()
                     ? typesetSolution
-                    : mockSolution,
+                    : mockSolution),
           )
       : undefined,
     transcribing: (images) => transcriptionRequests.isRequested(images),
@@ -265,9 +260,7 @@ export function illustrationProvider(): IllustrationProvider {
     cache: new DiskCache<Illustration>("illustrations.json", 100, dataFiles),
     client: (wants3D) =>
       new ModelClient(environment, { model: wants3D ? ModelRouting.gemini : AISettings.defaultModel }),
-    mock: usesMock()
-      ? decodeIllustration(metaphorSample() ? parallelFigure : (mockIllustrations as unknown[])[0])
-      : null,
+    mock: usesMock() ? decodeIllustration(metaphorSample()?.figure ?? (mockIllustrations as unknown[])[0]) : null,
   });
   return illustrations;
 }
@@ -312,11 +305,20 @@ export function lessonProvider(): MascotLessonProvider {
   if (lessons) return lessons;
   lessons = new MascotLessonProvider({
     cache: new DiskCache<MascotLesson>("lessons.json", 100, dataFiles),
+    ...(import.meta.env.DEV
+      ? {
+          recordReply(lesson: MascotLesson, content: string) {
+            lesson.rawResponse = content;
+          },
+        }
+      : {}),
     client: (options) => new ModelClient(environment, options),
     ...(usesMock()
       ? {
-          mock: (request) =>
-            metaphorSample() ? MascotLessons.decode(JSON.stringify(parallelLesson)) : lessonFromWork(request.work),
+          mock: (request) => {
+            const sample = metaphorSample();
+            return sample ? JSON.stringify(sample.lesson) : lessonFromWork(request.work);
+          },
         }
       : {}),
   });

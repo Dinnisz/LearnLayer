@@ -4,7 +4,7 @@ import type { structure } from "./structural";
 // catalogue before the request, so streaming and cached responses use the same ids.
 const byId = new Map<string, MetaphorSpec>();
 export const registry = {
-  version: 6,
+  version: 7,
   byId: (id: string) => byId.get(id),
   checkStructure: undefined as typeof structure | undefined,
   install(entries: MetaphorSpec[], check: typeof structure) {
