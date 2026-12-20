@@ -44,9 +44,8 @@ export default spec({
   breaks: [
     {
       id: "bound-1",
-      text: "x",
+      text: "The corner of the absolute value function at zero persists under magnification.",
       cardKey: "metaphor.zoom-lens-tangent.breaks.bound-1.card",
-      visual: " em 0) a curva nunca fica reta, por mais que se amplie.",
     },
     { id: "bound-2", text: "Zooming is not a proof.", cardKey: "metaphor.zoom-lens-tangent.breaks.bound-2.card" },
     { id: "bound-3", text: "Linearization is local.", cardKey: "metaphor.zoom-lens-tangent.breaks.bound-3.card" },

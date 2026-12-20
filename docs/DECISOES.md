@@ -733,3 +733,11 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 ### 2026-12-20 · Limites físicos da primeira série
 
 O corte fica no regresso comum. Abrir só um ramo paralelo deixa os restantes a conduzir (OpenStax University Physics 2, 10.2). No modelo de filas determinístico, a igualdade entre chegada e capacidade não implica crescimento ilimitado. A ocupação e a lei de Little são relações distintas (MIT 2.810). No modo RC não se apresenta um caudal em m³/s.
+
+### 2026-12-20 · Entrega da biblioteca de metáforas
+
+- **Escolha e custo.** O catálogo e os adereços pesavam no arranque. A lição importa a seleção quando é pedida e prepara a vista quando há candidatas. Os textos do catálogo passaram de `added.*.json` para `windows/metaphors.*.json`, carregados nas duas plataformas com a seleção. As chaves gerais ficam em `added`. A v15 mantém-se para comparação.
+- **Correspondência com o exercício.** Os perfis de Cálculo são predefinidos. Um ponto isolado não identifica uma curva. Se não se conseguir confirmar o perfil ou faltarem entradas, a cena fica sem leituras numéricas. O índice de conceitos mede a possibilidade de usar a analogia. Os dados são verificados à parte.
+- **Apresentação.** Segue-se a última indicação do Dinis sobre a ampliação. A metáfora partilha a camada da figura e desvanece no centro. O texto fica por baixo e só três rótulos aparecem no palco. O mapa completo fica acessível ao leitor de ecrã. O fundo do restaurante fica escuro em Alto Contraste para se distinguirem as pernas das figuras brancas.
+- **Recursos gráficos.** Um alvo de renderização pertence a um contexto. Guardamos os píxeis filtrados do ambiente para os reutilizar entre contextos e libertamos o alvo. O realce de contorno é calculado no material para evitar uma segunda chamada por peça. O poster usa os objetos no estado final para preservar os pontos de referência.
+- **Revisão.** A versão 6 do catálogo corrige os limites do conta-quilómetros e da lupa. Os sinais de módulo tinham dividido as frases durante a preparação das fichas. Os testes verificam o texto nas duas línguas e a existência de cada ação de limite.

@@ -156,3 +156,9 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Fase 9 · Acessibilidade e desempenho
 
 [Seis cenas em quatro modos e perfil](capturas-metaforas/fase-9/LEIA-ME.md). Verificadas 123 variantes em três modos, a lição local e a saída com Esc. O primeiro desenho demorou 40,1 a 112,5 ms no ensaio da galeria com SwiftShader. Falta confirmar em Windows com gráfica integrada. A fase seguinte reúne as 91 cenas e a documentação para revisão.
+
+## Fase 10 · Documentação e entrega
+
+[Catálogo e guia](METAFORAS-3D.md) com 48 cenas quantitativas, 22 estruturais e 21 ilustrativas. [As 91 em quatro modos](capturas-metaforas/fase-10/LEIA-ME.md) e medição em Apple M4. O build acrescenta aproximadamente 107,76 kB gzip. Passaram o lint, o build e 3 336 testes na cópia limpa. O perfil predefinido de uma cena de Cálculo exige confirmação para se verem os valores. Corrigiram-se dois limites truncados em português e inglês.
+
+O estado de integração e revisão fica no [PR 109](https://github.com/Dinnisz/LearnLayer/pull/109). A validação local usa a lição gravada sem pedidos pagos. Continuam por verificar a experiência com leitor de ecrã e a apresentação física em Windows. A revisão cabe ao Dinis. O ramo não é fundido automaticamente.

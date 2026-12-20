@@ -7,6 +7,15 @@ it("indexes unique ids", () => expect(new Set(entries.map((s) => s.id)).size).to
 for (const s of entries)
   it(s.id, () => {
     expect(s.breaks.length).toBeGreaterThanOrEqual(2);
+    for (const b of s.breaks) {
+      expect(b.text.trim().split(/\s+/).length).toBeGreaterThan(1);
+      if (b.visual) expect(s.actions.map((a) => a.id)).toContain(b.visual);
+      for (const lang of Object.values(catalog)) {
+        const card = lang[b.cardKey];
+        if (typeof card !== "string") throw new Error(b.cardKey);
+        expect(card.split("(").length).toBe(card.split(")").length);
+      }
+    }
     for (const lang of Object.values(catalog))
       for (const key of [
         s.titleKey,

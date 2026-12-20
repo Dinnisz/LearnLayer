@@ -1,0 +1,395 @@
+# Fase 10 · A biblioteca completa
+
+As quatro folhas principais seguem a ordem do [catálogo](../../METAFORAS-3D.md). Cada uma tem a mesma disposição nas versões sem valores, com movimento reduzido e sem WebGL.
+
+| Cenas | Galeria R0 | R1 | Movimento reduzido | Poster |
+| --- | --- | --- | --- | --- |
+| 01–24 | [R0](folha.png) | [R1](folha-r1.png) | [Reduzido](folha-reduzido.png) | [SVG](folha-poster.png) |
+| 25–48 | [R0](folha-2.png) | [R1](folha-r1-2.png) | [Reduzido](folha-reduzido-2.png) | [SVG](folha-poster-2.png) |
+| 49–72 | [R0](folha-3.png) | [R1](folha-r1-3.png) | [Reduzido](folha-reduzido-3.png) | [SVG](folha-poster-3.png) |
+| 73–91 | [R0](folha-4.png) | [R1](folha-r1-4.png) | [Reduzido](folha-reduzido-4.png) | [SVG](folha-poster-4.png) |
+
+As 364 capturas da galeria a 1 600 × 900 ultrapassaram 15 MB. O ramo conserva as 16 folhas, 24 capturas maiores e o [perfil da gráfica integrada](desempenho.png). Cada imagem foi verificada quanto ao tipo de vista, nome acessível, presença de rótulos e ausência de leituras numéricas nos rótulos de R1. A galeria usa dados demonstrativos. A [lição gravada](../fase-4-revisao/LEIA-ME.md) testa a ligação ao exercício.
+
+## Verificação
+
+- 3 336 testes passaram, 12 ficaram ignorados pela configuração do projeto. Lint e build passaram na cópia dos ficheiros do ramo. Máximos de 28 486 triângulos e 53 chamadas nos 369 ensaios de geometria.
+- O JavaScript e CSS do Vite somam 1 145,67 kB gzip face aos 1 037,91 kB da base. A diferença é de cerca de 107,76 kB. A seleção ocupa 79,04 kB. A vista 3D ocupa 9,77 kB de JavaScript e 0,73 kB de CSS. A soma de três candidatas e cabeçalho fica até 535 tokens estimados. A v16 tem ainda um aumento fixo de 456 tokens no texto e 218 no esquema.
+- Com a preparação inicial, o primeiro ensaio em Apple M4 chegou a 168,6 ms até ao segundo pedido de animação. Passámos a conservar os materiais preparados até ao primeiro desenho para evitar recompilar os programas. Repetindo nas seis cenas em Chrome com Metal, medimos 16,3 a 26,3 ms até ao regresso de render e 53,8 a 75,6 ms até à segunda chamada de requestAnimationFrame. O contador parou nos 185 desenhos do circuito. A medição do navegador não inclui a apresentação física.
+- Há perfis fixos, como a forma do terreno e a topologia do grafo. Algumas miniaturas, como a do trabalho do vento, dependem do movimento para se perceber a direção. O poster simplifica pormenores das peças. A narração foi simulada e a leitura pelo Narrador do Windows continua por confirmar.
+
+### R0
+
+- [01  Água nos canos · Q](folha.png) · single / open
+- [02  O restaurante · E](folha.png) · fifo / arrive
+- [03  O balde e a torneira · Q](folha.png) · accumulate / fill
+- [04  Disco na paisagem · Q](folha.png) · energy1d / release
+- [05  Roda de pás · Q](folha.png) · rotation / drop
+- [06  Chuva no aro · Q](folha.png) · plane / tilt
+- [07  Balões num nó · E](folha.png) · H2O / inflate
+- [08  Estante de energia · Q](folha.png) · hydrogen / emit
+- [09  Balança de pratos · Q](folha.png) · standard / balance
+- [10  Máquina de funções · E](folha.png) · standard / compose
+- [11  Gráfico no acetato · Q](folha.png) · standard / translate
+- [12  Válvula da bicicleta · Q](folha.png) · standard / turn
+- [13  Frasco que duplica · Q](folha.png) · standard / double
+- [14  Fila de dominós · E](folha.png) · standard / topple
+- [15  Metades de um bolo · Q](folha.png) · standard / halve
+- [16  Caminhos no jardim · E](folha.png) · standard / follow
+- [17  Saco de berlindes · E](folha.png) · remove / draw
+- [18  Tábua de Galton · Q](folha.png) · standard / drop
+- [19  Dobra no papel · I](folha.png) · standard / unfold
+- [20  Barco no rio · Q](folha.png) · standard / cross
+- [21  Sombra de uma vara · Q](folha.png) · standard / project
+- [22  Prato giratório · Q](folha.png) · standard / raisePower
+- [23  Caminho até à porta · Q](folha.png) · standard / approach
+- [24  Degraus · Q](folha.png) · standard / measure
+- [25  Tablier do carro · Q](folha-2.png) · linearSpeed / drive
+- [26  Lupa na curva · Q](folha-2.png) · square / zoom
+- [27  Pão às fatias · Q](folha-2.png) · loaf / slice
+- [28  Mapa da serra · Q](folha-2.png) · gradient / climb
+- [29  Grelha de borracha · Q](folha-2.png) · standard / stretch
+- [30  Trilho na encosta · Q](folha-2.png) · circle / follow
+- [31  Previsão do carro · Q](folha-2.png) · exp / predict
+- [32  Carrinho ao vento · Q](folha-2.png) · uniform / push
+- [33  Mola na mesa · Q](folha-2.png) · standard / release
+- [34  Onda na corda · Q](folha-2.png) · rope / travel
+- [35  Pato em movimento · Q](folha-2.png) · towards / swim
+- [36  Patinadores no gelo · Q](folha-2.png) · push / push
+- [37  Patinadora em rotação · Q](folha-2.png) · standard / pullIn
+- [38  Travagem no autocarro · I](folha-2.png) · standard / brake
+- [39  Bola num fio · Q](folha-2.png) · standard / cut
+- [40  Duas bolas em queda · Q](folha-2.png) · standard / launch
+- [41  Pista de dança · I](folha-2.png) · standard / heat
+- [42  Gás numa caixa · Q](folha-2.png) · standard / compress
+- [43  Volante de inércia · Q](folha-2.png) · standard / spinUp
+- [44  Marcha na areia · Q](folha-2.png) · standard / cross
+- [45  Máquina de venda · Q](folha-2.png) · standard / insert
+- [46  Tabuleiro de moedas · Q](folha-2.png) · standard / toss
+- [47  Engrenagens · Q](folha-2.png) · standard / turn
+- [48  Bomba alternada · Q](folha-2.png) · standard / oscillate
+- [49  Pares de dança · Q](folha-3.png) · standard / exchange
+- [50  Passagem na serra · Q](folha-3.png) · standard / catalyse
+- [51  Hotel das orbitais · E](folha-3.png) · subshellP / fill
+- [52  Bancada de sandes · Q](folha-3.png) · standard / assemble
+- [53  Caixa de ovos · Q](folha-3.png) · standard / pack
+- [54  Esponja · I](folha-3.png) · standard / absorb
+- [55  Bolas de mão em mão · E](folha-3.png) · standard / transfer
+- [56  Ímanes em rede · I](folha-3.png) · standard / separate
+- [57  Autocarro cheio · Q](folha-3.png) · standard / exchange
+- [58  Carrinhos de choque · I](folha-3.png) · standard / collide
+- [59  A célula como fábrica · I](folha-3.png) · standard / transport
+- [60  Fecho de correr · E](folha-3.png) · standard / openStrands
+- [61  Fotocópia da receita · E](folha-3.png) · standard / read
+- [62  Chave na fechadura · I](folha-3.png) · fit / fit
+- [63  Estafeta nervosa · I](folha-3.png) · standard / relay
+- [64  Seguranças à porta · I](folha-3.png) · standard / recognize
+- [65  Duas bombas · I](folha-3.png) · standard / circulate
+- [66  Crivo entre copos · I](folha-3.png) · standard / diffuse
+- [67  Dois baralhos · E](folha-3.png) · standard / deal
+- [68  Escada de baldes · Q](folha-3.png) · standard / transfer
+- [69  Sopa em convecção · I](folha-3.png) · standard / spread
+- [70  Jornais por ordem · E](folha-3.png) · standard / stack
+- [71  Carro ao sol · I](folha-3.png) · standard / warm
+- [72  Reciclagem das rochas · I](folha-3.png) · standard / cycle
+- [73  Caixas com etiquetas · E](folha-4.png) · values / assign
+- [74  Bonecas russas · E](folha-4.png) · standard / unpack
+- [75  Lista telefónica · E](folha-4.png) · standard / search
+- [76  Parede de cacifos · E](folha-4.png) · standard / store
+- [77  Comboio de carruagens · E](folha-4.png) · standard / insert
+- [78  Mapa de estradas · E](folha-4.png) · standard / route
+- [79  Receita à letra · I](folha-4.png) · standard / follow
+- [80  Interruptores · E](folha-4.png) · and / toggle
+- [81  Contador binário · E](folha-4.png) · standard / add
+- [82  Ponte do argumento · I](folha-4.png) · standard / support
+- [83  Caixas dentro de caixas · E](folha-4.png) · AAA / nest
+- [84  Tribunal · I](folha-4.png) · standard / weigh
+- [85  Bancas de mercado · Q](folha-4.png) · standard / adjust
+- [86  Forno da padaria · Q](folha-4.png) · standard / choose
+- [87  Elástico da procura · Q](folha-4.png) · standard / stretch
+- [88  Circuito do rendimento · I](folha-4.png) · standard / circulate
+- [89  Casa do argumento · I](folha-4.png) · standard / build
+- [90  Afluentes da História · I](folha-4.png) · standard / merge
+- [91  Tambor do verso · E](folha-4.png) · standard / beat
+
+### R1
+
+- [01  Água nos canos · Q](folha-r1.png) · single / open
+- [02  O restaurante · E](folha-r1.png) · fifo / arrive
+- [03  O balde e a torneira · Q](folha-r1.png) · accumulate / fill
+- [04  Disco na paisagem · Q](folha-r1.png) · energy1d / release
+- [05  Roda de pás · Q](folha-r1.png) · rotation / drop
+- [06  Chuva no aro · Q](folha-r1.png) · plane / tilt
+- [07  Balões num nó · E](folha-r1.png) · H2O / inflate
+- [08  Estante de energia · Q](folha-r1.png) · hydrogen / emit
+- [09  Balança de pratos · Q](folha-r1.png) · standard / balance
+- [10  Máquina de funções · E](folha-r1.png) · standard / compose
+- [11  Gráfico no acetato · Q](folha-r1.png) · standard / translate
+- [12  Válvula da bicicleta · Q](folha-r1.png) · standard / turn
+- [13  Frasco que duplica · Q](folha-r1.png) · standard / double
+- [14  Fila de dominós · E](folha-r1.png) · standard / topple
+- [15  Metades de um bolo · Q](folha-r1.png) · standard / halve
+- [16  Caminhos no jardim · E](folha-r1.png) · standard / follow
+- [17  Saco de berlindes · E](folha-r1.png) · remove / draw
+- [18  Tábua de Galton · Q](folha-r1.png) · standard / drop
+- [19  Dobra no papel · I](folha-r1.png) · standard / unfold
+- [20  Barco no rio · Q](folha-r1.png) · standard / cross
+- [21  Sombra de uma vara · Q](folha-r1.png) · standard / project
+- [22  Prato giratório · Q](folha-r1.png) · standard / raisePower
+- [23  Caminho até à porta · Q](folha-r1.png) · standard / approach
+- [24  Degraus · Q](folha-r1.png) · standard / measure
+- [25  Tablier do carro · Q](folha-r1-2.png) · linearSpeed / drive
+- [26  Lupa na curva · Q](folha-r1-2.png) · square / zoom
+- [27  Pão às fatias · Q](folha-r1-2.png) · loaf / slice
+- [28  Mapa da serra · Q](folha-r1-2.png) · gradient / climb
+- [29  Grelha de borracha · Q](folha-r1-2.png) · standard / stretch
+- [30  Trilho na encosta · Q](folha-r1-2.png) · circle / follow
+- [31  Previsão do carro · Q](folha-r1-2.png) · exp / predict
+- [32  Carrinho ao vento · Q](folha-r1-2.png) · uniform / push
+- [33  Mola na mesa · Q](folha-r1-2.png) · standard / release
+- [34  Onda na corda · Q](folha-r1-2.png) · rope / travel
+- [35  Pato em movimento · Q](folha-r1-2.png) · towards / swim
+- [36  Patinadores no gelo · Q](folha-r1-2.png) · push / push
+- [37  Patinadora em rotação · Q](folha-r1-2.png) · standard / pullIn
+- [38  Travagem no autocarro · I](folha-r1-2.png) · standard / brake
+- [39  Bola num fio · Q](folha-r1-2.png) · standard / cut
+- [40  Duas bolas em queda · Q](folha-r1-2.png) · standard / launch
+- [41  Pista de dança · I](folha-r1-2.png) · standard / heat
+- [42  Gás numa caixa · Q](folha-r1-2.png) · standard / compress
+- [43  Volante de inércia · Q](folha-r1-2.png) · standard / spinUp
+- [44  Marcha na areia · Q](folha-r1-2.png) · standard / cross
+- [45  Máquina de venda · Q](folha-r1-2.png) · standard / insert
+- [46  Tabuleiro de moedas · Q](folha-r1-2.png) · standard / toss
+- [47  Engrenagens · Q](folha-r1-2.png) · standard / turn
+- [48  Bomba alternada · Q](folha-r1-2.png) · standard / oscillate
+- [49  Pares de dança · Q](folha-r1-3.png) · standard / exchange
+- [50  Passagem na serra · Q](folha-r1-3.png) · standard / catalyse
+- [51  Hotel das orbitais · E](folha-r1-3.png) · subshellP / fill
+- [52  Bancada de sandes · Q](folha-r1-3.png) · standard / assemble
+- [53  Caixa de ovos · Q](folha-r1-3.png) · standard / pack
+- [54  Esponja · I](folha-r1-3.png) · standard / absorb
+- [55  Bolas de mão em mão · E](folha-r1-3.png) · standard / transfer
+- [56  Ímanes em rede · I](folha-r1-3.png) · standard / separate
+- [57  Autocarro cheio · Q](folha-r1-3.png) · standard / exchange
+- [58  Carrinhos de choque · I](folha-r1-3.png) · standard / collide
+- [59  A célula como fábrica · I](folha-r1-3.png) · standard / transport
+- [60  Fecho de correr · E](folha-r1-3.png) · standard / openStrands
+- [61  Fotocópia da receita · E](folha-r1-3.png) · standard / read
+- [62  Chave na fechadura · I](folha-r1-3.png) · fit / fit
+- [63  Estafeta nervosa · I](folha-r1-3.png) · standard / relay
+- [64  Seguranças à porta · I](folha-r1-3.png) · standard / recognize
+- [65  Duas bombas · I](folha-r1-3.png) · standard / circulate
+- [66  Crivo entre copos · I](folha-r1-3.png) · standard / diffuse
+- [67  Dois baralhos · E](folha-r1-3.png) · standard / deal
+- [68  Escada de baldes · Q](folha-r1-3.png) · standard / transfer
+- [69  Sopa em convecção · I](folha-r1-3.png) · standard / spread
+- [70  Jornais por ordem · E](folha-r1-3.png) · standard / stack
+- [71  Carro ao sol · I](folha-r1-3.png) · standard / warm
+- [72  Reciclagem das rochas · I](folha-r1-3.png) · standard / cycle
+- [73  Caixas com etiquetas · E](folha-r1-4.png) · values / assign
+- [74  Bonecas russas · E](folha-r1-4.png) · standard / unpack
+- [75  Lista telefónica · E](folha-r1-4.png) · standard / search
+- [76  Parede de cacifos · E](folha-r1-4.png) · standard / store
+- [77  Comboio de carruagens · E](folha-r1-4.png) · standard / insert
+- [78  Mapa de estradas · E](folha-r1-4.png) · standard / route
+- [79  Receita à letra · I](folha-r1-4.png) · standard / follow
+- [80  Interruptores · E](folha-r1-4.png) · and / toggle
+- [81  Contador binário · E](folha-r1-4.png) · standard / add
+- [82  Ponte do argumento · I](folha-r1-4.png) · standard / support
+- [83  Caixas dentro de caixas · E](folha-r1-4.png) · AAA / nest
+- [84  Tribunal · I](folha-r1-4.png) · standard / weigh
+- [85  Bancas de mercado · Q](folha-r1-4.png) · standard / adjust
+- [86  Forno da padaria · Q](folha-r1-4.png) · standard / choose
+- [87  Elástico da procura · Q](folha-r1-4.png) · standard / stretch
+- [88  Circuito do rendimento · I](folha-r1-4.png) · standard / circulate
+- [89  Casa do argumento · I](folha-r1-4.png) · standard / build
+- [90  Afluentes da História · I](folha-r1-4.png) · standard / merge
+- [91  Tambor do verso · E](folha-r1-4.png) · standard / beat
+
+### Movimento reduzido
+
+- [01  Água nos canos · Q](folha-reduzido.png) · single / open
+- [02  O restaurante · E](folha-reduzido.png) · fifo / arrive
+- [03  O balde e a torneira · Q](folha-reduzido.png) · accumulate / fill
+- [04  Disco na paisagem · Q](folha-reduzido.png) · energy1d / release
+- [05  Roda de pás · Q](folha-reduzido.png) · rotation / drop
+- [06  Chuva no aro · Q](folha-reduzido.png) · plane / tilt
+- [07  Balões num nó · E](folha-reduzido.png) · H2O / inflate
+- [08  Estante de energia · Q](folha-reduzido.png) · hydrogen / emit
+- [09  Balança de pratos · Q](folha-reduzido.png) · standard / balance
+- [10  Máquina de funções · E](folha-reduzido.png) · standard / compose
+- [11  Gráfico no acetato · Q](folha-reduzido.png) · standard / translate
+- [12  Válvula da bicicleta · Q](folha-reduzido.png) · standard / turn
+- [13  Frasco que duplica · Q](folha-reduzido.png) · standard / double
+- [14  Fila de dominós · E](folha-reduzido.png) · standard / topple
+- [15  Metades de um bolo · Q](folha-reduzido.png) · standard / halve
+- [16  Caminhos no jardim · E](folha-reduzido.png) · standard / follow
+- [17  Saco de berlindes · E](folha-reduzido.png) · remove / draw
+- [18  Tábua de Galton · Q](folha-reduzido.png) · standard / drop
+- [19  Dobra no papel · I](folha-reduzido.png) · standard / unfold
+- [20  Barco no rio · Q](folha-reduzido.png) · standard / cross
+- [21  Sombra de uma vara · Q](folha-reduzido.png) · standard / project
+- [22  Prato giratório · Q](folha-reduzido.png) · standard / raisePower
+- [23  Caminho até à porta · Q](folha-reduzido.png) · standard / approach
+- [24  Degraus · Q](folha-reduzido.png) · standard / measure
+- [25  Tablier do carro · Q](folha-reduzido-2.png) · linearSpeed / drive
+- [26  Lupa na curva · Q](folha-reduzido-2.png) · square / zoom
+- [27  Pão às fatias · Q](folha-reduzido-2.png) · loaf / slice
+- [28  Mapa da serra · Q](folha-reduzido-2.png) · gradient / climb
+- [29  Grelha de borracha · Q](folha-reduzido-2.png) · standard / stretch
+- [30  Trilho na encosta · Q](folha-reduzido-2.png) · circle / follow
+- [31  Previsão do carro · Q](folha-reduzido-2.png) · exp / predict
+- [32  Carrinho ao vento · Q](folha-reduzido-2.png) · uniform / push
+- [33  Mola na mesa · Q](folha-reduzido-2.png) · standard / release
+- [34  Onda na corda · Q](folha-reduzido-2.png) · rope / travel
+- [35  Pato em movimento · Q](folha-reduzido-2.png) · towards / swim
+- [36  Patinadores no gelo · Q](folha-reduzido-2.png) · push / push
+- [37  Patinadora em rotação · Q](folha-reduzido-2.png) · standard / pullIn
+- [38  Travagem no autocarro · I](folha-reduzido-2.png) · standard / brake
+- [39  Bola num fio · Q](folha-reduzido-2.png) · standard / cut
+- [40  Duas bolas em queda · Q](folha-reduzido-2.png) · standard / launch
+- [41  Pista de dança · I](folha-reduzido-2.png) · standard / heat
+- [42  Gás numa caixa · Q](folha-reduzido-2.png) · standard / compress
+- [43  Volante de inércia · Q](folha-reduzido-2.png) · standard / spinUp
+- [44  Marcha na areia · Q](folha-reduzido-2.png) · standard / cross
+- [45  Máquina de venda · Q](folha-reduzido-2.png) · standard / insert
+- [46  Tabuleiro de moedas · Q](folha-reduzido-2.png) · standard / toss
+- [47  Engrenagens · Q](folha-reduzido-2.png) · standard / turn
+- [48  Bomba alternada · Q](folha-reduzido-2.png) · standard / oscillate
+- [49  Pares de dança · Q](folha-reduzido-3.png) · standard / exchange
+- [50  Passagem na serra · Q](folha-reduzido-3.png) · standard / catalyse
+- [51  Hotel das orbitais · E](folha-reduzido-3.png) · subshellP / fill
+- [52  Bancada de sandes · Q](folha-reduzido-3.png) · standard / assemble
+- [53  Caixa de ovos · Q](folha-reduzido-3.png) · standard / pack
+- [54  Esponja · I](folha-reduzido-3.png) · standard / absorb
+- [55  Bolas de mão em mão · E](folha-reduzido-3.png) · standard / transfer
+- [56  Ímanes em rede · I](folha-reduzido-3.png) · standard / separate
+- [57  Autocarro cheio · Q](folha-reduzido-3.png) · standard / exchange
+- [58  Carrinhos de choque · I](folha-reduzido-3.png) · standard / collide
+- [59  A célula como fábrica · I](folha-reduzido-3.png) · standard / transport
+- [60  Fecho de correr · E](folha-reduzido-3.png) · standard / openStrands
+- [61  Fotocópia da receita · E](folha-reduzido-3.png) · standard / read
+- [62  Chave na fechadura · I](folha-reduzido-3.png) · fit / fit
+- [63  Estafeta nervosa · I](folha-reduzido-3.png) · standard / relay
+- [64  Seguranças à porta · I](folha-reduzido-3.png) · standard / recognize
+- [65  Duas bombas · I](folha-reduzido-3.png) · standard / circulate
+- [66  Crivo entre copos · I](folha-reduzido-3.png) · standard / diffuse
+- [67  Dois baralhos · E](folha-reduzido-3.png) · standard / deal
+- [68  Escada de baldes · Q](folha-reduzido-3.png) · standard / transfer
+- [69  Sopa em convecção · I](folha-reduzido-3.png) · standard / spread
+- [70  Jornais por ordem · E](folha-reduzido-3.png) · standard / stack
+- [71  Carro ao sol · I](folha-reduzido-3.png) · standard / warm
+- [72  Reciclagem das rochas · I](folha-reduzido-3.png) · standard / cycle
+- [73  Caixas com etiquetas · E](folha-reduzido-4.png) · values / assign
+- [74  Bonecas russas · E](folha-reduzido-4.png) · standard / unpack
+- [75  Lista telefónica · E](folha-reduzido-4.png) · standard / search
+- [76  Parede de cacifos · E](folha-reduzido-4.png) · standard / store
+- [77  Comboio de carruagens · E](folha-reduzido-4.png) · standard / insert
+- [78  Mapa de estradas · E](folha-reduzido-4.png) · standard / route
+- [79  Receita à letra · I](folha-reduzido-4.png) · standard / follow
+- [80  Interruptores · E](folha-reduzido-4.png) · and / toggle
+- [81  Contador binário · E](folha-reduzido-4.png) · standard / add
+- [82  Ponte do argumento · I](folha-reduzido-4.png) · standard / support
+- [83  Caixas dentro de caixas · E](folha-reduzido-4.png) · AAA / nest
+- [84  Tribunal · I](folha-reduzido-4.png) · standard / weigh
+- [85  Bancas de mercado · Q](folha-reduzido-4.png) · standard / adjust
+- [86  Forno da padaria · Q](folha-reduzido-4.png) · standard / choose
+- [87  Elástico da procura · Q](folha-reduzido-4.png) · standard / stretch
+- [88  Circuito do rendimento · I](folha-reduzido-4.png) · standard / circulate
+- [89  Casa do argumento · I](folha-reduzido-4.png) · standard / build
+- [90  Afluentes da História · I](folha-reduzido-4.png) · standard / merge
+- [91  Tambor do verso · E](folha-reduzido-4.png) · standard / beat
+
+### Sem WebGL
+
+- [01  Água nos canos · Q](folha-poster.png) · single / open
+- [02  O restaurante · E](folha-poster.png) · fifo / arrive
+- [03  O balde e a torneira · Q](folha-poster.png) · accumulate / fill
+- [04  Disco na paisagem · Q](folha-poster.png) · energy1d / release
+- [05  Roda de pás · Q](folha-poster.png) · rotation / drop
+- [06  Chuva no aro · Q](folha-poster.png) · plane / tilt
+- [07  Balões num nó · E](folha-poster.png) · H2O / inflate
+- [08  Estante de energia · Q](folha-poster.png) · hydrogen / emit
+- [09  Balança de pratos · Q](folha-poster.png) · standard / balance
+- [10  Máquina de funções · E](folha-poster.png) · standard / compose
+- [11  Gráfico no acetato · Q](folha-poster.png) · standard / translate
+- [12  Válvula da bicicleta · Q](folha-poster.png) · standard / turn
+- [13  Frasco que duplica · Q](folha-poster.png) · standard / double
+- [14  Fila de dominós · E](folha-poster.png) · standard / topple
+- [15  Metades de um bolo · Q](folha-poster.png) · standard / halve
+- [16  Caminhos no jardim · E](folha-poster.png) · standard / follow
+- [17  Saco de berlindes · E](folha-poster.png) · remove / draw
+- [18  Tábua de Galton · Q](folha-poster.png) · standard / drop
+- [19  Dobra no papel · I](folha-poster.png) · standard / unfold
+- [20  Barco no rio · Q](folha-poster.png) · standard / cross
+- [21  Sombra de uma vara · Q](folha-poster.png) · standard / project
+- [22  Prato giratório · Q](folha-poster.png) · standard / raisePower
+- [23  Caminho até à porta · Q](folha-poster.png) · standard / approach
+- [24  Degraus · Q](folha-poster.png) · standard / measure
+- [25  Tablier do carro · Q](folha-poster-2.png) · linearSpeed / drive
+- [26  Lupa na curva · Q](folha-poster-2.png) · square / zoom
+- [27  Pão às fatias · Q](folha-poster-2.png) · loaf / slice
+- [28  Mapa da serra · Q](folha-poster-2.png) · gradient / climb
+- [29  Grelha de borracha · Q](folha-poster-2.png) · standard / stretch
+- [30  Trilho na encosta · Q](folha-poster-2.png) · circle / follow
+- [31  Previsão do carro · Q](folha-poster-2.png) · exp / predict
+- [32  Carrinho ao vento · Q](folha-poster-2.png) · uniform / push
+- [33  Mola na mesa · Q](folha-poster-2.png) · standard / release
+- [34  Onda na corda · Q](folha-poster-2.png) · rope / travel
+- [35  Pato em movimento · Q](folha-poster-2.png) · towards / swim
+- [36  Patinadores no gelo · Q](folha-poster-2.png) · push / push
+- [37  Patinadora em rotação · Q](folha-poster-2.png) · standard / pullIn
+- [38  Travagem no autocarro · I](folha-poster-2.png) · standard / brake
+- [39  Bola num fio · Q](folha-poster-2.png) · standard / cut
+- [40  Duas bolas em queda · Q](folha-poster-2.png) · standard / launch
+- [41  Pista de dança · I](folha-poster-2.png) · standard / heat
+- [42  Gás numa caixa · Q](folha-poster-2.png) · standard / compress
+- [43  Volante de inércia · Q](folha-poster-2.png) · standard / spinUp
+- [44  Marcha na areia · Q](folha-poster-2.png) · standard / cross
+- [45  Máquina de venda · Q](folha-poster-2.png) · standard / insert
+- [46  Tabuleiro de moedas · Q](folha-poster-2.png) · standard / toss
+- [47  Engrenagens · Q](folha-poster-2.png) · standard / turn
+- [48  Bomba alternada · Q](folha-poster-2.png) · standard / oscillate
+- [49  Pares de dança · Q](folha-poster-3.png) · standard / exchange
+- [50  Passagem na serra · Q](folha-poster-3.png) · standard / catalyse
+- [51  Hotel das orbitais · E](folha-poster-3.png) · subshellP / fill
+- [52  Bancada de sandes · Q](folha-poster-3.png) · standard / assemble
+- [53  Caixa de ovos · Q](folha-poster-3.png) · standard / pack
+- [54  Esponja · I](folha-poster-3.png) · standard / absorb
+- [55  Bolas de mão em mão · E](folha-poster-3.png) · standard / transfer
+- [56  Ímanes em rede · I](folha-poster-3.png) · standard / separate
+- [57  Autocarro cheio · Q](folha-poster-3.png) · standard / exchange
+- [58  Carrinhos de choque · I](folha-poster-3.png) · standard / collide
+- [59  A célula como fábrica · I](folha-poster-3.png) · standard / transport
+- [60  Fecho de correr · E](folha-poster-3.png) · standard / openStrands
+- [61  Fotocópia da receita · E](folha-poster-3.png) · standard / read
+- [62  Chave na fechadura · I](folha-poster-3.png) · fit / fit
+- [63  Estafeta nervosa · I](folha-poster-3.png) · standard / relay
+- [64  Seguranças à porta · I](folha-poster-3.png) · standard / recognize
+- [65  Duas bombas · I](folha-poster-3.png) · standard / circulate
+- [66  Crivo entre copos · I](folha-poster-3.png) · standard / diffuse
+- [67  Dois baralhos · E](folha-poster-3.png) · standard / deal
+- [68  Escada de baldes · Q](folha-poster-3.png) · standard / transfer
+- [69  Sopa em convecção · I](folha-poster-3.png) · standard / spread
+- [70  Jornais por ordem · E](folha-poster-3.png) · standard / stack
+- [71  Carro ao sol · I](folha-poster-3.png) · standard / warm
+- [72  Reciclagem das rochas · I](folha-poster-3.png) · standard / cycle
+- [73  Caixas com etiquetas · E](folha-poster-4.png) · values / assign
+- [74  Bonecas russas · E](folha-poster-4.png) · standard / unpack
+- [75  Lista telefónica · E](folha-poster-4.png) · standard / search
+- [76  Parede de cacifos · E](folha-poster-4.png) · standard / store
+- [77  Comboio de carruagens · E](folha-poster-4.png) · standard / insert
+- [78  Mapa de estradas · E](folha-poster-4.png) · standard / route
+- [79  Receita à letra · I](folha-poster-4.png) · standard / follow
+- [80  Interruptores · E](folha-poster-4.png) · and / toggle
+- [81  Contador binário · E](folha-poster-4.png) · standard / add
+- [82  Ponte do argumento · I](folha-poster-4.png) · standard / support
+- [83  Caixas dentro de caixas · E](folha-poster-4.png) · AAA / nest
+- [84  Tribunal · I](folha-poster-4.png) · standard / weigh
+- [85  Bancas de mercado · Q](folha-poster-4.png) · standard / adjust
+- [86  Forno da padaria · Q](folha-poster-4.png) · standard / choose
+- [87  Elástico da procura · Q](folha-poster-4.png) · standard / stretch
+- [88  Circuito do rendimento · I](folha-poster-4.png) · standard / circulate
+- [89  Casa do argumento · I](folha-poster-4.png) · standard / build
+- [90  Afluentes da História · I](folha-poster-4.png) · standard / merge
+- [91  Tambor do verso · E](folha-poster-4.png) · standard / beat

@@ -10,7 +10,9 @@ Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Pa
 
 ## Como funciona, em resumo
 
-- **Só a mascote mexe nas figuras** (74dc674, bff420e): o aluno já não arrasta a curva, não mexe em sliders, não roda figuras 3D nem controla os passos das animações; não há controlos à vista. Numa lição, uma frase pode mudar o parâmetro da curva ou o fim da área sombreada (`core/lesson/lessonGraph.ts`, adição do Windows), os sliders das figuras 2D, ou rodar sólidos, moléculas e figuras do espaço. O que a mascote muda fica durante toda a lição e volta aos valores do exercício quando ela acaba. Nas tabelas, «sliders» quer dizer parâmetros que a mascote pode mover.
+- A [biblioteca de metáforas 3D](METAFORAS-3D.md) inclui 91 cenas e 123 combinações de cena e variante. Na lição v16 a mascote pode escolher uma analogia ou dispensá-la. Quando a usa, explica onde deixa de valer.
+
+- **Só a mascote mexe nas figuras** (74dc674, bff420e): o aluno já não arrasta a curva, não mexe em sliders nem controla os passos das animações. Pode rodar as figuras 3D com o rato quando a mascote não as está a rodar; não há controlos à vista. Numa lição, uma frase pode mudar o parâmetro da curva ou o fim da área sombreada (`core/lesson/lessonGraph.ts`, adição do Windows), os sliders das figuras 2D, ou rodar sólidos, moléculas e figuras do espaço. O que a mascote muda fica durante toda a lição e volta aos valores do exercício quando ela acaba. Nas tabelas, «sliders» quer dizer parâmetros que a mascote pode mover.
 - O modelo nunca desenha: devolve JSON com números e expressões, e a app calcula a figura (regra 5 do `CLAUDE.md`). Uma figura que falha a verificação não aparece.
 - **Figuras pré-feitas animadas:** um compilador por tipo em `core/illustrations/animated/<família>.ts`, todos registados em `core/illustrations/animated/animated.ts` (`compilers`, `animatedGallery`). Os tipos com sliders recompilam-se pelas regras de `core/illustrations/premadeFigure.ts`. Os testes da galeria (`animated.test.ts`, `batch2/3/4.test.ts`, `sliders.test.ts`, `figurePacing.test.ts`) verificam limites, sobreposições, movimento, passos e inglês sem português em todas as amostras.
 - **Templates simples** (`illustrationTemplate.ts`: function, series, unitCircle, complexPlane, inclinedPlane, timeline, geometry) e os tipos simples de `premadeFigure.ts` (functionGraph, inclinedPlane, simpleCircuit, triangle, motionGraph, vectors, sineCosine, integralArea, parabola, circle, unitCircle, projectile, wave, lens, statsChart).
@@ -140,6 +142,7 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 
 | Tema | Estado | Ficheiros | Commits | Notas |
 |---|---|---|---|---|
+| Metáforas 3D com limites e recuos | Disponível | `core/metaphors`, `ui/metaphors`, `mascotLessonPromptV16.ts` | [PR 109](https://github.com/Dinnisz/LearnLayer/pull/109) | [Catálogo](METAFORAS-3D.md) e [cobertura](METAFORAS-3D-COBERTURA.md). O aluno só roda a cena. |
 | «Explica-me» com marcas sincronizadas | Feito | `core/lesson/mascotLesson*.ts`, `lessonEvidence.ts`, `morphPacer.ts` | 40efd8a, 5447945, 35e0f17, 2e75e1f | |
 | Figura 3D na lição (realçar, montar, rodar) | Feito | `core/lesson/lessonFigure.ts` | 5d0404b, 975fe3e, bae887d | |
 | Mascote vai à parte da figura que o passo acrescenta | Feito | `core/voice/mascotFigureFocus.ts` | 7273a7a | |
@@ -207,3 +210,5 @@ Fase 8. As analogias passam a cobrir também Biologia, Geologia e texto. Em Port
 Fase 9. A seleção e o palco carregam à parte. Há poster SVG, materiais opacos em Alto Contraste, setas e estado final ao reduzir o movimento. A cena para em repouso e fica em pausa quando o documento está oculto. O perfil da galeria mede o tempo até à primeira chamada de desenho concluída. A apresentação em hardware Windows e a leitura em voz alta pelo Narrador continuam por confirmar.
 
 Na revisão final, os modelos de Cálculo com uma função predefinida exigem também evidência dessa função para escrever números. O balde exige os dados da variante. Se só houver o ponto ou o instante, mostra-se a estrutura sem valores. A leitura de fórmulas equivalentes escritas de outras formas continua limitada.
+
+Fase 10. O [guia de manutenção](METAFORAS-3D.md) e as [folhas de contacto](capturas-metaforas/fase-10/LEIA-ME.md) reúnem as 91 cenas. Corrigiram-se duas frases de limite truncadas e a preparação guarda os materiais até ao primeiro desenho. Há agora um perfil em gráfica integrada Apple M4. A verificação manual no Narrador do Windows continua em aberto.

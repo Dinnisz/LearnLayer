@@ -1,5 +1,5 @@
 import * as T from "three";
-import { useEffect, useRef, useMemo, useState } from "react";
+import { useLayoutEffect, useRef, useMemo, useState } from "react";
 import type { Translator } from "@core/i18n";
 import type { MetaphorSpec, MetaphorState } from "@core/metaphors/types";
 import { draggedView } from "@core/illustrations/figureTurn";
@@ -22,6 +22,14 @@ function createRenderer() {
 }
 let active = false;
 let prepared: T.WebGLRenderer | undefined, expiry: number | undefined;
+let releasePreview: (() => void) | undefined;
+function discardPreview() {
+  releasePreview?.();
+  releasePreview = undefined;
+  prepared?.dispose();
+  prepared?.forceContextLoss();
+  prepared = undefined;
+}
 export function warm(spec: MetaphorSpec, state: MetaphorState) {
   if (prepared || active) return;
   const scene = sceneFor(spec, state);
@@ -29,20 +37,15 @@ export function warm(spec: MetaphorSpec, state: MetaphorState) {
     prepared = createRenderer();
     const world = lit(prepared);
     const { group, dispose } = objects(scene);
-    try {
-      world.add(group);
-      prepared.setSize(96, 64, false);
-      prepared.render(world, cameraFor(scene, 96, 64));
-    } finally {
-      dispose();
-    }
-    expiry = window.setTimeout(() => {
-      prepared?.dispose();
-      prepared = undefined;
-    }, 45000);
+    // Keep shader programs referenced until the full-size view has rendered.
+    // Disposing the last material now would evict the warmed program from Three.
+    releasePreview = dispose;
+    world.add(group);
+    prepared.setSize(96, 64, false);
+    prepared.render(world, cameraFor(scene, 96, 64));
+    expiry = window.setTimeout(discardPreview, 45000);
   } catch {
-    prepared?.dispose();
-    prepared = undefined;
+    discardPreview();
   }
 }
 export interface ViewProps {
@@ -96,12 +99,12 @@ export default function MetaphorCanvas({
   const view = useRef<number | null>(null);
   const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds, last });
   const refresh = useRef<() => void>(() => {});
-  useEffect(() => {
+  useLayoutEffect(() => {
     pose.current = { progress, yaw, focus, onSpot, rows, action, seconds, last };
     refresh.current();
   }, [progress, yaw, focus, onSpot, rows, action, seconds, last]);
   const angle = yaw == null ? scene.camera.yaw : (yaw * Math.PI) / 180;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = host.current!;
     const target = canvas.current;
     let surface: HTMLCanvasElement | undefined;
@@ -118,6 +121,7 @@ export default function MetaphorCanvas({
         world = lit(renderer);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       } catch {
+        discardPreview();
         renderer?.dispose();
         active = false;
         surface?.remove();
@@ -173,6 +177,7 @@ export default function MetaphorCanvas({
       update(frame);
       group.updateMatrixWorld();
       renderer?.render(world, camera);
+      if (renderer && releasePreview) discardPreview();
       el.dataset.frames = String(++frames);
       if (import.meta.env.DEV && !el.dataset.ready) {
         el.dataset.first = performance.now().toFixed(2);
@@ -302,6 +307,7 @@ export default function MetaphorCanvas({
       el.removeEventListener("lostpointercapture", up);
       surface?.removeEventListener("webglcontextlost", lost);
       dispose();
+      if (renderer) discardPreview();
       renderer?.dispose();
       renderer?.forceContextLoss();
       active = false;

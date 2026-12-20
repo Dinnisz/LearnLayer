@@ -43,9 +43,8 @@ export default spec({
   breaks: [
     {
       id: "bound-1",
-      text: "v",
+      text: "An odometer adds distance even when the car reverses. Displacement can decrease.",
       cardKey: "metaphor.speedometer-odometer.breaks.bound-1.card",
-      visual: "), não o deslocamento (∫v): em marcha-atrás ele não desconta.",
     },
     {
       id: "bound-2",
