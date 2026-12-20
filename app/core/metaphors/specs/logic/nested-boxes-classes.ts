@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Introduction to Philosophy, cap. 5
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -54,8 +55,8 @@ export default spec({
   ...compose((_state, _a, u) => {
     return [
       p("outer", "block", 0, 0, 0, 2.51, 0, true, { look: "faint" }),
-      p("middle", "block", 0, 0, 0, 1.7, 0, true, { look: "structure" }),
-      p("inner", "block", 0, 1.94 * (1 - u), 0, 0.87),
+      p("middle", "block", 0, 1.2 * (1 - ramp(u, 0, 0.51)), 0, 1.7, 0, true, { look: "structure" }),
+      p("inner", "block", 0, 1.94 * (1 - ramp(u, 0.39, 1)), 0, 0.87),
     ];
   }),
 });

@@ -1,3 +1,4 @@
+import { stagger } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -51,9 +52,22 @@ export default spec({
     return [
       p("case", "block", 0, 0, -0.34, [3.54, 1.53, 1.12], 0, true, { look: "faint" }),
       ...seq(4, (i) =>
-        p("bits." + i, "disc", i * 1.03 - 1.54, 0, 0, [0.78, 4, 0.78], [pi * u * (i + 1), 0, pi / 2], true, {
-          label: state.items ? String(((v.left + Math.floor(u * v.right)) >> (3 - i)) & 1) : undefined,
-        }),
+        p(
+          "bits." + i,
+          "disc",
+          i * 1.03 - 1.54,
+          0,
+          0,
+          [0.78, 4, 0.78],
+          [pi * stagger(3 - i, 4, u, 0.55) * (i + 1), 0, pi / 2],
+          true,
+          {
+            label:
+              state.items || u < 1
+                ? String(((v.left + Math.round(stagger(3 - i, 4, u, 0.55) * v.right)) >> (3 - i)) & 1)
+                : undefined,
+          },
+        ),
       ),
     ];
   }),

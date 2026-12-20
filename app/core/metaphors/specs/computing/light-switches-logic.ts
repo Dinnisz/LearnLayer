@@ -1,3 +1,4 @@
+import { ramp, mix } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -54,17 +55,27 @@ export default spec({
   calculate: (v, mode) => ({
     output: Number(mode === "not" ? !v.A : applyOp(mode === "and" ? "and" : "or", !!v.A, !!v.B)),
   }),
-  ...compose((state, _a, u) => {
+  ...compose((state, _a, _u, t) => {
     const v = state.values;
     const mode = state.variant;
     return [
-      p("lamp", "sphere", 1.24, 0.45, 0, v.output && u > 0.65 ? 0.78 : 0.4, 0, true, {
-        look: v.output ? "accent" : "detail",
-      }),
+      p(
+        "lamp",
+        "sphere",
+        1.24,
+        0.45,
+        0,
+        v.output ? mix(0.4, 0.78, ramp(t, 0.45, 0.68)) : 0.4,
+        0,
+        v.output ? 0.26 + 0.74 * ramp(t, 0.45, 0.68) : 1,
+        {
+          look: v.output ? "accent" : "detail",
+        },
+      ),
       p("base", "block", 0, -0.55, 0, [3.36, 0.29, 1.6]),
       p("base.stem", "disc", 1.24, -0.31, 0, [0.48, 1.94, 0.48]),
       ...seq(mode === "not" ? 1 : 2, (i) =>
-        p("switch." + i, "lever", -1.44 + i * 1.15, 0.04, 0, 0.54, (i ? v.B : v.A) * u * 0.71),
+        p("switch." + i, "lever", -1.44 + i * 1.15, 0.04, 0, 0.54, (i ? v.B : v.A) * ramp(t, 0.16, 0.4) * 0.71),
       ),
     ];
   }),

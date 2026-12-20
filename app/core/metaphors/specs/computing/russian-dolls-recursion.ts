@@ -1,3 +1,4 @@
+import { stagger, ramp } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -57,10 +58,19 @@ export default spec({
     const v = state.values;
     return seq(v.depth, (i) => {
       const s = 1.09 - 0.13 * i,
-        x = (i - (v.depth - 1) * 0.5) * Math.min(1.3, 5 / v.depth) * u;
+        x = (i - (v.depth - 1) * 0.5) * Math.min(1.3, 5 / v.depth) * ramp(u, 0.04, 0.62);
       return [
         p("dolls." + i, "sphere", x, -0.33, 0, [s, 1.38 * s, s]),
-        p(i === v.depth - 1 ? "core" : "dolls.head" + i, "sphere", x, -0.33 + 1.01 * s, 0, 0.68 * s),
+        p(
+          i === v.depth - 1 ? "core" : "dolls.head" + i,
+          "sphere",
+          x,
+          -0.33 +
+            1.01 * s +
+            0.57 * (stagger(i, v.depth, ramp(u, 0, 0.52)) - stagger(v.depth - i - 1, v.depth, ramp(u, 0.52, 1))),
+          0,
+          0.68 * s,
+        ),
       ];
     }).flat();
   }),

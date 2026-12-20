@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -61,7 +62,7 @@ export default spec({
           "car." + i,
           "cart",
           (i - (result.length - 1) / 2) * 1.27,
-          i === v.index ? 1.55 * (1 - u) : 0,
+          i === v.index ? 1.55 * (1 - ramp(u, 0.23, 0.76)) : 0,
           0,
           0.63,
           0,
@@ -70,7 +71,16 @@ export default spec({
         ),
       ),
       ...seq(result.length - 1, (i) =>
-        p("link." + i, "arrow", (i - (result.length - 2) * 0.5) * 1.27, 0, 0, 0.25, 0, u > 0.71),
+        p(
+          "link." + i,
+          "arrow",
+          (i - (result.length - 2) * 0.5) * 1.27,
+          0,
+          0,
+          0.25,
+          0,
+          Math.abs(i - v.index + 0.5) < 1 ? 1 - ramp(u, 0.02, 0.22) + ramp(u, 0.73, 0.92) : 1,
+        ),
       ),
     ];
   }),

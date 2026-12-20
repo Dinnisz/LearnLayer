@@ -1,3 +1,4 @@
+import { stagger, pulse } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -68,7 +69,26 @@ export default spec({
         }),
       ),
       ...seq(2, (i) =>
-        p("tag." + i, "card", i ? 1.13 - (mode === "references" ? 1.62 * u : 0) : -1.13, 1.46 - u * 0.91, 0.38, 0.54),
+        p(
+          "box.cue" + i,
+          "card",
+          i ? 1.13 : -1.13,
+          0.45 + 0.86 * stagger(i, 2, u),
+          -0.13,
+          0.44,
+          0,
+          pulse(stagger(i, 2, u)),
+        ),
+      ),
+      ...seq(2, (i) =>
+        p(
+          "tag." + i,
+          "card",
+          i ? 1.13 - (mode === "references" ? 1.62 * u : 0) : -1.13,
+          1.46 - stagger(i, 2, u) * 0.91,
+          0.38,
+          0.54,
+        ),
       ),
     ];
   }),

@@ -33,3 +33,20 @@ it.each(["NH3", "H2O"])("compresses the tetrahedral angle after the pair begins 
   expect(f["molecule.1"].presence).toBeGreaterThan(0);
   expect(f.balloon1.position).toEqual(f["molecule.1"].position);
 });
+import restaurant from "./specs/computing/restaurant-queue";
+import switches from "./specs/computing/light-switches-logic";
+it("replays one operation at a time without leaking the next command to other actions", () => {
+  const state = { ...initial(restaurant), items: ["A", "B"], ops: ["dequeue", "enqueue C"] };
+  const frame = (action: string, t: number) => restaurant.simulate(state, action, t).parts;
+  expect(frame("arrive", 3)["queue.slot0"].presence).toBe(1);
+  expect(frame("replayOps", 1.5)["queue.slot0"].label).toBe("B");
+  expect(frame("replayOps", 3)["queue.slot1"].label).toBe("C");
+  const stack = { ...state, variant: "lifo", ops: ["pop", "push C"] };
+  expect(restaurant.simulate(stack, "replayOps", 3).parts["plateStack.1"].label).toBe("C");
+});
+it("waits 150 ms between switch contact and the light response", () => {
+  const sample = (t: number) => switches.simulate(initial(switches), "toggle", t).parts;
+  expect(sample(1.2)["switch.0"].rotation).toEqual(sample(3)["switch.0"].rotation);
+  expect(sample(1.35).lamp.scale).toEqual(sample(0).lamp.scale);
+  expect(sample(1.4).lamp.scale![0]).toBeGreaterThan(sample(0).lamp.scale![0]);
+});

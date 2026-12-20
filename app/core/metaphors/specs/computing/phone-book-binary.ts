@@ -1,3 +1,4 @@
+import { ramp, pulse, mix } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -55,22 +56,28 @@ export default spec({
     const v = state.values;
     const values = state.items?.map(Number) ?? [1, 3, 5, 7, 9, 12, 16],
       steps = binarySearchTrace(values, v.target).steps,
-      step = steps[Math.min(steps.length - 1, Math.floor(u * steps.length))];
+      cursor = u * steps.length,
+      index = Math.min(steps.length - 1, Math.floor(cursor)),
+      step = steps[index],
+      prior = steps[Math.max(0, index - 1)],
+      progress = ramp(cursor - index, 0, 0.62),
+      exclusion = (i: number) =>
+        mix(Number(i < prior.low || i > prior.high), Number(i < step.low || i > step.high), progress);
     return [
       ...seq(values.length, (i) =>
         p(
           "book." + i,
           "block",
           (i - 3) * 0.65,
-          i < step.low || i > step.high ? -0.91 : 0,
+          -0.91 * exclusion(i),
           0,
           [0.44, 1, 0.95],
-          0,
-          true,
+          (i < step.middle ? -1 : 1) * 0.52 * pulse(u, 0, 0.28),
+          1 - 0.85 * exclusion(i) * (1 - ramp(u, 0.9, 1)),
           { label: state.items?.[i] },
         ),
       ),
-      p("page", "arrow", (step.middle - 3) * 0.65, 1.21, 0, 0.52, -pi / 2),
+      p("page", "arrow", (mix(prior.middle, step.middle, progress) - 3) * 0.65, 1.21, 0, 0.52, -pi / 2),
     ];
   }),
 });

@@ -1,3 +1,4 @@
+import { stagger, ramp, pulse } from "../../motion";
 // OpenStax Introduction to Philosophy, cap. 5
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -51,9 +52,19 @@ export default spec({
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
+    const give = pulse(u, 0.54, 1);
     return [
-      p("deck", "bridge", 0, 0.44, 0, 2.08),
-      ...seq(2, (i) => p("support." + i, "block", i ? 1.45 : -1.45, -1.47 + 0.63 * u, 0, [0.38, 1.16, 0.83])),
+      p("deck", "bridge", 0, 0.44 + 0.6 * (1 - ramp(u, 0.25, 0.5)) - 0.31 * give, 0, 2.08, -0.2 * give),
+      ...seq(2, (i) =>
+        p(
+          "support." + i,
+          "block",
+          i ? 1.45 : -1.45,
+          -1.47 + 0.63 * stagger(i, 2, ramp(u, 0, 0.38)) - (i ? 0.72 * pulse(u, 0.48, 0.96) : 0),
+          0,
+          [0.38, 1.16, 0.83],
+        ),
+      ),
     ];
   }),
 });

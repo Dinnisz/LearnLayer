@@ -1,3 +1,4 @@
+import { stagger, ramp, spring } from "../../motion";
 // OpenStax Principles of Economics 3e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -56,13 +57,28 @@ export default spec({
     const price = (v.a - v.c) / (v.b + v.d);
     return { price, quantity: v.c + v.d * price };
   },
-  ...compose((_state, _a, u) => {
+  ...compose((state, _a, u) => {
     return [
       ...seq(2, (i) => p("stall." + i, "counter", i ? 1.24 : -1.24, -0.36, -0.61, 1.13)),
       ...seq(5, (i) =>
-        p("buyers." + i, "person", i * 0.86 - 1.79, -0.08, 1.94 - u * 1.42, 0.84, 0, true, { pose: "walk" }),
+        p(
+          "buyers." + i,
+          "person",
+          i * 0.86 - 1.79,
+          -0.08,
+          1.94 - stagger(i, 5, ramp(u, 0.12, 1), 0.38) * 1.42,
+          0.84,
+          0,
+          true,
+          { pose: "walk" },
+        ),
       ),
-      p("stall.sign", "card", 1.36, 0.24 + u * 0.71, -0.63, 0.65),
+      ...seq(5, (i) =>
+        p("stall.cue" + i, "block", -0.6 - i * 0.35, 0.27, -0.32, 0.19, 0, 1 - stagger(i, 5, ramp(u, 0.14, 1), 0.38)),
+      ),
+      p("stall.sign", "card", 1.36, 0.24 + spring(u) * 0.71, -0.63, 0.65, 0, 1, {
+        label: u < 1 ? (state.values.price * spring(u)).toFixed(2) + " €" : undefined,
+      }),
     ];
   }),
 });

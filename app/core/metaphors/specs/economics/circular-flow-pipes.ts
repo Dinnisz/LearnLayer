@@ -1,3 +1,4 @@
+import { pulse } from "../../motion";
 // OpenStax Principles of Economics 3e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -57,9 +58,9 @@ export default spec({
         p(
           "flow." + i,
           "sphere",
-          1.94 * Math.cos(2 * pi * (i / 13 + u)),
-          1.27 * Math.sin(2 * pi * (i / 13 + u)),
-          0,
+          1.94 * Math.cos(2 * pi * (i / 13 + (i % 2 && u < 1 ? -u : u))),
+          1.27 * Math.sin(2 * pi * (i / 13 + (i % 2 && u < 1 ? -u : u))),
+          (i % 2 ? 0.32 : -0.32) * pulse(u),
           0.12,
           0,
           true,

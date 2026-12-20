@@ -1,3 +1,4 @@
+import { ramp, stepTime } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -68,11 +69,21 @@ export default spec({
     distance: param("dimensionless", "", "distance", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ distance: path(v.cost).distances[2] }),
-  ...compose((_state, _a, u) => {
-    const t = pi * u;
+  ...compose((state, _a, u) => {
+    const t = pi * stepTime(u, 2),
+      side = state.values.cost + 1 <= 7 ? 1 : -1;
     return [
       p("roads", "graph", 0, 0, 0, 2.04),
-      p("marker", "anchor", 1.67 * Math.cos(t), 1.35 * Math.sin(t), 0.27, 0.64),
+      p("roads.cueRoute", "angle", 0, 0, 0.12, 1, 0, ramp(u, 0, 0.09) * (1 - ramp(u, 0.93, 1)), {
+        focused: true,
+        draw: t / pi,
+        path: [
+          [1.67, 0, 0],
+          [0, side * 1.35, 0],
+          [-1.67, 0, 0],
+        ],
+      }),
+      p("marker", "anchor", 1.67 * Math.cos(t), (u === 1 ? 1 : side) * 1.35 * Math.sin(t), 0.27, 0.64),
     ];
   }),
 });

@@ -1,3 +1,4 @@
+import { phase, spring, pulse } from "../../motion";
 // OpenStax Principles of Economics 3e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -56,8 +57,13 @@ export default spec({
   calculate: (v, _mode) => ({ elasticity: (v.q2 - v.q1) / (v.q2 + v.q1) / ((v.p2 - v.p1) / (v.p1 + v.p2)) }),
   ...compose((state, _a, u) => {
     const v = state.values;
-    const x = 1 + u * clamp(Math.abs(v.elasticity), 0.2, 1.49);
+    const x = 1 + spring(phase(u, 0.08, 1)) * clamp(Math.abs(v.elasticity), 0.2, 1.49);
     return [
+      ...seq(2, (i) =>
+        p("ends.cue" + i, "arrow", (i ? 1 : -1) * 1.95, 0.58, 0, 0.52, i ? 0 : Math.PI, pulse(u, 0, 0.83), {
+          focused: true,
+        }),
+      ),
       p("band", "rim", 0, 0, 0, [x, 0.61, 1]),
       ...seq(2, (i) => p("ends." + i, "sphere", i ? x : -x, 0, 0, 0.31)),
     ];

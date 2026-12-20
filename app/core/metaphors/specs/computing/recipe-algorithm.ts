@@ -1,3 +1,4 @@
+import { stagger, ramp, pulse } from "../../motion";
 // Morin, Open Data Structures / OpenStax Introduction to Computer Science
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -60,8 +61,10 @@ export default spec({
     return [
       p("cook", "person", 0.08, 0, -0.7, 1.33, 0, true, { pose: "point" }),
       p("dish", "plate", 1.16, -0.19, 0.67, 0.91),
-      p("dish.food", "sphere", 1.14, 0.86 - u * 0.94, 0.62, 0.41),
-      ...seq(3, (i) => p("steps." + i, "card", -1.27, 0.35 * i, 0.36, 0.53)),
+      p("dish.food", "sphere", 1.14, 0.86 - ramp(u, 0.63, 0.94) * 0.94, 0.62, 0.41),
+      ...seq(3, (i) =>
+        p("steps." + i, "card", -1.27, 0.35 * i, 0.36, 0.53 + 0.14 * pulse(stagger(i, 3, u)), 0, stagger(i, 3, u)),
+      ),
       p("dish.table", "table", 0, -1, 0.29, [2.27, 1.45, 1.46]),
     ];
   }),

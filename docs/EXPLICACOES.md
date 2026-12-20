@@ -242,3 +242,9 @@ O par livre comprime o ângulo calculado a partir da geometria tetraédrica. O t
 As 27 cenas abrangem os passos discretos, a área acumulada, a curva de previsão e a evolução de grandezas, incluindo o fluxo. O percurso trail-on-hill já acompanhava o relevo e recebeu só a base. As construções auxiliares desaparecem antes da pose final. Faltam C e D.
 
 [Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/B/LEIA-ME.md)
+
+### Onda C · operações por etapas, argumentos e trocas
+
+As 17 cenas apresentam a sequência entre a operação e a resposta. A fila reproduz cada comando antes do seguinte, a pilha levanta o prato do topo e a lâmpada reage 150 ms depois do contacto no relógio nominal. Os testes cobrem FIFO, LIFO e o atraso do interruptor. Falta a onda D.
+
+[Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/C/LEIA-ME.md)

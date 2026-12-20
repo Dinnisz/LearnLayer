@@ -1,3 +1,4 @@
+import { ramp, stagger, pulse } from "../../motion";
 // Morin, Open Data Structures §1.2.1 / MIT 2.810 Little’s Law
 
 import { spec, param } from "../../spec";
@@ -146,31 +147,42 @@ export default spec({
     const parts: MetaphorFrame["parts"] = {};
     const stack = variant === "lifo",
       start = items ?? seq(Math.floor(v.items), () => ""),
-      steps = ops ?? [];
-    const result = action === "replayOps" ? replay(start, steps.slice(0, Math.floor(u * steps.length)), stack) : null;
-    const list = result?.list ?? start;
+      steps = action === "replayOps" ? (ops ?? []) : [];
+    const cursor = action === "replayOps" ? u * steps.length : 0;
+    const index = Math.floor(cursor),
+      op = steps[index]?.split(/\s+/);
+    const list = replay(start, steps.slice(0, index), stack)?.list ?? start;
+    const phase = action === "replayOps" ? cursor - index : u;
+    const serving = action === "serve" || op?.[0] === "dequeue";
+    const arrive = action === "arrive" || op?.[0] === "enqueue";
+    const push = action === "pushPlate" || op?.[0] === "push",
+      pop = action === "popPlate" || op?.[0] === "pop";
     const rush =
-      action === "rush" ? Math.floor(u * Math.min(4, Math.max(0, v.arrivalRate - v.servers * v.serviceRate) * 4)) : 0;
-    const size = list.length + Number(action === "arrive") + rush;
+      action === "rush" ? Math.floor(Math.min(4, Math.max(0, v.arrivalRate - v.servers * v.serviceRate) * 4)) : 0;
+    const size = list.length + Number(arrive) + rush,
+      plates = (stack ? list.length : 3) + Number(push);
     for (let i = 0; i < 8; i++) {
-      const serve = action === "serve",
-        shift = serve ? (i === 0 ? 1.38 : 0.575) * u : 0;
-      const x = 1.54 - 0.575 * i + shift - (action === "arrive" && i === size - 1 ? 1.65 * (1 - u) : 0);
+      const enter = i >= list.length && i < size;
+      const travel = rush ? stagger(i - list.length, rush, phase, 0.6) : ramp(phase, 0, 0.92);
+      const step = serving ? ramp(phase, i === 0 ? 0 : 0.14, i === 0 ? 0.8 : 1) : enter ? travel : 0;
+      const shift = serving ? (i === 0 ? 1.38 : 0.575) * step : enter ? -1.65 * (1 - step) : 0;
+      const stride = 0.05 * pulse((step * 3) % 1);
       parts["queue.slot" + i] = {
-        position: [x, -0.3, 0.81],
-        presence: Number(i < size && !(serve && !i && u === 1)),
-        label: stack ? undefined : list[i],
+        position: [1.54 - 0.575 * i + shift, -0.3 + stride, 0.81],
+        presence: i >= size ? 0 : serving && !i ? 1 - ramp(phase, 0.56, 0.84) : enter ? ramp(travel, 0, 0.21) : 1,
+        label: stack ? undefined : (list[i] ?? (enter ? op?.[1] : undefined)),
       };
-      const plates = (stack ? list.length : 3) + Number(action === "pushPlate");
-      const lift = i === plates - 1 ? (action === "popPlate" ? u : action === "pushPlate" ? 1 - u : 0) : 0;
+      const lift = i === plates - 1 ? (pop ? ramp(phase, 0.08, 0.92) : push ? 1 - ramp(phase, 0, 0.93) : 0) : 0;
       parts["plateStack." + i] = {
         position: [2.15, 0.18 + i * 0.105 + lift, -0.43],
-        presence: Number(i < plates && lift < 1),
-        label: stack ? list[i] : undefined,
+        presence: i < plates ? 1 - ramp(lift, 0.6, 1) : 0,
+        label: stack ? (list[i] ?? (push && i === plates - 1 ? op?.[1] : undefined)) : undefined,
       };
     }
     for (let i = 0; i < 3; i++)
-      parts["waiter" + (i + 1)] = { presence: Number(i < v.servers + Number(action === "addWaiter" && u > 0.45)) };
+      parts["waiter" + (i + 1)] = {
+        presence: i < v.servers ? 1 : action === "addWaiter" && i < v.servers + 1 ? ramp(u, 0.23, 0.7) : 0,
+      };
     return parts;
   },
 });

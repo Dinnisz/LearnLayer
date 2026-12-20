@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Introduction to Philosophy, cap. 5
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -36,8 +37,8 @@ export default spec({
     return [
       p("judge", "person", 1.02, 0.52, -0.65, 1.33),
       p("case", "counter", 0.97, -0.55, 0.18, 1.49),
-      p("balance", "scale", -1.59, 0.18, 0, 1.25),
-      p("case.file", "card", -1.09, 1.4 - u * 1.48, 0.21, 0.45),
+      p("balance", "scale", -1.59, 0.18, 0, 1.25, -0.27 * pulse(u, 0.34, 1)),
+      p("case.file", "card", -1.09, 1.4 - ramp(u, 0.02, 0.57) * 1.48, 0.21, 0.45),
     ];
   }),
 });
