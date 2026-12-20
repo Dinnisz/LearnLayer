@@ -1,3 +1,6 @@
+import { lazy, Suspense } from "react";
+const MetaphorDemo =
+  import.meta.env.DEV && lazy(() => import("./MetaphorDemo").then((m) => ({ default: m.MetaphorDemo })));
 import { CalculusDemo } from "./CalculusDemo";
 import "katex/dist/katex.min.css";
 import "../../styles/base.css";
@@ -15,7 +18,11 @@ installSprings();
 // `?demo=circuit`: the circuit schematics alone, for working on them in a browser.
 const demo = new URLSearchParams(window.location.search).get("demo");
 void mount(
-  demo === "calculus" && import.meta.env.DEV ? (
+  demo === "metaphors" && MetaphorDemo ? (
+    <Suspense>
+      <MetaphorDemo />
+    </Suspense>
+  ) : demo === "calculus" && import.meta.env.DEV ? (
     <CalculusDemo />
   ) : demo === "circuit" ? (
     <CircuitDemo />

@@ -723,3 +723,9 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 
 - **Respostas escritas** (Pergunta sobre este exercício, texto selecionado): o prompt do TextHelp (versão 6, mudança só desta app) deixa de pedir «maths in Unicode, never LaTeX» e pede LaTeX entre `$…$` na frase e `$$…$$` numa linha sozinha, frases curtas, listas com «- » e nada de Markdown além disso. O palco desenha cada item com `AnswerText` (`core/problems/answerLayout.ts`): frases com a matemática tipografada, fórmulas à parte centradas, listas como listas. As respostas antigas em Unicode continuam legíveis.
 - **Voz:** as frases de abertura gravadas («Vamos ao ponto 2») deixaram de tocar: foram gravadas com a voz antiga (Joana) e cada resposta começava numa voz diferente da escolhida. A abertura do próprio modelo é dita primeiro, na voz escolhida.
+
+## 2026-12-20 · Metáforas 3D
+
+- As tabelas geradas de locales têm exatamente 614 entradas e são substituídas pelo conversor. As novas chaves metaphor.* ficam em i18n/windows/added.en.json e added.pt-PT.json, lidas por ambas as plataformas. Preserva-se o teste das 614 entradas.
+- A pasta explicacoes-3d não apareceu nas pastas do projeto nem em Downloads. O modelo visual é o SolidCanvas com a paleta e as opacidades da secção 9.
+- A verificação usa uma cópia dos ficheiros do ramo e os exames locais. O ficheiro alheio zzprobe.test.ts fica intacto no diretório original.

@@ -108,3 +108,7 @@ Próximo passo da fase 1 — adereços e galeria. A validação usa uma cópia d
 | house-argumentative-text | text | OpenStax Writing Guide / IAVE Português e História |
 | river-causes-history | text | OpenStax Writing Guide / IAVE Português e História |
 | drumbeat-meter | text | OpenStax Writing Guide / IAVE Português e História |
+
+## Fase 1 · Galeria
+
+59 adereços, primitivas, materiais e galeria DEV. Testes dos adereços e do registo. [Cinco vistas](capturas-metaforas/fase-1/LEIA-ME.md). Seguem-se os três primeiros modelos e os testes do motor em Node.

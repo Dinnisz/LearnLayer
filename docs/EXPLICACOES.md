@@ -184,3 +184,6 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 - Química: moléculas 3D só para H2O, NH3, CH4, CCl4, BF3 e CO2.
 - Física: circuitos só em esquema 2D (o 3D do Mac não foi portado).
 - Matemática: estatística só com barras e boxplot; ondas só a onda simples.
+
+### Biblioteca de metáforas 3D
+Na fase 1, a galeria de desenvolvimento `overlay.html?demo=metaphors&props=1` reúne 59 adereços em seis famílias. Falta compor as cenas e ligar a lição. O aluno mantém a rotação como única intervenção.
