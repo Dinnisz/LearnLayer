@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax UP1 §9
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -57,11 +58,15 @@ export default spec({
     const v = state.values;
     const mode = state.variant;
     const hit = mode === "collision",
-      d = hit ? Math.max(0, 1 - 2 * u) : u,
+      d = hit ? Math.max(0, 1 - 2 * u) : ramp(u, 0.14, 1),
       shift = hit ? Math.max(0, 2 * u - 1) : 0;
     return [
-      p("left", "skater", -0.48 - 1.6 * d + shift, 0, 0),
-      p("right", "skater", 0.48 + shift + (hit ? 0 : 1.6 * d * Math.min(1, v.m1 / v.m2)), 0, 0, 1, [0, pi, 0]),
+      p("left", "skater", -0.48 - 1.6 * d + shift, 0, 0, 1, -0.15 * pulse(u, 0, 0.29)),
+      p("right", "skater", 0.48 + shift + (hit ? 0 : 1.6 * d * Math.min(1, v.m1 / v.m2)), 0, 0, 1, [
+        0,
+        pi,
+        0.15 * pulse(u, 0, 0.29),
+      ]),
       p("ice", "block", 0, -0.9, 0, [4, 0.07, 1.6], 0, true, { look: "faint" }),
     ];
   }),

@@ -3,6 +3,7 @@ import type { MetaphorFrame, MetaphorScene, ActionSpec } from "@core/metaphors/t
 import { easeOut } from "@core/metaphors/motion";
 import { vector } from "./sceneObjects";
 
+const hidden = { presence: 0 };
 const empty: MetaphorFrame["parts"][string] = {};
 const up = new T.Vector3(0, 1, 0);
 export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void, reduced = false) {
@@ -25,6 +26,7 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       const id = ids[ids.length - 1];
       ids.push(id.slice(0, id.lastIndexOf(".")));
     }
+    const cue = ids.find((id) => id.split(".").at(-1)?.startsWith("cue"));
     const path = p.primitive.kind === "particles" ? curves.get(p.primitive.path) : undefined;
     const mat = mesh instanceof T.Mesh ? (mesh.material as T.Material) : undefined;
     const alpha = mat?.opacity ?? 1;
@@ -44,7 +46,7 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
           id = ids[i];
           break;
         }
-      const f = frame.parts[id] ?? empty;
+      const f = cue ? (frame.parts[cue] ?? hidden) : (frame.parts[id] ?? empty);
       const origin = base.get(id)?.position ?? p!.position;
       mesh.position.fromArray(p!.position);
       if (f.position) mesh.position.sub(delta.fromArray(origin)).add(delta.fromArray(f.position));

@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Chemistry 2e §17
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -51,7 +52,15 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "transfer", shows: "transfer", sets: ["donor", "acceptor"], seconds: 3 }],
+  actions: [
+    {
+      id: "transfer",
+      camera: { focus: "electron", dolly: 0.085, orbit: 5 },
+      shows: "transfer",
+      sets: ["donor", "acceptor"],
+      seconds: 3,
+    },
+  ],
   params: {
     donor: param("dimensionless", "", "donor", 0, 0, 1e30, false),
     acceptor: param("dimensionless", "", "acceptor", 0, 0, 1e30, false),
@@ -59,10 +68,10 @@ export default spec({
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
     return [
-      p("donor", "person", -1.92, 0, 0, 1.48, 0, true, { pose: "point" }),
-      p("acceptor", "person", 1.92, 0, 0, 1.48, [0, pi, 0], true, { pose: "point" }),
+      p("donor", "person", -1.92, 0, 0, 1.48 + 0.17 * (1 - ramp(u, 0.12, 0.43)), 0, true, { pose: "point" }),
+      p("acceptor", "person", 1.92, 0, 0, 1.48 - 0.17 * (1 - ramp(u, 0.6, 0.93)), [0, pi, 0], true, { pose: "point" }),
       p("rail", "block", 0, 0.19, 0.35, [2.27, 0.09, 0.16]),
-      p("electron", "sphere", -1.23 + 2.46 * u, 0.48, 0.35, 0.37),
+      p("electron", "sphere", -1.23 + 2.46 * u, 0.48 + 0.82 * 4 * u * (1 - u), 0.35, 0.37, 0, true, { focused: true }),
     ];
   }),
 });

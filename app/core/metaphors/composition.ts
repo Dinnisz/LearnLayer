@@ -50,7 +50,9 @@ export function compose(
     animate(state: MetaphorState, action: string, u: number, linear: number) {
       const parts: MetaphorFrame["parts"] = {};
       for (const { id, position, scale, rotation, presence, options } of layout(state, action, u, linear))
-        parts[id] = { position, scale, rotation, presence, draw: options.draw, label: options.label };
+        // Temporary guides are built once but absent from the settled exercise.
+        if (!id.includes(".cue") || presence > 0)
+          parts[id] = { position, scale, rotation, presence, draw: options.draw, label: options.label };
       return parts;
     },
   };

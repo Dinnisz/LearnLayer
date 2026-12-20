@@ -1,3 +1,4 @@
+import { phase, ramp, pulse } from "../../motion";
 // OpenStax Chemistry 2e §12
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -43,12 +44,29 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "collide", shows: "collide", sets: [], seconds: 3 }],
+  actions: [
+    { id: "collide", camera: { focus: "cart.0", dolly: 0.085, orbit: 5 }, shows: "collide", sets: [], seconds: 3 },
+  ],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
+    const approach =
+      0.94 * ramp(u, 0, 0.25) -
+      0.72 * ramp(u, 0.25, 0.49) +
+      0.78 * phase(u, 0.49, 0.79) ** 2 +
+      0.05 * pulse(u, 0.79, 0.91);
     return [
-      ...seq(2, (i) => p("cart." + i, "cart", (i ? 1 : -1) * (2.08 - u * 1.24), 0, 0, 0.87, [0, i * pi, 0])),
+      ...seq(2, (i) =>
+        p(
+          "cart." + i,
+          "cart",
+          (i ? 1 : -1) * (2.08 - 1.24 * approach),
+          0,
+          (i ? 1 : -1) * 0.39 * pulse(u, 0, 0.54),
+          0.87,
+          [0, i * pi, 0],
+        ),
+      ),
       p("arena", "block", 0, -0.57, 0, [4.44, 0.15, 1.93]),
     ];
   }),

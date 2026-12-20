@@ -1,3 +1,4 @@
+import { stagger } from "../../motion";
 // OpenStax Chemistry 2e §6
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -55,11 +56,11 @@ export default spec({
           "guests." + i,
           "arrow",
           (box - 1) * 1.61 + (i >= 3 ? 0.22 : -0.22),
-          0.12,
+          0.12 + 0.92 * (1 - stagger(i, electrons, u, 0.79)),
           0.1,
           0.62,
           spin === "↑" ? pi / 2 : -pi / 2,
-          !!spin && i < Math.ceil(u * electrons),
+          spin ? stagger(i, electrons, u, 0.79) : 0,
         );
       }),
     ];

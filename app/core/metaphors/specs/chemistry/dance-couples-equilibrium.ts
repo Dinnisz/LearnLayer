@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax Chemistry 2e §13
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -83,7 +84,7 @@ export default spec({
     return { product: system?.extent ?? NaN };
   },
   ...compose((_state, _a, u) => {
-    const x = 0.32 + 0.32 * Math.cos(pi * u);
+    const x = 0.32 + 0.32 * Math.cos(3 * pi * u);
     return [
       p("floor", "block", 0, -0.8, 0, [3.95, 0.11, 2.52]),
       ...seq(4, (i) =>
@@ -103,7 +104,7 @@ export default spec({
         p(
           "solo." + i,
           "person",
-          (i < 2 ? -1 : 1) * (1.12 + (i % 2 ? 1 : -1) * (0.97 - x)),
+          (i < 2 ? -1 : 1) * (1.12 + (i % 2 ? 1 : -1) * (0.97 - (0.32 + 0.32 * Math.cos(3 * pi * ramp(u, 0.045, 1))))),
           0,
           0.75,
           0.91,

@@ -35,6 +35,12 @@ export function moment(
     const values = { ...state.values, ...Object.fromEntries(scene.set.map((b) => [b.param, b.value])) };
     state = { ...state, ...initial(spec, state.variant, values, state.readouts as Record<string, string>) };
   }
+  if (id === "balloons-vsepr")
+    state = {
+      ...state,
+      previousAction: continuous ? previous?.scene.action : undefined,
+      ideal: state.ideal || /109[.,]5/.test(beat.say),
+    };
   const symbols = Object.fromEntries(
     review.declaration.bindings
       .filter((b) => review.level === "R0" && /^[\p{L}][\p{L}\p{N}_]{0,12}$/u.test(b.symbol))

@@ -1,3 +1,4 @@
+import { stagger, pulse } from "../../motion";
 // OpenStax Chemistry 2e §4
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -63,21 +64,30 @@ export default spec({
     const product = Math.min(v.A / v.a, v.B / v.b);
     return { product, excessA: v.A - product * v.a, excessB: v.B - product * v.b };
   },
-  ...compose((_state, _a, u) => {
+  ...compose((state, _a, u) => {
+    const layer = (i: number) => stagger((i % 2) * 3 + (i > 1 ? 2 : 0), 6, u, 0.75),
+      fill = (i: number) => stagger(3 * i + 1, 6, u, 0.75);
     return [
       p("bench", "table", 0, -1, 0, [2.67, 1.41, 1.62]),
       ...seq(6, (i) =>
         p(
           "bread." + i,
           "block",
-          i >= 4 ? -1.61 : ((i % 2) * 1.35 - 0.32) * u - 1.6 * (1 - u),
-          0.15 * (i % 2) - 0.27 + (i < 4 ? (i > 1 ? 0.37 : 0) : 0),
+          i >= 4 ? -1.61 : ((i % 2) * 1.35 - 0.32) * layer(i) - 1.6 * (1 - layer(i)),
+          0.15 * (i % 2) - 0.27 + (i < 4 ? (i > 1 ? 0.37 : 0) : 0) + 0.72 * pulse(layer(i)),
           0,
-          [0.84, 0.12, 0.87],
+          [0.84 + (i >= 4 && state.values.excessA ? 0.18 * pulse(u, 0.8, 1) : 0), 0.12, 0.87],
         ),
       ),
       ...seq(2, (i) =>
-        p("filling." + i, "block", 1.82 * (1 - u) + (i * 1.35 - 0.32) * u, -0.09, 0, [0.86, 0.08, 0.91]),
+        p(
+          "filling." + i,
+          "block",
+          1.82 * (1 - fill(i)) + (i * 1.35 - 0.32) * fill(i),
+          -0.09 + 0.75 * pulse(fill(i)),
+          0,
+          [0.86, 0.08, 0.91],
+        ),
       ),
     ];
   }),

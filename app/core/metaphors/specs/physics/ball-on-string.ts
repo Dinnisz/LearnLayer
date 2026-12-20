@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax UP1 §6
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -61,8 +62,8 @@ export default spec({
     return [
       p("ball", "sphere", x, y, 0, 0.42),
       p("centre", "anchor", 0, 0, 0, 0.37),
-      p("cord", "block", x / 2, y / 2, 0, [0.95, 0.04, 0.04], angle, u < 0.75),
-      p("ball.velocity", "arrow", 1, -1.28, 0, 0.91, 0, u >= 0.75),
+      p("cord", "block", x / 2, y / 2, 0, [0.95, 0.04, 0.04], angle, 1 - ramp(u, 0.7, 0.76)),
+      p("ball.velocity", "arrow", 1, -1.28, 0, 0.91, 0, ramp(u, 0.75, 0.88)),
     ];
   }),
 });

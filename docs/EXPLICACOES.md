@@ -230,3 +230,9 @@ Em DEV, o registo local da lição em `lessons.json` inclui em `script.rawRespon
 A simulação recebe o tempo cúbico e o linear. Na lição, as peças partem da pose anterior e rodam pelo arco curto durante a mistura de 250 ms. As margens da fala são de 150 e 300 ms, proporcionais nas frases curtas. O movimento reduzido dissolve fotogramas fixos. A referência a886d85b fixa os valores e poses finais das 91 cenas, incluindo as variantes. Faltam as fases próprias das ondas A a D. As comparações usam WebGL local e a reprodução da lição usa as frases gravadas com voz sintetizada no Mac.
 
 [Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/base/LEIA-ME.md)
+
+### Onda A · fases de movimento em Química e Física
+
+O par livre comprime o ângulo calculado a partir da geometria tetraédrica. O traço ideal depende da referência na lição. As outras ações incluem encontros, transferências, enchimento sequencial, trajetórias e leituras dos instrumentos. As engrenagens e a onda na corda conservaram a sequência original com o novo relógio. O catálogo fixa o estado final, pelo que a rejeição da moeda e o ressalto dos carrinhos são demonstrações transitórias. O fotão usa o azul da aplicação e indica o comprimento de onda. Faltam B, C e D.
+
+[Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/A/LEIA-ME.md)

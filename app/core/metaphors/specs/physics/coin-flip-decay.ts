@@ -1,3 +1,4 @@
+import { stagger, ramp, stepTime } from "../../motion";
 // OpenStax UP3 §10
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -53,19 +54,25 @@ export default spec({
   },
   calculate: (v, _mode) => ({ N: v.N0 * 2 ** (-v.t / v.T) }),
   ...compose((state, _a, u) => {
-    const v = state.values;
+    const v = state.values,
+      periods = v.t / v.T,
+      flips = Math.min(6, Math.max(1, Math.ceil(periods))),
+      turn = (i: number) => stagger(i % 5, 5, u, 0.28) * flips,
+      remaining = (i: number) => 20 * 2 ** ((-periods / flips) * stepTime(turn(i) / flips, flips) * flips);
     return [
-      p("tray", "block", 0, -0.67, 0, [3.71, 0.12, 2.84]),
+      p("tray", "block", 0, -0.67, 0, [3.71, 0.12, 2.84], 0, 1, {
+        label: u < 1 ? String(Math.round(v.N0 * 2 ** -Math.min(periods, Math.floor(u * flips)))) : undefined,
+      }),
       ...seq(20, (i) =>
         p(
           "coins." + i,
           "disc",
           ((i % 5) - 2) * 0.89,
-          -0.48 + Math.sin(pi * u),
+          -0.48 + Math.abs(Math.sin(pi * turn(i))) * (1 - u) + u * Math.sin(pi * u),
           Math.floor(i / 5) - 1.5,
           0.46,
-          [u * pi * 2, 0, 0],
-          (i * 7) % 20 < 20 * 2 ** ((-v.t * u) / v.T),
+          [(turn(i) - Math.floor(turn(i)) + (u === 1 ? 1 : 0)) * pi * 2, 0, 0],
+          u === 1 ? Number((i * 7) % 20 < 20 * 2 ** -periods) : ramp(remaining(i) - ((i * 7) % 20), 0, 1),
         ),
       ),
     ];

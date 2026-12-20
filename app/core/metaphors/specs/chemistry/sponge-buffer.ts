@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Chemistry 2e §14
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -41,13 +42,24 @@ export default spec({
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
     return [
-      p("sponge", "block", 0, -0.71, 0, [2.6, 0.68 + u * 0.36, 1.85]),
+      p("sponge", "block", 0, -0.71, 0, [2.6, 0.68 + ramp(u, 0.21, 0.65) * 0.36, 1.85]),
       ...seq(15, (i) =>
         p("sponge.pore" + i, "sphere", ((i % 5) - 2) * 0.61, -0.97 + Math.floor(i / 5) * 0.24, 1.1, 0.12, 0, true, {
           look: "detail",
         }),
       ),
-      p("acid", "drops", 0, 1.51 - 0.95 * u, 0, 0.94, 0, true, { focused: true }),
+      p(
+        "acid.cueDrop",
+        "sphere",
+        1.4 + 0.5 * ramp(u, 0.55, 0.85),
+        1.4 - 2.7 * ramp(u, 0.49, 0.97),
+        0,
+        0.22,
+        0,
+        pulse(u, 0.44, 1),
+        { focused: true },
+      ),
+      p("acid", "drops", 0, 1.51 - 0.95 * ramp(u, 0, 0.4), 0, 0.94, 0, true, { focused: true }),
     ];
   }),
 });

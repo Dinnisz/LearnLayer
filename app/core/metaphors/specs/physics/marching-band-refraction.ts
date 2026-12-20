@@ -1,3 +1,4 @@
+import { ramp, mix } from "../../motion";
 // OpenStax UP3 §1
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -63,7 +64,11 @@ export default spec({
   calculate: (v, _mode) => ({ refracted: (Math.asin((v.n1 / v.n2) * Math.sin((v.angle * pi) / 180)) * 180) / pi }),
   ...compose((state, _a, u) => {
     const v = state.values;
-    const angle = (((1 - u) * v.angle + u * (v.refracted ?? 0)) * pi) / 180;
+    const angle = (i: number) => {
+      const hit = (0.79 - (i - 2.5) * 0.69 * Math.sin((v.angle * pi) / 180)) / 1.55;
+      const turn = ramp(u, Math.min(0.94, Math.max(0, hit - 0.09)), Math.max(0.06, Math.min(1, hit + 0.09)));
+      return (mix(v.angle, v.refracted ?? 0, turn) * pi) / 180;
+    };
     return [
       p("road", "block", 0, -0.76, -1, [3.6, 0.1, 1.65]),
       p("sand", "block", 0, -0.76, 1, [3.6, 0.1, 1.65], 0, true, { look: "faint" }),
@@ -71,11 +76,11 @@ export default spec({
         p(
           "row." + i,
           "person",
-          (i - 2.5) * 0.69 * Math.cos(angle) + u - 0.5,
+          (i - 2.5) * 0.69 * Math.cos(angle(i)) + u - 0.5,
           -0.05,
-          (i - 2.5) * 0.69 * Math.sin(angle) + 1.55 * u - 0.79,
+          (i - 2.5) * 0.69 * Math.sin(angle(i)) + 1.55 * u - 0.79,
           0.78,
-          [0, angle, 0],
+          [0, angle(i), 0],
           true,
           { pose: "walk" },
         ),

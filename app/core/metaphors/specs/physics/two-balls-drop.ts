@@ -1,3 +1,4 @@
+import { ramp } from "../../motion";
 // OpenStax UP1 §4
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -63,7 +64,7 @@ export default spec({
       time = (y + Math.sqrt(y * y + 2 * v.g * v.h)) / v.g;
     return { time, range: time * v.v * Math.cos((v.angle * pi) / 180) };
   },
-  ...compose((state, _a, u) => {
+  ...compose((state, _a, _u, u) => {
     const v = state.values,
       vy = v.v * Math.sin((v.angle * pi) / 180);
     const norm = v.h + vy ** 2 / (2 * v.g);
@@ -74,7 +75,9 @@ export default spec({
       p("moving", "sphere", -1.56 + 3.68 * u, y(u), 0, 0.41),
       p("still", "sphere", -2.19, drop, 0, 0.41),
       p("ground", "block", 0, -1.36, 0, [4, 0.14, 1]),
-      ...seq(12, (i) => p("moving." + i, "sphere", -1.56 + (3.68 * i) / 12, y(i / 12), 0, 0.062, 0, u > i / 12)),
+      ...seq(12, (i) =>
+        p("moving." + i, "sphere", -1.56 + (3.68 * i) / 12, y(i / 12), 0, 0.062, 0, ramp(u, i / 12, (i + 1) / 12)),
+      ),
     ];
   }),
 });

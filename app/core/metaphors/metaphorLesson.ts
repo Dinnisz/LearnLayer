@@ -113,6 +113,7 @@ export function review(ctx: Context, raw: unknown): Review {
       (unit ? " " + unit : "");
   }
   const state = initial(s, variant, v, readouts);
+  if (s.id === "balloons-vsepr") state.ideal = /109[.,]5/.test(page);
   if (
     s.tier === "E" &&
     variant !== "rates" &&

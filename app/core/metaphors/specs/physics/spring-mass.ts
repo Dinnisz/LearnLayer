@@ -50,9 +50,9 @@ export default spec({
     energy: (v.k * v.amplitude ** 2) / 2,
     force: -v.k * v.amplitude,
   }),
-  ...compose((state, _a, u) => {
+  ...compose((state, _a, _u, u) => {
     const v = state.values;
-    const x = 1 + Math.min(1, v.amplitude * 1.6) * Math.cos(3 * pi * u);
+    const x = 1 + Math.min(1, v.amplitude * 1.6) * (Math.exp(-2.2 * u) * (1 + Math.cos(3 * pi * u)) - 1);
     return [
       p("mass", "block", x, 0, 0, 0.81),
       p("coil", "spring", (x - 2.85) / 2, 0, 0, [(x + 1.75) / 2.14, 0.91, 0.91]),

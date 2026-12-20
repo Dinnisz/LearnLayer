@@ -1,3 +1,4 @@
+import { stagger } from "../../motion";
 // OpenStax UP1 §17.7
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -48,7 +49,18 @@ export default spec({
       p("duck", "sphere", x, 0.24, 0, [0.81, 0.51, 0.5]),
       p("duck.head", "sphere", x + 0.37, 0.64, 0, 0.4),
       p("duck.beak", "block", x + 0.68, 0.59, 0, [0.19, 0.08, 0.14]),
-      ...seq(5, (i) => p("front." + i, "rim", x - 0.33 * i, 0, 0, 0.3 + 0.44 * i, [pi / 2, 0, 0])),
+      ...seq(5, (i) =>
+        p(
+          "front." + i,
+          "rim",
+          1.55 - 0.33 * i - (1 - u) * 3.1 * (1 - stagger(4 - i, 5, u)),
+          0,
+          0,
+          (0.3 + 0.44 * i) * stagger(4 - i, 5, u),
+          [pi / 2, 0, 0],
+          stagger(4 - i, 5, u),
+        ),
+      ),
     ];
   }),
 });

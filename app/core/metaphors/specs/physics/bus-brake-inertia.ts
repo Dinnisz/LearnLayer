@@ -1,3 +1,4 @@
+import { phase, ramp, easeOut } from "../../motion";
 // OpenStax UP1 §5
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -51,10 +52,11 @@ export default spec({
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
+    const bus = -0.89 * (1 - easeOut(phase(u, 0, 0.54)));
     return [
-      p("rider", "person", 0.97 * u, 0, 0, 1.08, -0.41 * u),
-      p("bus", "block", 0, 0, 0, [3.36, 1.84, 1.32], 0, true, { look: "faint" }),
-      ...seq(2, (i) => p("bus." + i, "wheel", i ? 1.32 : -1.32, -1, 0.74, 0.5)),
+      p("rider", "person", bus + 0.97 * ramp(u, 0.33, 0.92), 0, 0, 1.08, -0.41 * ramp(u, 0.38, 0.86)),
+      p("bus", "block", bus, 0, 0, [3.36, 1.84, 1.32], 0, true, { look: "faint" }),
+      ...seq(2, (i) => p("bus." + i, "wheel", bus + (i ? 1.32 : -1.32), -1, 0.74, 0.5, bus * 2)),
     ];
   }),
 });

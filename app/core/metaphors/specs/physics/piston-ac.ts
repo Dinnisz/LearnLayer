@@ -39,7 +39,7 @@ export default spec({
     power: param("power", "W", "P", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ rms: v.peak / Math.SQRT2, power: v.peak ** 2 / (2 * v.R) }),
-  ...compose((_state, _a, u) => {
+  ...compose((_state, _a, _u, u) => {
     const x = Math.sin(3.5 * pi * u);
     return [
       p("piston", "disc", -1.85 + x * 0.38, 0, 0, [0.67, 1, 0.67], pi / 2),

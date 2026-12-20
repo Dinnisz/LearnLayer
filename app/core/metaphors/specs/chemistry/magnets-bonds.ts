@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Chemistry 2e §10
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -54,8 +55,20 @@ export default spec({
           0.47,
         ),
       ),
+      p("weak.cueEnergy", "arrow", 1.45, 0.42 + pulse(u, 0.58, 1), 0, 0.46, Math.PI / 2, pulse(u, 0.54, 1), {
+        focused: true,
+      }),
       ...seq(4, (i) =>
-        p("weak." + i, "block", 1.45 + (0.34 + 0.62 * u) * (i % 2 ? 1 : -1), Math.floor(i / 2) - 0.42, 0, 0.52),
+        p(
+          "weak." + i,
+          "block",
+          1.45 +
+            (0.34 + 0.62 * (0.23 * u ** 3 + 0.77 * ramp(u, 0.52, 0.71) + 0.12 * pulse(u, 0.64, 0.91))) *
+              (i % 2 ? 1 : -1),
+          Math.floor(i / 2) - 0.42,
+          0,
+          0.52,
+        ),
       ),
     ];
   }),

@@ -54,7 +54,7 @@ export default spec({
           "crowd." + i,
           "person",
           ((i % 4) - 1.5) * (1 + 0.23 * u),
-          0.22 * u * Math.sin(i + u * 26),
+          0.22 * u * Math.sin(i + u * (10 + 16 * u)),
           Math.floor(i / 4) - 1,
           0.68,
           [0, i + 3 * u, 0],

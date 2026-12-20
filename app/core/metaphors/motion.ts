@@ -29,3 +29,11 @@ export function keyframes(u: number, duration: number, stops: readonly number[])
     from = stops[next - 1] ?? 0;
   return { from, to, mix: phase(u, Math.max(from, to - 0.2 / duration), to) };
 }
+export const pulse = (u: number, a = 0, b = 1) => ramp(u, a, (a + b) / 2) * (1 - ramp(u, (a + b) / 2, b));
+export function stepTime(u: number, count: number) {
+  const n = Math.max(1, Math.floor(count)),
+    x = u * n,
+    i = Math.floor(x);
+  return (i + ramp(x - i, 0.06, 0.92)) / n;
+}
+export const mix = (a: number, b: number, u: number) => (u === 1 ? b : a + (b - a) * u);

@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax Chemistry 2e §12
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -60,7 +61,15 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "catalyse", shows: "catalyse", sets: ["Ea", "delta"], seconds: 3 }],
+  actions: [
+    {
+      id: "catalyse",
+      camera: { focus: "runner", dolly: 0.085, orbit: 5 },
+      shows: "catalyse",
+      sets: ["Ea", "delta"],
+      seconds: 3,
+    },
+  ],
   params: {
     Ea: param("dimensionless", "kJ/mol", "Ea", 60, 1e-9, 1e30, false),
     delta: param("dimensionless", "kJ/mol", "ΔH", -15, -1e8, 1e30, false),
@@ -70,13 +79,15 @@ export default spec({
   ...compose((state, _a, u) => {
     const v = state.values;
     const h = (t: number) => Math.sin(pi * t) * 1.6 - 0.42 + t * clamp(v.delta / v.Ea, -0.7, 0.7);
+    const lower = ramp(u, 0.32, 0.6),
+      x = 0.36 * pulse(u, 0, 0.41) + ramp(u, 0.51, 0.97);
     return [
-      p("runner", "sphere", 4 * u - 2, h(u) - Math.sin(pi * u) + 0.18, 0.79, 0.27),
-      p("ridge", "landscape", 0, 0, -0.1, [2, 1, 1.08], 0, true, {
+      p("runner", "sphere", 4 * x - 2, h(x) - Math.sin(pi * x) * lower + 0.18, 0.79, 0.27),
+      p("ridge", "landscape", 0, 0, -0.1, [2, 1 + 0.6 * (1 - lower), 1.08], 0, true, {
         heights: seq(17, () => seq(33, (j) => h(j / 32))),
         look: "structure",
       }),
-      p("tunnel", "rim", 0, 0.1, 0.79, 0.52),
+      p("tunnel", "rim", 0, 0.1, 0.79, 0.52, 0, lower),
       p("end", "anchor", 2, h(1), 0.79, 0.4, [pi / 2, 0, 0]),
     ];
   }),

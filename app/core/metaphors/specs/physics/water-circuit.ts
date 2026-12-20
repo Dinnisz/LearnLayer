@@ -1,3 +1,4 @@
+import { phase, ramp, spring } from "../../motion";
 // OpenStax University Physics 2, §§9.1–9.5, 10.2–10.3
 
 import { spec, param, clamp, type Values } from "../../spec";
@@ -239,32 +240,45 @@ export default spec({
   },
   animate({ values: v, variant }, action, u) {
     const parts: MetaphorFrame["parts"] = {};
-    const t = action === "cutPipe" ? Math.min(0.38, u) : u;
+    const cut = action === "cutPipe" ? ramp(u, 0.32, 0.45) : 0;
+    const t =
+      action === "cutPipe"
+        ? Math.min(0.38, u)
+        : action === "open"
+          ? u * u
+          : action === "narrow"
+            ? u * (1.55 - 0.55 * u)
+            : u;
+    const meter = spring(phase(u, 0.06, 1));
     const flow = v.flow / (1 + v.flow);
-    parts["pipe.flow"] = { offset: t * flow, presence: Number(action !== "cutPipe" || u < 0.38) };
-    const cut = action === "cutPipe" && u >= 0.38;
-    parts.pipe = { presence: Number(!cut) };
-    parts["pipe.upper"] = parts["pipe.lower"] = { presence: Number(cut) };
+    parts["pipe.flow"] = { offset: t * flow, presence: 1 - cut };
+
+    parts.pipe = { presence: 1 - cut };
+    parts["pipe.upper"] = parts["pipe.lower"] = { presence: cut };
 
     for (let i = 0; i < count(variant); i++) {
-      const visible = action !== "addParallel" || i === 0 || u > 0.35;
-      parts["pipe." + i] = { presence: Number(visible) };
+      const visible = action !== "addParallel" || i === 0 ? 1 : ramp(u, 0.19, 0.4);
+      parts["pipe." + i] = { presence: visible };
       parts["pipe." + i + ".flow"] = {
         offset: (t * v["flow" + (i + 1)]) / (1 + v.flow),
-        presence: Number(visible && !cut),
+        presence: visible * (1 - (action === "cutPipe" ? ramp(u, 0.4 + i * 0.06, 0.56 + i * 0.06) : 0)),
       };
       parts["narrow" + (i + 1)] = {
-        presence: Number(visible),
-        scale: [action === "narrow" ? 1.5 - 0.5 * u : 1, 1, action === "narrow" ? 1.5 - 0.5 * u : 1],
+        presence: visible,
+        scale: [
+          action === "narrow" ? 1.5 - 0.5 * ramp(u, 0, 0.48) : 1,
+          1,
+          action === "narrow" ? 1.5 - 0.5 * ramp(u, 0, 0.48) : 1,
+        ],
       };
     }
     for (let i = 2; i <= 5; i++) parts["pump." + i] = { angle: t * flow * 2 * pi };
-    parts["flowMeter.needle"] = { angle: cut ? 0 : -flow * u };
-    parts["pressureGauge.needle"] = { angle: (-u * v.drop1) / (1 + v.drop1) };
+    parts["flowMeter.needle"] = { angle: cut === 1 ? 0 : -flow * meter * (1 - cut) };
+    parts["pressureGauge.needle"] = { angle: (-meter * v.drop1) / (1 + v.drop1) };
     for (const k of ["flowMeter", "pressureGauge"])
       parts[k] = {
         scale: [1, 1, 1].map(
-          () => 1 + (action === (k === "flowMeter" ? "measureFlow" : "measurePressure") ? 0.4 * u : 0),
+          () => 1 + (action === (k === "flowMeter" ? "measureFlow" : "measurePressure") ? 0.4 * meter : 0),
         ) as Point,
       };
     return parts;

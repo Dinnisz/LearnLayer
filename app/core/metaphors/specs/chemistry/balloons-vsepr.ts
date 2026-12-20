@@ -2,6 +2,7 @@
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq, pi } from "../../sceneKit";
+import { ramp, stagger } from "../../motion";
 import { clamp } from "../../spec";
 import type { Point } from "../../types";
 import { bondAngleArc, moleculeOf, moleculePositions } from "../../../illustrations/molecule";
@@ -81,8 +82,22 @@ export default spec({
   variants: ["H2O", "NH3", "CH4", "CO2", "BF3", "AX5", "AX6"],
   actions: [
     { id: "inflate", shows: "inflate", sets: ["bonding", "lone"], seconds: 3 },
-    { id: "addLonePair", shows: "add lone pair", sets: ["bonding", "lone"], seconds: 3 },
-    { id: "showAngle", shows: "show angle", sets: ["bonding", "lone"], seconds: 3 },
+    {
+      id: "addLonePair",
+      camera: { focus: "knot", dolly: 0.14 },
+      phases: [0, 0.35, 0.72, 1],
+      shows: "add lone pair",
+      sets: ["bonding", "lone"],
+      seconds: 3,
+    },
+    {
+      id: "showAngle",
+      camera: { focus: "angleArc", orbit: 12, dolly: 0.09 },
+      phases: [0, 0.28, 0.7, 1],
+      shows: "show angle",
+      sets: ["bonding", "lone"],
+      seconds: 3,
+    },
     { id: "morphToMolecule", shows: "morph to molecule", sets: ["bonding", "lone"], seconds: 3 },
   ],
   params: {
@@ -99,14 +114,31 @@ export default spec({
     };
   },
   ...compose(
-    (state, a, u) => {
+    (state, a, u, t) => {
       const mode = state.variant;
       const molecule = reference(mode),
         { bonding: n, lone } = state.values,
-        real = a === "morphToMolecule" && u > 0.55,
-        s = a === "inflate" ? 0.22 + 0.78 * u : 1;
+        morph = a === "morphToMolecule" ? ramp(t, 0.19, 0.77) : 0,
+        adding = a === "addLonePair",
+        showing = a === "showAngle",
+        ideal = reference("CH4")!.angle,
+        push = adding ? ramp(t, 0.17, 0.81) : 1,
+        angle = state.values.angle + (lone ? (ideal - state.values.angle) * (1 - push) : 0),
+        arc = showing ? ramp(t, state.ideal ? 0.26 : 0.07, 0.89) : Number(mode === "H2O"),
+        inflate = (i: number) => {
+          if (a !== "inflate") return 1;
+          const x = stagger(i, n + lone, t, 0.51);
+          return (
+            0.22 +
+            0.78 * ramp(x, 0, 0.82) +
+            0.03 * ramp(x, 0.55, 0.82) * (1 - ramp(x, 0.82, 1)) +
+            0.008 * Math.sin(2 * pi * t) * x * (1 - t)
+          );
+        };
+      const pair = a === "" ? 0 : adding ? (state.previousAction === "inflate" ? 1 : ramp(t, 0.02, 0.43)) : 1;
+      const ghost = state.ideal && molecule && lone ? moleculePositions(molecule, ideal) : null;
       const dirs = molecule
-        ? moleculePositions(molecule).slice(1)
+        ? moleculePositions(molecule, angle).slice(1)
         : seq(n, (i) => {
             const t = (2 * pi * i) / (n - 2);
             return (i >= n - 2 ? [0, 0, i === n - 1 ? -1 : 1] : [Math.cos(t), Math.sin(t), 0]) as Point;
@@ -114,26 +146,50 @@ export default spec({
       const ammonia = mode === "NH3";
       return [
         p("knot", "sphere", 0, 0, 0, 0.34),
-        p("angleArc", "angle", 0, 0, 0, 1, 0, a === "showAngle" || mode === "H2O", {
+        p("angleArc", "angle", 0, 0, 0, 1, 0, arc, {
+          draw: arc,
+          label:
+            showing && u < 1
+              ? Number((state.ideal ? ideal + (angle - ideal) * arc : angle * arc).toFixed(1)) + "°"
+              : undefined,
           // In AX5 and AX6 the 90° reference joins an equatorial and an axial direction.
           path: bondAngleArc(dirs[0], molecule ? dirs[1] : dirs[n - 1]),
           focused: true,
         }),
-        ...dirs.map(([x, y, z], i) => p("molecule." + (i + 1), "sphere", x, y, z, 0.42, 0, real)),
+        ...(ghost
+          ? [
+              p(
+                "angleArc.cueIdeal",
+                "angle",
+                0,
+                0,
+                0,
+                1.18,
+                0,
+                showing ? ramp(t, 0, 0.14) * (1 - ramp(t, 0.48, 0.88)) : 0,
+                { path: bondAngleArc(ghost[1], ghost[2]), look: "faint" },
+              ),
+            ]
+          : []),
         ...dirs.map(([x, y, z], i) =>
-          p(
+          p("molecule." + (i + 1), "sphere", x, y, z, a === "morphToMolecule" ? 0.42 * morph : 0.42, 0, morph),
+        ),
+        ...dirs.map(([x, y, z], i) => {
+          const s = inflate(i);
+          return p(
             "balloon" + (i + 1),
             "balloon",
             x * s,
             y * s,
             z * s,
-            real ? 0.42 : s,
+            morph === 1 ? 0.42 : s * (1 - 0.58 * morph),
             [Math.atan2(z, y), 0, -Math.asin(clamp(x, -1, 1))],
-            !real,
-          ),
-        ),
-        ...seq(lone, (i) =>
-          p(
+            1 - morph,
+          );
+        }),
+        ...seq(lone, (i) => {
+          const s = inflate(n + i) * (1 + 0.05 * (1 - push) * pair);
+          return p(
             "loneBalloon" + (i + 1),
             "balloon",
             ammonia ? 0 : i === 0 ? -0.69 : 0.69,
@@ -141,10 +197,10 @@ export default spec({
             ammonia ? 0 : -0.32,
             1.16 * s,
             ammonia ? 0 : i === 0 ? 0.81 : -0.81,
-            !real && (a !== "addLonePair" || u > 0.35),
+            pair * (1 - 0.87 * morph - 0.13 * (a === "morphToMolecule" ? ramp(t, 0.77, 0.94) : 0)),
             { look: "accentFaint" },
-          ),
-        ),
+          );
+        }),
       ];
     },
     (variant) => (variant === "NH3" ? { yaw: -1.48, pitch: 0.67 } : undefined),

@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax UP1 §8
 import { SafeFormula } from "../../../illustrations/solid";
 import { surfaceDifferential } from "../../../illustrations/surfaceAnalysis";
@@ -98,12 +99,37 @@ export default spec({
   ],
   variants: ["energy1d", "extrema1d", "surface2d", "descent2d"],
   actions: [
-    { id: "release", shows: "release", sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"], seconds: 3 },
-    { id: "markCritical", shows: "mark critical", sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"], seconds: 3 },
-    { id: "nudge", shows: "nudge", sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"], seconds: 3 },
-    { id: "descend", shows: "descend", sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"], seconds: 3 },
+    {
+      id: "release",
+      camera: { focus: "puck", dolly: 0.085, orbit: 5 },
+      shows: "release",
+      sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"],
+      seconds: 3,
+    },
+    {
+      id: "markCritical",
+      camera: { focus: "puck", dolly: 0.085, orbit: 5 },
+      shows: "mark critical",
+      sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"],
+      seconds: 3,
+    },
+    {
+      id: "nudge",
+      camera: { focus: "puck", dolly: 0.085, orbit: 5 },
+      shows: "nudge",
+      sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"],
+      seconds: 3,
+    },
+    {
+      id: "descend",
+      camera: { focus: "puck", dolly: 0.085, orbit: 5 },
+      shows: "descend",
+      sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"],
+      seconds: 3,
+    },
     {
       id: "showEnergyBars",
+      camera: { focus: "puck", dolly: 0.085, orbit: 5 },
       shows: "show energy bars",
       sets: ["h0", "h", "g", "mass", "friction", "x0", "y0"],
       seconds: 3,
@@ -134,7 +160,13 @@ export default spec({
     const saddle = mode === "surface2d",
       desc = mode === "descent2d" || a === "descend",
       peak = mode === "extrema1d",
-      x = peak ? 0.94 * u : desc ? -((1 - u) ** 2) : -Math.cos((u * pi) / 2),
+      x = peak
+        ? 0.94 * u ** 2
+        : a === "nudge" && u < 1
+          ? 0.23 * pulse(u, 0.05, 0.79)
+          : desc
+            ? -((1 - u) ** 2)
+            : -Math.cos((u * pi) / 2),
       height = (x: number, z: number) => (peak ? 1 - x * x : x * x) + (saddle ? -z * z : desc ? z * z * 0.4 : 0) - 0.5;
     const z = desc ? x * 0.6 : 0,
       ratio = x * x;
@@ -154,9 +186,9 @@ export default spec({
         0,
         0.51,
         [pi / 2, 0, 0],
-        a === "markCritical" || a === "nudge",
+        a === "markCritical" ? ramp(u, 0.18, 0.48) : a === "nudge" ? ramp(u, 0, 0.12) : 0,
       ),
-      p("gradientArrow", "arrow", -0.91, 0.54, 0, 0.57, -0.46, desc),
+      p("gradientArrow", "arrow", -0.91, 0.54, 0, 0.57, -0.46, desc ? ramp(u, 0, 0.12) : 0),
     ];
   }),
 });

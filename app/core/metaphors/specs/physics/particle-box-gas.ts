@@ -1,3 +1,4 @@
+import { phase, ramp, spring } from "../../motion";
 // OpenStax UP2 §2
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -61,19 +62,35 @@ export default spec({
     P: param("dimensionless", "Pa", "P", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ P: (v.n * 8.314462618 * v.T) / v.V }),
-  ...compose((_state, _a, u) => {
-    const top = 1.18 - u;
+  ...compose((state, _a, u, t) => {
+    const top = 1.18 - u,
+      bounce = t * (0.46 + 0.54 * t),
+      pressure = spring(phase(u, 0.09, 1));
     return [
       p("box", "block", 0, 0, 0, [2.7, 2.35, 1.9], 0, true, { look: "faint" }),
+      p("piston.cueGauge", "gauge", 2.21, 0.38, 0, 0.62, 0, ramp(u, 0, 0.1) * (1 - ramp(u, 0.9, 1)), {
+        label: u < 1 ? Math.round(pressure * state.values.P) + " Pa" : undefined,
+      }),
+      p(
+        "piston.cuePointer",
+        "block",
+        2.21,
+        0.38,
+        0.13,
+        [0.46, 0.04, 0.04],
+        1.6 - 2.6 * pressure,
+        ramp(u, 0, 0.1) * (1 - ramp(u, 0.9, 1)),
+        { focused: true },
+      ),
       p("piston", "block", 0, top, 0, [2.68, 0.14, 1.84]),
       p("piston.handle", "block", 0, top + 0.61, 0, [0.21, 1, 0.21]),
       ...seq(24, (i) =>
         p(
           "gas." + i,
           "sphere",
-          1.58 * Math.sin(i * 9 + u * 8),
-          -1 + (top + 0.76) * Math.abs(Math.cos(i * 13 + u * 8)),
-          Math.cos(i * 7 + u * 9) * 0.86,
+          1.58 * Math.sin(i * 9 + bounce * 8),
+          -1 + (top + 0.76) * Math.abs(Math.cos(i * 13 + bounce * 8)),
+          Math.cos(i * 7 + bounce * 9) * 0.86,
           0.18,
         ),
       ),

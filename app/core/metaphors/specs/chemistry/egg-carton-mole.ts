@@ -1,3 +1,4 @@
+import { stagger, stepTime } from "../../motion";
 // OpenStax Chemistry 2e §3
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -57,7 +58,7 @@ export default spec({
     N: param("dimensionless", "", "N", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ n: v.m / v.M, N: (v.m / v.M) * 6.02214076e23 }),
-  ...compose((_state, _a, u) => {
+  ...compose((state, _a, u) => {
     return [
       p("pack", "block", -1, -0.54, 0, [1.99, 0.31, 1.63]),
       ...seq(12, (i) =>
@@ -65,12 +66,16 @@ export default spec({
           "eggs." + i,
           "sphere",
           -1.92 + (i % 4) * 0.61,
-          -0.12 + (0.4 - 0.4 * u),
+          -0.12 + (0.4 - 0.4 * stagger(Math.floor(i / 4), 3, u)),
           Math.floor(i / 4) * 0.6 - 0.61,
           [0.4, 0.62, 0.4],
+          0,
+          stagger(Math.floor(i / 4), 3, u),
         ),
       ),
-      p("scale", "scale", 1.64, 0.18, 0, 0.97),
+      p("scale", "scale", 1.64, 0.18, 0, 0.97, 0, true, {
+        label: u < 1 ? (state.values.N * stepTime(Math.min(1, u * 1.12), 3)).toExponential(2) : undefined,
+      }),
     ];
   }),
 });

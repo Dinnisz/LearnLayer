@@ -1,3 +1,4 @@
+import { ramp, pulse } from "../../motion";
 // OpenStax UP2 §14
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -61,7 +62,7 @@ export default spec({
     return [
       p("rotor", "wheel", 0, 0, 0, 1.78, 7 * u * u),
       p("axis", "disc", 0, 0, 0, [0.28, 8, 0.28], [pi / 2, 0, 0]),
-      p("torque", "curved", 0, 0, 0.35, 1.27, 2 * u),
+      p("torque", "curved", 0, 0, 0.35, 1.27, 2 * ramp(u, 0, 0.56), 1 - 0.91 * pulse(u, 0.48, 1)),
     ];
   }),
 });
