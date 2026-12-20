@@ -44,7 +44,9 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "topple", shows: "topple", sets: ["n", "first", "step"], seconds: 3 }],
+  actions: [
+    { id: "topple", phases: [0, 0.26, 0.42, 0.56, 0.73, 1], shows: "topple", sets: ["n", "first", "step"], seconds: 3 },
+  ],
   params: {
     n: param("count", "", "n", 7, 2, 10, false),
     first: param("dimensionless", "", "first", 1, 0, 1e30, false),

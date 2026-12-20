@@ -30,3 +30,21 @@ it("preserves every settled pose and value from a886d85b", () => {
   expect(MetaphorCatalog.all()).toHaveLength(91);
   expect(results).toEqual(reference);
 });
+
+it("can seek backwards across every action, with finite poses and bounded opacity", () => {
+  for (const spec of MetaphorCatalog.all())
+    for (const variant of spec.variants) {
+      const state = initial(spec, variant);
+      for (const action of spec.actions) {
+        const sample = (u: number) =>
+          JSON.stringify(spec.simulate(state, action.id, u * action.seconds), (key, v) => {
+            if (typeof v === "number" && (!Number.isFinite(v) || (key === "presence" && (v < 0 || v > 1))))
+              throw Error([spec.id, variant, action.id, u, key, v].join("/"));
+            return v;
+          });
+        const times = [0, 0.12, 0.33, 0.5, 0.75, 0.93, 1];
+        const frames = times.map(sample);
+        expect(times.reverse().map(sample)).toEqual(frames.reverse());
+      }
+    }
+});

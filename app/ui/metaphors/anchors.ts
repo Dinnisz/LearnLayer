@@ -9,11 +9,13 @@ export function project(p: Point, root: T.Object3D, camera: T.Camera, w: number,
 }
 export function cameraFor(scene: MetaphorScene, w: number, h: number, pitch = scene.camera.pitch) {
   const camera = new T.PerspectiveCamera(35, w / h, 0.05, 60);
-  const points = scene.parts.flatMap((p) =>
-    p.primitive.kind === "tube"
-      ? p.primitive.path.map((v) => vector(v).add(vector(p.position)).toArray())
-      : [p.position],
-  );
+  const points = scene.parts
+    .filter((p) => !p.id.includes(".cue"))
+    .flatMap((p) =>
+      p.primitive.kind === "tube"
+        ? p.primitive.path.map((v) => vector(v).add(vector(p.position)).toArray())
+        : [p.position],
+    );
   camera.position.z = Figure3DFraming.distance(points, pitch, w / h, 35, Math.max(8.65, (12 * h) / w));
   camera.updateMatrixWorld();
   return camera;

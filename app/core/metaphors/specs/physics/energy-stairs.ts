@@ -71,6 +71,7 @@ export default spec({
   actions: [
     {
       id: "emit",
+      phases: [0, 0.2, 0.48, 0.73, 1],
       camera: { focus: "electron", dolly: 0.085, orbit: 5 },
       shows: "emit",
       sets: ["from", "to"],
@@ -78,6 +79,7 @@ export default spec({
     },
     {
       id: "absorb",
+      phases: [0, 0.32, 0.48, 0.75, 1],
       camera: { focus: "electron", dolly: 0.085, orbit: 5 },
       shows: "absorb",
       sets: ["from", "to"],
@@ -92,6 +94,7 @@ export default spec({
     },
     {
       id: "compareJumps",
+      phases: [0, 0.25, 0.48, 0.65, 0.82, 1],
       camera: { focus: "electron", dolly: 0.085, orbit: 5 },
       shows: "compare jumps",
       sets: ["from", "to"],
@@ -145,7 +148,7 @@ export default spec({
       p(
         "photon.second",
         "photon",
-        1.65 * ramp(u, 0.51, 0.92),
+        1.65 * (a ? ramp(u, 0.51, 0.92) : 1),
         -1,
         0,
         0.44,

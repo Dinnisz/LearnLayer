@@ -55,7 +55,7 @@ export function moment(
     start:
       continuous && previous && previous.id === id
         ? spec.simulate(previous.state, previous.scene.action, Infinity)
-        : spec.simulate(state, "", 0),
+        : spec.simulate(state, scene.action === "inflate" ? "inflate" : "", 0),
     progress: beat.scene ? undefined : 1,
     yaw: beat.show.find((s) => s.yaw != null)?.yaw,
   };

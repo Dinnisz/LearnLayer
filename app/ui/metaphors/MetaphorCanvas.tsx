@@ -273,6 +273,15 @@ export default function MetaphorCanvas({
               : 0.84 * h;
         const label = el.querySelector<HTMLElement>('[data-row="' + p.i + '"]')!;
         if (!label) continue;
+        const row = rows[p.i],
+          mesh = group.getObjectByName(row.part.id);
+        const opacity = String(mesh?.userData.presence ?? 1);
+        label.style.opacity = opacity;
+        const leader = el.querySelector<SVGGElement>('[data-path="' + p.i + '"]')?.parentElement;
+        if (leader) leader.style.opacity = opacity;
+        const reading = frame.parts[row.id]?.label;
+        const text = row.id === "angleArc" && reading ? row.text.split(" · ")[0] + " · " + reading : row.text;
+        if (label.textContent !== text) label.textContent = text;
         label.style.top = y + "px";
         const inset = onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
         label.style.left = (right ? w - label.offsetWidth - inset : inset) + "px";
@@ -284,7 +293,7 @@ export default function MetaphorCanvas({
       let index = 0;
       const badges: DOMRect[] = [];
       for (const [id, f] of Object.entries(frame.parts)) {
-        if (f.presence === 0 || !f.label) continue;
+        if (f.presence === 0 || !f.label || (id === "angleArc" && rows.some((r) => r.id === id))) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
         if (!node || !obj) continue;

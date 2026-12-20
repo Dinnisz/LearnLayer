@@ -64,6 +64,7 @@ export default spec({
   actions: [
     {
       id: "catalyse",
+      phases: [0, 0.29, 0.44, 0.58, 0.7, 1],
       camera: { focus: "runner", dolly: 0.085, orbit: 5 },
       shows: "catalyse",
       sets: ["Ea", "delta"],

@@ -46,7 +46,7 @@ export default spec({
     { id: "bound-2", text: "Signals take time.", cardKey: "metaphor.light-switches-logic.breaks.bound-2.card" },
   ],
   variants: ["and", "or", "not"],
-  actions: [{ id: "toggle", shows: "toggle", sets: ["A", "B"], seconds: 3 }],
+  actions: [{ id: "toggle", phases: [0, 0.4, 0.69, 1], shows: "toggle", sets: ["A", "B"], seconds: 3 }],
   params: {
     A: param("count", "", "A", 1, 0, 1, false),
     B: param("count", "", "B", 1, 0, 1, false),

@@ -45,7 +45,7 @@ export default spec({
     { id: "bound-3", text: "Small samples fluctuate.", cardKey: "metaphor.coin-flip-decay.breaks.bound-3.card" },
   ],
   variants: ["standard"],
-  actions: [{ id: "toss", shows: "toss", sets: ["N0", "T", "t"], seconds: 3 }],
+  actions: [{ id: "toss", phases: [0, 0.3, 0.5, 0.83, 1], shows: "toss", sets: ["N0", "T", "t"], seconds: 3 }],
   params: {
     N0: param("count", "", "N0", 20, 0, 1e30, false),
     T: param("time", "s", "T", 20, 1e-12, 1e30, false),

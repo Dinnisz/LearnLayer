@@ -71,7 +71,7 @@ export default spec({
       p("donor", "person", -1.92, 0, 0, 1.48 + 0.17 * (1 - ramp(u, 0.12, 0.43)), 0, true, { pose: "point" }),
       p("acceptor", "person", 1.92, 0, 0, 1.48 - 0.17 * (1 - ramp(u, 0.6, 0.93)), [0, pi, 0], true, { pose: "point" }),
       p("rail", "block", 0, 0.19, 0.35, [2.27, 0.09, 0.16]),
-      p("electron", "sphere", -1.23 + 2.46 * u, 0.48 + 0.82 * 4 * u * (1 - u), 0.35, 0.37, 0, true, { focused: true }),
+      p("electron", "sphere", -1.23 + 2.46 * u, 0.48 + 0.82 * 4 * u * (1 - u), 0.35, 0.37),
     ];
   }),
 });

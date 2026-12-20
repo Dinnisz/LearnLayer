@@ -46,7 +46,7 @@ export default spec({
     { id: "bound-2", text: "Weight omitted.", cardKey: "metaphor.ball-on-string.breaks.bound-2.card" },
   ],
   variants: ["standard"],
-  actions: [{ id: "cut", shows: "cut", sets: ["m", "v", "r"], seconds: 3 }],
+  actions: [{ id: "cut", phases: [0, 0.34, 0.66, 0.72, 0.84, 1], shows: "cut", sets: ["m", "v", "r"], seconds: 3 }],
   params: {
     m: param("dimensionless", "kg", "m", 1, 1e-10, 1e30, false),
     v: param("speed", "m/s", "v", 4, 0, 1e30, false),

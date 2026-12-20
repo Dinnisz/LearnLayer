@@ -74,7 +74,12 @@ export default spec({
         ),
       ),
       p("scale", "scale", 1.64, 0.18, 0, 0.97, 0, true, {
-        label: u < 1 ? (state.values.N * stepTime(Math.min(1, u * 1.12), 3)).toExponential(2) : undefined,
+        label:
+          u < 1
+            ? (state.values.n ? (state.values.N / state.values.n) * stepTime(Math.min(1, u * 1.12), 3) : 0)
+                .toExponential(2)
+                .replace("e+23", "×10²³")
+            : undefined,
       }),
     ];
   }),

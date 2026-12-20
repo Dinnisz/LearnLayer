@@ -53,7 +53,7 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "deal", shows: "deal", sets: ["items"], seconds: 3 }],
+  actions: [{ id: "deal", phases: [0, 0.32, 0.53, 0.8, 1], shows: "deal", sets: ["items"], seconds: 3 }],
   params: { items: param("count", "", "items", 2, 2, 2, false) },
   calculate: (_v, _mode) => ({}),
   ...compose((state, _a, u) => {
@@ -64,7 +64,7 @@ export default spec({
           "draw." + i,
           "card",
           (i % 2 ? 1 : -1) * (1.72 - ramp(u, 0.18, 0.55) * 1.27),
-          (i < 2 ? 0.61 : -0.61) * ramp(u, 0.48, 0.89),
+          (i < 2 ? 0.61 : -0.61) * (_a ? ramp(u, 0.48, 0.89) : 1),
           0.71,
           0.67,
           0,

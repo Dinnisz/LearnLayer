@@ -60,7 +60,7 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "build", shows: "build", sets: [], seconds: 3 }],
+  actions: [{ id: "build", phases: [0, 0.31, 0.52, 0.73, 1], shows: "build", sets: [], seconds: 3 }],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {

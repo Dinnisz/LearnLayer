@@ -29,7 +29,7 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
     const cue = ids.find((id) => id.split(".").at(-1)?.startsWith("cue"));
     const path = p.primitive.kind === "particles" ? curves.get(p.primitive.path) : undefined;
     const mat = mesh instanceof T.Mesh ? (mesh.material as T.Material) : undefined;
-    const alpha = mat?.opacity ?? 1;
+    const fade = mesh.userData.fade as T.Material;
     const samples =
       path && reduced && mesh instanceof T.InstancedMesh
         ? Array.from({ length: mesh.count }, (_, i) => {
@@ -87,10 +87,11 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       const presence = T.MathUtils.lerp(prior.presence ?? 1, f.presence ?? 1, mix);
       mesh.visible = presence !== 0;
       mesh.userData.presence = presence;
-      if (mat) {
-        mat.opacity = alpha * presence;
-        mat.transparent = mat.opacity < 1;
-        mat.depthWrite = !mat.transparent;
+      if (p.primitive.kind === "person")
+        mesh.userData.stride = reduced ? 0 : T.MathUtils.lerp(prior.stride ?? 0, f.stride ?? 0, mix);
+      if (mat && fade && mesh instanceof T.Mesh) {
+        fade.opacity = mat.opacity * presence;
+        mesh.material = presence === 1 ? mat : fade;
       }
       if (mesh instanceof T.Mesh && p.primitive.kind === "tube") {
         const draw = T.MathUtils.lerp(prior.draw ?? 1, f.draw ?? 1, mix);

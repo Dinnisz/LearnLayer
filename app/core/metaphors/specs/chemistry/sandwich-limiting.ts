@@ -74,7 +74,7 @@ export default spec({
           "bread." + i,
           "block",
           i >= 4 ? -1.61 : ((i % 2) * 1.35 - 0.32) * layer(i) - 1.6 * (1 - layer(i)),
-          0.15 * (i % 2) - 0.27 + (i < 4 ? (i > 1 ? 0.37 : 0) : 0) + 0.72 * pulse(layer(i)),
+          0.15 * (i % 2) - 0.27 + (i < 4 ? (i > 1 ? 0.37 : 0) : 0) + (i < 4 ? 0.72 * pulse(layer(i)) : 0),
           0,
           [0.84 + (i >= 4 && state.values.excessA ? 0.18 * pulse(u, 0.8, 1) : 0), 0.12, 0.87],
         ),

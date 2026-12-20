@@ -45,16 +45,23 @@ export default spec({
   ],
   variants: ["standard"],
   actions: [
-    { id: "collide", camera: { focus: "cart.0", dolly: 0.085, orbit: 5 }, shows: "collide", sets: [], seconds: 3 },
+    {
+      id: "collide",
+      phases: [0, 0.33, 0.5, 0.72, 0.83, 1],
+      camera: { focus: "cart.0", dolly: 0.085, orbit: 5 },
+      shows: "collide",
+      sets: [],
+      seconds: 3,
+    },
   ],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {
     const approach =
-      0.94 * ramp(u, 0, 0.25) -
-      0.72 * ramp(u, 0.25, 0.49) +
+      1.085 * ramp(u, 0, 0.25) -
+      0.865 * ramp(u, 0.25, 0.49) +
       0.78 * phase(u, 0.49, 0.79) ** 2 +
-      0.05 * pulse(u, 0.79, 0.91);
+      0.087 * pulse(u, 0.79, 0.91);
     return [
       ...seq(2, (i) =>
         p(

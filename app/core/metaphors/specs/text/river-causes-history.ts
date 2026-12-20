@@ -81,7 +81,9 @@ export default spec({
           { focused: true },
         ),
       ),
-      p("river.flow", "sphere", 3 * ramp(u, 0.35, 1) - 1, 0, 0.19, 0.19, 0, ramp(u, 0.32, 0.42), { focused: true }),
+      p("river.flow", "sphere", _a ? 3 * ramp(u, 0.35, 1) - 1 : -2, 0, 0.19, 0.19, 0, ramp(u, 0.32, 0.42), {
+        focused: true,
+      }),
     ];
   }),
 });

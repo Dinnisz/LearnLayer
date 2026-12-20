@@ -56,7 +56,7 @@ export default spec({
           "guests." + i,
           "arrow",
           (box - 1) * 1.61 + (i >= 3 ? 0.22 : -0.22),
-          0.12 + 0.92 * (1 - stagger(i, electrons, u, 0.79)),
+          0.12 + 0.92 * (_a ? 1 - stagger(i, electrons, u, 0.79) : 0),
           0.1,
           0.62,
           spin === "↑" ? pi / 2 : -pi / 2,

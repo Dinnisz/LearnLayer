@@ -136,10 +136,10 @@ export default spec({
   actions: [
     { id: "open", shows: "Start the pump", sets: [], seconds: 3 },
     { id: "narrow", shows: "Raise resistance", sets: ["r1", "r2", "r3"], seconds: 3 },
-    { id: "addParallel", shows: "Connect a branch", sets: [], seconds: 3 },
+    { id: "addParallel", phases: [0, 0.25, 0.4, 0.65, 1], shows: "Connect a branch", sets: [], seconds: 3 },
     { id: "measureFlow", shows: "Read series meter", sets: [], seconds: 3 },
     { id: "measurePressure", shows: "Compare two points", sets: [], seconds: 3 },
-    { id: "cutPipe", shows: "Break the loop", sets: [], seconds: 3 },
+    { id: "cutPipe", phases: [0, 0.36, 0.47, 0.59, 1], shows: "Break the loop", sets: [], seconds: 3 },
   ],
   params,
   calculate,

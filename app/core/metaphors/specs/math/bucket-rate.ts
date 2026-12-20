@@ -150,7 +150,7 @@ export default spec({
     { id: "balance", shows: "Equalize rates", sets: ["outflow"], seconds: 3 },
     { id: "drainMore", shows: "Increase drainage", sets: ["outflow"], seconds: 3 },
     { id: "widenBase", shows: "Increase capacitance", sets: ["area"], seconds: 3 },
-    { id: "markArea", shows: "Highlight accumulation", sets: [], seconds: 3 },
+    { id: "markArea", phases: [0, 0.31, 0.53, 0.78, 1], shows: "Highlight accumulation", sets: [], seconds: 3 },
   ],
   params: {
     inflow: param("rate", "m³/s", "qin|entrada", 2),

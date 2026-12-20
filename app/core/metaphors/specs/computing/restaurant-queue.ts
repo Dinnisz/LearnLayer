@@ -169,6 +169,7 @@ export default spec({
       const stride = 0.05 * pulse((step * 3) % 1);
       parts["queue.slot" + i] = {
         position: [1.54 - 0.575 * i + shift, -0.3 + stride, 0.81],
+        stride: step > 0 && step < 1 ? Math.sin(6 * Math.PI * step) : undefined,
         presence: i >= size ? 0 : serving && !i ? 1 - ramp(phase, 0.56, 0.84) : enter ? ramp(travel, 0, 0.21) : 1,
         label: stack ? undefined : (list[i] ?? (enter ? op?.[1] : undefined)),
       };

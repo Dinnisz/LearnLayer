@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Pose, Point } from "@core/metaphors/types";
 // Roughly five heads tall, hips at 44% of height. All dimensions are local to the pose.
 // One indexed mesh per pose, reused across a crowd; the joints are the rounded ends of the limbs.
-export function personGeometry(pose: Pose) {
+export function personGeometry(pose: Pose, direction = 1) {
   const shapes: T.BufferGeometry[] = [];
   function limb(a: Point, b: Point, r: number) {
     const start = new T.Vector3(...a),
@@ -36,7 +36,7 @@ export function personGeometry(pose: Pose) {
   limb([0, 1.1, 0], [0, 1.215, 0], 0.047);
   shapes.push(new T.SphereGeometry(0.14, 14, 10).scale(1, 1.09, 1).translate(0, 1.335, 0));
   for (const i of [-1, 1]) {
-    const step = pose === "walk" ? i : 0,
+    const step = pose === "walk" ? i * direction : 0,
       point = pose === "point" && i === 1;
     const elbow: Point = point ? [0.29, 1.015, 0.06] : [0.216 * i, 0.85, -0.105 * step];
     const hand: Point = point ? [0.48, 1.06, 0.105] : [0.228 * i, 0.62, 0.03 - 0.19 * step];

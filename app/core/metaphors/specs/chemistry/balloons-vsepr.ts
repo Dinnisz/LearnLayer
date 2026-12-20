@@ -81,7 +81,7 @@ export default spec({
   ],
   variants: ["H2O", "NH3", "CH4", "CO2", "BF3", "AX5", "AX6"],
   actions: [
-    { id: "inflate", shows: "inflate", sets: ["bonding", "lone"], seconds: 3 },
+    { id: "inflate", phases: [0, 0.23, 0.42, 0.64, 0.85, 1], shows: "inflate", sets: ["bonding", "lone"], seconds: 3 },
     {
       id: "addLonePair",
       camera: { focus: "knot", dolly: 0.14 },
@@ -98,7 +98,13 @@ export default spec({
       sets: ["bonding", "lone"],
       seconds: 3,
     },
-    { id: "morphToMolecule", shows: "morph to molecule", sets: ["bonding", "lone"], seconds: 3 },
+    {
+      id: "morphToMolecule",
+      phases: [0, 0.2, 0.46, 0.74, 0.87, 1],
+      shows: "morph to molecule",
+      sets: ["bonding", "lone"],
+      seconds: 3,
+    },
   ],
   params: {
     bonding: param("count", "", "bonding", 2, 2, 6, false),
@@ -127,6 +133,8 @@ export default spec({
         arc = showing ? ramp(t, state.ideal ? 0.26 : 0.07, 0.89) : Number(mode === "H2O"),
         inflate = (i: number) => {
           if (a !== "inflate") return 1;
+          if (state.previousAction && state.previousAction !== "morphToMolecule")
+            return 1 + 0.012 * Math.sin(2 * pi * t) * t * (1 - t);
           const x = stagger(i, n + lone, t, 0.51);
           return (
             0.22 +
@@ -135,7 +143,14 @@ export default spec({
             0.008 * Math.sin(2 * pi * t) * x * (1 - t)
           );
         };
-      const pair = a === "" ? 0 : adding ? (state.previousAction === "inflate" ? 1 : ramp(t, 0.02, 0.43)) : 1;
+      const pair =
+        a === ""
+          ? 0
+          : adding
+            ? state.previousAction && state.previousAction !== "morphToMolecule"
+              ? 1
+              : ramp(t, 0.02, 0.43)
+            : 1;
       const ghost = state.ideal && molecule && lone ? moleculePositions(molecule, ideal) : null;
       const dirs = molecule
         ? moleculePositions(molecule, angle).slice(1)
@@ -150,7 +165,7 @@ export default spec({
           draw: arc,
           label:
             showing && u < 1
-              ? Number((state.ideal ? ideal + (angle - ideal) * arc : angle * arc).toFixed(1)) + "°"
+              ? Number((ghost ? ideal + (angle - ideal) * arc : angle * arc).toFixed(1)) + "°"
               : undefined,
           // In AX5 and AX6 the 90° reference joins an equatorial and an axial direction.
           path: bondAngleArc(dirs[0], molecule ? dirs[1] : dirs[n - 1]),

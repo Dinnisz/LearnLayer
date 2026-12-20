@@ -54,7 +54,7 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "cross", shows: "cross", sets: ["x", "y"], seconds: 3 }],
+  actions: [{ id: "cross", phases: [0, 0.22, 0.31, 0.41, 0.69, 1], shows: "cross", sets: ["x", "y"], seconds: 3 }],
   params: {
     x: param("speed", "m/s", "vx", 3, -1e6, 1e30, false),
     y: param("speed", "m/s", "vy", 4, -1e6, 1e30, false),

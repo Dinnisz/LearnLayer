@@ -179,7 +179,8 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
             ? "faint"
             : "accent"
           : look;
-      const mat = material(tone, p.kind === "particles" || p.kind === "arrow", id);
+      const basic = p.kind === "particles" || p.kind === "arrow";
+      const mat = material(tone, basic);
       const g =
         p.kind === "particles" && reduced
           ? geometry({ kind: "arrow", from: [0, -0.16, 0], to: [0, 0.16, 0] }).scale(0.57, 1, 0.57)
@@ -188,12 +189,17 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
         p.kind === "particles"
           ? new T.InstancedMesh(g, mat, reduced ? Math.min(4, Math.ceil(p.count / 8)) : p.count)
           : new T.Mesh(g, mat);
+      // The untouched material keeps the exercise’s original draw order.
+      const fade = material(tone, basic, id);
+      fade.transparent = true;
+      fade.depthWrite = false;
+      obj.userData.fade = fade;
     }
     obj.position.set(...position);
     if (rotation) obj.rotation.set(...rotation);
     obj.name = id;
     group.add(obj);
-    if (p.kind !== "particles") {
+    if (p.kind !== "particles" && !id.includes(".cue")) {
       const key = p.kind === "person" ? id : id.split(".")[0];
       const list = contacts.get(key) ?? [];
       list.push(obj);
@@ -215,13 +221,34 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     );
     const fade = new T.InstancedBufferAttribute(new Float32Array(items.length), 1);
     mesh.geometry.setAttribute("presence", fade);
+    // Queue slots share one geometry per pose. Interpolate corresponding
+    // limb vertices in the instance shader without allocating per walker.
+    const gait =
+      items.some((item) => item.name.startsWith("queue.slot")) && !reduced
+        ? new T.InstancedBufferAttribute(new Float32Array(items.length), 1)
+        : null;
+    if (gait) {
+      mesh.geometry.setAttribute("stride", gait);
+      for (const sign of [-1, 1]) {
+        const step = personGeometry("walk", sign);
+        mesh.geometry.setAttribute(sign < 0 ? "leftFoot" : "rightFoot", step.attributes.position);
+      }
+    }
     const mat = mesh.material as T.Material;
     const compile = mat.onBeforeCompile;
+    mat.customProgramCacheKey = () => "person" + Number(!!gait) + Number(contrast) * 2;
     mat.onBeforeCompile = (shader, renderer) => {
       compile.call(mat, shader, renderer);
       shader.vertexShader =
         "attribute float presence; varying float opacityFactor;\n" +
         shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nopacityFactor=presence;");
+      if (gait)
+        shader.vertexShader =
+          "attribute float stride; attribute vec3 leftFoot, rightFoot;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\ntransformed=mix(transformed,stride<0.0?leftFoot:rightFoot,abs(stride));",
+          );
       shader.fragmentShader =
         "varying float opacityFactor;\n" +
         shader.fragmentShader.replace(
@@ -238,6 +265,7 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
         const obj = items[i];
         const alpha = obj.userData.presence ?? 1;
         fade.setX(i, alpha);
+        gait?.setX(i, obj.userData.stride ?? 0);
         fading ||= alpha > 0 && alpha < 1;
         const p = positions.get(obj.name)!;
         if (p.primitive.kind !== "person") continue;
@@ -247,7 +275,11 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
         mesh.setMatrixAt(i, matrix.compose(obj.position, obj.quaternion, scale));
         mesh.setColorAt(i, active(p.id) || p.look === "accent" ? blue : white);
       }
-      mat.transparent = fading;
+      if (gait) gait.needsUpdate = true;
+      if (mat.transparent !== fading) {
+        mat.transparent = fading;
+        mat.needsUpdate = true;
+      }
       fade.needsUpdate = true;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

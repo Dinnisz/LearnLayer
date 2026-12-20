@@ -39,7 +39,16 @@ export default spec({
     },
   ],
   variants: ["fit", "blocked"],
-  actions: [{ id: "fit", camera: { focus: "key", dolly: 0.085, orbit: 5 }, shows: "fit", sets: [], seconds: 3 }],
+  actions: [
+    {
+      id: "fit",
+      phases: [0, 0.42, 0.56, 0.72, 1],
+      camera: { focus: "key", dolly: 0.085, orbit: 5 },
+      shows: "fit",
+      sets: [],
+      seconds: 3,
+    },
+  ],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((state, _a, u) => {

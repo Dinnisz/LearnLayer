@@ -152,6 +152,7 @@ export interface MetaphorFrame {
       flow?: number;
       offset?: number;
       presence?: number;
+      stride?: number;
       draw?: number;
       position?: [number, number, number];
     }

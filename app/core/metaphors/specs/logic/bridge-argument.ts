@@ -21,7 +21,11 @@ export default spec({
   neverFor: ["truth table,syllogism"],
   parts: [
     { id: "deck", labelKey: "metaphor.bridge-argument.deck.thing", standsFor: "Conclusion" },
-    { id: "support", labelKey: "metaphor.bridge-argument.support.thing", standsFor: "Premises" },
+    {
+      id: "support",
+      labelKey: "metaphor.bridge-argument.support.thing",
+      standsFor: "Premises",
+    },
   ],
   mapping: [
     {
@@ -48,7 +52,7 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "support", shows: "support", sets: [], seconds: 3 }],
+  actions: [{ id: "support", phases: [0, 0.41, 0.51, 0.69, 0.79, 1], shows: "support", sets: [], seconds: 3 }],
   params: {},
   calculate: (_v, _mode) => ({}),
   ...compose((_state, _a, u) => {

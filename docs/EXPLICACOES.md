@@ -254,3 +254,11 @@ As 17 cenas apresentam a sequência entre a operação e a resposta. A fila repr
 As 17 cenas mostram a passagem entre etapas, a acumulação por estratos, o ritmo e a convergência dos afluentes. A circulação de duas bombas já corria em simultâneo e conserva a animação com a base partilhada. A métrica realça a última sílaba métrica contada. O modelo do guarda só admite o exemplo ilustrativo, sem parâmetro para distinguir cartões. Falta a verificação global de imagem, desempenho e build.
 
 [Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/D/LEIA-ME.md)
+
+### Revisão das 91 analogias animadas
+
+[Galeria local](capturas-metaforas/movimento/index.html) · [Lição do NH₃ na aplicação](capturas-metaforas/movimento/NH3-aplicacao.mp4)
+
+As guias temporárias já não entram no cálculo da sombra nem da distância da câmara. As peças recuperam o material original quando a opacidade chega a 1. Os rótulos acompanham a presença e o valor do ângulo muda no próprio rótulo. Na fila, cada cliente alterna os membros durante o passo. O modo reduzido apresenta poses fixas, com instantes próprios para as ações que precisam de mostrar contacto, viragem ou separação.
+
+A galeria permite escolher a onda, procurar pelo nome da cena ou da ação e alternar entre a base partilhada e a versão final. A versão original fica à esquerda. A reprodução na aplicação usa os seis passos e o resumo da lição local, com voz portuguesa sintetizada no Mac. A amostra de desempenho da interface completa cobre o NH₃ no M4. Falta medir a interface de todas as cenas com os diferentes equipamentos dos alunos.
