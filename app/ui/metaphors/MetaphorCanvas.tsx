@@ -317,7 +317,9 @@ export default function MetaphorCanvas({
       if (ghostOf !== (startFrame ?? null)) {
         ghostOf = startFrame ?? null;
         if (startFrame) ghostUpdate(startFrame);
-        // Only what moves or leaves keeps a ghost; what stays put would only blur its own edges.
+        // Only what moves or leaves keeps a ghost; what stays put would only blur its own edges. At most 12 ghosts,
+        // so the draw-call budget (60) holds during the move.
+        let ghosts = 0;
         for (const o of ghost.group.children) {
           let id = o.name;
           while (!(id in last.parts) && !(startFrame && id in startFrame.parts) && id.includes("."))
@@ -326,7 +328,9 @@ export default function MetaphorCanvas({
             b = last.parts[id];
           const moved =
             !!a && (a.presence ?? 1) > 0.5 && (!b || (b.presence ?? 1) < 0.5 || far(a.position, b.position));
-          o.visible = moved && o instanceof T.Mesh && !(o instanceof T.InstancedMesh) && !o.name.includes(".cue");
+          o.visible =
+            moved && ghosts < 12 && o instanceof T.Mesh && !(o instanceof T.InstancedMesh) && !o.name.includes(".cue");
+          if (o.visible) ghosts++;
           if (o.visible) (o as T.Mesh).material = faint;
         }
       }

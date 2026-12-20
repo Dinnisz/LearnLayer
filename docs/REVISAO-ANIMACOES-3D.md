@@ -134,10 +134,26 @@ Nada disto muda as poses das especificações. Mudaram de pose final, de propós
 | Casa do argumento (`house-argumentative-text`) | A | Telhado, paredes e alicerce claros. | Entrada e enquadramento. |
 | Afluentes da História (`river-causes-history`) | C | O rio são barras retas e a gota azul flutua sem ligação a nada. | A água desce o rio e divide-se pelos dois braços do delta (pose final atualizada de propósito); enquadramento por ação. |
 
+## Segunda ronda · ferramentas da mascote
+
+O que passou a existir em todas as cenas está em [EXPLICACOES.md](EXPLICACOES.md), na secção «Ferramentas da mascote nas analogias 3D». Em resumo: anel na peça em foco, frase falada por baixo com a palavra a azul, pausa na palavra-chave, rótulos esbatidos fora do foco, letra do exercício no rótulo, fantasma do estado anterior, tamanho mínimo das peças com rótulo, verniz e sombras mais nítidas, e a ponte analogia → realidade nos balões.
+
+Segundas ações novas: Balança de pratos (`subtract`), Bancada de sandes (`leftover`) e Gás numa caixa (`heat`). Estão no catálogo que o modelo vê, e as poses finais das ações antigas não mudaram.
+
+### Auditoria do estilo
+
+O kit já é o mesmo em todas as cenas: caixas com cantos arredondados a 8 % do lado mais curto, a mesma paleta (branco, cinzento e um azul), os mesmos materiais e o mesmo boneco para as pessoas. O que varia é o número de peças:
+
+- **Muito simples (3 a 6 peças):** Caixas dentro de caixas, Prato giratório, Passagem de testemunho redox, Odómetro binário, Forno da padaria, Dobrar o papel, Elástico da procura, Patinadora, Trilho na colina, Passo de montanha, Mola e Jornais por ordem.
+- **Muito detalhadas (35 ou mais peças):** Duas bombas, Previsão do carro, Roda de pás, Rede de chuva, Fila do restaurante, Frasco que duplica, Folha de gráfico, Onda na corda e Máquina de venda. Quase todas estas peças são partículas ou bolas que fazem parte do sentido da cena, por isso não as cortei.
+
+Não mudei o nível de detalhe nesta ronda. Fazê-lo bem exige redesenhar cena a cena e alteraria muitas poses finais.
+
 ## O que fica por fazer
 
 - Rever no Windows e num portátil lento: a entrada usa o relógio real e a câmara desliza a cada fotograma.
 - A regra do membro mais recente é geral. Se uma lição quiser realçar o conjunto inteiro, precisa de uma opção própria.
+- Segunda ação nas restantes 71 cenas de ação única, e uma ponte analogia → realidade onde houver uma contraparte 3D que se possa desenhar.
 
 ## Ficheiros
 
