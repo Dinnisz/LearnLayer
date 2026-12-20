@@ -12,8 +12,13 @@ export function candidateBlock(id: string) {
           .map(([k, p]) => k + (p.unit ? "(" + p.unit + ")" : ""))
           .join(",");
   const actions = s.actions
-    .map((a) => a.id + (s.breaks.some((b) => b.visual === a.id) ? "(limit beat only)" : ""))
-    .join(",");
+    // A second action says what it shows, so the model can tell «heavier» from «release» without guessing.
+    .map(
+      (a) =>
+        a.id +
+        (s.breaks.some((b) => b.visual === a.id) ? "(limit beat only)" : a.shows !== a.id ? " (" + a.shows + ")" : ""),
+    )
+    .join(", ");
   const level = { Q: "quantitative", I: "illustrative", E: "structural" }[s.tier];
   return [
     "- " + id + " " + level,
