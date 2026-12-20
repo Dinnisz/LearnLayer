@@ -1,4 +1,4 @@
-import { MetaphorStage } from "../metaphors/MetaphorStage";
+import { MetaphorStage, MetaphorLimit } from "../metaphors/MetaphorStage";
 import { useStudyReward } from "../voice/useStudyReward";
 import { moleculeOf } from "@core/illustrations/molecule";
 import { figure2DTarget, lessonFigure2D, type LessonFigure2D } from "@core/lesson/lessonFigure2D";
@@ -2610,30 +2610,18 @@ function RaisedMetaphor({ session }: { session: QuestionSession }) {
   const m = metaphor ?? state?.previousMetaphor;
   if (!m) return null;
   return (
-    <div
-      style={{
-        position: "fixed",
-        right: "10%",
-        bottom: "16%",
-        width: 180,
-        height: 126,
-        pointerEvents: "none",
-        visibility: "hidden",
-      }}
+    <RaisableFigure
+      floating
+      raise={!!metaphor}
+      suppress={figure || graph}
+      spins={false}
+      caption={m.limit ? <MetaphorLimit card={m.limit} /> : <RaisedStepCaption session={session} step={step} />}
     >
-      <RaisableFigure
-        raise={!!metaphor}
-        suppress={figure || graph}
-        spins={false}
-        caption={<RaisedStepCaption session={session} step={step} />}
-      >
-        <div style={{ height: "100%", pointerEvents: "auto", visibility: "visible" }}>
-          <MetaphorStage moment={m} />
-        </div>
-      </RaisableFigure>
-    </div>
+      <MetaphorStage moment={m} />
+    </RaisableFigure>
   );
 }
+
 function RaisedStepCaption({ session, step }: { session: QuestionSession; step: number | null }) {
   const card = step !== null ? session.part?.cards?.[step - 1] : undefined;
   if (!card || step === null) return null;

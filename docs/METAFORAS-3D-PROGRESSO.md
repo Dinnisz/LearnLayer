@@ -132,3 +132,7 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Fase 4 · Palco
 
 [Reprodução com dados locais](capturas-metaforas/fase-4/LEIA-ME.md), encerramento pelo Esc e regresso no fim. A narração foi simulada. PR #109 em rascunho. Segue-se a fase 5, Física e Química.
+
+## Revisão da fase 4 antes da onda A
+
+[Seis comparações da lição](capturas-metaforas/fase-4-revisao/LEIA-ME.md). A cópia da secção 9 no disco ainda indicava uma fita e um cartão. Segui as indicações mais recentes do Dinis. O palco passou a usar a camada da figura sem caixa, texto do passo ou limite por baixo, três rótulos, mapa completo acessível e espaço para a mascote. Na saída a cena desvanece no próprio lugar. Corrigido o troço de cano junto ao medidor. Segue-se a fase 5.

@@ -73,35 +73,36 @@
   overflow-wrap: anywhere;
 }
 .met-stage {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
   height: 100%;
-  color: white;
-  background: #101114f5;
-  border-radius: 26px;
-  padding: 20px;
-  box-sizing: border-box;
-  box-shadow: 0 12px 55px #0005;
 }
-.met-strip {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.5em 1.4em;
-  font-size: clamp(14px, 1.12vw, 20px);
-  border-top: 1px solid #fff3;
-  padding: 1em 0.3em 0;
-  line-height: 1.55;
+.met-stage .met-view {
+  background: transparent;
 }
-.met-limit {
-  font-size: clamp(15px, 1.3vw, 23px);
-  line-height: 1.4;
-  padding: 0.7em 1em;
-  margin-top: 0.7em;
-  background: #ffffff0e;
-  border-left: 4px solid var(--accent-dark);
-  border-radius: 8px;
+.met-stage .met-view span {
+  width: max-content;
+  font-size: clamp(13px, 1.58cqw, 20px);
+  padding: 0.36em 0.74em;
+  background: rgb(18 19 23 / 66%);
+  border: 1px solid #fff2;
+  border-radius: 1.35em;
 }
-.met-limit strong {
-  display: block;
+.met-stage .met-view.contrast span {
+  background: black;
+  border-color: white;
+}
+.figure-raise-caption.met-limit {
+  text-align: center;
+  line-height: 1.45;
+  font-size: clamp(14px, 1.04vw, 19px);
+  text-wrap: balance;
+}
+.met-limit strong::before {
+  display: inline-block;
+  content: "";
+  background: var(--accent-dark);
+  width: 0.57em;
+  height: 0.57em;
+  border-radius: 50%;
+  margin-right: 0.6em;
+  vertical-align: 0.1em;
 }

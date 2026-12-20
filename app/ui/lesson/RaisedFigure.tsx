@@ -64,12 +64,14 @@ const reducedMotion = () => {
  */
 export function RaisableFigure({
   raise,
+  floating = false,
   suppress = false,
   spins = true,
   caption = null,
   children,
 }: {
   raise: boolean;
+  floating?: boolean;
   suppress?: boolean;
   spins?: boolean;
   /** Drawn under the raised figure: the step of the solution the beat explains with it. */
@@ -79,13 +81,16 @@ export function RaisableFigure({
   const slot = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   // "down": in the panel; "up": raised; "lowering": on its way back (still drawn in the layer).
-  const [phase, setPhase] = useState<"down" | "up" | "lowering">("down");
+  const [phase, setPhase] = useState<"down" | "up" | "lowering">(floating && raise ? "up" : "down");
   const [held, setHeld] = useState<{ width: number; height: number } | null>(null);
   const from = useRef<DOMRect | null>(null);
+
+  if (floating && raise && phase !== "up") setPhase("up");
 
   // Up at once; down after a short grace, so two beats on the figure in a row keep it up.
   useEffect(() => {
     if (raise) {
+      if (floating) return;
       if (phase === "down") {
         const rect = slot.current?.getBoundingClientRect() ?? null;
         if (rect && rect.width > 1) {
@@ -99,7 +104,7 @@ export function RaisableFigure({
     if (phase !== "up") return;
     const timer = window.setTimeout(() => setPhase("lowering"), lowerGrace);
     return () => window.clearTimeout(timer);
-  }, [raise, phase]);
+  }, [raise, phase, floating]);
 
   // The way back ends in the panel, where it is drawn again.
   useEffect(() => {
@@ -123,7 +128,20 @@ export function RaisableFigure({
     const element = layer.current;
     const measured = slot.current?.getBoundingClientRect() ?? null;
     const source = measured && measured.width > 1 && measured.height > 1 ? measured : from.current;
-    if (!element || !source || phase === "down") return;
+    if (!element || phase === "down") return;
+    if (floating) {
+      const still = reducedMotion();
+      const up = phase === "up";
+      const rest = { opacity: 0, transform: still ? "none" : "scale(0.96)" };
+      const shown = { opacity: 1, transform: "scale(1)" };
+      const animation = element.animate(up ? [rest, shown] : [shown, rest], {
+        duration: still ? 200 : raiseSeconds * 1000,
+        easing: still ? "ease" : up ? "cubic-bezier(0.22, 1.18, 0.36, 1)" : "ease-in-out",
+        fill: "both",
+      });
+      return () => animation.cancel();
+    }
+    if (!source) return;
     const still = reducedMotion();
     const placed = `translate(${source.left - frame.left}px, ${source.top - frame.top}px) scale(${source.width / frame.width}, ${source.height / frame.height})`;
     if (still) {
@@ -149,7 +167,7 @@ export function RaisableFigure({
 
   // The mascot waits at the raised figure's right edge, level with its middle.
   useEffect(() => {
-    if (phase !== "up") return;
+    if (phase !== "up" || floating) return;
     GuideSpots.setLesson({
       x: Math.min(frame.left + frame.width + 46, viewport.width - 40),
       y: frame.top + frame.height * 0.5,
@@ -167,13 +185,15 @@ export function RaisableFigure({
   };
   return (
     <>
-      <div
-        ref={slot}
-        className={`figure-raise-slot${up && held ? " holding" : ""}`}
-        style={up && held ? { width: held.width, height: held.height } : undefined}
-      >
-        {up ? null : children}
-      </div>
+      {!floating && (
+        <div
+          ref={slot}
+          className={`figure-raise-slot${up && held ? " holding" : ""}`}
+          style={up && held ? { width: held.width, height: held.height } : undefined}
+        >
+          {up ? null : children}
+        </div>
+      )}
       {up
         ? createPortal(
             <>
@@ -181,7 +201,13 @@ export function RaisableFigure({
               <div
                 ref={layer}
                 className="figure-raise"
-                style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
+                style={{
+                  left: frame.left,
+                  top: frame.top,
+                  width: frame.width,
+                  height: frame.height,
+                  transformOrigin: floating ? "center" : undefined,
+                }}
               >
                 <FigureRaise.Provider value={room}>{children}</FigureRaise.Provider>
               </div>

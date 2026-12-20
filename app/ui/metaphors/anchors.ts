@@ -39,5 +39,5 @@ export function labels(
       },
     ];
   });
-  return rows.sort((a, b) => b.priority - a.priority).slice(0, 4);
+  return rows.sort((a, b) => b.priority - a.priority);
 }

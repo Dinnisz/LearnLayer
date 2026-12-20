@@ -171,6 +171,16 @@ export default spec({
       ],
       38,
     );
+    // Interrupt only a short span, leaving the meter on the return line.
+    const pipe = parts.find((p) => p.id === "pipe")!;
+    pipe.anchor = [2.38, -0.47, 0];
+    if (pipe.primitive.kind === "tube") {
+      const route = pipe.primitive.path;
+      parts.push(
+        tube("pipe.upper", [...route.slice(0, 3), [2.38, -0.13, 0]], 0.149, dim),
+        tube("pipe.lower", [[2.38, -0.81, 0], ...route.slice(3)], 0.149, dim),
+      );
+    }
     if (parallel)
       for (const x of [-1.72, 1.72]) {
         const id = x < 0 ? "junction" : "junction.right";
@@ -232,18 +242,21 @@ export default spec({
     const t = action === "cutPipe" ? Math.min(0.38, u) : u;
     const flow = v.flow / (1 + v.flow);
     parts["pipe.flow"] = { offset: t * flow, visible: action !== "cutPipe" || u < 0.38 };
-    if (action === "cutPipe" && u >= 0.38) parts["pipe"] = { visible: false };
+    const cut = action === "cutPipe" && u >= 0.38;
+    parts.pipe = { visible: !cut };
+    parts["pipe.upper"] = parts["pipe.lower"] = { visible: cut };
+
     for (let i = 0; i < count(variant); i++) {
       const visible = action !== "addParallel" || i === 0 || u > 0.35;
       parts["pipe." + i] = { visible };
-      parts["pipe." + i + ".flow"] = { offset: (t * v["flow" + (i + 1)]) / (1 + v.flow), visible };
+      parts["pipe." + i + ".flow"] = { offset: (t * v["flow" + (i + 1)]) / (1 + v.flow), visible: visible && !cut };
       parts["narrow" + (i + 1)] = {
         visible,
         scale: [action === "narrow" ? 1.5 - 0.5 * u : 1, 1, action === "narrow" ? 1.5 - 0.5 * u : 1],
       };
     }
     for (let i = 2; i <= 5; i++) parts["pump." + i] = { angle: t * flow * 2 * pi };
-    parts["flowMeter.needle"] = { angle: -flow * u };
+    parts["flowMeter.needle"] = { angle: cut ? 0 : -flow * u };
     parts["pressureGauge.needle"] = { angle: (-u * v.drop1) / (1 + v.drop1) };
     for (const k of ["flowMeter", "pressureGauge"])
       parts[k] = {

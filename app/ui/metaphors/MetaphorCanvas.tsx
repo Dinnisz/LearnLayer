@@ -75,7 +75,8 @@ export default function MetaphorCanvas({
   const [failed, fail] = useState(false);
   const fallback = failed || poster;
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
-  const rows = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
+  const map = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
+  const rows = useMemo(() => map.slice(0, onSpot ? 3 : 4), [map, onSpot]);
   const tilt = useRef<number | null>(null);
   const view = useRef<number | null>(null);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
@@ -153,29 +154,46 @@ export default function MetaphorCanvas({
         .map(({ part, id }, i) => {
           const mesh = group.getObjectByName(part.id);
           const point = mesh
-            ? mesh.position
-                .clone()
-                .add(new T.Vector3(...part.anchor))
+            ? new T.Vector3(...part.anchor)
                 .sub(new T.Vector3(...part.position))
+                .multiply(mesh.scale)
+                .add(mesh.position)
                 .toArray()
             : part.anchor;
           const p = project(point, group, camera, w, h);
-          if (id === focus && onSpot) {
+          if ((id === focus || (!focus && i === 0)) && onSpot) {
+            // Reserve the gutter outside the frame. Use its settled size even during the spring.
             const rect = el.getBoundingClientRect();
-            onSpot({ x: rect.left + p.x, y: rect.top + p.y });
+            const side = p.x < w / 2 ? -1 : 1;
+            const x = innerWidth / 2 + side * (w / 2 + Math.max(62, w * 0.088));
+            onSpot({
+              x: T.MathUtils.clamp(x, 46, innerWidth - 46),
+              y: T.MathUtils.clamp(rect.top + (rect.height * p.y) / h, 60, innerHeight - 90),
+            });
           }
           return { ...p, i };
         })
-        .sort((a, b) => a.x - b.x);
+        .sort((a, b) => a.x - b.x || Number(rows[a.i].id === focus) - Number(rows[b.i].id === focus));
       for (const [j, p] of points.entries()) {
         const right = j >= Math.ceil(points.length / 2);
         const pair = points.filter((_, k) => k >= Math.ceil(points.length / 2) === right).sort((a, b) => a.y - b.y);
-        const y = pair.length === 1 ? 0.44 * h : pair.indexOf(p) === 0 ? 0.14 * h : 0.84 * h;
+        const y = onSpot
+          ? T.MathUtils.clamp(
+              p.y,
+              pair.length === 1 || pair.indexOf(p) === 0 ? h * 0.12 : h * 0.64,
+              pair.length === 1 || pair.indexOf(p) > 0 ? h * 0.88 : h * 0.36,
+            )
+          : pair.length === 1
+            ? 0.44 * h
+            : pair.indexOf(p) === 0
+              ? 0.14 * h
+              : 0.84 * h;
         const label = el.querySelector<HTMLElement>('[data-row="' + p.i + '"]')!;
         if (!label) continue;
         label.style.top = y + "px";
-        label.style.left = (right ? w - label.offsetWidth - 12 : 12) + "px";
-        const x = right ? w - label.offsetWidth / 2 - 12 : 12 + label.offsetWidth / 2;
+        const inset = onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
+        label.style.left = (right ? w - label.offsetWidth - inset : inset) + "px";
+        const x = right ? w - label.offsetWidth / 2 - inset : inset + label.offsetWidth / 2;
         el.querySelector('[data-path="' + p.i + '"]')?.setAttribute("d", "M" + p.x + " " + p.y + " L" + x + " " + y);
         el.querySelector('[data-dot="' + p.i + '"]')?.setAttribute("transform", "translate(" + p.x + " " + p.y + ")");
       }
@@ -262,7 +280,7 @@ export default function MetaphorCanvas({
     <div
       ref={host}
       role="img"
-      aria-label={[t(spec.titleKey), ...rows.map((r) => r.text)].join(". ")}
+      aria-label={[t(spec.titleKey), ...map.map((r) => r.text)].join(". ")}
       className={"met-view figure-turn" + (contrast ? " contrast" : "")}
     >
       {fallback ? <MetaphorPoster scene={scene} frame={last} yaw={angle} /> : <div ref={canvas} />}
