@@ -146,7 +146,14 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     };
     const m = basic
       ? new T.MeshBasicMaterial({ ...options, toneMapped: false })
-      : new T.MeshStandardMaterial({ ...options, roughness: 0.43, metalness: 0.06 });
+      : // A soft clear coat over a satin base: one calm highlight on each piece, like a well-lit product shot.
+        new T.MeshPhysicalMaterial({
+          ...options,
+          roughness: 0.4,
+          metalness: 0.04,
+          clearcoat: look.startsWith("accent") || look === "solid" ? 0.35 : 0,
+          clearcoatRoughness: 0.3,
+        });
     // Estimate silhouette distance in screen pixels inside the same material pass.
     // Avoid cloning every mesh (and every instance) to draw the contrast outline.
     if (contrast && !basic) {

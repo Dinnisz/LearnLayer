@@ -42,7 +42,8 @@ const size = 96;
 const pixels = new Uint8Array(size * size * 4);
 for (let i = 0; i < size * size; i++) {
   const r = Math.hypot(((i % size) + 0.5) / size - 0.5, (Math.floor(i / size) + 0.5) / size - 0.5);
-  pixels[4 * i + 3] = Math.round(185 * Math.max(0, 1 - 4 * r * r) ** 3);
+  // A darker core with a shorter tail: the piece reads as resting on the floor, not floating over a smudge.
+  pixels[4 * i + 3] = Math.round(205 * Math.max(0, 1 - 4 * r * r) ** 4.2);
 }
 export const contact = new T.DataTexture(pixels, size, size);
 contact.magFilter = contact.minFilter = T.LinearFilter;

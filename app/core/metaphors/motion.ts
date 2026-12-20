@@ -43,7 +43,8 @@ export const mix = (a: number, b: number, u: number) => (u === 1 ? b : a + (b - 
 export const entrance = { piece: 0.32, gap: 0.04, spread: 0.4, labels: [0.45, 0.75] as const, seconds: 0.75 };
 export function entranceAt(seconds: number, rank: number, count: number) {
   const gap = count > 1 ? Math.min(entrance.gap, entrance.spread / (count - 1)) : 0;
-  return easeOut(phase(seconds, rank * gap, rank * gap + entrance.piece));
+  // A critically damped spring: the piece arrives with weight and settles without a bounce.
+  return spring(phase(seconds, rank * gap, rank * gap + entrance.piece));
 }
 // The first action waits for the entrance by starting later and finishing on time, so the speech is never delayed
 // and the last pose stays the same.

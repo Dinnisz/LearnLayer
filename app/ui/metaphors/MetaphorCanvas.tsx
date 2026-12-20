@@ -236,6 +236,7 @@ export default function MetaphorCanvas({
     const fit = { center: new T.Vector3(), distance: 0, key: "", target: 0, at: 0 };
     const aim = new T.Vector3();
     let lean: { center: T.Vector3; share: number } | undefined;
+    let grown = false;
     const overlay = reduced && surface ? document.createElement("canvas") : null;
     if (overlay) target?.append(overlay);
     let lastKey = -1;
@@ -336,6 +337,7 @@ export default function MetaphorCanvas({
         const now = performance.now();
         if (fit.key !== action) {
           const first = !fit.key;
+          grown = false;
           fit.key = action;
           fit.target = fitDistance(scene, w / h, tilt.current ?? scene.camera.pitch, extent);
           lean = near.get(action);
@@ -401,6 +403,15 @@ export default function MetaphorCanvas({
       else if (camera.view?.enabled) camera.clearViewOffset();
       group.updateMatrixWorld();
       renderer?.render(world, camera);
+      // A labelled piece smaller than about 28 px on screen (a bag, a drop, a bit) brings the camera closer, once per
+      // action and by at most 12 %, so every named piece can be seen.
+      if (extent && !grown && !still && !entering && !manual) {
+        grown = true;
+        let least = Infinity;
+        for (const r of rows)
+          if (screenBox(group, r.id, camera, w, h, box)) least = Math.min(least, box.x1 - box.x0, box.y1 - box.y0);
+        if (least < 28) fit.target *= Math.max(0.88, least / 28);
+      }
       // A thin blue ring drawn round the part being talked about, as the mascot would circle it on paper. A part that
       // already fills most of the frame (the whole balance) needs no ring.
       if (ring) {
