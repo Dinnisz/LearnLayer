@@ -212,3 +212,5 @@ Fase 9. A seleção e o palco carregam à parte. Há poster SVG, materiais opaco
 Na revisão final, os modelos de Cálculo com uma função predefinida exigem também evidência dessa função para escrever números. O balde exige os dados da variante. Se só houver o ponto ou o instante, mostra-se a estrutura sem valores. A leitura de fórmulas equivalentes escritas de outras formas continua limitada.
 
 Fase 10. O [guia de manutenção](METAFORAS-3D.md) e as [folhas de contacto](capturas-metaforas/fase-10/LEIA-ME.md) reúnem as 91 cenas. Corrigiram-se duas frases de limite truncadas e a preparação guarda os materiais até ao primeiro desenho. Há agora um perfil em gráfica integrada Apple M4. A verificação manual no Narrador do Windows continua em aberto.
+
+O ensaio com cores forçadas mostrou o cano branco sobre uma página branca. A camada escurece mais apenas com a paleta forçada e os rótulos mantêm as cores do sistema. Em janelas estreitas, os rótulos ocupam menos largura. O poster e a cena com movimento reduzido ignoram o progresso da narração enquanto a pose se mantém.

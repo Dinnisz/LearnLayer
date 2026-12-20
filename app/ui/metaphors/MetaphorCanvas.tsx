@@ -67,7 +67,7 @@ export default function MetaphorCanvas({
   action,
   focus,
   t,
-  progress,
+  progress: narrationProgress,
   reduced,
   contrast,
   poster,
@@ -79,6 +79,8 @@ export default function MetaphorCanvas({
   const [aspect, setAspect] = useState(16 / 9);
   const [failed, fail] = useState(false);
   const fallback = failed || poster;
+  // Voice ticks continue in a static view. Only pose or size changes should redraw it.
+  const progress = reduced || fallback ? 1 : narrationProgress;
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const map = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;

@@ -159,6 +159,10 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 
 ## Fase 10 · Documentação e entrega
 
-[Catálogo e guia](METAFORAS-3D.md) com 48 cenas quantitativas, 22 estruturais e 21 ilustrativas. [As 91 em quatro modos](capturas-metaforas/fase-10/LEIA-ME.md) e medição em Apple M4. O build acrescenta aproximadamente 107,76 kB gzip. Passaram o lint, o build e 3 336 testes na cópia limpa. O perfil predefinido de uma cena de Cálculo exige confirmação para se verem os valores. Corrigiram-se dois limites truncados em português e inglês.
+[Catálogo e guia](METAFORAS-3D.md) com 48 cenas quantitativas, 22 estruturais e 21 ilustrativas. [As 91 em quatro modos](capturas-metaforas/fase-10/LEIA-ME.md) e medição em Apple M4. O build acrescenta aproximadamente 107,93 kB gzip. Passaram o lint, o build e 3 336 testes na cópia limpa. O perfil predefinido de uma cena de Cálculo exige confirmação para se verem os valores. Corrigiram-se dois limites truncados em português e inglês.
 
 O estado de integração e revisão fica no [PR 109](https://github.com/Dinnisz/LearnLayer/pull/109). A validação local usa a lição gravada sem pedidos pagos. Continuam por verificar a experiência com leitor de ecrã e a apresentação física em Windows. A revisão cabe ao Dinis. O ramo não é fundido automaticamente.
+
+### Verificação da fase 10 com as preferências do sistema
+
+[Antes e depois em duas larguras](capturas-metaforas/fase-10/cores-forcadas.png). Numa lição com cores forçadas e movimento reduzido, o contador passou de 76 desenhos ao fim de 1,2 s para dois no arranque, mantendo-se nos dois durante a narração. A perda do contexto WebGL passou para o poster sem perder a descrição em inglês. Esc fechou a cena e o foco do teclado manteve-se fora dela. Em 91 ensaios com gráfica Apple M4, o segundo pedido de animação ocorreu entre 23,5 e 67,9 ms após o sinal.

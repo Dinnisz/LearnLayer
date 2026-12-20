@@ -106,3 +106,30 @@
   margin-right: 0.6em;
   vertical-align: 0.1em;
 }
+
+/* WebGL pixels stay white even in a light forced palette. Keep the diagram
+   legible against the page while preserving system colours on the labels. */
+@media (forced-colors: active) {
+  .figure-raise-backdrop:has(+ .figure-raise .met-stage) {
+    forced-color-adjust: none;
+    background: rgb(0 0 0 / 84%);
+  }
+  .figure-raise:has(.met-stage) + .figure-raise-caption-row,
+  .met-stage .met-leaders,
+  .met-stage [data-ready="poster"] {
+    forced-color-adjust: none;
+  }
+}
+
+@media (max-width: 1150px) {
+  .met-stage .met-view span {
+    max-width: 19%;
+    text-wrap: balance;
+  }
+  .figure-raise-caption.met-limit {
+    flex: none;
+    width: max-content;
+    max-width: 92vw;
+    font-size: 13px;
+  }
+}

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import * as T from "three";
 import type { MetaphorScene, MetaphorFrame, Point } from "@core/metaphors/types";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
@@ -23,7 +24,7 @@ function hull(points: XY[]) {
   points.sort((a, b) => a.x - b.x || a.y - b.y);
   return half(points).concat(half(points.reverse()));
 }
-export function MetaphorPoster({
+export const MetaphorPoster = memo(function MetaphorPoster({
   scene,
   frame,
   yaw,
@@ -96,4 +97,4 @@ export function MetaphorPoster({
       {paths}
     </svg>
   );
-}
+});
