@@ -260,5 +260,15 @@
   "river-boat-vectors/standard/aimUpstream": "a054c07f386458a1ba8d785913dd1168fff0b305aab4db6bb4bfce1059d3576c",
   "coin-flip-decay/standard/longer": "dcd363faafe40ac149859b6420c6ce297bbdf63dadcdbac342a7731113d093a6",
   "gears-transformer/standard/stepDown": "f4d5e3bda42dbee812aacdc68b9793f5e807de97577ef00e883013e3c34ba03f",
-  "vending-machine-photoelectric/standard/lowFrequency": "72145dd45953673a75548e7926a20758efd2626d6b9fe1831dc718b45645cd1c"
+  "vending-machine-photoelectric/standard/lowFrequency": "72145dd45953673a75548e7926a20758efd2626d6b9fe1831dc718b45645cd1c",
+  "water-circuit/single/toCircuit": "58402d988745b52cadcf1fca0872869b22f5f55d6b5ba878596aa87baaa6ccbf",
+  "water-circuit/series2/toCircuit": "d1b0a58a247ae784b432e844233103d8355c43355a9980921f2d015042cd29c1",
+  "water-circuit/series3/toCircuit": "8b08bffa626b1e36bf5697e262a665c4cace81641826439299b9638f32f3c675",
+  "water-circuit/parallel2/toCircuit": "b05bf56192dbb5e5f28ed0c5993f92e28daa79cfda0136cbb8bbfd9e47eef4b4",
+  "water-circuit/parallel3/toCircuit": "ffa15653d2f9092be0403037c9b4cb74e7ab6401d20ad1ca0efff754cd78f4c1",
+  "balance-scale/standard/toEquation": "96759eda6a32125eb36734d39a72a2d1cc71dbbc38f56fbc8c6971edc057f6b8",
+  "particle-box-gas/standard/toGraph": "3cfd7a7d9e27c45e315b8845e840fc22e5cb81b0581cfe6e8bf5ab347501c9d9",
+  "rope-wave/rope/toGraph": "a97a92aa09287a99534820ec50f713b14ce9cbdab764a56fabdb2a67e56f1dad",
+  "rope-wave/stadium/toGraph": "4df4f92a217de732da57547cde0432fbf3b44107f90c1d6492f3adf2aca5d698",
+  "rope-wave/slinky/toGraph": "2602afa8f671f25146e035707b04cb902225ecb26b93275ff3d2ab43fa7a0407"
 }

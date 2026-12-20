@@ -2,7 +2,7 @@ import { phase, ramp, spring } from "../../motion";
 // OpenStax University Physics 2, §§9.1–9.5, 10.2–10.3
 
 import { spec, param, clamp, type Values } from "../../spec";
-import { scene, seq, part, tube, blue, dim, drum, pi, ball } from "../../sceneKit";
+import { scene, seq, part, tube, blue, dim, drum, pi, ball, box } from "../../sceneKit";
 import { pump, gauge } from "../../props";
 import type { Point, ScenePart, MetaphorFrame } from "../../types";
 import { CircuitSolver, type CircuitSpec } from "../../../illustrations/circuit";
@@ -129,6 +129,15 @@ export default spec({
     { id: "measureFlow", shows: "Read series meter", sets: [], seconds: 3 },
     { id: "measurePressure", shows: "Compare two points", sets: [], seconds: 3 },
     { id: "cutPipe", phases: [0, 0.36, 0.47, 0.59, 1], shows: "Break the loop", sets: [], seconds: 3 },
+    {
+      id: "toCircuit",
+      phases: [0, 0.15, 0.75, 1],
+      shows:
+        "the real circuit in the same places: a cell for the pump, resistors for the narrowings, wires for the pipes",
+      sets: [],
+      seconds: 3,
+      bridge: true,
+    },
   ],
   params,
   calculate,
@@ -225,9 +234,29 @@ export default spec({
           );
       }
     }
+    // toCircuit: the same loop as a circuit diagram. Thin wires follow the pipes (with a gap at the cell), an IEC
+    // resistor (a box) sits on each narrowing, and the cell's long and short plates take the pump's place.
+    const route = (parts.find((p) => p.id === "pipe")!.primitive as { path: Point[] }).path;
+    parts.push(
+      tube("pipe.cueWire", [...route.slice(0, 7), [-2.37, -0.1, 0]], 0.035, "solid"),
+      tube("pipe.cueWire2", [[-2.37, 0.1, 0], ...route.slice(7)], 0.035, "solid"),
+      box("pump.cueCell", [-2.37, 0.1, 0], [0.62, 0.04, 0.16], "solid"),
+      box("pump.cueCellShort", [-2.37, -0.1, 0], [0.32, 0.1, 0.16], "solid"),
+    );
+    for (const p of [...parts])
+      if (/^pipe\.\d+$/.test(p.id) && p.primitive.kind === "tube")
+        parts.push(tube(p.id + ".cueWire", p.primitive.path, 0.035, "solid"));
+    for (let i = 1; i <= n; i++) {
+      const d = parts.find((p) => p.id === "narrow" + i)!;
+      parts.push(box("narrow" + i + ".cueResistor", d.position, [0.72, 0.26, 0.1], "solid"));
+    }
     return scene(parts, -0.27, 0.22);
   },
-  animate({ values: v, variant }, action, u) {
+  animate({ values: v, variant }, requested, at) {
+    // toCircuit starts from the running loop (open, settled) and trades each piece for its circuit symbol.
+    const bridge = requested === "toCircuit",
+      action = bridge ? "open" : requested,
+      u = bridge ? 1 : at;
     const parts: MetaphorFrame["parts"] = {};
     const cut = action === "cutPipe" ? ramp(u, 0.32, 0.45) : 0;
     const t =
@@ -270,6 +299,19 @@ export default spec({
           () => 1 + (action === (k === "flowMeter" ? "measureFlow" : "measurePressure") ? 0.4 * meter : 0),
         ) as Point,
       };
+    if (bridge) {
+      const morph = ramp(at, 0.15, 0.75);
+      for (const [id, f] of Object.entries(parts))
+        if (/^(pipe|narrow|junction)/.test(id)) parts[id] = { ...f, presence: (f.presence ?? 1) * (1 - morph) };
+      for (const id of ["pump", "pump.1", "pump.2", "pump.3", "pump.4", "pump.5", "junction", "junction.right"])
+        parts[id] = { ...parts[id], presence: 1 - morph };
+      for (const id of ["pipe.cueWire", "pipe.cueWire2", "pump.cueCell", "pump.cueCellShort"])
+        parts[id] = { presence: morph };
+      for (let i = 0; i < count(variant); i++) {
+        parts["pipe." + i + ".cueWire"] = { presence: morph };
+        parts["narrow" + (i + 1) + ".cueResistor"] = { presence: morph };
+      }
+    }
     return parts;
   },
 });

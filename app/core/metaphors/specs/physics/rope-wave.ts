@@ -43,6 +43,14 @@ export default spec({
       sets: [],
       seconds: 3.5,
     },
+    {
+      id: "toGraph",
+      phases: [0, 0.2, 0.7, 1],
+      shows: "the real thing: the rope becomes the graph y(x) at one instant, with λ between two crests",
+      sets: [],
+      seconds: 3,
+      bridge: true,
+    },
   ],
   params: {
     wavelength: param("length", "m", "λ", 2, 1e-10, 1e30, false),
@@ -51,8 +59,16 @@ export default spec({
     period: param("time", "s", "T", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ speed: v.wavelength * v.f, period: 1 / v.f }),
-  ...compose((state, action, u) => {
+  ...compose((state, action, raw) => {
     const mode = state.variant;
+    // toGraph: the rope freezes where travel ends and thins into a curve; axes and a λ bracket between two crests
+    // turn it into the graph of y(x) at that instant.
+    const graph = action === "toGraph",
+      u = graph ? 1 : raw,
+      morph = graph ? ramp(raw, 0.2, 0.7) : 0,
+      thin = 1 - 0.55 * morph,
+      crest = (0.81 + 0.125 - 0.5 - 0.5) * 5,
+      span = 0.5 * 5;
     const n = mode === "stadium" ? 10 : 39;
     // higher: v = λ f stays, so twice the frequency packs twice the crests into the same rope.
     const v = state.values,
@@ -67,10 +83,15 @@ export default spec({
           (x - 0.5) * 5 + (mode === "slinky" ? y * 0.42 : 0),
           mode === "slinky" ? 0 : y,
           0,
-          mode === "stadium" ? 0.59 : mode === "slinky" ? [0.06, 0.64, 0.64] : 0.14,
+          mode === "stadium" ? 0.59 * thin : mode === "slinky" ? [0.06, 0.64 * thin, 0.64 * thin] : 0.14 * thin,
         );
       }),
-      p("travel", "arrow", u * 2 - 1, 1.25, 0, 0.84),
+      p("travel", "arrow", u * 2 - 1, 1.25, 0, 0.84, 0, 1 - morph),
+      p("travel.cueAxisX", "arrow", 0, 0, -0.05, [3.2, 0.3, 0.3], 0, morph),
+      p("travel.cueAxisY", "arrow", -2.7, 0, -0.05, [1.05, 0.3, 0.3], pi / 2, morph),
+      p("travel.cueX", "sphere", 2.75, -0.12, 0, 0.02, 0, morph, { label: "x" }),
+      p("travel.cueY", "sphere", -2.7, 0.95, 0, 0.02, 0, morph, { label: "y" }),
+      p("crest.cueLambda", "arrow", crest + span / 2, 0.95, 0, [span / 1.7, 0.35, 0.35], 0, morph, { label: "λ" }),
     ];
   }),
 });

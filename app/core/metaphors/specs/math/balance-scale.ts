@@ -4,6 +4,12 @@ import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq } from "../../sceneKit";
 import { parseExpression, evaluate } from "../../../math/expression";
+// «2x + 1», «x − 3», «−x»: one side of a x + b, written the way a student would.
+function side(a: number, b: number) {
+  const x = a === 1 ? "x" : a === -1 ? "−x" : a === 0 ? "" : String(a).replace("-", "−") + "x";
+  if (!x) return String(b).replace("-", "−");
+  return b === 0 ? x : x + (b < 0 ? " − " : " + ") + String(Math.abs(b));
+}
 export default spec({
   id: "balance-scale",
   version: 1,
@@ -44,6 +50,14 @@ export default spec({
     { id: "balance", shows: "balance", sets: ["a", "b", "c", "d"], seconds: 3 },
     // The step that teaches: the same weight taken off both pans, and the beam stays level.
     { id: "subtract", shows: "remove the same from both sides", sets: [], seconds: 3, phases: [0, 0.2, 0.62, 1] },
+    {
+      id: "toEquation",
+      phases: [0, 0.2, 0.7, 1],
+      shows: "the real thing: the balance becomes the equation a x + b = c x + d, each pan one side",
+      sets: [],
+      seconds: 3,
+      bridge: true,
+    },
   ],
   params: {
     a: param("dimensionless", "", "a", 2, -1e8, 1e30, false),
@@ -62,7 +76,12 @@ export default spec({
       right: evaluate(parseExpression("c*x+d"), { c: v.c, x, d: v.d }),
     };
   },
-  ...compose((_state, action, u) => {
+  ...compose((state, action, raw) => {
+    // toEquation: the settled balance steps back and the equation it stands for appears over the beam.
+    const equation = action === "toEquation",
+      u = equation ? 1 : raw,
+      morph = equation ? ramp(raw, 0.2, 0.7) : 0,
+      v = state.values;
     const taking = action === "subtract";
     const sway = taking ? 0 : 0.19 * Math.sin(5 * Math.PI * u) * (1 - ramp(u, 0.18, 0.72));
     // subtract: one weight under the bag and one on top of the stack, both taken away together.
@@ -70,6 +89,9 @@ export default spec({
     const off = taking ? easeInOut(ramp(u, 0.2, 0.62)) : 0;
     const lift = taking ? 0.13 * shown * (1 - off) : 0;
     return [
+      p("scale.cueEquation", "sphere", 0, 1.1, 0.4, 0.02, 0, morph, {
+        label: side(v.a!, v.b!) + " = " + side(v.c!, v.d!),
+      }),
       p("scale", "scale", 0, -0.22, 0, 1.66, sway),
       // Large enough to read as the unknown, with its blue tie; its bottom still rests where it did on the pan.
       p("bag", "bag", -1.42, 0.39 + lift - sway * 1.42, 0, 0.98),

@@ -77,12 +77,12 @@ export default spec({
           back = ramp(w, 0.5, 0.95);
         return p(
           "token.cueLow" + i,
-          "coin",
+          "disc",
           -2.1 + 1.57 * go - 1.35 * back,
           0.58 - 1.16 * back,
           0.78,
-          0.42,
-          0,
+          [0.42, 0.06, 0.42],
+          [Math.PI / 2, 0, 0],
           low ? ramp(w, 0, 0.08) * (1 - ramp(w, 0.8, 1)) : 0,
         );
       }),

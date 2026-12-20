@@ -309,3 +309,15 @@ A segunda ação mostra o passo que a primeira deixa de fora. O valor que a cena
 - **Engrenagens** · `stepDown`: as bobinas trocam, a roda pequena passa a ser a conduzida e gira Ns/Np vezes mais depressa (menos tensão, mais corrente).
 - **Barco no rio** · `aimUpstream`: o motor aponta contra a corrente e o barco atravessa a direito, a √(vy² − vx²).
 - **Passagem na serra** · `warm`: a serra fica igual (mesma Ea) e, com mais energia, três de quatro bolas passam; o catalisador baixa a serra, o calor levanta as bolas.
+
+
+### Analogia → realidade · mais quatro pontes
+
+Na frase do limite, quando o guião não pede outra cena, toca sozinha a ação marcada `bridge`, no mesmo sítio. Para além dos balões que viram a molécula:
+
+- **Água nos canos** · `toCircuit`: os canos dão lugar a fios finos (com um intervalo na pilha), cada estrangulamento a uma resistência IEC (um retângulo) e a bomba às duas placas da pilha. Os medidores ficam, como amperímetro e voltímetro.
+- **Gás numa caixa** · `toGraph`: a caixa dá lugar ao gráfico p–V; a isotérmica pV = constante aparece em pontos e um ponto desliza do volume inicial até ao do exercício, com a pressão a subir até ao P da cena.
+- **Onda na corda** · `toGraph`: a corda pára onde a viagem acaba e afina até ser a curva y(x) naquele instante, com eixos e o λ entre duas cristas.
+- **Balança de pratos** · `toEquation`: por cima da balança aparece a equação a x + b = c x + d com os valores do exercício (2x + 1 = x + 3).
+
+Os testes verificam que a pressão final é a da cena, que o λ mede a distância entre duas cristas, que a equação se cumpre com o x da cena e que há uma resistência por estrangulamento.

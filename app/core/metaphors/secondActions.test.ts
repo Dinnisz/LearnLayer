@@ -272,3 +272,66 @@ describe("second actions", () => {
     expect(over).toBeLessThan(Object.keys(warm).filter((k) => k.startsWith("runner.cue")).length);
   });
 });
+
+describe("analogy → reality bridges", () => {
+  it("each scene with a bridge has exactly one, and it is not the first action", () => {
+    for (const id of ["balloons-vsepr", "water-circuit", "particle-box-gas", "rope-wave", "balance-scale"]) {
+      const spec = scene(id),
+        bridges = spec.actions.filter((a) => a.bridge);
+      expect(bridges).toHaveLength(1);
+      expect(spec.actions[0]!.bridge).toBeFalsy();
+    }
+  });
+
+  it("water-circuit: pipes give way to wires, one resistor per narrowing and a cell", () => {
+    for (const variant of ["single", "series2", "series3", "parallel2", "parallel3"]) {
+      const spec = scene("water-circuit"),
+        state = initial(spec, variant),
+        end = at(spec, state, "toCircuit", 1),
+        built = spec.build(state).parts.map((p) => p.id);
+      expect(end.pipe!.presence).toBe(0);
+      expect(end["pipe.cueWire"]!.presence).toBe(1);
+      expect(end["pump.cueCell"]!.presence).toBe(1);
+      const resistors = built.filter((id) => /^narrow\d\.cueResistor$/.test(id));
+      expect(resistors).toHaveLength(built.filter((id) => /^narrow\d$/.test(id)).length);
+      for (const r of resistors) expect(end[r]!.presence).toBe(1);
+    }
+  });
+
+  it("particle-box-gas: the point slides along pV = const and ends at the exercise's pressure", () => {
+    const spec = scene("particle-box-gas"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    const reading = (u: number) => Number(at(spec, state, "toGraph", u)["piston.cuePoint"]!.label!.replace(" Pa", ""));
+    expect(reading(0.99)).toBeCloseTo(Math.round(v.P!), 0);
+    expect(reading(0.3)).toBeLessThan(reading(0.99));
+    expect(at(spec, state, "toGraph", 1).box!.presence).toBe(0);
+  });
+
+  it("rope-wave: the λ bracket spans the distance between two crests of the frozen rope", () => {
+    const spec = scene("rope-wave"),
+      state = initial(spec, "rope"),
+      end = at(spec, state, "toGraph", 1);
+    const rope = Object.keys(end)
+      .filter((k) => k.startsWith("rope.") || k === "crest")
+      .map((k) => end[k]!.position!)
+      .sort((a, b) => a[0]! - b[0]!);
+    const tops = rope.filter(
+      (p, i) => i > 0 && i < rope.length - 1 && p[1]! > rope[i - 1]![1]! && p[1]! >= rope[i + 1]![1]!,
+    );
+    expect(tops.length).toBeGreaterThanOrEqual(2);
+    const bracket = end["crest.cueLambda"]!.scale![0]! * 1.7;
+    expect(bracket).toBeCloseTo(tops[1]![0]! - tops[0]![0]!, 1);
+  });
+
+  it("balance-scale: the equation shown holds for the scene's x", () => {
+    const spec = scene("balance-scale"),
+      state = initial(spec, "standard"),
+      label = at(spec, state, "toEquation", 1)["scale.cueEquation"]!.label!;
+    const x = spec.derive(state.values).x!;
+    const value = (side: string) =>
+      Function("x", "return " + side.replace(/−/g, "-").replace(/(\d)x/g, "$1*x"))(x) as number;
+    const [left, right] = label.split(" = ");
+    expect(value(left!)).toBeCloseTo(value(right!), 9);
+  });
+});
