@@ -37,3 +37,16 @@ export function stepTime(u: number, count: number) {
   return (i + ramp(x - i, 0.06, 0.92)) / n;
 }
 export const mix = (a: number, b: number, u: number) => (u === 1 ? b : a + (b - a) * u);
+
+// The figure's entrance: it rises in (CSS, 0.45 s), its objects assemble from the floor up 40 ms apart (at most
+// 0.4 s for the whole set), each easing in over 0.32 s, and the labels fade in last.
+export const entrance = { piece: 0.32, gap: 0.04, spread: 0.4, labels: [0.45, 0.75] as const, seconds: 0.75 };
+export function entranceAt(seconds: number, rank: number, count: number) {
+  const gap = count > 1 ? Math.min(entrance.gap, entrance.spread / (count - 1)) : 0;
+  return easeOut(phase(seconds, rank * gap, rank * gap + entrance.piece));
+}
+// The first action waits for the entrance by starting later and finishing on time, so the speech is never delayed
+// and the last pose stays the same.
+export function afterEntrance(u: number, duration: number) {
+  return phase(u, Math.min(0.4, (entrance.seconds * 0.6) / Math.max(duration, 0.01)), 1);
+}

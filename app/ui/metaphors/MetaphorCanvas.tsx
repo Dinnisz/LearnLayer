@@ -5,8 +5,8 @@ import type { MetaphorSpec, MetaphorState } from "@core/metaphors/types";
 import { draggedView } from "@core/illustrations/figureTurn";
 import { beginTurn, continueTurn } from "../figures/turnDrag";
 import { objects, lit } from "./sceneObjects";
-import { cameraFor, project, labels } from "./anchors";
-import { keyframes, speechClock, ramp } from "@core/metaphors/motion";
+import { cameraFor, project, labels, addOutline, extentOf, fitDistance, type Extent } from "./anchors";
+import { keyframes, speechClock, ramp, easeOut, entrance, afterEntrance } from "@core/metaphors/motion";
 import { animator, framing } from "./animators";
 import { MetaphorPoster } from "./MetaphorPoster";
 import "./metaphors.css";
@@ -103,6 +103,8 @@ export default function MetaphorCanvas({
     [map, onSpot, last],
   );
   const tilt = useRef<number | null>(null);
+  // When the figure first drew, and the action it opened with: the entrance plays once per figure, not per beat.
+  const arrival = useRef<{ at: number; action: string } | null>(null);
   const view = useRef<number | null>(null);
   const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration });
   const refresh = useRef<() => void>(() => {});
@@ -139,6 +141,19 @@ export default function MetaphorCanvas({
     const { group, dispose, sync } = objects(scene, contrast, focus, reduced);
     world.add(group);
     const update = animator(scene, group, sync, reduced);
+    // Frame what each action draws (its start, middle and end), so nothing leaves the frame and the figure fills it;
+    // between actions the camera eases from one framing to the next.
+    const extents = new Map<string, Extent>();
+    for (const a of spec.actions) {
+      const outline: T.Vector3[] = [];
+      for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+        update(spec.simulate(state, a.id, k * a.seconds));
+        addOutline(group, outline);
+      }
+      const extent = extentOf(outline);
+      if (extent) extents.set(a.id, extent);
+    }
+    const fit = { center: new T.Vector3(), distance: 0, key: "", target: 0, at: 0 };
     const overlay = reduced && surface ? document.createElement("canvas") : null;
     if (overlay) target?.append(overlay);
     let lastKey = -1;
@@ -177,9 +192,14 @@ export default function MetaphorCanvas({
         if (fallback) setAspect(w / h);
         renderer?.setSize(w, h, false);
         camera = cameraFor(scene, w, h, tilt.current ?? scene.camera.pitch);
+        fit.key = "";
         lastKey = -1;
       }
       const config = spec.actions.find((a) => a.id === action);
+      const still = !!(reduced || fallback);
+      if (!arrival.current) arrival.current = { at: performance.now(), action };
+      const enter = still ? Infinity : (performance.now() - arrival.current.at) / 1000;
+      const entering = enter < entrance.seconds;
       const clock =
         progress != null && startFrame
           ? speechClock(progress, duration ?? seconds)
@@ -192,10 +212,32 @@ export default function MetaphorCanvas({
         u === 1 ? last : u === 0 && startFrame ? startFrame : spec.simulate(state, action, u * seconds);
       const keys =
         reduced && !fallback ? keyframes(clock.u, clock.duration, config?.phases ?? [0, 0.33, 0.67, 1]) : null;
-      const at = keys ? (keys.mix === 0 ? keys.from : keys.to) : clock.u;
+      const opening = !still && action === arrival.current.action && !startFrame;
+      const u = opening ? afterEntrance(clock.u, clock.duration) : clock.u;
+      const at = keys ? (keys.mix === 0 ? keys.from : keys.to) : u;
       const frame = sample(at);
       const mix = startFrame && !keys ? ramp(clock.elapsed, 0, Math.min(0.25, clock.duration)) : 1;
-      update(frame, startFrame, mix);
+      update(frame, startFrame, mix, entering ? enter : Infinity);
+      const extent = extents.get(action);
+      if (extent) {
+        const now = performance.now();
+        if (fit.key !== action) {
+          const first = !fit.key;
+          fit.key = action;
+          fit.target = fitDistance(scene, w / h, tilt.current ?? scene.camera.pitch, extent);
+          if (first || still) {
+            fit.distance = fit.target;
+            fit.center.copy(extent.center);
+          }
+          fit.at = now;
+        }
+        // A damped glide (about 0.5 s) to the next action's framing, never a cut.
+        const k = still ? 1 : 1 - Math.exp(-Math.min(0.1, (now - fit.at) / 1000) * 9);
+        fit.at = now;
+        fit.distance += (fit.target - fit.distance) * k;
+        fit.center.lerp(extent.center, k);
+        camera.position.z = fit.distance;
+      }
       framing(
         scene,
         group,
@@ -205,6 +247,16 @@ export default function MetaphorCanvas({
         yaw != null ? T.MathUtils.degToRad(yaw) : (view.current ?? scene.camera.yaw),
         tilt.current ?? scene.camera.pitch,
       );
+      if (entering && !manual) {
+        // A gentle settle while it appears: 3° of orbit and a 4 % dolly that ease out to the exercise view.
+        const rest = 1 - easeOut(enter / entrance.seconds);
+        group.rotation.y += T.MathUtils.degToRad(3) * rest;
+        camera.zoom *= 1 - 0.04 * rest;
+        camera.updateProjectionMatrix();
+      }
+      // Turn about the figure's own middle, so it sits centred in the frame at every turn.
+      if (extent) group.position.copy(fit.center).applyEuler(group.rotation).negate();
+      const shown = entering ? ramp(enter, entrance.labels[0], entrance.labels[1]) : 1;
       if (keys && overlay && surface && renderer) {
         const fading = keys.mix > 0 && keys.mix < 1;
         overlay.style.opacity = String(fading ? 1 - keys.mix : 0);
@@ -275,7 +327,7 @@ export default function MetaphorCanvas({
         if (!label) continue;
         const row = rows[p.i],
           mesh = group.getObjectByName(row.part.id);
-        const opacity = String(mesh?.userData.presence ?? 1);
+        const opacity = String((mesh?.userData.presence ?? 1) * shown);
         label.style.opacity = opacity;
         const leader = el.querySelector<SVGGElement>('[data-path="' + p.i + '"]')?.parentElement;
         if (leader) leader.style.opacity = opacity;
@@ -299,7 +351,7 @@ export default function MetaphorCanvas({
         if (!node || !obj) continue;
         const p = project(obj.position.toArray(), group, camera, w, h);
         node.textContent = f.label;
-        node.style.opacity = String(f.presence ?? 1);
+        node.style.opacity = String((f.presence ?? 1) * shown);
         const radius = node.offsetWidth * 0.5 + 4;
         const x = T.MathUtils.clamp(p.x, radius, w - radius);
         let y = p.y - h * 0.184;
@@ -319,7 +371,8 @@ export default function MetaphorCanvas({
         node.style.top = Math.max(node.offsetHeight * 0.5, y) + "px";
       }
       for (; index < items.length; index++) items[index].textContent = "";
-      if (clock.u < 1 && progress == null && !fallback) token = requestAnimationFrame(draw);
+      const gliding = Math.abs(fit.target - fit.distance) > 0.005;
+      if (((clock.u < 1 && progress == null) || entering || gliding) && !fallback) token = requestAnimationFrame(draw);
     };
     let drag: { x: number; a: number; y: number; pitch: number } | undefined;
     function down(e: PointerEvent) {
@@ -340,6 +393,7 @@ export default function MetaphorCanvas({
       view.current = constrainedYaw((draggedView(drag.a, e.clientX - drag.x) * Math.PI) / 180, scene.camera.yaw);
       tilt.current = T.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.006, Math.PI / 12, Math.PI / 3);
       camera = cameraFor(scene, w, h, tilt.current);
+      fit.key = "";
       lastKey = -1;
       draw();
     }

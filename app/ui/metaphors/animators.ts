@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { MetaphorFrame, MetaphorScene, ActionSpec } from "@core/metaphors/types";
-import { easeOut } from "@core/metaphors/motion";
+import { easeOut, entranceAt } from "@core/metaphors/motion";
 import { vector } from "./sceneObjects";
 
 const hidden = { presence: 0 };
@@ -18,6 +18,15 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
     position = new T.Vector3(),
     scale = new T.Vector3(),
     rotation = new T.Quaternion();
+  // Entrance order: whole objects (the part before the first dot) from the floor up, then left to right.
+  const roots = new Map<string, [number, number]>();
+  for (const p of scene.parts) {
+    const key = p.id.split(".")[0];
+    const at = p.pivot ?? p.position;
+    const seen = roots.get(key);
+    if (!seen || at[1] < seen[0]) roots.set(key, [at[1], at[0]]);
+  }
+  const order = [...roots.entries()].sort((a, b) => a[1][0] - b[1][0] || a[1][1] - b[1][1]).map(([k]) => k);
   const updates = group.children.flatMap((mesh) => {
     const p = base.get(mesh.name);
     if (!p) return [];
@@ -27,6 +36,7 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       ids.push(id.slice(0, id.lastIndexOf(".")));
     }
     const cue = ids.find((id) => id.split(".").at(-1)?.startsWith("cue"));
+    const rank = Math.max(0, order.indexOf(p.id.split(".")[0]));
     const path = p.primitive.kind === "particles" ? curves.get(p.primitive.path) : undefined;
     const mat = mesh instanceof T.Mesh ? (mesh.material as T.Material) : undefined;
     const fade = mesh.userData.fade as T.Material;
@@ -70,7 +80,7 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       }
       return f;
     }
-    return (frame: MetaphorFrame, prev: MetaphorFrame | undefined, mix: number) => {
+    return (frame: MetaphorFrame, prev: MetaphorFrame | undefined, mix: number, enter: number) => {
       let prior = empty;
       if (prev && mix < 1) {
         prior = apply(prev);
@@ -84,7 +94,14 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
         mesh.scale.lerp(scale, 1 - mix);
         mesh.quaternion.slerp(rotation, 1 - mix);
       }
-      const presence = T.MathUtils.lerp(prior.presence ?? 1, f.presence ?? 1, mix);
+      const arrive = enter === Infinity ? 1 : entranceAt(enter, rank, order.length);
+      if (arrive < 1) {
+        // Grow the whole object about its pivot, so its pieces stay together.
+        const k = 0.6 + 0.4 * arrive;
+        mesh.scale.multiplyScalar(k);
+        if (p.pivot) mesh.position.sub(delta.fromArray(p.pivot)).multiplyScalar(k).add(delta);
+      }
+      const presence = T.MathUtils.lerp(prior.presence ?? 1, f.presence ?? 1, mix) * arrive;
       mesh.visible = presence !== 0;
       mesh.userData.presence = presence;
       if (p.primitive.kind === "person")
@@ -110,8 +127,9 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       }
     };
   });
-  return (frame: MetaphorFrame, prev?: MetaphorFrame, mix = 1) => {
-    for (let i = 0; i < updates.length; i++) updates[i](frame, prev, mix);
+  // `enter`: seconds since the figure appeared, or Infinity once it has settled (and for posters and reduced motion).
+  return (frame: MetaphorFrame, prev?: MetaphorFrame, mix = 1, enter = Infinity) => {
+    for (let i = 0; i < updates.length; i++) updates[i](frame, prev, mix, enter);
     sync?.();
   };
 }

@@ -132,11 +132,12 @@ export function RaisableFigure({
     if (floating) {
       const still = reducedMotion();
       const up = phase === "up";
-      const rest = { opacity: 0, transform: still ? "none" : "scale(0.96)" };
+      // Up: a spring from 96 %. Down: it fades where it is, a little faster (0.25 s), never flying anywhere.
+      const rest = { opacity: 0, transform: still ? "none" : up ? "scale(0.96)" : "scale(0.98)" };
       const shown = { opacity: 1, transform: "scale(1)" };
       const animation = element.animate(up ? [rest, shown] : [shown, rest], {
-        duration: still ? 200 : raiseSeconds * 1000,
-        easing: still ? "ease" : up ? "cubic-bezier(0.22, 1.18, 0.36, 1)" : "ease-in-out",
+        duration: still ? 200 : up ? raiseSeconds * 1000 : 250,
+        easing: still ? "ease" : up ? "cubic-bezier(0.22, 1.18, 0.36, 1)" : "cubic-bezier(0.4, 0, 1, 1)",
         fill: "both",
       });
       return () => animation.cancel();

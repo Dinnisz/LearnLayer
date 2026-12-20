@@ -216,3 +216,13 @@ As 17 cenas mostram a passagem entre etapas, a acumulação por estratos, o ritm
 - O JavaScript e CSS do build cresceram cerca de 7,24 kB gzip face ao início da animação. Somados à medição anterior de 107,57 kB, dão cerca de 114,81 kB face a 33e0301, dentro dos 120 kB. Passaram os limites de triângulos, instâncias e chamadas de desenho nas três configurações dos testes.
 - Na cópia limpa do ramo passaram 3 356 testes e 12 ficaram ignorados. Passaram também o lint, o build, cargo fmt --check, cargo clippy e os 26 testes Rust. O teste local não versionado zzprobe.test.ts precisou de uma ligação temporária para a pasta exames e passou também. A ligação foi retirada.
 - O tempo da fala real é estimado a partir da fração narrada e do tempo decorrido. As fases seguem o relógio da ação e a duração efetiva dos intervalos varia com a frase. O modo reduzido usa quatro poses por omissão e entre quatro e seis nas ações com marcações próprias. A validação em Windows e a medição de todas as cenas com a interface completa continuam por fazer.
+
+### Revisão de acabamento · entrada, enquadramento e azul único
+
+[Tabela cena a cena](REVISAO-ANIMACOES-3D.md)
+
+- A figura entra com desfoque do fundo, subida de 12 px, escala de 0,92 para 1 e as peças a juntarem-se com 40 ms de intervalo. A saída e o modo reduzido usam esbatimentos. A narração começa sem esperar pela entrada.
+- O enquadramento passa a ser calculado por ação a partir do contorno das peças. A câmara desliza entre ações e a rotação faz-se em torno do centro da figura.
+- Com uma peça em foco, os outros azuis descansam num tom pálido. O alto contraste não muda.
+- A Bola num fio tem a órbita esbatida. É a única pose final alterada: a assinatura `ball-on-string/standard/cut` foi atualizada de propósito no ficheiro de referência.
+- O build cresce 1,45 kB gzip, cerca de 116,3 kB face a 33e0301. Passaram 3 356 testes (12 ignorados), o lint, o build, cargo fmt, cargo clippy e os 26 testes Rust. O teste local zzprobe.test.ts, que não faz parte do ramo, ficou de fora.

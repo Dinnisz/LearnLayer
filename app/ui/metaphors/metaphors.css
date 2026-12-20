@@ -133,3 +133,38 @@
     font-size: 13px;
   }
 }
+
+/* Entrance: nothing shows until the first frame is drawn, then the figure rises in from 92 % and 12 px lower while it
+   fades in; its objects assemble in the canvas (`entranceAt`) and the labels follow. Exit (the raised layer) fades
+   in place, faster. Reduced motion: a plain cross-fade. */
+.met-stage .met-view:not([data-ready]) {
+  opacity: 0;
+}
+.met-stage .met-view[data-ready] {
+  animation: met-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes met-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+}
+.figure-raise-backdrop:has(+ .figure-raise .met-stage) {
+  transition-duration: 0.25s;
+}
+.figure-raise:has(.met-stage) + .figure-raise-caption-row.shown {
+  transition-delay: 0.5s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .met-stage .met-view[data-ready] {
+    animation: met-fade 0.2s linear both;
+  }
+  .figure-raise:has(.met-stage) + .figure-raise-caption-row.shown {
+    transition-delay: 0s;
+  }
+}
+@keyframes met-fade {
+  from {
+    opacity: 0;
+  }
+}

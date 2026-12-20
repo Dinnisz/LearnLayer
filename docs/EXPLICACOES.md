@@ -262,3 +262,11 @@ As 17 cenas mostram a passagem entre etapas, a acumulação por estratos, o ritm
 As guias temporárias já não entram no cálculo da sombra nem da distância da câmara. As peças recuperam o material original quando a opacidade chega a 1. Os rótulos acompanham a presença e o valor do ângulo muda no próprio rótulo. Na fila, cada cliente alterna os membros durante o passo. O modo reduzido apresenta poses fixas, com instantes próprios para as ações que precisam de mostrar contacto, viragem ou separação.
 
 A galeria permite escolher a onda, procurar pelo nome da cena ou da ação e alternar entre a base partilhada e a versão final. A versão original fica à esquerda. A reprodução na aplicação usa os seis passos e o resumo da lição local, com voz portuguesa sintetizada no Mac. A amostra de desempenho da interface completa cobre o NH₃ no M4. Falta medir a interface de todas as cenas com os diferentes equipamentos dos alunos.
+
+### Entrada da figura, enquadramento e contenção do azul nas analogias 3D
+
+[Revisão cena a cena](REVISAO-ANIMACOES-3D.md)
+
+A figura já não aparece de repente. O fundo desfoca em 250 ms. A cena sobe 12 px e passa de 92 % a 100 % em 450 ms. As peças juntam-se de baixo para cima com 40 ms de intervalo, até 400 ms ao todo. Os rótulos aparecem por último e a câmara assenta 3° e 4 % de aproximação. A narração não espera pela entrada. A saída faz o inverso em 250 ms. Com movimento reduzido há só um esbatimento de 200 ms.
+
+Cada ação passa a ter o seu enquadramento. A app mede o contorno de cada peça no início, a meio e no fim da ação, e a figura enche o centro do palco, deixando os lados aos rótulos. A rotação faz-se em torno do centro da figura. Entre ações a câmara desliza cerca de meio segundo, sem cortes. Com uma peça em foco, as outras peças azuis ficam num azul pálido e só a peça de que se fala fica no azul pleno. O alto contraste mantém o azul pleno em todas. A Bola num fio mostra a órbita esbatida, para se ver a saída pela tangente depois do corte. Falta rever as cenas no Windows e medir a entrada em equipamentos lentos.
