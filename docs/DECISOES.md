@@ -718,3 +718,8 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - **Regra do azul único:** os temas trazem os seus azuis. Ficam escritos só em `ui/styles/themes.css`, ao lado dos tokens do acento, e `scripts/accent.test.ts` passou a aceitar esse ficheiro como definição e as cores dos planetas (`ui/voice/voiceGallery.ts`) como as cores do corpo da mascote: não são acento.
 - **Fontes:** Hermes usa Oswald se existir, senão Bahnschrift (vem com o Windows) e Cascadia Mono; Caderno usa Sitka e Ink Free (vêm com o Windows), com Georgia e cursiva genérica no Mac. Céu pede Inter e cai na Segoe UI.
 - **Falta:** o Dinis escolher o tema (capturas em `Documents\LearnLayer-temas\`); depois decidir se os outros ficam como opção em Aspeto ou saem. No Mac não foi visto ao vivo.
+
+## 2026-12-19: respostas escritas com LaTeX e linhas organizadas; voz sem frases gravadas
+
+- **Respostas escritas** (Pergunta sobre este exercício, texto selecionado): o prompt do TextHelp (versão 6, mudança só desta app) deixa de pedir «maths in Unicode, never LaTeX» e pede LaTeX entre `$…$` na frase e `$$…$$` numa linha sozinha, frases curtas, listas com «- » e nada de Markdown além disso. O palco desenha cada item com `AnswerText` (`core/problems/answerLayout.ts`): frases com a matemática tipografada, fórmulas à parte centradas, listas como listas. As respostas antigas em Unicode continuam legíveis.
+- **Voz:** as frases de abertura gravadas («Vamos ao ponto 2») deixaram de tocar: foram gravadas com a voz antiga (Joana) e cada resposta começava numa voz diferente da escolhida. A abertura do próprio modelo é dita primeiro, na voz escolhida.

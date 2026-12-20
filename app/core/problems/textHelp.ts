@@ -18,9 +18,27 @@ export interface TextHelp {
   followUps: string[] | null;
 }
 
+/**
+ * The Mac's rule «maths in Unicode, never LaTeX» left the answers' formulas as flat text (a/b, x^2 by hand) and their
+ * lines run together (Dinis, 2026-12-19). On Windows and the Mac of this app the stage typesets LaTeX and lays the
+ * lines out (`AnswerLayout`), so the prompt asks for both: a Windows change, with its own version for the cache.
+ */
+const swiftMathRule = ", keeping the passage's notation; maths in Unicode, never LaTeX.";
+export const textHelpLayoutRule =
+  ", keeping the passage's notation. Write maths in LaTeX: inline between single dollar signs " +
+  "($a = \\frac{\\Delta v}{\\Delta t}$), and a formula or a calculation that stands on its own on its own line " +
+  "between double dollar signs ($$v = 20 - 4 \\cdot 5 = 0$$), never bare LaTeX outside the dollar signs. Units in " +
+  '\\text{} inside the formula, or as plain words after it. Keep each item of "explanation" short: a sentence, ' +
+  'then its formula on the next line; when an item lists cases or values, one per line starting with "- ". No ' +
+  "headings, no bold, no Markdown other than these lists and code fences.";
+
 export const TextHelpPrompt = {
-  version: swiftText("TextHelp", "version#0"),
-  system: (language: string) => swiftText("TextHelp", "system#0", { language }),
+  version: "6",
+  system: (language: string) => {
+    const swift = swiftText("TextHelp", "system#0", { language });
+    if (!swift.includes(swiftMathRule)) throw new Error("TextHelp: the maths rule moved");
+    return swift.replace(swiftMathRule, () => textHelpLayoutRule);
+  },
   user: (passage: string, context: string) => swiftText("TextHelp", "user#0", { passage, context }),
   schema: swiftSchema("TextHelpPrompt.schema"),
 };

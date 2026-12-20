@@ -93,6 +93,7 @@ import {
 } from "../ai/solver";
 import { Icon } from "../components/Icon";
 import { MathText, MathView, NoteText, untypesetMath } from "../components/Math";
+import { AnswerText } from "../components/AnswerText";
 import { NoteMath } from "@core/math/noteMath";
 import { MorphView } from "../components/MorphView";
 import { AnswerLanguageProvider, useAnswerT, useLanguage, useT } from "../i18n";
@@ -3559,9 +3560,7 @@ function FollowUpView({ session }: { session: QuestionSession }) {
       {session.followUpQuestion && <p className="stage-asks">{session.followUpQuestion}</p>}
       {session.isAnsweringFollowUp && <p className="stage-progress">{t("Thinking…")}</p>}
       {session.followUpAnswer?.map((paragraph, index) => (
-        <p key={index} className="stage-paragraph">
-          <MathText text={t(paragraph)} />
-        </p>
+        <AnswerText key={index} text={t(paragraph)} className="stage-paragraph" />
       ))}
       {!session.followUpQuestion && session.followUps.length > 0 && (
         <ul className="stage-suggestions">
