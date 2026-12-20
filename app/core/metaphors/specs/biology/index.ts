@@ -1,0 +1,11 @@
+import s0 from "./card-decks-meiosis";
+import s1 from "./cell-factory";
+import s2 from "./lock-key-enzyme";
+import s3 from "./recipe-photocopy-protein";
+import s4 from "./relay-neuron";
+import s5 from "./security-immune";
+import s6 from "./sieve-osmosis";
+import s7 from "./trophic-relay-energy";
+import s8 from "./two-pumps-circulation";
+import s9 from "./zipper-dna";
+export const biology = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9];

@@ -12,7 +12,7 @@ export default spec({
   areas: ["math", "math"],
   concepts: ["half-cake-series"],
   triggers: {
-    pt: ["série geométrica", "soma infinita", "progressão geométrica convergente"],
+    pt: ["série geométrica", "soma infinita", "progressão geométrica convergente", "progressão geométrica"],
     en: ["geometric series", "infinite sum"],
   },
   antiTriggers: { pt: ["alternada", "teste de convergência"], en: ["alternating", "convergence test"] },

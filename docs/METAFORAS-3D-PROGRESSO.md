@@ -148,3 +148,7 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Fase 7 · Programação, Lógica e Economia
 
 [16 cenas e quatro estados da fila](capturas-metaforas/fase-7/LEIA-ME.md). 74 metáforas registadas. Próxima fase, Biologia, Geologia, texto e relatório de cobertura.
+
+## Fase 8 · Biologia, Geologia e texto
+
+[Últimas 17 cenas](capturas-metaforas/fase-8/LEIA-ME.md). Catálogo com 91 entradas e 123 combinações de cena e variante. [Cobertura da amostra](METAFORAS-3D-COBERTURA.md). Segue-se a fase 9, com a verificação de acessibilidade e desempenho.

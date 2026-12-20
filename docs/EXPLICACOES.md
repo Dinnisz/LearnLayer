@@ -201,3 +201,5 @@ Fase 5. Juntaram-se 31 cenas de Física e Química com testes numéricos e estru
 Fase 6. Há 16 novas analogias de Matemática e oito de Cálculo, incluindo a variante do mapa para o potencial elétrico. As fórmulas indefinidas fazem recuar para a imagem qualitativa. O mostrador de distância fica vazio sem valor validado. Faltam as ondas de Programação, Lógica, Economia, Biologia, Geologia e texto.
 
 Fase 7. As cenas de estruturas reutilizam as simulações discretas da aplicação. As legendas podem identificar elementos do exercício na fila, lista e pesquisa. A variante stockFlow do balde permite falar de stocks e fluxos sem mostrar unidades de volume. O grafo ainda usa uma topologia fixa.
+
+Fase 8. As analogias passam a cobrir também Biologia, Geologia e texto. Em Português, línguas e História, a seleção exige uma dúvida explícita. Em métrica a cena acompanha a contagem confirmada na resolução. O relatório de cobertura mede a seleção, sem avaliar a narração. Seguem-se as verificações de acessibilidade e desempenho.

@@ -124,3 +124,13 @@ it("simulates discrete steps and checks economic equilibrium", () => {
   expect(get("restaurant-queue").check({ size: 9, arrivalRate: 3, wait: 3 }, "rates")?.ok).toBe(true);
   expect(get("restaurant-queue").check({ size: 5, arrivalRate: 3, wait: 3 }, "rates")?.ok).toBe(false);
 });
+
+import { classroom } from "./classroom";
+it("checks classroom outcomes before showing symbolic cards and layers", () => {
+  const cards = MetaphorCatalog.byId("card-decks-meiosis")!,
+    state = initial(cards);
+  expect(classroom(cards.id, state, ["Aa", "Aa"], "Aa × Aa", "AA Aa aa")).toBe(true);
+  expect(state.ops).toEqual(["AA", "Aa", "Aa", "aa"]);
+  expect(classroom(cards.id, state, ["Aa", "Aa"], "Aa × Aa", "AA only")).toBe(false);
+  expect(classroom("newspaper-pile-strata", state, ["A", "B", "C"], "A B C", "C B A")).toBe(false);
+});

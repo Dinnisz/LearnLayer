@@ -1,3 +1,4 @@
+import { classroom } from "./classroom";
 import { binarySearchTrace, linkedListAfter } from "../illustrations/animated/algorithms";
 import { assignments } from "./specs/computing/labeled-boxes-variables";
 import { replay } from "./specs/computing/restaurant-queue";
@@ -18,6 +19,8 @@ export function structure(
   const matches = (s: string) => resultText.includes(plain(s).replace(/\s/g, ""));
   if (items.length > 8 || ops.length > 12 || items.some((x) => x.length > 12) || ops.some((x) => x.length > 40))
     return false;
+  const verified = classroom(s.id, state, items, question, work);
+  if (verified !== null) return verified;
   if (s.id === "restaurant-queue") {
     const result = replay(items, ops, state.variant === "lifo");
     if (!result || !ops.length || !work || result.removed.some((id) => !matches(id))) return false;
