@@ -31,10 +31,14 @@ export const gauge = prop("gauge", () => [
   box("needle", [0.17, 0.23, 0.12], [0.075, 0.62, 0.05], blue, [0, 0, -0.64]),
   ball("pivot", [0, 0, 0.13], 0.1),
 ]);
-export const count = prop("count", () => [
+export const count = prop("count", (o) => [
   box("", O, [2.06, 1.07, 0.42]),
   box("", [0, 0, 0.2], [1.9, 0.9, 0.09], "shade"),
-  ...["012345", "12", "01346"].flatMap((digits, j) =>
+  ...Array.from((o.display ?? "012").padStart(3, " ").slice(-3), (d) =>
+    d === " "
+      ? ""
+      : (["012345", "12", "01346", "01236", "1256", "02356", "023456", "012", "0123456", "012356"][Number(d)] ?? ""),
+  ).flatMap((digits, j) =>
     [...digits].map((v) => {
       const i = Number(v);
       return box(

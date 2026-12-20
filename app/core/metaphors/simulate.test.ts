@@ -71,3 +71,30 @@ it("checks the equilibrium quotient", () => {
   const x = equilibrium.derive({ A: 1, B: 1, K: 4 }).product!;
   expect(x / (1 - x) ** 2).toBeCloseTo(4);
 });
+
+import { MetaphorCatalog } from "./catalog";
+import { binomial } from "./specs/math/galton-board";
+import { apply } from "./specs/math/function-machine";
+it("checks roots, compositions, signed projections, powers and normalized mass", () => {
+  const derive = (id: string, v: Record<string, number>) => MetaphorCatalog.byId(id)!.derive(v);
+  expect(derive("balance-scale", { a: 2, b: 1, c: 1, d: 3 })).toMatchObject({ x: 2, left: 5, right: 5 });
+  expect(derive("balance-scale", { a: 1, b: 1, c: 1, d: 3 }).x).toBeUndefined();
+  expect(apply("2*x+1", "x^2", 3)).toBe(19);
+  expect(derive("sun-shadow-projection", { length: 3, angle: 120, b: 2 }).dot).toBeCloseTo(-3);
+  expect(derive("turntable-zoom-complex", { r: 2, theta: Math.PI / 2, n: 3 }).radius).toBe(8);
+  expect(Array.from({ length: 11 }, (_, k) => binomial(10, k, 0.4)).reduce((x, y) => x + y)).toBeCloseTo(1);
+});
+it("checks integral approximations, orientation and constrained extrema", () => {
+  const slices = MetaphorCatalog.byId("bread-slices-volume")!.derive({ a: 0, b: 1, n: 100 });
+  expect(slices.sum).toBeCloseTo(slices.volume!, 3);
+  expect(MetaphorCatalog.byId("rubber-grid")!.derive({ a: -2, b: 1, c: 0, d: 3 }).J).toBeCloseTo(-6);
+  expect(MetaphorCatalog.byId("trail-on-hill")!.derive({ c: 1, x: 1, y: 0 }).residual).toBe(0);
+});
+
+import { invariantFailure } from "./invariants";
+it("rejects mismatched solutions and undefined slopes", () => {
+  const slope = MetaphorCatalog.byId("stairs-slope")!;
+  expect(invariantFailure(slope, { dy: 1, dx: 2 }, "standard", "m=0,5")).toBeNull();
+  expect(invariantFailure(slope, { dy: 1, dx: 2 }, "standard", "m=2")).toBeTruthy();
+  expect(invariantFailure(slope, { dy: 1, dx: 0 }, "standard", "")).toBeTruthy();
+});

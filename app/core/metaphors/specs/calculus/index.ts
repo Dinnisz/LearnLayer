@@ -1,3 +1,11 @@
-import s0 from "./paddle-wheel";
-import s1 from "./rain-net";
-export const calculus = [s0, s1];
+import s0 from "./bread-slices-volume";
+import s1 from "./car-prediction-taylor";
+import s2 from "./cart-in-wind";
+import s3 from "./hiking-map";
+import s4 from "./paddle-wheel";
+import s5 from "./rain-net";
+import s6 from "./rubber-grid";
+import s7 from "./speedometer-odometer";
+import s8 from "./trail-on-hill";
+import s9 from "./zoom-lens-tangent";
+export const calculus = [s0, s1, s2, s3, s4, s5, s6, s7, s8, s9];

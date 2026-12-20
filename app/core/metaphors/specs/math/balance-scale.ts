@@ -1,0 +1,70 @@
+// OpenStax Precalculus 2e, Introductory Statistics
+import { spec, param } from "../../spec";
+import { compose, place as p } from "../../composition";
+import { seq } from "../../sceneKit";
+import { parseExpression, evaluate } from "../../../math/expression";
+export default spec({
+  id: "balance-scale",
+  version: 1,
+  tier: "Q",
+  source: "OpenStax Precalculus 2e, Introductory Statistics",
+  titleKey: "metaphor.balance-scale.title",
+  areas: ["math", "math"],
+  concepts: ["balance-scale"],
+  triggers: {
+    pt: ["equação do primeiro grau", "equação linear", "isolar a incógnita", "inequação linear"],
+    en: ["linear equation", "linear inequality"],
+  },
+  antiTriggers: { pt: ["segundo grau", "módulo", "exponencial"], en: ["quadratic", "absolute value", "exponential"] },
+  holds: ["Linear equations"],
+  neverFor: ["quadratic,absolute value,exponential"],
+  parts: [
+    { id: "bag", labelKey: "metaphor.balance-scale.bag.thing", standsFor: "Unknown" },
+    { id: "scale", labelKey: "metaphor.balance-scale.scale.thing", standsFor: "Equality" },
+    { id: "weights", labelKey: "metaphor.balance-scale.weights.thing", standsFor: "Right side" },
+  ],
+  mapping: [
+    { thingKey: "metaphor.balance-scale.bag.thing", conceptKey: "metaphor.balance-scale.bag.concept", param: "x" },
+    { thingKey: "metaphor.balance-scale.scale.thing", conceptKey: "metaphor.balance-scale.scale.concept", param: null },
+    {
+      thingKey: "metaphor.balance-scale.weights.thing",
+      conceptKey: "metaphor.balance-scale.weights.concept",
+      param: "right",
+    },
+  ],
+  breaks: [
+    {
+      id: "bound-1",
+      text: "No negative weights or sign reversal.",
+      cardKey: "metaphor.balance-scale.breaks.bound-1.card",
+    },
+    { id: "bound-2", text: "Division by zero is undefined.", cardKey: "metaphor.balance-scale.breaks.bound-2.card" },
+    { id: "bound-3", text: "Only linear equations.", cardKey: "metaphor.balance-scale.breaks.bound-3.card" },
+  ],
+  variants: ["standard"],
+  actions: [{ id: "balance", shows: "balance", sets: ["a", "b", "c", "d"], seconds: 3 }],
+  params: {
+    a: param("dimensionless", "", "a", 2, -1e8, 1e30, false),
+    b: param("dimensionless", "", "b", 1, -1e8, 1e30, false),
+    c: param("dimensionless", "", "c", 1, -1e8, 1e30, false),
+    d: param("dimensionless", "", "d", 3, -1e8, 1e30, false),
+    x: param("dimensionless", "", "x", -1e20, -1e20, 1e30, true),
+    left: param("dimensionless", "", "left", -1e30, -1e30, 1e30, true),
+    right: param("dimensionless", "", "right", -1e30, -1e30, 1e30, true),
+  },
+  calculate: (v, _mode) => {
+    const x = (v.d - v.b) / (v.a - v.c);
+    return {
+      x,
+      left: evaluate(parseExpression("a*x+b"), { a: v.a, x, b: v.b }),
+      right: evaluate(parseExpression("c*x+d"), { c: v.c, x, d: v.d }),
+    };
+  },
+  ...compose((_state, _a, u) => {
+    return [
+      p("scale", "scale", 0, -0.22, 0, 1.66),
+      p("bag", "bag", -1.42, 0.09, 0, 0.61),
+      ...seq(3, (i) => p("weights." + i, "disc", 1.43, -0.23 + 0.14 * i + (1 - u) * i * 0.69, 0, 0.49)),
+    ];
+  }),
+});

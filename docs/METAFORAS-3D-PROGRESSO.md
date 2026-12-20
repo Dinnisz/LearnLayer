@@ -140,3 +140,7 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Fase 5 · Física e Química
 
 [31 cenas e respetivas limitações](capturas-metaforas/fase-5/LEIA-ME.md), 34 no catálogo. Verificações de conservação, rotacional, fluxo, ângulos, Balmer e quociente de equilíbrio. Início dos exemplos independentes para cobertura. Segue-se a fase 6.
+
+## Fase 6 · Matemática e Cálculo
+
+[24 novas cenas](capturas-metaforas/fase-6/LEIA-ME.md), 58 no catálogo. Casos de cobertura, variantes para potencial elétrico e validação adicional de relações. Próxima fase, Programação, Lógica e Economia.
