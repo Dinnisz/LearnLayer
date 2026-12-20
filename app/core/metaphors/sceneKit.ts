@@ -78,6 +78,7 @@ export type Options = {
   count?: number;
   display?: string;
   label?: string;
+  draw?: number;
   coils?: number;
   pose?: import("./types").Pose;
   width?: number;

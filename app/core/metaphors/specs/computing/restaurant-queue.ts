@@ -158,19 +158,19 @@ export default spec({
       const x = 1.54 - 0.575 * i + shift - (action === "arrive" && i === size - 1 ? 1.65 * (1 - u) : 0);
       parts["queue.slot" + i] = {
         position: [x, -0.3, 0.81],
-        visible: i < size && !(serve && !i && u === 1),
+        presence: Number(i < size && !(serve && !i && u === 1)),
         label: stack ? undefined : list[i],
       };
       const plates = (stack ? list.length : 3) + Number(action === "pushPlate");
       const lift = i === plates - 1 ? (action === "popPlate" ? u : action === "pushPlate" ? 1 - u : 0) : 0;
       parts["plateStack." + i] = {
         position: [2.15, 0.18 + i * 0.105 + lift, -0.43],
-        visible: i < plates && lift < 1,
+        presence: Number(i < plates && lift < 1),
         label: stack ? list[i] : undefined,
       };
     }
     for (let i = 0; i < 3; i++)
-      parts["waiter" + (i + 1)] = { visible: i < v.servers + Number(action === "addWaiter" && u > 0.45) };
+      parts["waiter" + (i + 1)] = { presence: Number(i < v.servers + Number(action === "addWaiter" && u > 0.45)) };
     return parts;
   },
 });

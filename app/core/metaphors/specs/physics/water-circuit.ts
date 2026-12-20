@@ -241,17 +241,20 @@ export default spec({
     const parts: MetaphorFrame["parts"] = {};
     const t = action === "cutPipe" ? Math.min(0.38, u) : u;
     const flow = v.flow / (1 + v.flow);
-    parts["pipe.flow"] = { offset: t * flow, visible: action !== "cutPipe" || u < 0.38 };
+    parts["pipe.flow"] = { offset: t * flow, presence: Number(action !== "cutPipe" || u < 0.38) };
     const cut = action === "cutPipe" && u >= 0.38;
-    parts.pipe = { visible: !cut };
-    parts["pipe.upper"] = parts["pipe.lower"] = { visible: cut };
+    parts.pipe = { presence: Number(!cut) };
+    parts["pipe.upper"] = parts["pipe.lower"] = { presence: Number(cut) };
 
     for (let i = 0; i < count(variant); i++) {
       const visible = action !== "addParallel" || i === 0 || u > 0.35;
-      parts["pipe." + i] = { visible };
-      parts["pipe." + i + ".flow"] = { offset: (t * v["flow" + (i + 1)]) / (1 + v.flow), visible: visible && !cut };
+      parts["pipe." + i] = { presence: Number(visible) };
+      parts["pipe." + i + ".flow"] = {
+        offset: (t * v["flow" + (i + 1)]) / (1 + v.flow),
+        presence: Number(visible && !cut),
+      };
       parts["narrow" + (i + 1)] = {
-        visible,
+        presence: Number(visible),
         scale: [action === "narrow" ? 1.5 - 0.5 * u : 1, 1, action === "narrow" ? 1.5 - 0.5 * u : 1],
       };
     }

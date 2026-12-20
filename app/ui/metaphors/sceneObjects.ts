@@ -119,8 +119,8 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
   const people = new Map<string, T.Object3D[]>();
   const contacts = new Map<string, T.Object3D[]>();
   const positions = new Map(scene.parts.map((p) => [p.id, p]));
-  function material(look: Look, basic = false) {
-    const key = look + basic;
+  function material(look: Look, basic = false, id = "") {
+    const key = look + basic + id;
     const cached = materials.get(key);
     if (cached) return cached;
     const alpha = contrast ? 1 : opacity[look];
@@ -179,7 +179,7 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
             ? "faint"
             : "accent"
           : look;
-      const mat = material(tone, p.kind === "particles" || p.kind === "arrow");
+      const mat = material(tone, p.kind === "particles" || p.kind === "arrow", id);
       const g =
         p.kind === "particles" && reduced
           ? geometry({ kind: "arrow", from: [0, -0.16, 0], to: [0, 0.16, 0] }).scale(0.57, 1, 0.57)
@@ -204,25 +204,51 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
   const effects = new T.Group();
   effects.name = "effects";
   group.add(effects);
+  const matrix = new T.Matrix4(),
+    point = new T.Vector3(),
+    white = new T.Color(0xffffff);
   for (const items of people.values()) {
     const mesh = new T.InstancedMesh(
       geometry(positions.get(items[0].name)!.primitive),
-      material("solid"),
+      material("solid", false, items[0].name),
       items.length,
     );
+    const fade = new T.InstancedBufferAttribute(new Float32Array(items.length), 1);
+    mesh.geometry.setAttribute("presence", fade);
+    const mat = mesh.material as T.Material;
+    const compile = mat.onBeforeCompile;
+    mat.onBeforeCompile = (shader, renderer) => {
+      compile.call(mat, shader, renderer);
+      shader.vertexShader =
+        "attribute float presence; varying float opacityFactor;\n" +
+        shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nopacityFactor=presence;");
+      shader.fragmentShader =
+        "varying float opacityFactor;\n" +
+        shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          "diffuseColor.a*=opacityFactor;\n#include <opaque_fragment>",
+        );
+    };
     mesh.name = items[0].name;
     mesh.frustumCulled = false;
     effects.add(mesh);
     batches.push(() => {
-      items.forEach((obj, i) => {
+      let fading = false;
+      for (let i = 0; i < items.length; i++) {
+        const obj = items[i];
+        const alpha = obj.userData.presence ?? 1;
+        fade.setX(i, alpha);
+        fading ||= alpha > 0 && alpha < 1;
         const p = positions.get(obj.name)!;
-        if (p.primitive.kind !== "person") return;
+        if (p.primitive.kind !== "person") continue;
         const { width, height } = p.primitive;
-        const scale = new T.Vector3(width, height, width).multiply(obj.scale);
+        const scale = point.set(width, height, width).multiply(obj.scale);
         if (!obj.visible) scale.setScalar(0);
-        mesh.setMatrixAt(i, new T.Matrix4().compose(obj.position, obj.quaternion, scale));
-        mesh.setColorAt(i, active(p.id) || p.look === "accent" ? blue : new T.Color(0xffffff));
-      });
+        mesh.setMatrixAt(i, matrix.compose(obj.position, obj.quaternion, scale));
+        mesh.setColorAt(i, active(p.id) || p.look === "accent" ? blue : white);
+      }
+      mat.transparent = fading;
+      fade.needsUpdate = true;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     });
@@ -248,14 +274,14 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     }
     const slot = index++;
     batches.push(() => {
-      const point = at.clone().add(list[0].position).sub(initial);
+      point.copy(at).add(list[0].position).sub(initial);
       shadows.setMatrixAt(
         slot,
-        new T.Matrix4()
+        matrix
           .makeScale(
-            ...((list[0].visible
-              ? [Math.max(0.38, size.x * 1.35), 1, Math.max(size.z * 1.5, 0.57)]
-              : [0, 0, 0]) as Point),
+            Math.max(0.38, size.x * 1.35) * (list[0].userData.presence ?? 1),
+            1,
+            Math.max(size.z * 1.5, 0.57) * (list[0].userData.presence ?? 1),
           )
           .setPosition(point),
       );
@@ -263,7 +289,7 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     });
   }
   function sync() {
-    batches.forEach((f) => f());
+    for (let i = 0; i < batches.length; i++) batches[i]();
   }
   sync();
   function dispose() {

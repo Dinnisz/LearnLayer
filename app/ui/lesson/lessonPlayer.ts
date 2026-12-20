@@ -149,7 +149,8 @@ export class LessonPlayer {
       // This line first, so its clips are made before the next one's.
       this.prepare?.(beat.say);
       if (next) this.prepare?.(next);
-      const current = moment(feed.review, beat, this.state.previousMetaphor);
+      const current = moment(feed.review, beat, this.state.previousMetaphor, !!this.state.metaphor);
+      if (current && current.progress == null && this.voiceIsOn) current.progress = 0;
       this.set({ metaphor: current, previousMetaphor: current ?? this.state.previousMetaphor });
       await this.playBeat(beat, index, narrate);
       index += 1;
@@ -241,7 +242,10 @@ export class LessonPlayer {
    */
   voiceProgressed(fraction: number, elapsed: number): void {
     const m = this.state.metaphor;
-    if (m && m.progress !== 1 && !this.stopped) this.set({ metaphor: { ...m, progress: fraction } });
+    if (m && m.progress !== 1 && !this.stopped)
+      this.set({
+        metaphor: { ...m, progress: fraction, duration: fraction > 0 && elapsed > 0 ? elapsed / fraction : m.duration },
+      });
     // The figure's join lands as the voice gets to it.
     if (this.figureLater && this.figureLater.beat === this.state.beat && fraction >= LessonPlayer.figureJoinFraction)
       this.landFigure(this.figureLater.beat);

@@ -224,3 +224,9 @@ Nas metáforas estruturais, a app compara cada valor de `scene.set` com a estrut
 Em DEV, o registo local da lição em `lessons.json` inclui em `script.rawResponse` o texto que o modelo devolveu antes da validação. Inclui as cenas que a validação retirou. Só há registo quando a resposta pode ser descodificada como lição. Os registos antigos não permitem recuperar a resposta original.
 
 [Foto da lição do NH₃](capturas-metaforas/nh3/licao-nh3.png). Para repetir o ensaio local, abrir `overlay.html?demo=sample&mock=1&metaphors=nh3` em DEV e escolher «Explica-me». A reprodução usa uma resposta de teste. Falta repetir a pergunta ao vivo.
+
+### Movimento 3D · relógio da fala, presença, câmara e continuidade entre frases
+
+A simulação recebe o tempo cúbico e o linear. Na lição, as peças partem da pose anterior e rodam pelo arco curto durante a mistura de 250 ms. As margens da fala são de 150 e 300 ms, proporcionais nas frases curtas. O movimento reduzido dissolve fotogramas fixos. A referência a886d85b fixa os valores e poses finais das 91 cenas, incluindo as variantes. Faltam as fases próprias das ondas A a D. As comparações usam WebGL local e a reprodução da lição usa as frases gravadas com voz sintetizada no Mac.
+
+[Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/base/LEIA-ME.md)

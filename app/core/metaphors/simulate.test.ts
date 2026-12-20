@@ -29,9 +29,9 @@ it("preserves FIFO and LIFO and rejects underflow", () => {
 it("opens only the shared span and stops all branches without detaching the meter", () => {
   const state = initial(circuit, "parallel2");
   const frame = circuit.simulate(state, "cutPipe", 3);
-  expect(frame.parts.pipe.visible).toBe(false);
-  for (const id of ["pipe.upper", "pipe.lower", "flowMeter"]) expect(frame.parts[id].visible).not.toBe(false);
-  for (const id of ["pipe.flow", "pipe.0.flow", "pipe.1.flow"]) expect(frame.parts[id].visible).toBe(false);
+  expect(frame.parts.pipe.presence).toBe(0);
+  for (const id of ["pipe.upper", "pipe.lower", "flowMeter"]) expect(frame.parts[id].presence).not.toBe(0);
+  for (const id of ["pipe.flow", "pipe.0.flow", "pipe.1.flow"]) expect(frame.parts[id].presence).toBe(0);
   const lower = circuit.build(state).parts.find((p) => p.id === "pipe.lower")!.primitive;
   expect(lower.kind === "tube" && lower.path.some((p) => p[1] === -1.34)).toBe(true);
 });

@@ -1,52 +1,150 @@
 import * as T from "three";
-import type { MetaphorFrame, MetaphorScene } from "@core/metaphors/types";
+import type { MetaphorFrame, MetaphorScene, ActionSpec } from "@core/metaphors/types";
+import { easeOut } from "@core/metaphors/motion";
 import { vector } from "./sceneObjects";
+
+const empty: MetaphorFrame["parts"][string] = {};
+const up = new T.Vector3(0, 1, 0);
 export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void, reduced = false) {
   const base = new Map(scene.parts.map((p) => [p.id, p]));
   const curves = new Map<string, T.CatmullRomCurve3>();
   for (const p of scene.parts)
     if (p.primitive.kind === "tube") curves.set(p.id, new T.CatmullRomCurve3(p.primitive.path.map(vector)));
-  return (frame: MetaphorFrame) => {
-    for (const mesh of group.children) {
-      const p = base.get(mesh.name);
-      if (!p) continue;
-      let id = p.id;
-      while (!(id in frame.parts) && id.includes(".")) id = id.slice(0, id.lastIndexOf("."));
-      const f = frame.parts[id] ?? {};
-      const origin = base.get(id)?.position ?? p.position;
-      mesh.position.copy(vector(p.position));
-      if (f.position) mesh.position.add(vector(f.position).sub(vector(origin)));
-      mesh.rotation.set(...(p.rotation ?? [0, 0, 0]));
-      if (f.angle) mesh.rotation.z += f.angle;
-      mesh.scale.set(...(f.scale ?? [1, 1, 1]));
-      if (p.pivot && f.rotation && f.position) {
-        const q = new T.Quaternion().setFromEuler(new T.Euler(...f.rotation));
+  const m = new T.Matrix4(),
+    q = new T.Quaternion(),
+    euler = new T.Euler(),
+    delta = new T.Vector3(),
+    position = new T.Vector3(),
+    scale = new T.Vector3(),
+    rotation = new T.Quaternion();
+  const updates = group.children.flatMap((mesh) => {
+    const p = base.get(mesh.name);
+    if (!p) return [];
+    const ids = [p.id];
+    while (ids[ids.length - 1].includes(".")) {
+      const id = ids[ids.length - 1];
+      ids.push(id.slice(0, id.lastIndexOf(".")));
+    }
+    const path = p.primitive.kind === "particles" ? curves.get(p.primitive.path) : undefined;
+    const mat = mesh instanceof T.Mesh ? (mesh.material as T.Material) : undefined;
+    const alpha = mat?.opacity ?? 1;
+    const samples =
+      path && reduced && mesh instanceof T.InstancedMesh
+        ? Array.from({ length: mesh.count }, (_, i) => {
+            const t = (i + 0.5) / mesh.count;
+            return new T.Matrix4()
+              .makeRotationFromQuaternion(q.setFromUnitVectors(up, path.getTangentAt(t)))
+              .setPosition(path.getPointAt(t));
+          })
+        : null;
+    function apply(frame: MetaphorFrame) {
+      let id = p!.id;
+      for (let i = 0; i < ids.length; i++)
+        if (frame.parts[ids[i]]) {
+          id = ids[i];
+          break;
+        }
+      const f = frame.parts[id] ?? empty;
+      const origin = base.get(id)?.position ?? p!.position;
+      mesh.position.fromArray(p!.position);
+      if (f.position) mesh.position.sub(delta.fromArray(origin)).add(delta.fromArray(f.position));
+      const r = p!.rotation;
+      mesh.rotation.set(r?.[0] ?? 0, r?.[1] ?? 0, (r?.[2] ?? 0) + (f.angle ?? 0));
+      if (f.scale) mesh.scale.fromArray(f.scale);
+      else mesh.scale.setScalar(1);
+      if (f.level !== undefined) mesh.scale.y = f.level;
+      const presence = f.presence ?? 1;
+      mesh.scale.multiplyScalar(0.6 + 0.4 * easeOut(presence));
+      if (p!.pivot && f.rotation && f.position) {
+        const a = f.rotation;
+        q.setFromEuler(euler.set(a[0], a[1], a[2]));
         mesh.position
-          .copy(vector(p.position))
-          .sub(vector(p.pivot))
+          .fromArray(p!.position)
+          .sub(delta.fromArray(p!.pivot))
           .multiply(mesh.scale)
           .applyQuaternion(q)
-          .add(vector(f.position));
+          .add(delta.fromArray(f.position));
         mesh.quaternion.premultiply(q);
       }
-      if (f.level !== undefined) mesh.scale.y = f.level;
-      mesh.visible = f.visible !== false;
-      if (mesh instanceof T.InstancedMesh && p.primitive.kind === "particles") {
-        const path = curves.get(p.primitive.path);
-        if (!path) continue;
-        const m = new T.Matrix4();
+      return f;
+    }
+    return (frame: MetaphorFrame, prev: MetaphorFrame | undefined, mix: number) => {
+      let prior = empty;
+      if (prev && mix < 1) {
+        prior = apply(prev);
+        position.copy(mesh.position);
+        scale.copy(mesh.scale);
+        rotation.copy(mesh.quaternion);
+      }
+      const f = apply(frame);
+      if (prev && mix < 1) {
+        mesh.position.lerp(position, 1 - mix);
+        mesh.scale.lerp(scale, 1 - mix);
+        mesh.quaternion.slerp(rotation, 1 - mix);
+      }
+      const presence = T.MathUtils.lerp(prior.presence ?? 1, f.presence ?? 1, mix);
+      mesh.visible = presence !== 0;
+      mesh.userData.presence = presence;
+      if (mat) {
+        mat.opacity = alpha * presence;
+        mat.transparent = mat.opacity < 1;
+        mat.depthWrite = !mat.transparent;
+      }
+      if (mesh instanceof T.Mesh && p.primitive.kind === "tube") {
+        const draw = T.MathUtils.lerp(prior.draw ?? 1, f.draw ?? 1, mix);
+        mesh.geometry.setDrawRange(0, Math.round((draw * mesh.geometry.index!.count) / 3) * 3);
+      }
+      if (mesh instanceof T.InstancedMesh && path) {
+        const offset = T.MathUtils.lerp(prior.offset ?? 0, f.offset ?? 0, mix);
         for (let i = 0; i < mesh.count; i++) {
-          const fraction = reduced ? (i + 0.5) / mesh.count : (i / mesh.count + (f.offset ?? 0) + 100) % 1;
-          if (reduced)
-            m.makeRotationFromQuaternion(
-              new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), path.getTangentAt(fraction)),
-            );
-          mesh.setMatrixAt(i, m.setPosition(path.getPointAt(fraction)));
+          mesh.setMatrixAt(
+            i,
+            samples ? samples[i] : m.setPosition(path.getPointAt((i / mesh.count + offset + 100) % 1, delta)),
+          );
         }
         mesh.instanceMatrix.needsUpdate = true;
         mesh.frustumCulled = false;
       }
-    }
+    };
+  });
+  return (frame: MetaphorFrame, prev?: MetaphorFrame, mix = 1) => {
+    for (let i = 0; i < updates.length; i++) updates[i](frame, prev, mix);
     sync?.();
   };
+}
+
+export function framing(
+  scene: MetaphorScene,
+  group: T.Group,
+  camera: T.PerspectiveCamera,
+  move: ActionSpec["camera"],
+  u: number,
+  yaw = scene.camera.yaw,
+  pitch = scene.camera.pitch,
+) {
+  // Return to the exercise view as the action settles.
+  const amount = Math.sin(Math.PI * u) ** 2;
+  const orbit = T.MathUtils.clamp(move?.orbit ?? 0, -12, 12) * amount;
+  const origin = scene.camera.yaw;
+  group.rotation.set(
+    T.MathUtils.clamp(pitch, Math.PI / 12, Math.PI / 3),
+    origin +
+      T.MathUtils.clamp(
+        yaw - origin + T.MathUtils.degToRad(orbit),
+        -T.MathUtils.degToRad(70),
+        T.MathUtils.degToRad(70),
+      ),
+    0,
+  );
+  camera.zoom = 1 + T.MathUtils.clamp(move?.dolly ?? 0, 0, 0.15) * amount;
+  const distance = camera.position.z;
+  const target = move?.focus && group.getObjectByName(move.focus);
+  if (target)
+    camera.position
+      .copy(target.position)
+      .applyQuaternion(group.quaternion)
+      .multiplyScalar(amount * 0.16)
+      .setZ(distance);
+  else camera.position.set(0, 0, camera.position.z);
+  camera.updateProjectionMatrix();
 }

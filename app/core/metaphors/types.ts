@@ -46,6 +46,8 @@ export interface ActionSpec {
   shows: string;
   sets: readonly string[];
   seconds: number;
+  camera?: { focus?: string; dolly?: number; orbit?: number };
+  phases?: readonly number[];
 }
 
 export interface BreakSpec {
@@ -147,7 +149,8 @@ export interface MetaphorFrame {
       label?: string;
       flow?: number;
       offset?: number;
-      visible?: boolean;
+      presence?: number;
+      draw?: number;
       position?: [number, number, number];
     }
   >;

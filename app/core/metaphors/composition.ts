@@ -7,7 +7,7 @@ type ObjectPose = {
   position: Point;
   scale: Point;
   rotation: Point;
-  visible: boolean;
+  presence: number;
   options: Options;
 };
 export function place(
@@ -18,7 +18,7 @@ export function place(
   z = 0,
   size: number | Point = 1,
   angle: number | Point = 0,
-  visible = true,
+  presence: boolean | number = 1,
   options: Options = {},
 ): ObjectPose {
   return {
@@ -27,30 +27,30 @@ export function place(
     position: [x, y, z],
     scale: typeof size === "number" ? [size, size, size] : size,
     rotation: typeof angle === "number" ? [0, 0, angle] : angle,
-    visible,
+    presence: Math.max(0, Math.min(1, Number(presence))),
     options,
   };
 }
 // A pose is sampled directly, so seeking and reduced motion require no physics history.
 export function compose(
-  layout: (state: MetaphorState, action: string, u: number) => ObjectPose[],
+  layout: (state: MetaphorState, action: string, u: number, linear: number) => ObjectPose[],
   view?: (variant: string) => { yaw: number; pitch: number } | undefined,
 ) {
   return {
     build(state: MetaphorState) {
       const camera = view?.(state.variant);
       return scene(
-        layout(state, "", 0).flatMap(({ id, shape, position, options }) =>
+        layout(state, "", 0, 0).flatMap(({ id, shape, position, options }) =>
           props[shape]({ ...options, id, at: position }).map((p) => ({ ...p, pivot: position })),
         ),
         camera?.yaw,
         camera?.pitch,
       );
     },
-    animate(state: MetaphorState, action: string, u: number) {
+    animate(state: MetaphorState, action: string, u: number, linear: number) {
       const parts: MetaphorFrame["parts"] = {};
-      for (const { id, position, scale, rotation, visible, options } of layout(state, action, u))
-        parts[id] = { position, scale, rotation, visible, label: options.label };
+      for (const { id, position, scale, rotation, presence, options } of layout(state, action, u, linear))
+        parts[id] = { position, scale, rotation, presence, draw: options.draw, label: options.label };
       return parts;
     },
   };

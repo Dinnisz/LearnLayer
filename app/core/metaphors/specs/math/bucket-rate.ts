@@ -223,7 +223,7 @@ export default spec({
       "bucket.liquid": { level: h, position: [0.72, -1.5 + h / 2, 0], scale: [wide, 1, wide] },
       bucket: { scale: [wide, 1, wide] },
       levelMark: { position: [0.72 + wide * 1.05, -1.5 + h, 0] },
-      "bucket.drops": { offset: t, visible: action !== "pause" && action !== "markArea" },
+      "bucket.drops": { offset: t, presence: Number(action !== "pause" && action !== "markArea") },
       "rateGauge.needle": {
         angle: action === "balance" ? 0 : -Math.atan(exp ? (v.sourceLevel - level) / v.tau : v.rate),
       },

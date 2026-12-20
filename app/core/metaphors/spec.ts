@@ -1,4 +1,5 @@
 import type { MetaphorSpec, ParamSpec, Quantity, MetaphorState, MetaphorFrame } from "./types";
+import { easeInOut } from "./motion";
 export type Values = Record<string, number>;
 export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
 export const param = (
@@ -22,7 +23,7 @@ type Formula = (values: Values, variant: string) => Values;
 export function spec(
   def: Omit<MetaphorSpec, "check" | "derive" | "simulate"> & {
     calculate: Formula;
-    animate: (state: MetaphorState, action: string, u: number) => MetaphorFrame["parts"];
+    animate: (state: MetaphorState, action: string, u: number, linear: number) => MetaphorFrame["parts"];
   },
 ): MetaphorSpec {
   const { calculate, animate, ...meta } = def;
@@ -41,7 +42,7 @@ export function spec(
     },
     simulate(state, action, t) {
       const u = clamp(t / (def.actions.find((a) => a.id === action)?.seconds ?? 3));
-      return { parts: animate(state, action, u), settled: u >= 1 };
+      return { parts: animate(state, action, easeInOut(u), u), settled: u >= 1 };
     },
   };
 }

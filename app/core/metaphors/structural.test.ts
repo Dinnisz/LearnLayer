@@ -124,6 +124,6 @@ it("shows three bonding pairs and one lone pair for ammonia", () => {
   const spec = MetaphorCatalog.byId(id)!;
   const state = initial(spec, "NH3");
   const parts = spec.simulate(state, "showAngle", 3).parts;
-  expect(Object.keys(parts).filter((k) => k.startsWith("balloon") && parts[k].visible)).toHaveLength(3);
-  expect(Object.keys(parts).filter((k) => k.startsWith("loneBalloon") && parts[k].visible)).toHaveLength(1);
+  expect(Object.keys(parts).filter((k) => k.startsWith("balloon") && parts[k].presence)).toHaveLength(3);
+  expect(Object.keys(parts).filter((k) => k.startsWith("loneBalloon") && parts[k].presence)).toHaveLength(1);
 });

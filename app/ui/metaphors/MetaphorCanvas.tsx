@@ -6,7 +6,8 @@ import { draggedView } from "@core/illustrations/figureTurn";
 import { beginTurn, continueTurn } from "../figures/turnDrag";
 import { objects, lit } from "./sceneObjects";
 import { cameraFor, project, labels } from "./anchors";
-import { animator } from "./animators";
+import { keyframes, speechClock, ramp } from "@core/metaphors/motion";
+import { animator, framing } from "./animators";
 import { MetaphorPoster } from "./MetaphorPoster";
 import "./metaphors.css";
 const built = new WeakMap<MetaphorState, ReturnType<MetaphorSpec["build"]>>();
@@ -55,6 +56,8 @@ export interface ViewProps {
   focus?: string | null;
   t: Translator;
   progress?: number;
+  startFrame?: ReturnType<MetaphorSpec["simulate"]>;
+  duration?: number;
   reduced?: boolean;
   contrast?: boolean;
   poster?: boolean;
@@ -68,6 +71,8 @@ export default function MetaphorCanvas({
   focus,
   t,
   progress: narrationProgress,
+  startFrame,
+  duration,
   reduced,
   contrast,
   poster,
@@ -80,7 +85,7 @@ export default function MetaphorCanvas({
   const [failed, fail] = useState(false);
   const fallback = failed || poster;
   // Voice ticks continue in a static view. Only pose or size changes should redraw it.
-  const progress = reduced || fallback ? 1 : narrationProgress;
+  const progress = fallback ? 1 : narrationProgress;
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const map = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
@@ -92,19 +97,19 @@ export default function MetaphorCanvas({
           const frame = last.parts;
           let id = part.id;
           while (!(id in frame) && id.includes(".")) id = id.slice(0, id.lastIndexOf("."));
-          return frame[id]?.visible !== false;
+          return frame[id]?.presence !== 0;
         })
         .slice(0, onSpot ? 3 : 4),
     [map, onSpot, last],
   );
   const tilt = useRef<number | null>(null);
   const view = useRef<number | null>(null);
-  const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds, last });
+  const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration });
   const refresh = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    pose.current = { progress, yaw, focus, onSpot, rows, action, seconds, last };
+    pose.current = { progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration };
     refresh.current();
-  }, [progress, yaw, focus, onSpot, rows, action, seconds, last]);
+  }, [progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration]);
   const angle = yaw == null ? scene.camera.yaw : (yaw * Math.PI) / 180;
   useLayoutEffect(() => {
     const el = host.current!;
@@ -134,6 +139,11 @@ export default function MetaphorCanvas({
     const { group, dispose, sync } = objects(scene, contrast, focus, reduced);
     world.add(group);
     const update = animator(scene, group, sync, reduced);
+    const overlay = reduced && surface ? document.createElement("canvas") : null;
+    if (overlay) target?.append(overlay);
+    let lastKey = -1;
+    let lastStart: ViewProps["startFrame"];
+    let manual = false;
     let token = 0,
       start = performance.now(),
       previous = "",
@@ -153,8 +163,11 @@ export default function MetaphorCanvas({
         hiddenAt = null;
       }
       if (!el.clientWidth || !el.clientHeight) return;
-      const { action, seconds, progress, focus, rows, yaw, onSpot, last } = pose.current;
-      if (previous !== action) {
+      const { action, seconds, progress, focus, rows, yaw, onSpot, last, startFrame, duration } = pose.current;
+      if (previous !== action || lastStart !== startFrame) {
+        lastStart = startFrame;
+        manual = false;
+        lastKey = -1;
         previous = action;
         start = performance.now();
       }
@@ -163,20 +176,53 @@ export default function MetaphorCanvas({
         h = el.clientHeight;
         if (fallback) setAspect(w / h);
         renderer?.setSize(w, h, false);
-        camera = cameraFor(scene, w, h);
+        camera = cameraFor(scene, w, h, tilt.current ?? scene.camera.pitch);
+        lastKey = -1;
       }
-      const time =
-        reduced || fallback ? seconds : progress != null ? progress * seconds : (performance.now() - start) / 1000;
-      const frame = time >= seconds ? last : spec.simulate(state, action, time);
-      group.rotation.set(
+      const config = spec.actions.find((a) => a.id === action);
+      const clock =
+        progress != null && startFrame
+          ? speechClock(progress, duration ?? seconds)
+          : {
+              u: Math.min(1, progress ?? (performance.now() - start) / 1000 / seconds),
+              duration: seconds,
+              elapsed: (performance.now() - start) / 1000,
+            };
+      const sample = (u: number) =>
+        u === 1 ? last : u === 0 && startFrame ? startFrame : spec.simulate(state, action, u * seconds);
+      const keys =
+        reduced && !fallback ? keyframes(clock.u, clock.duration, config?.phases ?? [0, 0.33, 0.67, 1]) : null;
+      const at = keys ? (keys.mix === 0 ? keys.from : keys.to) : clock.u;
+      const frame = sample(at);
+      const mix = startFrame && !keys ? ramp(clock.elapsed, 0, Math.min(0.25, clock.duration)) : 1;
+      update(frame, startFrame, mix);
+      framing(
+        scene,
+        group,
+        camera,
+        manual || reduced || fallback || yaw != null ? undefined : config?.camera,
+        clock.u,
+        yaw != null ? T.MathUtils.degToRad(yaw) : (view.current ?? scene.camera.yaw),
         tilt.current ?? scene.camera.pitch,
-        constrainedYaw(
-          yaw != null ? (yaw * Math.PI) / 180 : fallback ? scene.camera.yaw : (view.current ?? scene.camera.yaw),
-          scene.camera.yaw,
-        ),
-        0,
       );
-      update(frame);
+      if (keys && overlay && surface && renderer) {
+        const fading = keys.mix > 0 && keys.mix < 1;
+        overlay.style.opacity = String(fading ? 1 - keys.mix : 0);
+        surface.style.opacity = String(fading ? keys.mix : 1);
+        if (lastKey === at) {
+          if (clock.u < 1 && progress == null) token = requestAnimationFrame(draw);
+          return;
+        }
+        if (fading) {
+          update(sample(keys.from));
+          renderer.render(world, camera);
+          overlay.width = surface.width;
+          overlay.height = surface.height;
+          overlay.getContext("2d")?.drawImage(surface, 0, 0);
+          update(frame);
+        }
+        lastKey = at;
+      }
       group.updateMatrixWorld();
       renderer?.render(world, camera);
       if (renderer && releasePreview) discardPreview();
@@ -238,12 +284,13 @@ export default function MetaphorCanvas({
       let index = 0;
       const badges: DOMRect[] = [];
       for (const [id, f] of Object.entries(frame.parts)) {
-        if (!f.visible || !f.label) continue;
+        if (f.presence === 0 || !f.label) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
         if (!node || !obj) continue;
         const p = project(obj.position.toArray(), group, camera, w, h);
         node.textContent = f.label;
+        node.style.opacity = String(f.presence ?? 1);
         const radius = node.offsetWidth * 0.5 + 4;
         const x = T.MathUtils.clamp(p.x, radius, w - radius);
         let y = p.y - h * 0.184;
@@ -263,12 +310,14 @@ export default function MetaphorCanvas({
         node.style.top = Math.max(node.offsetHeight * 0.5, y) + "px";
       }
       for (; index < items.length; index++) items[index].textContent = "";
-      if (!frame.settled && progress == null && !fallback && !reduced) token = requestAnimationFrame(draw);
+      if (clock.u < 1 && progress == null && !fallback) token = requestAnimationFrame(draw);
     };
     let drag: { x: number; a: number; y: number; pitch: number } | undefined;
     function down(e: PointerEvent) {
       if (e.button || pose.current.yaw != null || fallback) return;
       beginTurn(e, el);
+      manual = true;
+      view.current = group.rotation.y;
       drag = {
         y: e.clientY,
         pitch: tilt.current ?? scene.camera.pitch,
@@ -282,6 +331,7 @@ export default function MetaphorCanvas({
       view.current = constrainedYaw((draggedView(drag.a, e.clientX - drag.x) * Math.PI) / 180, scene.camera.yaw);
       tilt.current = T.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.006, Math.PI / 12, Math.PI / 3);
       camera = cameraFor(scene, w, h, tilt.current);
+      lastKey = -1;
       draw();
     }
     function up() {
@@ -308,6 +358,7 @@ export default function MetaphorCanvas({
       el.removeEventListener("pointermove", move);
       el.removeEventListener("lostpointercapture", up);
       surface?.removeEventListener("webglcontextlost", lost);
+      overlay?.remove();
       dispose();
       if (renderer) discardPreview();
       renderer?.dispose();

@@ -174,3 +174,9 @@ O estado de integração e revisão fica no [PR 109](https://github.com/Dinnisz/
 A revisão dos outros casos incluiu a ocupação do subnível p, os resultados da meiose, a ordem dos estratos, a contagem de sílabas métricas e a pesquisa binária. Os testes medem também o arco das sete variantes VSEPR. A lição dos canos manteve a corrente de 6 A. Os dois ensaios usaram respostas locais, sem chamadas pagas.
 
 Na cópia dos ficheiros do ramo passaram 3 347 testes, com 12 ignorados. Lint e build passaram. O acréscimo face a 33e0301 é de cerca de 107,57 kB gzip em JavaScript e CSS. O JavaScript de produção não contém o campo `rawResponse`.
+
+### Movimento 3D · relógio da fala, presença, câmara e continuidade entre frases
+
+A simulação recebe o tempo cúbico e o linear. Na lição, as peças partem da pose anterior e rodam pelo arco curto durante a mistura de 250 ms. As margens da fala são de 150 e 300 ms, proporcionais nas frases curtas. O movimento reduzido dissolve fotogramas fixos. A referência a886d85b fixa os valores e poses finais das 91 cenas, incluindo as variantes. Faltam as fases próprias das ondas A a D. As comparações usam WebGL local e a reprodução da lição usa as frases gravadas com voz sintetizada no Mac.
+
+[Comparações, tiras e lição do NH₃](capturas-metaforas/movimento/base/LEIA-ME.md)

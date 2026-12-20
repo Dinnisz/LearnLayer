@@ -1,6 +1,6 @@
 import type { LessonBeat } from "../lesson/mascotLesson";
 import type { Review } from "./metaphorLesson";
-import type { MetaphorState, BeatScene } from "./types";
+import type { MetaphorState, BeatScene, MetaphorFrame } from "./types";
 import { registry } from "./registry";
 import { initial } from "./spec";
 export interface Moment {
@@ -9,10 +9,17 @@ export interface Moment {
   scene: BeatScene;
   limit: string | null;
   progress?: number;
+  duration?: number;
+  start?: MetaphorFrame;
   yaw?: number | null;
   symbols: Record<string, string>;
 }
-export function moment(review: Review | undefined, beat: LessonBeat, previous: Moment | null): Moment | null {
+export function moment(
+  review: Review | undefined,
+  beat: LessonBeat,
+  previous: Moment | null,
+  continuous = true,
+): Moment | null {
   const id = review?.declaration.id;
   if (!id || !review?.state) return null;
   const spec = registry.byId(id);
@@ -39,6 +46,10 @@ export function moment(review: Review | undefined, beat: LessonBeat, previous: M
     scene,
     limit,
     symbols,
+    start:
+      continuous && previous && previous.id === id
+        ? spec.simulate(previous.state, previous.scene.action, Infinity)
+        : spec.simulate(state, "", 0),
     progress: beat.scene ? undefined : 1,
     yaw: beat.show.find((s) => s.yaw != null)?.yaw,
   };
