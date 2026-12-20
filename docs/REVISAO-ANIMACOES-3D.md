@@ -149,11 +149,19 @@ O kit já é o mesmo em todas as cenas: caixas com cantos arredondados a 8 % do 
 
 Não mudei o nível de detalhe nesta ronda. Fazê-lo bem exige redesenhar cena a cena e alteraria muitas poses finais.
 
+## Terceira ronda · segundas ações e pontes
+
+- **Tamanho:** as chaves de tradução das 91 cenas passaram a ser derivadas dos ids (eram 1 100 textos fixos), as traduções agrupam-se por cena e a fonte de cada cena ficou só no comentário do ficheiro. Em tempo de execução as chaves e os textos são os mesmos. O código das analogias desceu cerca de 9,7 kB gzip, de ≈119,6 para ≈109,9 kB, sem dividir o carregamento; o primeiro fotograma não mudou.
+- **Segundas ações:** mais 19 cenas, em três lotes, escolhidas pelo uso no secundário (Física e Química, Matemática A, Biologia e Geologia). A lista está em [EXPLICACOES.md](EXPLICACOES.md), na secção «Segundas ações · terceira ronda». O catálogo que o modelo lê diz agora o que cada segunda ação mostra.
+- **Pontes analogia → realidade:** canos → circuito, gás → gráfico p–V, corda → y(x), balança → equação, além dos balões → molécula. A Escada de energia já é um diagrama de níveis e não precisou de ponte; o Balde com torneira precisaria de um gráfico novo e ficou de fora.
+- **Orçamento:** depois das 19 ações e das 4 pontes, o código das analogias está em ≈113,3 kB gzip (limite 120). A cena mais pesada tem 58 chamadas de desenho (Água nos canos com três ramos em paralelo; limite 60). As moedas da Máquina de venda passaram a discos para caberem.
+- **Valores das linhas:** numa segunda ação «e se…» (meia-vida dupla, bobinas trocadas), o cartão da linha continua a mostrar o valor do exercício. O que muda vê-se na figura e diz-se na frase.
+
 ## O que fica por fazer
 
 - Rever no Windows e num portátil lento: a entrada usa o relógio real e a câmara desliza a cada fotograma.
 - A regra do membro mais recente é geral. Se uma lição quiser realçar o conjunto inteiro, precisa de uma opção própria.
-- Segunda ação nas restantes 71 cenas de ação única, e uma ponte analogia → realidade onde houver uma contraparte 3D que se possa desenhar.
+- Segunda ação nas restantes 46 cenas de ação única (sobretudo Computação, Lógica, Texto, Geologia e as ilustrativas de Biologia), e pontes para o Balde com torneira e outras cenas onde a contraparte exija um gráfico novo.
 
 ## Ficheiros
 
