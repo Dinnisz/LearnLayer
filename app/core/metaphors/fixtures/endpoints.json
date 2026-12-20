@@ -247,5 +247,13 @@
   "two-balls-drop/standard/faster": "d52c87e75f18470b168b70e97f3b5e7beff780997a36cb01e406400d0ae911f8",
   "ball-on-string/standard/faster": "52cef1af68d9d9d9753df874864eeeadcde9ab4f780fee9ab3e3b7c593a9b381",
   "lock-key-enzyme/fit/inhibitor": "c35bafd0bddd382adbd86db59ff02d22024ead8bbfa4c0d23ae9717cfa9f098b",
-  "lock-key-enzyme/blocked/inhibitor": "c35bafd0bddd382adbd86db59ff02d22024ead8bbfa4c0d23ae9717cfa9f098b"
+  "lock-key-enzyme/blocked/inhibitor": "c35bafd0bddd382adbd86db59ff02d22024ead8bbfa4c0d23ae9717cfa9f098b",
+  "sieve-osmosis/standard/flip": "0a51bc1393e76683f5c932c8094708898a73c36818cca7b51196b21023c11d92",
+  "zoom-lens-tangent/square/secant": "738295abcc250d19885f07c32ec468056363e7885cadd4b2dd9199212ce6fa59",
+  "zoom-lens-tangent/sine/secant": "43e7cacd69f82a7bd17ed8c535a07f83162fccc1ad6863b0d670414905652078",
+  "dodgem-collisions/standard/hotter": "93b088676aa348c798d4eea0a1fc2e7a4c02632cc5ce503b5b9cb14495f4d1c6",
+  "sponge-buffer/standard/overload": "b81ece53b3cdf5901c6e8953a1afba92925c52b45e6a189d2f344088eac6a95a",
+  "doubling-jar/standard/linear": "27cb1d9f3c284d2a114e7ae363a5b048d0d2c541b6c3bcc38b9eb0ad5e7f7c31",
+  "function-machine/standard/inverse": "89495f0cb9824adcc9ac166a5ec631ae69f9b28e611c63465587b6aa8ff2b769",
+  "market-stalls/standard/demand": "a5ec6435d112992a8711c0750474a32902d86d66bbdac1df0a7ced932aebb3c5"
 }

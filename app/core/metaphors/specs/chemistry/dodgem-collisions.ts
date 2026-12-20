@@ -49,15 +49,26 @@ export default spec({
       sets: [],
       seconds: 3,
     },
+    {
+      id: "hotter",
+      camera: { focus: "cart.0", dolly: 0.085, orbit: 5 },
+      shows: "heat the arena: faster carts meet more often and harder",
+      sets: [],
+      seconds: 3.5,
+    },
   ],
   params: {},
   calculate: (_v, _mode) => ({}),
-  ...compose((_state, _a, u) => {
-    const approach =
-      1.085 * ramp(u, 0, 0.25) -
-      0.865 * ramp(u, 0.25, 0.49) +
-      0.78 * phase(u, 0.49, 0.79) ** 2 +
-      0.087 * pulse(u, 0.79, 0.91);
+  ...compose((_state, action, u) => {
+    // hotter: three meetings instead of one (contact at sin = 1), then the carts settle where collide ends.
+    const hotter = action === "hotter",
+      swing = 1.085 - 0.785 * (1 - Math.abs(Math.sin(3 * pi * u)));
+    const approach = hotter
+      ? swing + (1 - swing) * ramp(u, 0.88, 1)
+      : 1.085 * ramp(u, 0, 0.25) -
+        0.865 * ramp(u, 0.25, 0.49) +
+        0.78 * phase(u, 0.49, 0.79) ** 2 +
+        0.087 * pulse(u, 0.79, 0.91);
     return [
       ...seq(2, (i) =>
         p(

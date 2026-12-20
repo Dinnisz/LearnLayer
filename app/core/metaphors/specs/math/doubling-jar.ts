@@ -31,7 +31,15 @@ export default spec({
     { id: "bound-2", text: "Continuous growth is smooth." },
   ],
   variants: ["standard"],
-  actions: [{ id: "double", shows: "double", sets: ["N0", "T", "t"], seconds: 3 }],
+  actions: [
+    { id: "double", shows: "double", sets: ["N0", "T", "t"], seconds: 3 },
+    {
+      id: "linear",
+      shows: "beside it, add the same amount each step: linear growth falls far behind",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {
     N0: param("count", "", "N0", 2, 1, 1e30, false),
     T: param("dimensionless", "h", "T", 3, 1e-8, 1e30, false),
@@ -39,9 +47,26 @@ export default spec({
     N: param("dimensionless", "", "N", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ N: v.N0 * 2 ** (v.t / v.T) }),
-  ...compose((state, _a, u) => {
+  ...compose((state, action, u) => {
     const v = state.values;
+    // linear: a second column gains N0 per period, N0 (1 + t/T), while the jar doubles; both run on the same steps.
+    const linear = action === "linear",
+      steps = Math.ceil(v.t / v.T),
+      line = v.N0 * (1 + (v.t * stepTime(u, steps)) / v.T),
+      lineEnd = v.N0 * (1 + v.t / v.T);
     return [
+      ...seq(18, (i) =>
+        p(
+          "jar.cueLine" + i,
+          "sphere",
+          2.05,
+          -1.36 + i * 0.142,
+          0,
+          0.34,
+          0,
+          linear ? (u === 1 ? Number(i < lineEnd) : ramp(line - i, 0, 1)) : 0,
+        ),
+      ),
       p("jar", "disc", 0, -0.17, 0, [1.68, 15, 1.68], 0, true, { look: "faint" }),
       ...seq(36, (i) =>
         p(

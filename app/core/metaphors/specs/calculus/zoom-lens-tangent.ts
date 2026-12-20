@@ -47,7 +47,16 @@ export default spec({
     { id: "bound-3", text: "Linearization is local." },
   ],
   variants: ["square", "sine"],
-  actions: [{ id: "zoom", camera: { focus: "lens", dolly: 0.085, orbit: 5 }, shows: "zoom", sets: ["x"], seconds: 3 }],
+  actions: [
+    { id: "zoom", camera: { focus: "lens", dolly: 0.085, orbit: 5 }, shows: "zoom", sets: ["x"], seconds: 3 },
+    {
+      id: "secant",
+      phases: [0, 0.15, 0.9, 1],
+      shows: "a secant through two points turns into the tangent as the second point slides in",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {
     x: param("dimensionless", "", "x", 0.4, -10, 10, false),
     slope: param("dimensionless", "", "slope", -1e10, -1e10, 1e30, true),
@@ -55,13 +64,23 @@ export default spec({
   calculate: (v, mode) => ({
     slope: derivative(PlottedFunction.make(mode === "sine" ? "sin(x)" : "x^2")!, v.x) ?? NaN,
   }),
-  ...compose((state, _a, u) => {
+  ...compose((state, action, raw) => {
     const v = state.values;
     const angle = Math.atan(v.slope);
+    // secant: no zoom. Q slides along the curve to P; the line through both has slope tan(angle) + 0.26 h / cos(angle)
+    // in the figure's frame, which is the tangent's when h reaches 0.
+    const secant = action === "secant",
+      u = secant ? 0 : raw,
+      h = 1.25 * (1 - ramp(raw, 0.15, 0.9)),
+      curve = (t: number) => [t * Math.cos(angle), t * Math.sin(angle) + 0.26 * t * t * (1 - 0.83 * u)] as const,
+      q = curve(h),
+      tilt = secant ? Math.atan2(Math.sin(angle) + 0.26 * h, Math.cos(angle)) : angle;
     return [
-      p("lens", "rim", 0, 0, 0.26, 0.56 + 0.87 * u),
-      p("lens.handle", "block", 1.43, -1.23, 0.26, [0.94, 0.13, 0.12], -0.72),
-      p("line", "arrow", 0, 0, 0.1, 2.4, angle, ramp(u, 0.36, 0.83)),
+      p("line.cueP", "sphere", 0, 0, 0.12, 0.2, 0, secant ? ramp(raw, 0, 0.1) : 0),
+      p("line.cueQ", "sphere", q[0], q[1], 0.12, 0.2, 0, secant ? ramp(raw, 0, 0.1) * (1 - ramp(raw, 0.9, 1)) : 0),
+      p("lens", "rim", 0, 0, 0.26, 0.56 + 0.87 * u, 0, secant ? 1 - ramp(raw, 0, 0.1) : 1),
+      p("lens.handle", "block", 1.43, -1.23, 0.26, [0.94, 0.13, 0.12], -0.72, secant ? 1 - ramp(raw, 0, 0.1) : 1),
+      p("line", "arrow", 0, 0, 0.1, 2.4, tilt, secant ? ramp(raw, 0, 0.12) : ramp(u, 0.36, 0.83)),
       ...seq(29, (i) => {
         const t = (i - 14) / 7;
         return p(

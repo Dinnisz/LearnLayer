@@ -1,4 +1,4 @@
-import { stagger, pulse } from "../../motion";
+import { stagger, pulse, ramp } from "../../motion";
 // OpenStax Biology 2e
 import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -42,11 +42,35 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "diffuse", shows: "diffuse", sets: [], seconds: 3 }],
+  actions: [
+    { id: "diffuse", shows: "diffuse", sets: [], seconds: 3 },
+    {
+      id: "flip",
+      shows: "add more solute on the other side: the water crosses back",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {},
   calculate: (_v, _mode) => ({}),
-  ...compose((_state, _a, u) => {
+  ...compose((_state, action, raw) => {
+    // flip: nine solute grains drop into the left cup, now the more concentrated side, and the water crosses back to it.
+    const flip = action === "flip",
+      u = flip ? 1 : raw,
+      back = flip ? ramp(raw, 0.35, 1) : 0;
     return [
+      ...seq(9, (i) =>
+        p(
+          "solute.cueLeft" + i,
+          "sphere",
+          -1.62 + (i % 3) * 0.5,
+          -0.77 + 1.6 * (1 - ramp(raw, 0.03 * i, 0.2 + 0.03 * i)),
+          Math.floor(i / 3) * 0.5 - 0.5,
+          0.35,
+          0,
+          flip ? ramp(raw, 0.03 * i, 0.06 + 0.03 * i) : 0,
+        ),
+      ),
       p("mesh", "grid", 0, 0, 0, 1.21, [0, 0, pi / 2]),
       ...seq(2, (i) =>
         p("mesh.cup" + i, "block", i ? 1.09 : -1.09, 0, 0, [1.49, 1.84, 1.69], 0, true, { look: "faint" }),
@@ -55,7 +79,7 @@ export default spec({
         p(
           "water." + i,
           "sphere",
-          -1.64 + 2.12 * stagger(i % 3, 3, u, 0.48) + (i % 3) * 0.51,
+          -1.64 + 2.12 * stagger(i % 3, 3, u, 0.48) * (1 - stagger(2 - (i % 3), 3, back, 0.48)) + (i % 3) * 0.51,
           Math.sin(i) * 0.56,
           Math.cos(i) * 0.66,
           0.19,

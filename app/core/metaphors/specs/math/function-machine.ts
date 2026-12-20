@@ -50,13 +50,24 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "compose", shows: "compose", sets: ["input"], seconds: 3 }],
+  actions: [
+    { id: "compose", shows: "compose", sets: ["input"], seconds: 3 },
+    {
+      id: "inverse",
+      shows: "run it backwards: the output goes in, the input comes back out",
+      sets: [],
+      seconds: 3,
+    },
+  ],
   params: {
     input: param("dimensionless", "", "input", 2, -1e8, 1e30, false),
     output: param("dimensionless", "", "output", -1e20, -1e20, 1e30, true),
   },
   calculate: (v, _mode) => ({ output: apply("2*x+1", "x^2", v.input) }),
-  ...compose((_state, _a, u) => {
+  ...compose((_state, action, raw) => {
+    // inverse: the same pieces, the film played backwards; the gear turns the other way.
+    const inverse = action === "inverse",
+      u = inverse ? 1 - raw : raw;
     return [
       p("input", "sphere", -2.41 + 2 * ramp(u, 0, 0.46), 0.46, 0, 0.34, 0, 1 - ramp(u, 0.35, 0.47)),
       p("machine", "factory", 0, 0, 0, 1.28),

@@ -254,3 +254,10 @@ A segunda ação mostra o passo que a primeira deixa de fora. O valor que a cena
 - **Chave na fechadura** · `inhibitor`: um inibidor ocupa a fechadura e a chave pára antes; não sai produto.
 - **Caixa de ovos** · `heavier`: a mesma dúzia de ovos mais pesados; a quantidade fica, a massa na balança duplica.
 - **Duas bolas em queda** · `faster`: lançada ao dobro da velocidade, chega ao chão ao mesmo tempo e duas vezes mais longe; a bola esbatida guarda a primeira velocidade.
+- **Esponja** · `overload`: caem cinco gotas; a esponja guarda as três primeiras e as outras ficam por cima (capacidade do tampão).
+- **Carrinhos de choque** · `hotter`: mais quente, os carros encontram-se três vezes em vez de uma e param no mesmo sítio.
+- **Máquina de funções** · `inverse`: o filme ao contrário; a saída entra, a entrada volta a sair e a roda gira ao contrário.
+- **Frasco que duplica** · `linear`: ao lado do frasco, uma coluna que ganha N₀ por período, N₀ (1 + t/T), fica muito atrás.
+- **Lupa na curva** · `secant`: sem lupa, uma secante por dois pontos vira a tangente quando o segundo ponto chega ao primeiro.
+- **Crivo entre copos** · `flip`: mais soluto no copo da esquerda e a água volta para lá.
+- **Bancas de mercado** · `demand`: a procura sobe 25 %, chegam mais dois clientes e o preço sobe para o novo equilíbrio da fórmula.

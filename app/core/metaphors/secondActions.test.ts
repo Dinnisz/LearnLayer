@@ -26,6 +26,13 @@ describe("second actions", () => {
       ["lock-key-enzyme", "inhibitor"],
       ["egg-carton-mole", "heavier"],
       ["two-balls-drop", "faster"],
+      ["sponge-buffer", "overload"],
+      ["dodgem-collisions", "hotter"],
+      ["function-machine", "inverse"],
+      ["doubling-jar", "linear"],
+      ["zoom-lens-tangent", "secant"],
+      ["sieve-osmosis", "flip"],
+      ["market-stalls", "demand"],
     ]) {
       const spec = scene(id!);
       expect(spec.actions.map((a) => a.id)).toContain(action);
@@ -125,5 +132,83 @@ describe("second actions", () => {
       fast.range! / slow.range!,
       6,
     );
+  });
+
+  it("sponge-buffer: past its capacity the last drops stay on top of the sponge", () => {
+    const spec = scene("sponge-buffer"),
+      state = initial(spec, "standard");
+    const end = at(spec, state, "overload", 1),
+      kept = Object.keys(end).filter((k) => k.startsWith("acid.cueFlood"));
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(5);
+    for (const k of kept) expect(end[k]!.position![1]!).toBeGreaterThan(end.sponge!.position![1]!);
+  });
+
+  it("dodgem-collisions: the hotter arena has more meetings and settles where collide ends", () => {
+    const spec = scene("dodgem-collisions"),
+      state = initial(spec, "standard");
+    const gap = (action: string) =>
+      Array.from({ length: 301 }, (_, i) => {
+        const f = at(spec, state, action, i / 300);
+        return f["cart.1"]!.position![0]! - f["cart.0"]!.position![0]!;
+      });
+    const meetings = (g: number[]) => g.slice(1, -1).filter((x, i) => x < g[i]! && x <= g[i + 2]!).length;
+    expect(meetings(gap("hotter"))).toBeGreaterThan(meetings(gap("collide")));
+    expect(at(spec, state, "hotter", 1)["cart.0"]!.position).toEqual(at(spec, state, "collide", 1)["cart.0"]!.position);
+  });
+
+  it("function-machine: backwards, the input comes out where compose took it in", () => {
+    const spec = scene("function-machine"),
+      state = initial(spec, "standard");
+    const end = at(spec, state, "inverse", 1),
+      start = at(spec, state, "compose", 0);
+    expect(end.input!.position).toEqual(start.input!.position);
+    expect(end.output!.presence).toBe(0);
+  });
+
+  it("doubling-jar: the linear column ends at N0 (1 + t/T), far below N0 2^(t/T)", () => {
+    const spec = scene("doubling-jar"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    const end = at(spec, state, "linear", 1),
+      column = Object.keys(end).filter((k) => k.startsWith("jar.cueLine") && end[k]!.presence === 1).length,
+      colony = Object.keys(end).filter((k) => k.startsWith("colony.") && end[k]!.presence === 1).length;
+    expect(column).toBe(Math.ceil(v.N0! * (1 + v.t! / v.T!)));
+    expect(colony).toBe(Math.ceil(spec.derive(v).N!));
+    expect(column).toBeLessThan(colony);
+  });
+
+  it("zoom-lens: the secant's tilt reaches the tangent's atan(slope) when Q meets P", () => {
+    for (const variant of ["square", "sine"]) {
+      const spec = scene("zoom-lens-tangent"),
+        state = initial(spec, variant);
+      const tilt = (u: number) => at(spec, state, "secant", u).line!.rotation![2]!;
+      expect(tilt(1)).toBeCloseTo(Math.atan(spec.derive(state.values, variant).slope!), 9);
+      expect(Math.abs(tilt(0.1) - tilt(1))).toBeGreaterThan(0.05);
+    }
+  });
+
+  it("sieve-osmosis: with more solute on the left, the water ends on the left", () => {
+    const spec = scene("sieve-osmosis"),
+      state = initial(spec, "standard");
+    const mean = (action: string) => {
+      const end = at(spec, state, action, 1),
+        xs = Object.keys(end)
+          .filter((k) => k.startsWith("water."))
+          .map((k) => end[k]!.position![0]!);
+      return xs.reduce((a, b) => a + b, 0) / xs.length;
+    };
+    expect(mean("diffuse")).toBeGreaterThan(0);
+    expect(mean("flip")).toBeLessThan(0);
+  });
+
+  it("market-stalls: a quarter more demand shows the new equilibrium price from the scene's formula", () => {
+    const spec = scene("market-stalls"),
+      state = initial(spec, "standard"),
+      v = state.values;
+    const raised = spec.derive({ ...v, a: 1.25 * v.a! });
+    expect(raised.price!).toBeGreaterThan(v.price!);
+    expect(raised.quantity!).toBeGreaterThan(v.quantity!);
+    expect(at(spec, state, "demand", 0.95)["stall.sign"]!.label).toBe(raised.price!.toFixed(2) + " €");
   });
 });
