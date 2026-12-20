@@ -1,0 +1,75 @@
+// What the mascot is saying about the figure, word by word: the sentence under the figure, the words in it that name a
+// piece of the analogy (or the exercise's letter for it), and the short hold the action makes as that word is said.
+export interface Said {
+  text: string;
+  /** Where the sentence starts in the whole line. */
+  start: number;
+}
+export interface Mention {
+  key: string;
+  from: number;
+  to: number;
+}
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** The sentence being said when `progress` (0–1) of `say` has been spoken. */
+export function sentenceAt(say: string, progress: number): Said {
+  const at = Math.max(0, Math.min(say.length - 1, Math.floor(progress * say.length)));
+  const pattern = /[^.!?…]+[.!?…]*\s*/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(say)))
+    if (at < match.index + match[0].length) return { text: match[0].trim(), start: match.index };
+  return { text: say.trim(), start: 0 };
+}
+/**
+ * The places in `text` where a piece is named: its label as written («balão maior»), or failing that one of its words
+ * with the ending changed («balões» for «balão»), accents and case ignored; and the exercise's letters, as words, with
+ * their case («x», «R»).
+ */
+export function mentions(
+  text: string,
+  names: readonly { key: string; label: string }[],
+  letters: readonly { key: string; symbol: string }[] = [],
+): Mention[] {
+  const found: Mention[] = [];
+  const flat = plain(text);
+  for (const { key, label } of names) {
+    const whole = plain(label).trim();
+    if (!whole) continue;
+    let i = flat.indexOf(whole);
+    if (i >= 0) {
+      found.push({ key, from: i, to: i + whole.length });
+      continue;
+    }
+    for (const word of whole.split(/\s+/).filter((w) => w.length >= 4)) {
+      const stem = word.slice(0, Math.max(3, word.length - 2));
+      const m = new RegExp("(^|[^\\p{L}])(" + stem + "\\p{L}*)", "u").exec(flat);
+      if (m) {
+        i = m.index + m[1].length;
+        found.push({ key, from: i, to: i + m[2].length });
+        break;
+      }
+    }
+  }
+  for (const { key, symbol } of letters) {
+    const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = new RegExp("(^|[^\\p{L}\\p{N}])(" + escaped + ")(?![\\p{L}\\p{N}])", "u").exec(text);
+    if (m) found.push({ key, from: m.index + m[1].length, to: m.index + m[1].length + symbol.length });
+  }
+  return found.sort((a, b) => a.from - b.from).filter((m, i, all) => i === 0 || m.from >= all[i - 1].to);
+}
+/**
+ * The action's progress with a hold: it stops at `at` (a phase boundary) for `length` of the beat while the key word
+ * is said, and makes up the time after, so it still starts at 0 and settles at 1 when it did. Pure in `u`.
+ */
+export function held(u: number, at: number, length: number) {
+  if (length <= 0 || at <= 0 || at >= 1 || at + length >= 1) return u;
+  if (u <= at) return u;
+  if (u <= at + length) return at;
+  return at + ((u - at - length) * (1 - at)) / (1 - at - length);
+}
+/** The phase boundary nearest to `u` inside the action, where a hold reads as a pause rather than a stall. */
+export function holdPoint(u: number, phases: readonly number[] = [0, 0.33, 0.67, 1]) {
+  const inner = phases.filter((p) => p >= 0.15 && p <= 0.85);
+  if (!inner.length) return 0.5;
+  return inner.reduce((best, p) => (Math.abs(p - u) < Math.abs(best - u) ? p : best));
+}

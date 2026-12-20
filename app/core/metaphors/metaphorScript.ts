@@ -13,6 +13,8 @@ export interface Moment {
   start?: MetaphorFrame;
   yaw?: number | null;
   symbols: Record<string, string>;
+  /** The line being said with this scene: its words light the pieces they name. */
+  say?: string;
 }
 export function moment(
   review: Review | undefined,
@@ -52,6 +54,7 @@ export function moment(
     scene,
     limit,
     symbols,
+    say: beat.say,
     start:
       continuous && previous && previous.id === id
         ? spec.simulate(previous.state, previous.scene.action, Infinity)

@@ -9,6 +9,7 @@ import { cameraFor, project, labels, addOutline, extentOf, fitDistance, screenBo
 import { keyframes, speechClock, ramp, easeOut, entrance, afterEntrance } from "@core/metaphors/motion";
 import { animator, framing } from "./animators";
 import { MetaphorPoster } from "./MetaphorPoster";
+import { sentenceAt, mentions, held, holdPoint, type Mention } from "@core/metaphors/narration";
 import "./metaphors.css";
 const built = new WeakMap<MetaphorState, ReturnType<MetaphorSpec["build"]>>();
 function sceneFor(spec: MetaphorSpec, state: MetaphorState) {
@@ -64,6 +65,10 @@ export interface ViewProps {
   yaw?: number | null;
   /** The exercise's letters by parameter, written into the labels (x for the bag, R for the resistor). */
   symbols?: Record<string, string>;
+  /** The line the mascot is saying with this scene: shown under the figure, the words that name a piece lit. */
+  say?: string;
+  /** The beat says where the analogy stops: its card is the caption. */
+  limit?: boolean;
   onSpot?: (p: { x: number; y: number }) => void;
 }
 export default function MetaphorCanvas({
@@ -80,6 +85,8 @@ export default function MetaphorCanvas({
   poster,
   yaw,
   symbols,
+  say,
+  limit,
   onSpot,
 }: ViewProps) {
   const canvas = useRef<HTMLDivElement>(null);
@@ -105,16 +112,68 @@ export default function MetaphorCanvas({
         .slice(0, onSpot ? 3 : 4),
     [map, onSpot, last],
   );
+  // The words that name a piece: the focused part by its label, and every bound piece by the exercise's letter.
+  const names = useMemo(() => {
+    const part = spec.parts.find((p) => p.id === focus);
+    return part ? [{ key: part.id, label: t(part.labelKey) }] : [];
+  }, [spec, focus, t]);
+  const letters = useMemo(
+    () =>
+      spec.mapping.flatMap((m) => {
+        const id = spec.parts.find((p) => p.labelKey === m.thingKey)?.id;
+        const symbol = m.param ? symbols?.[m.param] : undefined;
+        return id && symbol ? [{ key: id, symbol }] : [];
+      }),
+    [spec, symbols],
+  );
+  const spoken = say ? Math.floor((progress ?? 1) * say.length) : 0;
+  // A limit beat has its own card under the figure; the sentence would only repeat it.
+  const said = say && !limit ? sentenceAt(say, progress ?? 1) : null;
+  const captioned = !!said;
+  const marks: Mention[] = said ? mentions(said.text, names, letters) : [];
+  const named = new Set(marks.filter((m) => said!.start + m.from <= spoken).map((m) => m.key));
+  // Where in the line the focused part is first named: the action holds there for a moment while it is said.
+  const keyWord = useMemo(() => {
+    if (!say) return null;
+    const m = mentions(say, names)[0];
+    return m ? m.from / say.length : null;
+  }, [say, names]);
   const tilt = useRef<number | null>(null);
   // When the figure first drew, and the action it opened with: the entrance plays once per figure, not per beat.
   const arrival = useRef<{ at: number; action: string } | null>(null);
   const view = useRef<number | null>(null);
-  const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration });
+  const pose = useRef({
+    progress,
+    yaw,
+    focus,
+    onSpot,
+    rows,
+    action,
+    seconds,
+    last,
+    startFrame,
+    duration,
+    keyWord,
+    captioned: false,
+  });
   const refresh = useRef<() => void>(() => {});
   useLayoutEffect(() => {
-    pose.current = { progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration };
+    pose.current = {
+      progress,
+      yaw,
+      focus,
+      onSpot,
+      rows,
+      action,
+      seconds,
+      last,
+      startFrame,
+      duration,
+      keyWord,
+      captioned,
+    };
     refresh.current();
-  }, [progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration]);
+  }, [progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration, keyWord, spoken, captioned]);
   const angle = yaw == null ? scene.camera.yaw : (yaw * Math.PI) / 180;
   useLayoutEffect(() => {
     const el = host.current!;
@@ -201,7 +260,8 @@ export default function MetaphorCanvas({
         hiddenAt = null;
       }
       if (!el.clientWidth || !el.clientHeight) return;
-      const { action, seconds, progress, focus, rows, yaw, onSpot, last, startFrame, duration } = pose.current;
+      const { action, seconds, progress, focus, rows, yaw, onSpot, last, startFrame, duration, keyWord, captioned } =
+        pose.current;
       if (previous !== action || lastStart !== startFrame) {
         lastStart = startFrame;
         manual = false;
@@ -236,7 +296,19 @@ export default function MetaphorCanvas({
       const keys =
         reduced && !fallback ? keyframes(clock.u, clock.duration, config?.phases ?? [0, 0.33, 0.67, 1]) : null;
       const opening = !still && action === arrival.current.action && !startFrame;
-      const u = opening ? afterEntrance(clock.u, clock.duration) : clock.u;
+      // Narrated: a short hold (about half a second) at the phase boundary nearest the word that names the part.
+      const pause =
+        keyWord != null && progress != null && startFrame && !still
+          ? {
+              at: holdPoint(speechClock(keyWord, duration ?? seconds).u, config?.phases),
+              length: 0.55 / clock.duration,
+            }
+          : null;
+      const u = opening
+        ? afterEntrance(clock.u, clock.duration)
+        : pause
+          ? held(clock.u, pause.at, Math.min(0.25, pause.length))
+          : clock.u;
       const at = keys ? (keys.mix === 0 ? keys.from : keys.to) : u;
       const frame = sample(at);
       const mix = startFrame && !keys ? ramp(clock.elapsed, 0, Math.min(0.25, clock.duration)) : 1;
@@ -324,6 +396,9 @@ export default function MetaphorCanvas({
         }
         lastKey = at;
       }
+      // With a sentence under it, the figure sits a little higher so the words never cover it.
+      if (captioned) camera.setViewOffset(w, h, 0, h * 0.06, w, h);
+      else if (camera.view?.enabled) camera.clearViewOffset();
       group.updateMatrixWorld();
       renderer?.render(world, camera);
       // A thin blue ring drawn round the part being talked about, as the mascot would circle it on paper. A part that
@@ -332,7 +407,7 @@ export default function MetaphorCanvas({
         const seen = !!focus && !entering && screenBox(group, focus, camera, w, h, box);
         const rx = (box.x1 - box.x0) / 2 + Math.max(10, w * 0.014),
           ry = (box.y1 - box.y0) / 2 + Math.max(10, w * 0.014);
-        const on = seen && rx < w * 0.3 && ry < h * 0.38;
+        const on = seen && rx < w * 0.2 && ry < h * 0.3;
         const k = halo.on && on ? 0.25 : 1;
         if (on) {
           halo.x += ((box.x0 + box.x1) / 2 - halo.x) * k;
@@ -346,6 +421,25 @@ export default function MetaphorCanvas({
         }
         if (on !== halo.on) ring.classList.toggle("on", on);
         halo.on = on;
+        // A thin line from the word being said to the ring round its piece.
+        const word = el.querySelector<HTMLElement>(".met-say .lit[data-focus]");
+        const thread = el.querySelector<SVGPathElement>(".met-thread");
+        if (thread) {
+          if (word && on) {
+            const a = word.getBoundingClientRect(),
+              r = el.getBoundingClientRect();
+            const x0 = a.left - r.left + a.width / 2,
+              y0 = a.top - r.top;
+            const angle = Math.atan2(y0 - halo.y, x0 - halo.x);
+            const x1 = halo.x + halo.rx * Math.cos(angle),
+              y1 = halo.y + halo.ry * Math.sin(angle);
+            thread.setAttribute(
+              "d",
+              "M" + x0.toFixed(1) + " " + y0.toFixed(1) + " L" + x1.toFixed(1) + " " + y1.toFixed(1),
+            );
+          }
+          thread.classList.toggle("on", !!word && on);
+        }
       }
       if (renderer && releasePreview) discardPreview();
       el.dataset.frames = String(++frames);
@@ -530,6 +624,7 @@ export default function MetaphorCanvas({
       )}
       <svg className="met-leaders">
         <ellipse key={focus ?? ""} className="met-ring" pathLength={1} />
+        <path className="met-thread" />
         {rows.map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>
             <path data-path={i} />
@@ -538,17 +633,49 @@ export default function MetaphorCanvas({
         ))}
       </svg>
       {rows.map((r, i) => (
-        <span key={r.id} className={r.id === focus ? "focus" : ""} data-row={i}>
+        <span
+          key={r.id}
+          className={(r.id === focus ? "focus" : "") + (named.has(r.id) && r.id !== focus ? " lit" : "")}
+          data-row={i}
+        >
           {r.text}
         </span>
       ))}
       {Array.from({ length: 8 }, (_, i) => (
         <b key={i} data-item={i} />
       ))}
+      {said && !fallback ? (
+        <p className="met-say" aria-hidden="true">
+          {pieces(said.text, marks).map((piece, i) =>
+            piece.key ? (
+              <em
+                key={i}
+                className={named.has(piece.key) && said.start + piece.from <= spoken ? "lit" : ""}
+                data-focus={piece.key === focus ? "" : undefined}
+              >
+                {piece.text}
+              </em>
+            ) : (
+              piece.text
+            ),
+          )}
+        </p>
+      ) : null}
     </div>
   );
 }
 
+function pieces(text: string, marks: Mention[]) {
+  const out: { text: string; key?: string; from: number }[] = [];
+  let at = 0;
+  for (const m of marks) {
+    if (m.from > at) out.push({ text: text.slice(at, m.from), from: at });
+    out.push({ text: text.slice(m.from, m.to), key: m.key, from: m.from });
+    at = m.to;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), from: at });
+  return out;
+}
 function far(a?: readonly number[], b?: readonly number[]) {
   return !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 0.25;
 }
