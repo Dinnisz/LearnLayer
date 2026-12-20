@@ -19,7 +19,7 @@ Revisão de 20 de dezembro de 2026, por cima da onda D do Astra (`c46d6b72`). Vi
 - **Enquadramento por ação.** Antes, a distância da câmara vinha do centro das peças, com um mínimo fixo, e muitas cenas ficavam pequenas num quadro vazio. Agora a app mede o contorno de cada peça no início, a ¼, a ½, a ¾ e no fim da ação. A figura enche o centro do palco e deixa os lados aos rótulos. Gira em torno do seu próprio centro e a câmara desliza cerca de meio segundo entre ações, sem cortes.
 - **Contenção do azul.** Com uma peça em foco, as outras peças azuis descansam num azul pálido do mesmo tom. Só a peça de que se fala fica no azul pleno. Quando o foco é um conjunto numerado (ovos, rodas, bonecas, jornais, degraus, pares), só o membro mais recente fica azul e os outros ficam brancos. Quando a peça em foco tem um detalhe azul próprio (a resistência do forno, os poros da esponja), só esse detalhe fica azul. O alto contraste mantém o azul pleno e continua a distinguir a peça em foco.
 
-Nada disto muda as poses das especificações. Mudaram de pose final, de propósito, quatro assinaturas: as três cenas C e o Forno da padaria (ganhou a resistência). As restantes 119 ficaram iguais.
+Nada disto muda as poses das especificações. Mudaram de pose final, de propósito, cinco assinaturas: as três cenas C, o Forno da padaria (ganhou a resistência) e a Balança de pratos (saco maior). As restantes 118 ficaram iguais.
 
 ## Cena a cena
 
@@ -62,7 +62,7 @@ Nada disto muda as poses das especificações. Mudaram de pose final, de propós
 
 | Cena | Nota | O que estava mal | O que mudei |
 |---|---|---|---|
-| Balança de pratos (`balance-scale`) | A | Pratos equilibram; claro. | Entrada e enquadramento. |
+| Balança de pratos (`balance-scale`) | A | Pratos equilibram; claro. | Enquadramento por ação. O saco é 1,6× maior, com o laço azul bem visível (pose final atualizada de propósito). O rótulo dos pesos fica preso aos pesos que assentam, não ao pedaço que cai. |
 | Válvula da bicicleta (`bike-wheel-valve`) | A | A válvula roda e projeta seno e cosseno. | Entrada e enquadramento. |
 | O balde e a torneira (`bucket-rate`) | A | Torneira, balde e saída legíveis nas seis ações. | Entrada e enquadramento; câmara desliza entre ações. |
 | Fila de dominós (`dominoes-induction`) | B | Fila de dominós pequena e baixa no quadro. | Enquadramento por ação. |

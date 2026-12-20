@@ -81,7 +81,11 @@ export function labels(
 ) {
   const rows = spec.mapping.flatMap((m) => {
     const id = spec.parts.find((p) => p.labelKey === m.thingKey)?.id;
-    const part = scene.parts.find((p) => p.id === id) ?? scene.parts.find((p) => p.id.startsWith(id + "."));
+    // A temporary cue (which fades once its moment passes) never carries the label when a lasting piece can.
+    const part =
+      scene.parts.find((p) => p.id === id) ??
+      scene.parts.find((p) => p.id.startsWith(id + ".") && !p.id.includes(".cue")) ??
+      scene.parts.find((p) => p.id.startsWith(id + "."));
     if (!part || !id) return [];
     const val = m.param && state.readouts[m.param];
     return [

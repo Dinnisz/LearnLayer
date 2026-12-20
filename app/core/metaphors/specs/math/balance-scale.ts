@@ -65,7 +65,8 @@ export default spec({
     const sway = 0.19 * Math.sin(5 * Math.PI * u) * (1 - ramp(u, 0.18, 0.72));
     return [
       p("scale", "scale", 0, -0.22, 0, 1.66, sway),
-      p("bag", "bag", -1.42, 0.09 - sway * 1.42, 0, 0.61),
+      // Large enough to read as the unknown, with its blue tie; its bottom still rests where it did on the pan.
+      p("bag", "bag", -1.42, 0.39 - sway * 1.42, 0, 0.98),
       ...seq(2, (i) =>
         p(
           "weights.cue" + i,
