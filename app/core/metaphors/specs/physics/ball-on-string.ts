@@ -62,6 +62,8 @@ export default spec({
     return [
       p("ball", "sphere", x, y, 0, 0.42),
       p("centre", "anchor", 0, 0, 0, 0.37),
+      // The circle the ball keeps to while the cord holds it: once cut, the ball leaves along its tangent.
+      p("centre.orbit", "rim", 0, 0, 0, 1.28, 0, 1 - 0.55 * ramp(u, 0.76, 1), { look: "faint" }),
       p("cord", "block", x / 2, y / 2, 0, [0.95, 0.04, 0.04], angle, 1 - ramp(u, 0.7, 0.76)),
       p("ball.velocity", "arrow", 1, -1.28, 0, 0.91, 0, ramp(u, 0.75, 0.88)),
     ];
