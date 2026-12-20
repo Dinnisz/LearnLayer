@@ -55,6 +55,146 @@ function Gallery() {
     </div>
   );
 }
+import { useState } from "react";
+import { MetaphorCatalog } from "@core/metaphors/catalog";
+import { initial } from "@core/metaphors/spec";
+import MetaphorCanvas from "../../metaphors/MetaphorCanvas";
 export function MetaphorDemo() {
-  return <Gallery />;
+  return q.has("props") ? <Gallery /> : <Preview />;
+}
+function Preview() {
+  const [params, set] = useState(q);
+  const spec = MetaphorCatalog.byId(params.get("id") ?? "water-circuit") ?? MetaphorCatalog.all()[0];
+  const variant = params.get("variant") ?? spec.variants[0];
+  const action = params.get("action") ?? spec.actions[0].id;
+  const br = spec.breaks.find((b) => b.id === params.get("limit") || b.visual === action);
+  const time = params.get("t");
+  const focus =
+    params.get("part") ??
+    (
+      {
+        open: "narrow1",
+        narrow: "narrow1",
+        addParallel: "junction",
+        measureFlow: "flowMeter",
+        measurePressure: "pressureGauge",
+        cutPipe: "pipe",
+        fill: "bucket",
+        pause: "rateGauge",
+        arrive: "door",
+        serve: "counter",
+        popPlate: "plateStack",
+        pushPlate: "plateStack",
+      } as Record<string, string>
+    )[action] ??
+    spec.parts[0].id;
+  const state = (() => {
+    const s = initial(spec, variant);
+    if (params.get("level") === "R1") return s;
+    const readouts: Record<string, string> = {};
+    for (const [id, p] of Object.entries(spec.params)) {
+      if (variant === "exponential" && ["inflow", "outflow", "rate"].includes(id)) continue;
+      if (spec.tier === "Q" && p.unit && Number.isFinite(s.values[id]))
+        readouts[id] =
+          s.values[id].toLocaleString("pt-PT", { maximumSignificantDigits: 4 }) +
+          " " +
+          (spec.id === "bucket-rate" && variant === "exponential" && p.unit === "m³" ? "V" : p.unit);
+    }
+    return {
+      ...s,
+      readouts,
+      ...(spec.id === "restaurant-queue"
+        ? {
+            items: ["A", "B", "C"],
+            ops: variant === "lifo" ? ["push D", "pop", "push E"] : ["enqueue D", "dequeue", "enqueue E"],
+          }
+        : {}),
+    };
+  })();
+  useEffect(() => {
+    function change() {
+      set(new URLSearchParams(location.search));
+    }
+    window.addEventListener("popstate", change);
+    return () => window.removeEventListener("popstate", change);
+  }, []);
+  function pick(k: string, v: string) {
+    const next = new URLSearchParams(params);
+    if (k === "id") {
+      next.delete("variant");
+      next.delete("action");
+      next.delete("limit");
+    }
+    if (k === "action") next.delete("limit");
+    next.set(k, v);
+    next.delete("t");
+    history.replaceState(null, "", "?" + next);
+    set(next);
+  }
+  return (
+    <main
+      style={{
+        background: "#101114",
+        color: "white",
+        height: "100vh",
+        display: "grid",
+        gridTemplateRows: "auto 1fr auto",
+        padding: "3vh 5vw",
+        gap: "1vh",
+      }}
+    >
+      <header style={{ display: "flex", alignItems: "center", gap: "2vw", fontSize: "1.3vw" }}>
+        <strong style={{ fontSize: "2.15vw", marginRight: "auto" }}>{t(spec.titleKey)}</strong>
+        {time ? (
+          <span>
+            {variant} / {action} · {time === "end" ? "100" : Number(time) * 100}%
+          </span>
+        ) : (
+          <>
+            <select value={spec.id} onChange={(e) => pick("id", e.target.value)}>
+              {MetaphorCatalog.all().map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.areas.at(-1)} · {t(s.titleKey)}
+                </option>
+              ))}
+            </select>
+            {Object.entries({
+              variant: spec.variants,
+              action: spec.actions.map((a) => a.id),
+              limit: ["—", ...spec.breaks.map((b) => b.id)],
+            }).map(([k, opts]) => (
+              <select key={k} value={params.get(k) ?? opts[0]} onChange={(e) => pick(k, e.target.value)}>
+                {opts.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            ))}
+            <button onClick={() => set(new URLSearchParams(params))}>↻</button>
+          </>
+        )}
+      </header>
+      <div style={{ minHeight: 0 }}>
+        <MetaphorCanvas
+          spec={spec}
+          state={state}
+          action={action}
+          t={t}
+          focus={focus}
+          progress={time === "end" ? 1 : time ? Number(time) : undefined}
+          reduced={params.has("reduced")}
+          contrast={params.has("contrast")}
+          poster={params.has("nowebgl")}
+        />
+      </div>
+      <footer style={{ fontSize: "1.35vw", padding: "1em", borderTop: "1px solid #fff3" }}>
+        {br
+          ? t(br.cardKey)
+          : spec.parts
+              .filter((p) => spec.build(state).parts.some((b) => b.id.split(".")[0] === p.id))
+              .map((p) => t(p.labelKey))
+              .filter((v, i, a) => a.indexOf(v) === i)
+              .join(" · ")}
+      </footer>
+    </main>
+  );
 }

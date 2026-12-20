@@ -112,3 +112,7 @@ Próximo passo da fase 1 — adereços e galeria. A validação usa uma cópia d
 ## Fase 1 · Galeria
 
 59 adereços, primitivas, materiais e galeria DEV. Testes dos adereços e do registo. [Cinco vistas](capturas-metaforas/fase-1/LEIA-ME.md). Seguem-se os três primeiros modelos e os testes do motor em Node.
+
+## Fase 2 · Três primeiras cenas
+
+[199 capturas em nove folhas](capturas-metaforas/fase-2/LEIA-ME.md). Galeria, motor e testes das três cenas, 10 variantes. A seguir, v16 e recuos R0–R2.

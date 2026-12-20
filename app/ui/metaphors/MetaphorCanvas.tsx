@@ -1,0 +1,216 @@
+import * as T from "three";
+import { useEffect, useRef, useMemo, useState } from "react";
+import type { Translator } from "@core/i18n";
+import type { MetaphorSpec, MetaphorState } from "@core/metaphors/types";
+import { draggedView } from "@core/illustrations/figureTurn";
+import { beginTurn, continueTurn } from "../figures/turnDrag";
+import { objects, lit } from "./sceneObjects";
+import { cameraFor, project, labels } from "./anchors";
+import { animator } from "./animators";
+import { MetaphorPoster } from "./MetaphorPoster";
+import "./metaphors.css";
+export interface ViewProps {
+  spec: MetaphorSpec;
+  state: MetaphorState;
+  action: string;
+  focus?: string | null;
+  t: Translator;
+  progress?: number;
+  reduced?: boolean;
+  contrast?: boolean;
+  poster?: boolean;
+  yaw?: number | null;
+  onSpot?: (p: { x: number; y: number }) => void;
+}
+export default function MetaphorCanvas({
+  spec,
+  state,
+  action,
+  focus,
+  t,
+  progress,
+  reduced,
+  contrast,
+  poster,
+  yaw,
+  onSpot,
+}: ViewProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const [failed, fail] = useState(false);
+  const fallback = failed || poster;
+  const scene = useMemo(() => spec.build(state), [spec, state]);
+  const rows = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
+  const view = useRef<number | null>(null);
+  const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
+  const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds });
+  const refresh = useRef<() => void>(() => {});
+  useEffect(() => {
+    pose.current = { progress, yaw, focus, onSpot, rows, action, seconds };
+    refresh.current();
+  }, [progress, yaw, focus, onSpot, rows, action, seconds]);
+  const angle = yaw == null ? scene.camera.yaw : (yaw * Math.PI) / 180;
+  const last = useMemo(() => spec.simulate(state, action, seconds), [state, action, seconds, spec]);
+  useEffect(() => {
+    const el = host.current!;
+    const surface = canvas.current;
+    let renderer: T.WebGLRenderer | undefined;
+    if (surface && !fallback) {
+      try {
+        renderer = new T.WebGLRenderer({ canvas: surface, alpha: true, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      } catch {
+        queueMicrotask(() => fail(true));
+        return;
+      }
+    }
+    const world = lit();
+    const { group, dispose } = objects(scene, contrast);
+    world.add(group);
+    const update = animator(scene, group);
+    let token = 0,
+      start = performance.now(),
+      previous = "",
+      frames = 0;
+    let w = 0,
+      h = 0,
+      camera: T.PerspectiveCamera;
+    const draw = () => {
+      cancelAnimationFrame(token);
+      if (document.hidden || !el.clientWidth || !el.clientHeight) return;
+      const { action, seconds, progress, focus, rows, yaw, onSpot } = pose.current;
+      if (previous !== action) {
+        previous = action;
+        start = performance.now();
+      }
+      if (w !== el.clientWidth || h !== el.clientHeight) {
+        w = el.clientWidth;
+        h = el.clientHeight;
+        renderer?.setSize(w, h, false);
+        camera = cameraFor(scene, w, h);
+      }
+      const time =
+        reduced || fallback ? seconds : progress != null ? progress * seconds : (performance.now() - start) / 1000;
+      const frame = spec.simulate(state, action, time);
+      group.rotation.set(
+        scene.camera.pitch,
+        yaw != null ? (yaw * Math.PI) / 180 : fallback ? scene.camera.yaw : (view.current ?? scene.camera.yaw),
+        0,
+      );
+      update(frame);
+      group.updateMatrixWorld();
+      renderer?.render(world, camera);
+      el.dataset.frames = String(++frames);
+      el.dataset.ready = "1";
+      const points = rows
+        .map(({ part, id }, i) => {
+          const mesh = group.getObjectByName(part.id);
+          const point = mesh
+            ? mesh.position
+                .clone()
+                .add(new T.Vector3(...part.anchor))
+                .sub(new T.Vector3(...part.position))
+                .toArray()
+            : part.anchor;
+          const p = project(point, group, camera, w, h);
+          if (id === focus && onSpot) {
+            const rect = el.getBoundingClientRect();
+            onSpot({ x: rect.left + p.x, y: rect.top + p.y });
+          }
+          return { ...p, i };
+        })
+        .sort((a, b) => a.x - b.x);
+      for (const [j, p] of points.entries()) {
+        const right = j >= Math.ceil(points.length / 2);
+        const pair = points.filter((_, k) => k >= Math.ceil(points.length / 2) === right).sort((a, b) => a.y - b.y);
+        const y = pair.length === 1 ? 0.44 * h : pair.indexOf(p) === 0 ? 0.14 * h : 0.84 * h;
+        const label = el.querySelector<HTMLElement>('[data-row="' + p.i + '"]')!;
+        if (!label) continue;
+        label.style.top = y + "px";
+        label.style.left = (right ? w - label.offsetWidth - 12 : 12) + "px";
+        const x = right ? w - label.offsetWidth / 2 - 12 : 12 + label.offsetWidth / 2;
+        el.querySelector('[data-path="' + p.i + '"]')?.setAttribute("d", "M" + p.x + " " + p.y + " L" + x + " " + y);
+        el.querySelector('[data-dot="' + p.i + '"]')?.setAttribute("transform", "translate(" + p.x + " " + p.y + ")");
+      }
+      const items = el.querySelectorAll<HTMLElement>("[data-item]");
+      let index = 0;
+      for (const [id, f] of Object.entries(frame.parts)) {
+        if (!f.visible || !f.label) continue;
+        const node = items[index++],
+          obj = group.children.find((c) => c.name === id);
+        if (!node || !obj) continue;
+        const p = project(obj.position.toArray(), group, camera, w, h);
+        node.style.left = p.x + "px";
+        node.style.top = p.y - h * 0.1 + "px";
+        node.textContent = f.label;
+      }
+      for (; index < items.length; index++) items[index].textContent = "";
+      if (!frame.settled && progress == null && !fallback && !reduced) token = requestAnimationFrame(draw);
+    };
+    let drag: { x: number; a: number } | undefined;
+    function down(e: PointerEvent) {
+      if (e.button || pose.current.yaw != null || fallback) return;
+      beginTurn(e, el);
+      drag = { x: e.clientX, a: ((view.current ?? scene.camera.yaw) * 180) / Math.PI };
+    }
+    function move(e: PointerEvent) {
+      if (!drag || pose.current.yaw != null) return;
+      continueTurn(e);
+      view.current = (draggedView(drag.a, e.clientX - drag.x) * Math.PI) / 180;
+      draw();
+    }
+    function up() {
+      drag = undefined;
+    }
+    function lost() {
+      fail(true);
+    }
+    surface?.addEventListener("webglcontextlost", lost);
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("lostpointercapture", up);
+    refresh.current = draw;
+    const resize = new ResizeObserver(draw);
+    resize.observe(el);
+    document.addEventListener("visibilitychange", draw);
+    draw();
+    return () => {
+      cancelAnimationFrame(token);
+      resize.disconnect();
+      document.removeEventListener("visibilitychange", draw);
+      refresh.current = () => {};
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("lostpointercapture", up);
+      surface?.removeEventListener("webglcontextlost", lost);
+      dispose();
+      renderer?.dispose();
+    };
+  }, [spec, scene, state, reduced, contrast, fallback]);
+  return (
+    <div
+      ref={host}
+      role="img"
+      aria-label={[t(spec.titleKey), ...rows.map((r) => r.text)].join(". ")}
+      className={"met-view figure-turn" + (contrast ? " contrast" : "")}
+    >
+      {fallback ? <MetaphorPoster scene={scene} frame={last} yaw={angle} /> : <canvas ref={canvas} />}
+      <svg className="met-leaders">
+        {rows.map((r, i) => (
+          <g key={r.id} className={r.id === focus ? "focus" : ""}>
+            <path data-path={i} />
+            <circle data-dot={i} r={r.id === focus ? 5 : 3} />
+          </g>
+        ))}
+      </svg>
+      {rows.map((r, i) => (
+        <span key={r.id} className={r.id === focus ? "focus" : ""} data-row={i}>
+          {r.text}
+        </span>
+      ))}
+      {Array.from({ length: 8 }, (_, i) => (
+        <b key={i} data-item={i} />
+      ))}
+    </div>
+  );
+}

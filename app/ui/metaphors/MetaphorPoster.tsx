@@ -1,0 +1,64 @@
+import * as T from "three";
+import type { MetaphorScene, MetaphorFrame, Point } from "@core/metaphors/types";
+import { SYSTEM_BLUE_DARK } from "../styles/accent";
+import { objects } from "./sceneObjects";
+import { animator } from "./animators";
+import { cameraFor, project } from "./anchors";
+// Project the same posed meshes. Tubes retain their paths, solid silhouettes use the convex hull.
+type XY = { x: number; y: number };
+function hull(points: XY[]) {
+  const half = (a: XY[]) => {
+    const out: XY[] = [];
+    for (const p of a) {
+      while (out.length >= 2) {
+        const b = out.at(-1)!,
+          c = out.at(-2)!;
+        if ((b.x - c.x) * (p.y - c.y) > (b.y - c.y) * (p.x - c.x)) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out;
+  };
+  points.sort((a, b) => a.x - b.x || a.y - b.y);
+  return half(points).concat(half(points.reverse()));
+}
+export function MetaphorPoster({ scene, frame, yaw }: { scene: MetaphorScene; frame: MetaphorFrame; yaw: number }) {
+  const { group, dispose } = objects(scene);
+  animator(scene, group)(frame);
+  group.rotation.set(scene.camera.pitch, yaw, 0);
+  const camera = cameraFor(scene, 960, 540);
+  group.updateMatrixWorld();
+  const paths = group.children
+    .slice()
+    .sort((a, b) => a.matrixWorld.elements[14] - b.matrixWorld.elements[14])
+    .map((obj) => {
+      if (!obj.visible || !(obj instanceof T.Mesh) || obj instanceof T.InstancedMesh) return null;
+      const { primitive: p, look } = scene.parts.find((p) => p.id === obj.name)!;
+      const pixel = (v: Point) => project(v, obj, camera, 960, 540);
+      const attr = obj.geometry.attributes.position;
+      const coords =
+        p.kind === "tube"
+          ? p.path.map(pixel)
+          : hull(Array.from({ length: attr.count }, (_, i) => pixel([attr.getX(i), attr.getY(i), attr.getZ(i)])));
+      const color = look.startsWith("accent") ? SYSTEM_BLUE_DARK : "white";
+      return (
+        <polyline
+          key={obj.name}
+          points={coords.map((v) => v.x + "," + v.y).join(" ")}
+          fill={p.kind === "tube" ? "none" : color}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          stroke={color}
+          strokeWidth={p.kind === "tube" ? p.radius * 185 : 1.5}
+          opacity={look === "faint" ? 0.28 : look === "accent" ? 1 : 0.66}
+        />
+      );
+    });
+  dispose();
+  return (
+    <svg data-ready="poster" viewBox="0 0 960 540" width="100%" height="100%">
+      {paths}
+    </svg>
+  );
+}

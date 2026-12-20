@@ -729,3 +729,7 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 - As tabelas geradas de locales têm exatamente 614 entradas e são substituídas pelo conversor. As novas chaves metaphor.* ficam em i18n/windows/added.en.json e added.pt-PT.json, lidas por ambas as plataformas. Preserva-se o teste das 614 entradas.
 - A pasta explicacoes-3d não apareceu nas pastas do projeto nem em Downloads. O modelo visual é o SolidCanvas com a paleta e as opacidades da secção 9.
 - A verificação usa uma cópia dos ficheiros do ramo e os exames locais. O ficheiro alheio zzprobe.test.ts fica intacto no diretório original.
+
+### 2026-12-20 · Limites físicos da primeira série
+
+O corte fica no regresso comum. Abrir só um ramo paralelo deixa os restantes a conduzir (OpenStax University Physics 2, 10.2). No modelo de filas determinístico, a igualdade entre chegada e capacidade não implica crescimento ilimitado. A ocupação e a lei de Little são relações distintas (MIT 2.810). No modo RC não se apresenta um caudal em m³/s.

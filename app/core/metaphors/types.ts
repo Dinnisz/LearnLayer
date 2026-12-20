@@ -136,6 +136,8 @@ export interface MetaphorFrame {
     {
       level?: number;
       angle?: number;
+      scale?: Point;
+      label?: string;
       flow?: number;
       offset?: number;
       visible?: boolean;

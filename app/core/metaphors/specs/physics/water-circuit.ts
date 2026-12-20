@@ -1,0 +1,250 @@
+// OpenStax University Physics 2, §§9.1–9.5, 10.2–10.3
+
+import { spec, param, clamp, type Values } from "../../spec";
+import { scene, seq, part, tube, blue, dim, drum, pi, ball } from "../../sceneKit";
+import { pump, gauge } from "../../props";
+import type { Point, ScenePart, MetaphorFrame } from "../../types";
+import { CircuitSolver, type CircuitSpec } from "../../../illustrations/circuit";
+export function equivalent(circuit: CircuitSpec, a: string, b: string) {
+  return CircuitSolver.equivalentResistance(circuit, a, b);
+}
+const count = (v: string) => Number(v.at(-1)) || 1;
+const params = {
+  head: param("voltage", "V", "V|U|ε|ΔV|tensão|voltage", 12, 0, 1000),
+  flow: param("current", "A", "I|corrente|current", 2, 0, 1e9, true),
+  req: param("resistance", "Ω", "Req|R_eq", 6, 0, 1e9, true),
+  ...Object.fromEntries(
+    [1, 2, 3].flatMap((i) => [
+      ["r" + i, param("resistance", "Ω", "R" + i + (i === 1 ? "|R" : ""), [6, 3, 9][i - 1], 0.001, 1e7)],
+      ["flow" + i, param("current", "A", "I" + i, 1, 0, 1e9, true)],
+      ["drop" + i, param("voltage", "V", "V" + i + "|U" + i, 1, 0, 1000, true)],
+      ["power" + i, param("power", "W", "P" + i, 1, 0, 1e12, true)],
+    ]),
+  ),
+};
+function calculate(v: Values, variant: string) {
+  const rs = seq(count(variant), (i) => v["r" + (i + 1)]);
+  const parallel = variant.startsWith("parallel");
+  const sum = rs.reduce((s, r) => s + (parallel ? 1 / r : r), 0);
+  const req = parallel ? 1 / sum : sum,
+    flow = v.head / req;
+  const out: Values = { flow, req };
+  rs.forEach((r, i) => {
+    const f = parallel ? v.head / r : flow,
+      d = parallel ? v.head : r * f;
+    out["flow" + (i + 1)] = f;
+    out["drop" + (i + 1)] = d;
+    out["power" + (i + 1)] = f * d;
+  });
+  return out;
+}
+export default spec({
+  id: "water-circuit",
+  version: 1,
+  tier: "Q",
+  source: "OpenStax University Physics 2, §§9.1–9.5, 10.2–10.3",
+  titleKey: "metaphor.water-circuit.title",
+  areas: ["physicsChemistry", "physics"],
+  concepts: [
+    "ohm-law",
+    "series",
+    "parallel",
+    "kirchhoff-node",
+    "kirchhoff-loop",
+    "equivalent-resistance",
+    "power-dissipation",
+  ],
+  triggers: {
+    pt: ["resistência", "resistências", "corrente", "Ω", "lei de Ohm", "em paralelo", "circuito elétrico", "Kirchhoff"],
+    en: ["resistor", "resistance", "current", "Ohm", "parallel circuit", "Kirchhoff"],
+  },
+  antiTriggers: {
+    pt: ["corrente alternada", "condensador", "indução", "díodo", "semicondutor", "campo elétrico"],
+    en: ["alternating current", "capacitor", "induction", "diode", "semiconductor", "electric field"],
+  },
+  holds: ["steady DC, series and parallel resistors, Kirchhoff and power"],
+  neverFor: ["AC, charging capacitors, induction, semiconductors"],
+  parts: [
+    { id: "pump", labelKey: "metaphor.water-circuit.pump.thing", standsFor: "Battery" },
+    { id: "pipe", labelKey: "metaphor.water-circuit.pipe.thing", standsFor: "Wire" },
+    { id: "narrow1", labelKey: "metaphor.water-circuit.narrow1.thing", standsFor: "Resistor" },
+    { id: "narrow2", labelKey: "metaphor.water-circuit.narrow2.thing", standsFor: "Resistor" },
+    { id: "narrow3", labelKey: "metaphor.water-circuit.narrow3.thing", standsFor: "Resistor" },
+    { id: "junction", labelKey: "metaphor.water-circuit.junction.thing", standsFor: "Node" },
+    { id: "flowMeter", labelKey: "metaphor.water-circuit.flowMeter.thing", standsFor: "Current" },
+    { id: "pressureGauge", labelKey: "metaphor.water-circuit.pressureGauge.thing", standsFor: "Voltage" },
+  ],
+  mapping: [
+    { thingKey: "metaphor.water-circuit.pump.thing", conceptKey: "metaphor.water-circuit.pump.concept", param: "head" },
+    { thingKey: "metaphor.water-circuit.pipe.thing", conceptKey: "metaphor.water-circuit.pipe.concept", param: null },
+    {
+      thingKey: "metaphor.water-circuit.narrow1.thing",
+      conceptKey: "metaphor.water-circuit.narrow1.concept",
+      param: "r1",
+    },
+    {
+      thingKey: "metaphor.water-circuit.narrow2.thing",
+      conceptKey: "metaphor.water-circuit.narrow2.concept",
+      param: "r2",
+    },
+    {
+      thingKey: "metaphor.water-circuit.narrow3.thing",
+      conceptKey: "metaphor.water-circuit.narrow3.concept",
+      param: "r3",
+    },
+    {
+      thingKey: "metaphor.water-circuit.junction.thing",
+      conceptKey: "metaphor.water-circuit.junction.concept",
+      param: null,
+    },
+    {
+      thingKey: "metaphor.water-circuit.flowMeter.thing",
+      conceptKey: "metaphor.water-circuit.flowMeter.concept",
+      param: "flow",
+    },
+    {
+      thingKey: "metaphor.water-circuit.pressureGauge.thing",
+      conceptKey: "metaphor.water-circuit.pressureGauge.concept",
+      param: "drop1",
+    },
+  ],
+  breaks: [
+    {
+      id: "cut-wire",
+      text: "A cut pipe leaks. Breaking the shared return path stops current in every branch.",
+      cardKey: "metaphor.water-circuit.breaks.cut-wire.card",
+      visual: "cutPipe",
+    },
+    {
+      id: "drift-speed",
+      text: "Signals travel much faster than electrons drift.",
+      cardKey: "metaphor.water-circuit.breaks.drift-speed.card",
+    },
+    {
+      id: "no-ac-or-capacitor",
+      text: "This model covers only steady resistive DC.",
+      cardKey: "metaphor.water-circuit.breaks.no-ac-or-capacitor.card",
+    },
+    {
+      id: "electron-direction",
+      text: "Electron drift in metal opposes conventional current.",
+      cardKey: "metaphor.water-circuit.breaks.electron-direction.card",
+    },
+  ],
+  variants: ["single", "series2", "series3", "parallel2", "parallel3"],
+  actions: [
+    { id: "open", shows: "Start the pump", sets: [], seconds: 3 },
+    { id: "narrow", shows: "Raise resistance", sets: ["r1", "r2", "r3"], seconds: 3 },
+    { id: "addParallel", shows: "Connect a branch", sets: [], seconds: 3 },
+    { id: "measureFlow", shows: "Read series meter", sets: [], seconds: 3 },
+    { id: "measurePressure", shows: "Compare two points", sets: [], seconds: 3 },
+    { id: "cutPipe", shows: "Break the loop", sets: [], seconds: 3 },
+  ],
+  params,
+  calculate,
+  build({ variant, values: v }) {
+    const n = count(variant),
+      parallel = variant.startsWith("parallel");
+    const parts: ScenePart[] = [
+      ...pump({ at: [-2.37, 0, 0], scale: 0.68 }),
+      ...gauge({ id: "flowMeter", at: [0.42, -1.34, 0.1], scale: 0.54 }),
+    ];
+    function path(id: string, points: Point[], count: number) {
+      parts.push(
+        tube(id, points, 0.132, dim),
+        part(id + ".flow", { kind: "particles", path: id, count }, [0, 0, 0], blue),
+      );
+    }
+    path(
+      "pipe",
+      [
+        [1.72, 0.38, 0],
+        [2.28, 0.38, 0],
+        [2.38, 0.2, 0],
+        [2.38, -1.15, 0],
+        [2.2, -1.34, 0],
+        [-2.2, -1.34, 0],
+        [-2.37, -1.18, 0],
+        [-2.37, 0.22, 0],
+        [-2.21, 0.38, 0],
+        [-1.72, 0.38, 0],
+      ],
+      38,
+    );
+    if (parallel)
+      for (const x of [-1.72, 1.72]) parts.push(ball(x < 0 ? "junction" : "junction.right", [x, 0.38, 0], 0.18, blue));
+    for (let i = 0; i < n; i++) {
+      const x = parallel ? 0 : (i - (n - 1) / 2) * 1.13,
+        y = parallel ? 0.38 + ((n - 1) / 2 - i) * 0.8 : 0.38;
+      const r = 0.145 - 0.096 * clamp((Math.log10(v["r" + (i + 1)]) + 0.25) / 1.4);
+      if (parallel || i === 0)
+        path(
+          "pipe." + i,
+          [
+            [-1.72, 0.38, 0],
+            [-1.48, y, 0],
+            [-1.16, y, 0],
+            [1.16, y, 0],
+            [1.48, y, 0],
+            [1.72, 0.38, 0],
+          ],
+          17,
+        );
+      parts.push(drum("narrow" + (i + 1), [x, y, 0], r, 0.72, "structure", [0, 0, pi / 2]));
+      for (const side of [-1, 1])
+        parts.push(
+          drum(
+            "narrow" + (i + 1) + "." + side,
+            [x + side * 0.4, y, 0],
+            0.16,
+            0.13,
+            "structure",
+            [0, 0, (-side * pi) / 2],
+            r,
+          ),
+        );
+      if (!i) {
+        parts.push(...gauge({ id: "pressureGauge", at: [x, y + 0.72, 0], scale: 0.44 }));
+        for (const side of [-1, 1])
+          parts.push(
+            tube(
+              "pressureGauge.tap" + side,
+              [
+                [x + side * 0.49, y, 0],
+                [x + side * 0.47, y + 0.54, 0],
+                [x, y + 0.72, 0],
+              ],
+              0.035,
+            ),
+          );
+      }
+    }
+    return scene(parts, -0.27, 0.22);
+  },
+  animate({ values: v, variant }, action, u) {
+    const parts: MetaphorFrame["parts"] = {};
+    const t = action === "cutPipe" ? Math.min(0.38, u) : u;
+    const flow = v.flow / (1 + v.flow);
+    parts["pipe.flow"] = { offset: t * flow, visible: action !== "cutPipe" || u < 0.38 };
+    if (action === "cutPipe" && u >= 0.38) parts["pipe"] = { visible: false };
+    for (let i = 0; i < count(variant); i++) {
+      const visible = action !== "addParallel" || i === 0 || u > 0.35;
+      parts["pipe." + i] = { visible };
+      parts["pipe." + i + ".flow"] = { offset: (t * v["flow" + (i + 1)]) / (1 + v.flow), visible };
+      parts["narrow" + (i + 1)] = {
+        visible,
+        scale: [action === "narrow" ? 1.5 - 0.5 * u : 1, 1, action === "narrow" ? 1.5 - 0.5 * u : 1],
+      };
+    }
+    for (let i = 2; i <= 5; i++) parts["pump." + i] = { angle: t * flow * 2 * pi };
+    parts["flowMeter.needle"] = { angle: -flow * u };
+    parts["pressureGauge.needle"] = { angle: (-u * v.drop1) / (1 + v.drop1) };
+    for (const k of ["flowMeter", "pressureGauge"])
+      parts[k] = {
+        scale: [1, 1, 1].map(
+          () => 1 + (action === (k === "flowMeter" ? "measureFlow" : "measurePressure") ? 0.4 * u : 0),
+        ) as Point,
+      };
+    return parts;
+  },
+});
