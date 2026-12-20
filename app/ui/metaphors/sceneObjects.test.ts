@@ -26,9 +26,26 @@ for (const spec of MetaphorCatalog.all())
       });
       console.log("budget", spec.id, variant, triangles, calls);
       expect(calls).toBeLessThanOrEqual(60);
-      expect(triangles).toBeLessThanOrEqual(40000);
+      expect(triangles).toBeLessThanOrEqual(80000);
       expect(instances).toBeLessThanOrEqual(400);
       const spies = [...resources].map((r) => vi.spyOn(r, "dispose"));
       dispose();
       spies.forEach((s) => expect(s).toHaveBeenCalledOnce());
     });
+import { personGeometry } from "./person";
+import { person, group as crowd } from "@core/metaphors/props";
+import { scene } from "@core/metaphors/sceneKit";
+it("keeps all poses within 1500 triangles and batches repeated poses", () => {
+  for (const pose of ["stand", "walk", "point"] as const) {
+    const g = personGeometry(pose);
+    expect(g.index!.count / 3).toBeLessThanOrEqual(1500);
+    g.dispose();
+  }
+  const { group, dispose } = objects(scene([...crowd(), ...person({ at: [2, 0, 0] })]));
+  const counts: number[] = [];
+  group.traverse((m) => {
+    if (m instanceof InstancedMesh && m.geometry.type !== "PlaneGeometry") counts.push(m.count);
+  });
+  expect(counts.sort()).toEqual([1, 3]);
+  dispose();
+});

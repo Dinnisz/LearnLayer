@@ -41,6 +41,7 @@ export default function MetaphorCanvas({
   const fallback = failed || poster;
   const scene = useMemo(() => spec.build(state), [spec, state]);
   const rows = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
+  const tilt = useRef<number | null>(null);
   const view = useRef<number | null>(null);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
   const pose = useRef({ progress, yaw, focus, onSpot, rows, action, seconds });
@@ -64,10 +65,10 @@ export default function MetaphorCanvas({
         return;
       }
     }
-    const world = lit();
-    const { group, dispose } = objects(scene, contrast);
+    const world = lit(renderer);
+    const { group, dispose, sync } = objects(scene, contrast, focus, reduced);
     world.add(group);
-    const update = animator(scene, group);
+    const update = animator(scene, group, sync, reduced);
     let token = 0,
       start = performance.now(),
       previous = "",
@@ -93,8 +94,11 @@ export default function MetaphorCanvas({
         reduced || fallback ? seconds : progress != null ? progress * seconds : (performance.now() - start) / 1000;
       const frame = spec.simulate(state, action, time);
       group.rotation.set(
-        scene.camera.pitch,
-        yaw != null ? (yaw * Math.PI) / 180 : fallback ? scene.camera.yaw : (view.current ?? scene.camera.yaw),
+        tilt.current ?? scene.camera.pitch,
+        constrainedYaw(
+          yaw != null ? (yaw * Math.PI) / 180 : fallback ? scene.camera.yaw : (view.current ?? scene.camera.yaw),
+          scene.camera.yaw,
+        ),
         0,
       );
       update(frame);
@@ -134,29 +138,52 @@ export default function MetaphorCanvas({
       }
       const items = el.querySelectorAll<HTMLElement>("[data-item]");
       let index = 0;
+      const badges: DOMRect[] = [];
       for (const [id, f] of Object.entries(frame.parts)) {
         if (!f.visible || !f.label) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
         if (!node || !obj) continue;
         const p = project(obj.position.toArray(), group, camera, w, h);
-        node.style.left = p.x + "px";
-        node.style.top = p.y - h * 0.1 + "px";
         node.textContent = f.label;
+        const radius = node.offsetWidth * 0.5 + 4;
+        const x = T.MathUtils.clamp(p.x, radius, w - radius);
+        let y = p.y - h * 0.184;
+        for (let n = 0; n < 8; n++) {
+          const rect = new DOMRect(x - radius, y - node.offsetHeight / 2 - 3, 2 * radius, node.offsetHeight + 6);
+          if (
+            !badges.some(
+              (r) => r.left < rect.right && r.right > rect.left && r.top < rect.bottom && r.bottom > rect.top,
+            )
+          ) {
+            badges.push(rect);
+            break;
+          }
+          y -= rect.height;
+        }
+        node.style.left = x + "px";
+        node.style.top = Math.max(node.offsetHeight * 0.5, y) + "px";
       }
       for (; index < items.length; index++) items[index].textContent = "";
       if (!frame.settled && progress == null && !fallback && !reduced) token = requestAnimationFrame(draw);
     };
-    let drag: { x: number; a: number } | undefined;
+    let drag: { x: number; a: number; y: number; pitch: number } | undefined;
     function down(e: PointerEvent) {
       if (e.button || pose.current.yaw != null || fallback) return;
       beginTurn(e, el);
-      drag = { x: e.clientX, a: ((view.current ?? scene.camera.yaw) * 180) / Math.PI };
+      drag = {
+        y: e.clientY,
+        pitch: tilt.current ?? scene.camera.pitch,
+        x: e.clientX,
+        a: ((view.current ?? scene.camera.yaw) * 180) / Math.PI,
+      };
     }
     function move(e: PointerEvent) {
       if (!drag || pose.current.yaw != null) return;
       continueTurn(e);
-      view.current = (draggedView(drag.a, e.clientX - drag.x) * Math.PI) / 180;
+      view.current = constrainedYaw((draggedView(drag.a, e.clientX - drag.x) * Math.PI) / 180, scene.camera.yaw);
+      tilt.current = T.MathUtils.clamp(drag.pitch + (e.clientY - drag.y) * 0.006, Math.PI / 12, Math.PI / 3);
+      camera = cameraFor(scene, w, h, tilt.current);
       draw();
     }
     function up() {
@@ -186,7 +213,7 @@ export default function MetaphorCanvas({
       dispose();
       renderer?.dispose();
     };
-  }, [spec, scene, state, reduced, contrast, fallback]);
+  }, [spec, scene, state, reduced, contrast, fallback, focus]);
   return (
     <div
       ref={host}
@@ -213,4 +240,8 @@ export default function MetaphorCanvas({
       ))}
     </div>
   );
+}
+
+function constrainedYaw(a: number, origin: number) {
+  return T.MathUtils.clamp(a, origin - (70 * Math.PI) / 180, origin + (70 * Math.PI) / 180);
 }

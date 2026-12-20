@@ -116,3 +116,11 @@ Próximo passo da fase 1 — adereços e galeria. A validação usa uma cópia d
 ## Fase 2 · Três primeiras cenas
 
 [199 capturas em nove folhas](capturas-metaforas/fase-2/LEIA-ME.md). Galeria, motor e testes das três cenas, 10 variantes. A seguir, v16 e recuos R0–R2.
+
+## 20 de dezembro · Revisão das fases 1 e 2 antes de retomar a 3
+
+O documento de referência passa a ser docs/PROMPT-ASTRA-BIBLIOTECA-3D.md. O anexo usado desde a fase 0 já continha as 8 fichas-modelo e as 83 compactas, os adereços, os níveis Q/E/I, o índice de conceitos, a cobertura, as fotografias e o plano em dez fases após a leitura. O limite de código já era de 120 kB gzip. A comparação integral dos dois ficheiros mostra alterações nas secções 0.2, 9, 10, 12 e 14. O orçamento sobe de 40 000 para 80 000 triângulos. Mantêm-se 60 chamadas de desenho e 400 partículas. O acabamento passa a incluir materiais físicos, ambiente partilhado, ACES, contraluz, cantos boleados, biséis, sombras de contacto e figuras articuladas.
+
+O pedido posterior acrescenta estados neutro e em foco, revisão das silhuetas e das legendas, separação do grafo e do aro, restrições à câmara, alterações às três cenas e uma seleção mais curta de fotografias. O ramo mantém os commits das fases 0 a 2. A implementação parcial da v16 foi guardada à parte para os commits visuais não a incluírem. A seguir vêm a fase 3 (v16), a 4 (palco), as ondas 5 a 8, a fase 9 (acessibilidade e desempenho) e a 10 (entrega). Os três ficheiros de referência ficam fora do Git.
+
+Revisões concluídas. [Adereços e escala](capturas-metaforas/fase-1-revisao/LEIA-ME.md) e [dez variantes e comparações](capturas-metaforas/fase-2-revisao/LEIA-ME.md). Fase atual 3. Retomar a v16 e os testes de recuo.

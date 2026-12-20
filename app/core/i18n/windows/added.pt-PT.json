@@ -321,5 +321,7 @@
   "metaphor.bucket-rate.breaks.real-hole.spoken": "Num orifício ideal o caudal varia com a raiz quadrada da altura. O modelo linear exige um tubo fino em regime laminar.",
   "metaphor.bucket-rate.breaks.capacitor-charge.card": "As placas de um condensador neutro adquirem cargas opostas. A energia fica no campo elétrico.",
   "metaphor.bucket-rate.breaks.capacitor-charge.spoken": "As placas de um condensador neutro adquirem cargas opostas. A energia fica no campo elétrico.",
-  "metaphor.bucket-rate.title": "O balde e a torneira"
+  "metaphor.bucket-rate.title": "O balde e a torneira",
+  "metaphor.props.hoop": "Aro",
+  "metaphor.props.graph": "Grafo"
 }

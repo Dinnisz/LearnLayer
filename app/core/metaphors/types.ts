@@ -99,9 +99,13 @@ export interface InvariantResult {
   detail: string;
 }
 
-export type Look = "structure" | "faint" | "accent" | "accentFaint" | "line" | "accentLine";
+export type Pose = "stand" | "walk" | "point";
+export type Look =
+  "detail" | "floor" | "solid" | "shade" | "structure" | "faint" | "accent" | "accentFaint" | "line" | "accentLine";
 
 export type ScenePrimitive =
+  | { kind: "person"; pose: Pose; height: number; width: number }
+  | { kind: "profile"; points: [number, number][]; folds?: number }
   | { kind: "box"; size: [number, number, number] }
   | { kind: "cylinder"; radiusTop: number; radiusBottom: number; height: number; open?: boolean }
   | { kind: "sphere"; radius: number }
@@ -115,6 +119,7 @@ export type ScenePrimitive =
   | { kind: "label"; textKey: string; param?: string };
 
 export interface ScenePart {
+  detail?: boolean;
   triangles: number;
   id: string;
   primitive: ScenePrimitive;

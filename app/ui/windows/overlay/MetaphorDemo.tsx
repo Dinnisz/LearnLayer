@@ -14,14 +14,53 @@ function Gallery() {
     const renderer = new T.WebGLRenderer({ canvas: element, alpha: true, antialias: true });
     const camera = new T.OrthographicCamera(0, 32, 24, 0, 0.1, 30);
     camera.position.z = 8;
-    const root = lit();
+    const root = lit(renderer);
+    if (q.has("assembly")) {
+      const model = objects(
+        scene([
+          ...props.pump({ at: [-2.28, 0, 0] }),
+          ...props.pipe({
+            path: [
+              [-1.58, 0, 0],
+              [-0.65, 0, 0],
+              [0.65, 0, 0],
+              [2.12, 0, 0],
+            ],
+            radius: 0.215,
+          }),
+          ...props.neck({ at: [0.03, 0, 0], focused: true }),
+          ...props.manometer({ at: [2.13, 0.77, 0], scale: 0.88 }),
+        ]),
+      );
+      const cam = new T.OrthographicCamera(-3.85, 3.85, 2.88, -2.88, 0.1, 30);
+      cam.position.z = 10;
+      model.group.rotation.set(0.34, -0.43, 0);
+      model.group.position.y = -0.12;
+      root.add(model.group);
+      renderer.setSize(1600, 1200, false);
+      renderer.render(root, cam);
+      element.dataset.ready = "1";
+      return () => {
+        model.dispose();
+        renderer.dispose();
+      };
+    }
     renderer.setSize(1600, 1200, false);
     const cleanup: (() => void)[] = [];
-    entries.forEach(([, create], i) => {
+    entries.forEach(([key, create], i) => {
       const x = (i % 10) * 160,
         y = 1200 - (Math.floor(i / 10) + 1) * 200 + 49;
-      const model = objects(scene(create()), q.has("contrast"));
-      model.group.rotation.set(0.35, Number(q.get("yaw") ?? -0.55), 0);
+      const model = objects(
+        scene(
+          create({
+            focused: q.has("focus"),
+            scale: key === "person" ? 1.5 : key === "group" ? 1.22 : 1,
+            reduced: q.has("reduced"),
+          }),
+        ),
+        q.has("contrast"),
+      );
+      model.group.rotation.set(0.31, Math.max(-1.22, Math.min(0.67, Number(q.get("yaw") ?? -0.48))), 0);
       root.add(model.group);
       model.group.position.set((x + 80) / 50, (y + 66) / 50, 0);
       cleanup.push(model.dispose);
@@ -43,14 +82,25 @@ function Gallery() {
           gridAutoRows: "12.5vw",
         }}
       >
-        {entries.map(([key]) => (
-          <div
-            key={key}
-            style={{ textAlign: "center", fontSize: "1vw", paddingTop: "9.5vw", borderBottom: "1px solid #ffffff20" }}
-          >
-            {t(`metaphor.props.${key}`)}
+        {q.has("assembly") ? (
+          <div style={{ position: "absolute", bottom: "9%", width: "100%", textAlign: "center", fontSize: "2vw" }}>
+            {["pump", "pipe", "neck", "manometer"].map((k) => t(`metaphor.props.${k}`)).join("   ·   ")}
           </div>
-        ))}
+        ) : (
+          entries.map(([key]) => (
+            <div
+              key={key}
+              style={{
+                textAlign: "center",
+                fontSize: "1vw",
+                paddingTop: "9.25vw",
+                borderBottom: "1px solid #ffffff20",
+              }}
+            >
+              {t(`metaphor.props.${key}`)}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

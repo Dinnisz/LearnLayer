@@ -24,8 +24,8 @@ function hull(points: XY[]) {
   return half(points).concat(half(points.reverse()));
 }
 export function MetaphorPoster({ scene, frame, yaw }: { scene: MetaphorScene; frame: MetaphorFrame; yaw: number }) {
-  const { group, dispose } = objects(scene);
-  animator(scene, group)(frame);
+  const { group, dispose, sync } = objects(scene);
+  animator(scene, group, sync)(frame);
   group.rotation.set(scene.camera.pitch, yaw, 0);
   const camera = cameraFor(scene, 960, 540);
   group.updateMatrixWorld();
@@ -33,6 +33,16 @@ export function MetaphorPoster({ scene, frame, yaw }: { scene: MetaphorScene; fr
     .slice()
     .sort((a, b) => a.matrixWorld.elements[14] - b.matrixWorld.elements[14])
     .map((obj) => {
+      if (obj.visible && scene.parts.find((p) => p.id === obj.name)?.primitive.kind === "person") {
+        const { x, y } = project(obj.position.toArray(), group, camera, 960, 540);
+        return (
+          <g key={obj.name} transform={`translate(${x} ${y})`} stroke="white" fill="white" strokeLinecap="round">
+            <circle cy="-34" r="9" />
+            <path d="M0 -19 V6" strokeWidth="17" />
+            <path d="M-14 3 L-11 -17 H11 L14 3 M-6 7 V36 M6 7 V36" strokeWidth="7" fill="none" />
+          </g>
+        );
+      }
       if (!obj.visible || !(obj instanceof T.Mesh) || obj instanceof T.InstancedMesh) return null;
       const { primitive: p, look } = scene.parts.find((p) => p.id === obj.name)!;
       const pixel = (v: Point) => project(v, obj, camera, 960, 540);

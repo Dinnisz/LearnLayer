@@ -154,12 +154,14 @@ export default spec({
           [0.58, 1.43, 0],
           [0.58, -1.25, 0],
         ];
+    const reservoir = tank({ id: "reservoir", at: [-2, 0, 0], scale: 1.28 });
+    reservoir[1].look = "accentFaint";
     return scene(
       [
         ...bucket({ at: [0.72, -0.38, 0], height: 2.26, radius: 1.04 }),
         drum("bucket.liquid", [0.72, -1.43, 0], 1.01, 1, "accentFaint"),
         box("levelMark", [1.77, -1.43, 0], [0.47, 0.05, 0.1], blue),
-        ...(exp ? tank({ id: "reservoir", at: [-2, 0, 0], scale: 1.28 }) : tap({ at: [-0.02, 1.99, 0] })),
+        ...(exp ? reservoir : tap({ at: [-0.02, 1.99, 0] })),
         tube(exp ? "thinPipe" : "tap.stream", pipe, exp ? 0.105 : 0.027, dim),
         part("bucket.drops", { kind: "particles", path: exp ? "thinPipe" : "tap.stream", count: 12 }, [0, 0, 0], blue),
         ...(exp

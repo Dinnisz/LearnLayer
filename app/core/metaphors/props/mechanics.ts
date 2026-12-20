@@ -1,4 +1,4 @@
-import { prop, blue, dim, white, box, ball, drum, tube, seq, pi, arc, ring } from "../sceneKit";
+import { prop, part, blue, dim, white, box, ball, drum, tube, seq, pi, arc, ring } from "../sceneKit";
 import type { Point } from "../types";
 const O: Point = [0, 0, 0];
 const X: Point = [pi / 2, 0, 0];
@@ -7,13 +7,14 @@ export const spring = prop("spring", (o) => [
   tube(
     "",
     o.path ??
-      seq(73, (i) => [
-        i / 36 - 1,
-        0.32 * Math.cos((i * pi * (o.coils ?? 6)) / 36),
-        0.32 * Math.sin((i * pi * (o.coils ?? 6)) / 36),
+      seq(161, (i) => [
+        i / 80 - 1,
+        0.38 * Math.cos((i * pi * (o.coils ?? 5)) / 80),
+        0.38 * Math.sin((i * pi * (o.coils ?? 5)) / 80),
       ]),
-    0.045,
+    0.055,
   ),
+  ...both((i) => drum("", [i * 1.04, 0, 0], 0.45, 0.09, white, [0, 0, pi / 2])),
 ]);
 export const sphere = prop("sphere", (o) => [ball("", O, o.radius ?? 0.68, blue)]);
 export const disc = prop("disc", () => [drum("", O, 0.8, 0.2)]);
@@ -58,28 +59,29 @@ export const cart = prop("cart", () => [
 ]);
 export const block = prop("block", () => [box("", O, [1.34, 1.15, 1.2])]);
 export const skater = prop("skater", () => [
-  ball("", [0, 0.64, 0], 0.23),
-  drum("", O, 0.21, 0.76),
-  box("", [0, 0.27, 0], [1.5, 0.1, 0.13]),
-  ...both((i) => box("", [i * 0.14, -0.59, 0], [0.12, 0.5, 0.14], blue)),
-  ...both((i) => box("", [i * 0.14, -0.87, 0], [0.13, 0.08, 0.54])),
+  part("", { kind: "person", height: 1, width: 1, pose: "point" }),
+  ...both((i) => box("", [i * 0.1, -0.8, 0.035], [0.058, 0.09, 0.38], blue)),
 ]);
 export const scale = prop("scale", () => [
-  drum("", [0, -0.26, 0], 0.06, 1.4),
-  drum("", [0, -0.93, 0], 0.42, 0.09),
-  box("", [0, 0.45, 0], [1.85, 0.08, 0.08]),
-  ...both((i) => drum("", [i * 0.87, -0.37, 0], 0.46, 0.12, blue, undefined, 0.31)),
+  drum("", [0, -0.24, 0], 0.061, 1.56),
+  drum("", [0, -0.94, 0], 0.42, 0.12),
+  box("", [0, 0.55, 0], [1.87, 0.095, 0.105]),
+  drum("", [0, 0.6, 0], 0.01, 0.57, blue, undefined, 0.089),
+  ball("", [0, 0.55, 0.065], 0.12),
+  ...both((i) => drum("", [i * 0.86, -0.38, 0], 0.44, 0.15, blue, undefined, 0.24)),
   ...both((i) =>
-    tube(
-      "",
-      [
-        [i * 0.87, -0.31, 0.45],
-        [i * 0.87, 0.45, 0],
-        [i * 0.87, -0.31, -0.45],
-      ],
-      0.018,
+    seq(3, (j) =>
+      tube(
+        "",
+        [
+          [i * 0.86, 0.55, 0],
+          [i * 0.86 + 0.43 * Math.cos((j * 2 * pi) / 3), -0.31, 0.43 * Math.sin((j * 2 * pi) / 3)],
+        ],
+        0.018,
+      ),
     ),
-  ),
+  ).flat(),
+  ...both((i) => ring("", [i * 0.86, 0.52, 0], 0.075, 0.02)),
 ]);
 export const lever = prop("lever", () => [
   drum("", [0, -0.3, 0], 0.04, 0.61, blue, undefined, 0.38),

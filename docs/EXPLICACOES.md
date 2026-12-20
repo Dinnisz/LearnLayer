@@ -189,3 +189,5 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 Na fase 1, a galeria de desenvolvimento `overlay.html?demo=metaphors&props=1` reúne 59 adereços em seis famílias. Falta compor as cenas e ligar a lição. O aluno mantém a rotação como única intervenção.
 
 Na fase 2, a galeria permite rodar o circuito hidráulico, o restaurante e o balde, correr ações, ver limites e recorrer ao poster SVG. O circuito distingue série e paralelo. O restaurante distingue FIFO e LIFO. O balde mostra acumulação e aproximação exponencial. Falta a escolha pela lição.
+
+Na revisão das fases 1 e 2 há 60 adereços, três poses sem rosto e instâncias por pose, materiais físicos e luz de recorte, contornos no alto contraste e setas em movimento reduzido. O aluno pode rodar e inclinar a cena dentro dos limites. A lição ainda não escolhe as cenas.

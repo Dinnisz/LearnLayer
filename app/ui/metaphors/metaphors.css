@@ -34,7 +34,7 @@
   position: absolute;
   transform: translateY(-50%);
   pointer-events: none;
-  font-size: clamp(11px, 1.58cqw, 22px);
+  font-size: clamp(13px, 1.9cqw, 26px);
   font-weight: 550;
   line-height: 1.25;
   background: #101114ee;
@@ -56,4 +56,19 @@
 }
 .met-view b:empty {
   display: none;
+}
+
+.met-view b[data-item] {
+  font-size: clamp(12px, 1.52cqw, 23px);
+  line-height: 1;
+  min-width: 1.75em;
+  text-align: center;
+  padding: 0.3em 0.42em;
+  background: white;
+  color: #101114;
+  box-shadow: 0 2px 6px #0005;
+  border-radius: 0.35em;
+}
+.met-view span {
+  overflow-wrap: anywhere;
 }

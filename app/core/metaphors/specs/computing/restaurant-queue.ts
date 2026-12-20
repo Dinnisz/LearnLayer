@@ -2,7 +2,7 @@
 
 import { spec, param } from "../../spec";
 import { door, person, counter, plate } from "../../props";
-import { scene, box, seq, dim, blue } from "../../sceneKit";
+import { scene, box, seq } from "../../sceneKit";
 import type { MetaphorFrame } from "../../types";
 export function replay(items: string[], ops: string[], stack = false) {
   const list = items.slice(),
@@ -119,14 +119,23 @@ export default spec({
   build() {
     return scene(
       [
-        box("kitchen", [0, -1.02, 0], [5.9, 0.09, 3.55], dim),
-        box("kitchen.wall", [0, -0.32, -1.77], [5.9, 1.42, 0.06], dim),
+        box("kitchen", [0, -1.015, 0], [5.9, 0.025, 3.55], "floor"),
+
         ...door({ at: [-2.37, 0, -0.5], scale: 1.04 }),
         ...counter({ at: [1.65, -0.45, -0.58], scale: 1.12 }),
         ...seq(3, (i) =>
-          person({ id: "waiter" + (i + 1), at: [1.03 + i * 0.62, -0.13, -1.28], scale: 0.87, look: blue }),
+          person({ id: "waiter" + (i + 1), at: [1.03 + i * 0.62, -0.07, -1.3], scale: 1.24, pose: "point" }),
         ).flat(),
-        ...seq(8, (i) => person({ id: "queue.slot" + i, at: [1.47 - 0.51 * i, -0.44, 0.68], scale: 0.62 })).flat(),
+        ...seq(8, (i) =>
+          person({
+            id: "queue.slot" + i,
+            at: [1.54 - 0.575 * i, -0.3, 0.81],
+            scale: 0.94,
+            pose: i % 3 === 2 ? "walk" : "stand",
+            height: 1 + 0.04 * ((i % 5) - 2),
+            width: 1 + 0.04 * ((i % 3) - 1),
+          }).map((part) => ({ ...part, detail: i === 0 })),
+        ).flat(),
         ...seq(8, (i) => plate({ id: "plateStack." + i, at: [2.15, 0.18 + i * 0.105, -0.43], scale: 0.53 })).flat(),
       ],
       -0.39,
@@ -145,10 +154,10 @@ export default spec({
     const size = list.length + Number(action === "arrive") + rush;
     for (let i = 0; i < 8; i++) {
       const serve = action === "serve",
-        shift = serve ? (i === 0 ? 1.38 : 0.51) * u : 0;
-      const x = 1.47 - 0.51 * i + shift - (action === "arrive" && i === size - 1 ? 1.65 * (1 - u) : 0);
+        shift = serve ? (i === 0 ? 1.38 : 0.575) * u : 0;
+      const x = 1.54 - 0.575 * i + shift - (action === "arrive" && i === size - 1 ? 1.65 * (1 - u) : 0);
       parts["queue.slot" + i] = {
-        position: [x, -0.44, 0.68],
+        position: [x, -0.3, 0.81],
         visible: i < size && !(serve && !i && u === 1),
         label: stack ? undefined : list[i],
       };

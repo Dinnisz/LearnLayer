@@ -13,3 +13,15 @@ for (const [id, create] of Object.entries(props))
       expect(p.triangles).toBeGreaterThan(0);
     }
   });
+it("reserves blue for the active version of every prop", () => {
+  for (const [name, create] of Object.entries(props)) {
+    expect(
+      create().some((p) => p.look.startsWith("accent")),
+      name,
+    ).toBe(false);
+    expect(
+      create({ focused: true }).some((p) => p.look.startsWith("accent")),
+      name,
+    ).toBe(true);
+  }
+});

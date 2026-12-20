@@ -41,7 +41,23 @@ export const grid = prop("grid", () => [
     ),
   ),
 ]);
-export const network = prop("network", () => [
+export const hoop = prop("hoop", () => [
+  ring("", O, 0.85, 0.068, white, [0.76, 0, 0]),
+  ...seq(5, (i) => {
+    const x = (i - 2) * 0.28,
+      y = Math.sqrt(0.72 - x * x);
+    return tube(
+      "",
+      [
+        [x, -0.73 * y, -0.69 * y],
+        [x, 0.73 * y, 0.69 * y],
+      ],
+      0.015,
+      dim,
+    );
+  }),
+]);
+export const graph = prop("graph", () => [
   tube(
     "",
     [

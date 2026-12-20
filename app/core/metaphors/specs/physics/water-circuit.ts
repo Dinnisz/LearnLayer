@@ -151,7 +151,7 @@ export default spec({
     ];
     function path(id: string, points: Point[], count: number) {
       parts.push(
-        tube(id, points, 0.132, dim),
+        tube(id, points, 0.149, dim),
         part(id + ".flow", { kind: "particles", path: id, count }, [0, 0, 0], blue),
       );
     }
@@ -172,7 +172,13 @@ export default spec({
       38,
     );
     if (parallel)
-      for (const x of [-1.72, 1.72]) parts.push(ball(x < 0 ? "junction" : "junction.right", [x, 0.38, 0], 0.18, blue));
+      for (const x of [-1.72, 1.72]) {
+        const id = x < 0 ? "junction" : "junction.right";
+        parts.push(
+          ball(id, [x, 0.38, 0], 0.193, "solid"),
+          drum(id + ".union", [x + Math.sign(x) * 0.21, 0.38, 0], 0.207, 0.14, "solid", [0, 0, pi / 2]),
+        );
+      }
     for (let i = 0; i < n; i++) {
       const x = parallel ? 0 : (i - (n - 1) / 2) * 1.13,
         y = parallel ? 0.38 + ((n - 1) / 2 - i) * 0.8 : 0.38;

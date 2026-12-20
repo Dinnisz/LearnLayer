@@ -32,8 +32,19 @@ export const gauge = prop("gauge", () => [
   ball("pivot", [0, 0, 0.13], 0.1),
 ]);
 export const count = prop("count", () => [
-  box("", O, [1.86, 0.94, 0.33], dim),
-  ...seq(3, (i) => ring("", [i * 0.55 - 0.55, 0, 0.18], 0.19, 0.04, i === 2 ? blue : white)),
+  box("", O, [2.06, 1.07, 0.42]),
+  box("", [0, 0, 0.2], [1.9, 0.9, 0.09], "shade"),
+  ...["012345", "12", "01346"].flatMap((digits, j) =>
+    [...digits].map((v) => {
+      const i = Number(v);
+      return box(
+        "",
+        [(j - 1) * 0.59 + [0, 0.19, 0.19, 0, -0.19, -0.19, 0][i], [0.32, 0.16, -0.16, -0.32, -0.16, 0.16, 0][i], 0.27],
+        [i % 3 === 0 ? 0.37 : 0.065, i % 3 === 0 ? 0.065 : 0.28, 0.055],
+        j === 2 ? blue : white,
+      );
+    }),
+  ),
 ]);
 export const bar = prop("bar", () => [
   box("", O, [0.45, 1.76, 0.42], dim),
@@ -52,14 +63,7 @@ export const angle = prop("angle", () => [
   ),
 ]);
 export const anchor = prop("anchor", () => [
-  tube(
-    "",
-    [
-      [-0.72, -0.44, 0],
-      [0.06, 0.43, 0],
-      [0.83, 0.43, 0],
-    ],
-    0.021,
-  ),
-  ball("", [-0.72, -0.44, 0], 0.12, blue),
+  ball("", O, 0.225, blue),
+  ring("", O, 0.47, 0.047),
+  ring("", O, 0.7, 0.021, dim),
 ]);

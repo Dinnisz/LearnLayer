@@ -321,5 +321,7 @@
   "metaphor.bucket-rate.breaks.real-hole.spoken": "An ideal opening follows a square root law, unlike this linear tube.",
   "metaphor.bucket-rate.breaks.capacitor-charge.card": "Opposite plate charges store energy in the electric field.",
   "metaphor.bucket-rate.breaks.capacitor-charge.spoken": "Opposite plate charges store energy in the electric field.",
-  "metaphor.bucket-rate.title": "Bucket and tap"
+  "metaphor.bucket-rate.title": "Bucket and tap",
+  "metaphor.props.hoop": "Hoop",
+  "metaphor.props.graph": "Graph"
 }
