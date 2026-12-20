@@ -83,3 +83,4 @@ export const plane = prop("plane", () => [
   ball("", [0, 0.48, 0], 0.36),
   drum("", [0, -0.36, 0], 0.39, 0.03, "accentFaint"),
 ]);
+export const rim = prop("rim", () => [ring("", O, 1, 0.028)]);

@@ -1,0 +1,51 @@
+import * as props from "./props";
+import { scene, type Options } from "./sceneKit";
+import type { MetaphorFrame, MetaphorState, Point } from "./types";
+type ObjectPose = {
+  id: string;
+  shape: keyof typeof props;
+  position: Point;
+  scale: Point;
+  rotation: Point;
+  visible: boolean;
+  options: Options;
+};
+export function place(
+  id: string,
+  shape: keyof typeof props,
+  x = 0,
+  y = 0,
+  z = 0,
+  size: number | Point = 1,
+  angle: number | Point = 0,
+  visible = true,
+  options: Options = {},
+): ObjectPose {
+  return {
+    id,
+    shape,
+    position: [x, y, z],
+    scale: typeof size === "number" ? [size, size, size] : size,
+    rotation: typeof angle === "number" ? [0, 0, angle] : angle,
+    visible,
+    options,
+  };
+}
+// A pose is sampled directly, so seeking and reduced motion require no physics history.
+export function compose(layout: (state: MetaphorState, action: string, u: number) => ObjectPose[]) {
+  return {
+    build(state: MetaphorState) {
+      return scene(
+        layout(state, "", 0).flatMap(({ id, shape, position, options }) =>
+          props[shape]({ ...options, id, at: position }).map((p) => ({ ...p, pivot: position })),
+        ),
+      );
+    },
+    animate(state: MetaphorState, action: string, u: number) {
+      const parts: MetaphorFrame["parts"] = {};
+      for (const { id, position, scale, rotation, visible } of layout(state, action, u))
+        parts[id] = { position, scale, rotation, visible };
+      return parts;
+    },
+  };
+}

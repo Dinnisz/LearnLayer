@@ -131,7 +131,7 @@ function Preview() {
         measureFlow: "flowMeter",
         measurePressure: "pressureGauge",
         cutPipe: "pipe",
-        fill: "bucket",
+        fill: spec.id === "bucket-rate" ? "bucket" : "guests",
         pause: "rateGauge",
         arrive: "door",
         serve: "counter",
@@ -146,9 +146,13 @@ function Preview() {
     const readouts: Record<string, string> = {};
     for (const [id, p] of Object.entries(spec.params)) {
       if (variant === "exponential" && ["inflow", "outflow", "rate"].includes(id)) continue;
-      if (spec.tier === "Q" && p.unit && Number.isFinite(s.values[id]))
+      if ((spec.tier === "Q" || (spec.id === "balloons-vsepr" && id === "angle")) && Number.isFinite(s.values[id]))
         readouts[id] =
-          s.values[id].toLocaleString("pt-PT", { maximumSignificantDigits: 4 }) +
+          (variant.startsWith("AX") ? "≈ " : "") +
+          s.values[id].toLocaleString("pt-PT", {
+            maximumSignificantDigits: 4,
+            notation: Math.abs(s.values[id]) >= 1e7 ? "scientific" : "standard",
+          }) +
           " " +
           (spec.id === "bucket-rate" && variant === "exponential" && p.unit === "m³" ? "V" : p.unit);
     }

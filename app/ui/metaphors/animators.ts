@@ -19,6 +19,16 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       mesh.rotation.set(...(p.rotation ?? [0, 0, 0]));
       if (f.angle) mesh.rotation.z += f.angle;
       mesh.scale.set(...(f.scale ?? [1, 1, 1]));
+      if (p.pivot && f.rotation && f.position) {
+        const q = new T.Quaternion().setFromEuler(new T.Euler(...f.rotation));
+        mesh.position
+          .copy(vector(p.position))
+          .sub(vector(p.pivot))
+          .multiply(mesh.scale)
+          .applyQuaternion(q)
+          .add(vector(f.position));
+        mesh.quaternion.premultiply(q);
+      }
       if (f.level !== undefined) mesh.scale.y = f.level;
       mesh.visible = f.visible !== false;
       if (mesh instanceof T.InstancedMesh && p.primitive.kind === "particles") {

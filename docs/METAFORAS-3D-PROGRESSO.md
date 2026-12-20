@@ -136,3 +136,7 @@ Esquema e prompt v16, índice de gatilhos, preferência, cache, validação de d
 ## Revisão da fase 4 antes da onda A
 
 [Seis comparações da lição](capturas-metaforas/fase-4-revisao/LEIA-ME.md). A cópia da secção 9 no disco ainda indicava uma fita e um cartão. Segui as indicações mais recentes do Dinis. O palco passou a usar a camada da figura sem caixa, texto do passo ou limite por baixo, três rótulos, mapa completo acessível e espaço para a mascote. Na saída a cena desvanece no próprio lugar. Corrigido o troço de cano junto ao medidor. Segue-se a fase 5.
+
+## Fase 5 · Física e Química
+
+[31 cenas e respetivas limitações](capturas-metaforas/fase-5/LEIA-ME.md), 34 no catálogo. Verificações de conservação, rotacional, fluxo, ângulos, Balmer e quociente de equilíbrio. Início dos exemplos independentes para cobertura. Segue-se a fase 6.

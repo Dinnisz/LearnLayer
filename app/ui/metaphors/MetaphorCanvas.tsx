@@ -76,7 +76,18 @@ export default function MetaphorCanvas({
   const fallback = failed || poster;
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const map = useMemo(() => labels(spec, state, scene, t, focus), [spec, state, scene, t, focus]);
-  const rows = useMemo(() => map.slice(0, onSpot ? 3 : 4), [map, onSpot]);
+  const rows = useMemo(
+    () =>
+      map
+        .filter(({ part }) => {
+          const frame = spec.simulate(state, action, 3).parts;
+          let id = part.id;
+          while (!(id in frame) && id.includes(".")) id = id.slice(0, id.lastIndexOf("."));
+          return frame[id]?.visible !== false;
+        })
+        .slice(0, onSpot ? 3 : 4),
+    [map, onSpot, spec, state, action],
+  );
   const tilt = useRef<number | null>(null);
   const view = useRef<number | null>(null);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;

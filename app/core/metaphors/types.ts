@@ -119,6 +119,7 @@ export type ScenePrimitive =
   | { kind: "label"; textKey: string; param?: string };
 
 export interface ScenePart {
+  pivot?: Point;
   detail?: boolean;
   triangles: number;
   id: string;
@@ -141,6 +142,7 @@ export interface MetaphorFrame {
     {
       level?: number;
       angle?: number;
+      rotation?: Point;
       scale?: Point;
       label?: string;
       flow?: number;
