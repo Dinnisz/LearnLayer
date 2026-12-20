@@ -64,7 +64,8 @@ export default spec({
           focused: true,
         }),
       ),
-      p("band", "rim", 0, 0, 0, [x, 0.61, 1]),
+      // A stretched band narrows as it lengthens, which is what makes it read as elastic rather than as a ring.
+      p("band", "rim", 0, 0, 0, [x, 0.61 * Math.sqrt(1.2 / (0.2 + x)), 1]),
       ...seq(2, (i) => p("ends." + i, "sphere", i ? x : -x, 0, 0, 0.31)),
     ];
   }),

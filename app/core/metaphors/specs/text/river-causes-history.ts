@@ -4,6 +4,26 @@ import { spec } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq } from "../../sceneKit";
 
+/** The point a fraction `s` of the way from the joined tributaries, down the river and along one delta arm. */
+function along(s: number, side: number): [number, number] {
+  const path: [number, number][] = [
+    [-1, 0],
+    [0.9, 0],
+    [1.25, 0.15 * side],
+    [2.2, 0.77 * side],
+  ];
+  const lengths = path.slice(1).map(([x, y], i) => Math.hypot(x - path[i][0], y - path[i][1]));
+  let left = s * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1) {
+      const k = Math.min(1, left / lengths[i]);
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k];
+    }
+    left -= lengths[i];
+  }
+  return path[path.length - 1];
+}
+
 export default spec({
   id: "river-causes-history",
   version: 1,
@@ -81,8 +101,22 @@ export default spec({
           { focused: true },
         ),
       ),
-      p("river.flow", "sphere", _a ? 3 * ramp(u, 0.35, 1) - 1 : -2, 0, 0.19, 0.19, 0, ramp(u, 0.32, 0.42), {
-        focused: true,
+      // The joined water runs down the river and splits into both arms of the delta: one event, several consequences.
+      ...seq(2, (i) => {
+        const [x, y] = along(_a ? ramp(u, 0.35, 1) : 0, i ? -1 : 1);
+        return p(
+          i ? "river.flow.split" : "river.flow",
+          "sphere",
+          x,
+          y,
+          0.19,
+          i ? 0.16 : 0.19,
+          0,
+          i ? ramp(u, 0.62, 0.7) : ramp(u, 0.32, 0.42),
+          {
+            focused: true,
+          },
+        );
       }),
     ];
   }),
