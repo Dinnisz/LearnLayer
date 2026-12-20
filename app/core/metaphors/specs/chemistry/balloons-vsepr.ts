@@ -2,7 +2,7 @@
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq, pi } from "../../sceneKit";
-import { ramp, stagger } from "../../motion";
+import { easeOut, ramp, stagger } from "../../motion";
 import { clamp } from "../../spec";
 import type { Point } from "../../types";
 import { bondAngleArc, moleculeOf, moleculePositions } from "../../../illustrations/molecule";
@@ -204,13 +204,15 @@ export default spec({
         }),
         ...seq(lone, (i) => {
           const s = inflate(n + i) * (1 + 0.05 * (1 - push) * pair);
+          // Born at the knot: a lone pair grows out along its own direction, never as a dot away from the node.
+          const born = clamp((inflate(n + i) - 0.22) / 0.78, 0, 1) * (adding ? easeOut(pair) : 1);
           return p(
             "loneBalloon" + (i + 1),
             "balloon",
-            ammonia ? 0 : i === 0 ? -0.69 : 0.69,
-            ammonia ? 1.16 * s : 0.78,
-            ammonia ? 0 : -0.32,
-            1.16 * s,
+            (ammonia ? 0 : i === 0 ? -0.69 : 0.69) * born,
+            (ammonia ? 1.16 * s : 0.78) * born,
+            (ammonia ? 0 : -0.32) * born,
+            Math.max(0.02, 1.16 * s * born),
             ammonia ? 0 : i === 0 ? 0.81 : -0.81,
             pair * (1 - 0.87 * morph - 0.13 * (a === "morphToMolecule" ? ramp(t, 0.77, 0.94) : 0)),
             { look: "accentFaint" },
