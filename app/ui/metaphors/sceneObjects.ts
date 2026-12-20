@@ -116,17 +116,24 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
   const materials = new Map<string, T.Material>();
   const group = new T.Group();
   const blue = new T.Color(SYSTEM_BLUE_DARK).multiplyScalar(contrast ? 1.6 : 1);
+  // Restraint: while one part is in focus, the other blue parts rest in a pale tint of the same blue, so the one
+  // full blue on the stage is the part being talked about (high contrast keeps every blue full).
+  const rest = new T.Color(SYSTEM_BLUE_DARK).lerp(new T.Color(0xdde3ea), 0.62);
+  const resting = (id: string) => !!focus && !contrast && !active(id);
   const people = new Map<string, T.Object3D[]>();
   const contacts = new Map<string, T.Object3D[]>();
   const positions = new Map(scene.parts.map((p) => [p.id, p]));
   function material(look: Look, basic = false, id = "") {
+    const calm = id.startsWith("~");
     const key = look + basic + id;
     const cached = materials.get(key);
     if (cached) return cached;
     const alpha = contrast ? 1 : opacity[look];
     const options = {
       color: look.startsWith("accent")
-        ? blue
+        ? calm
+          ? rest
+          : blue
         : look === "shade" || (look === "floor" && contrast)
           ? 0x141414
           : look === "detail"
@@ -180,7 +187,8 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
             : "accent"
           : look;
       const basic = p.kind === "particles" || p.kind === "arrow";
-      const mat = material(tone, basic);
+      const calm = tone.startsWith("accent") && resting(id) ? "~" : "";
+      const mat = material(tone, basic, calm);
       const g =
         p.kind === "particles" && reduced
           ? geometry({ kind: "arrow", from: [0, -0.16, 0], to: [0, 0.16, 0] }).scale(0.57, 1, 0.57)
@@ -190,7 +198,7 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
           ? new T.InstancedMesh(g, mat, reduced ? Math.min(4, Math.ceil(p.count / 8)) : p.count)
           : new T.Mesh(g, mat);
       // The untouched material keeps the exercise’s original draw order.
-      const fade = material(tone, basic, id);
+      const fade = material(tone, basic, calm + id);
       fade.transparent = true;
       fade.depthWrite = false;
       obj.userData.fade = fade;
@@ -273,7 +281,7 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
         const scale = point.set(width, height, width).multiply(obj.scale);
         if (!obj.visible) scale.setScalar(0);
         mesh.setMatrixAt(i, matrix.compose(obj.position, obj.quaternion, scale));
-        mesh.setColorAt(i, active(p.id) || p.look === "accent" ? blue : white);
+        mesh.setColorAt(i, active(p.id) ? blue : p.look === "accent" ? (resting(p.id) ? rest : blue) : white);
       }
       if (gait) gait.needsUpdate = true;
       if (mat.transparent !== fading) {
