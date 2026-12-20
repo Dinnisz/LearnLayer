@@ -104,6 +104,7 @@ export default spec({
       shows: "morph to molecule",
       sets: ["bonding", "lone"],
       seconds: 3,
+      bridge: true,
     },
   ],
   params: {

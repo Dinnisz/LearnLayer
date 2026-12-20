@@ -28,7 +28,11 @@ export function moment(
   if (!spec) return null;
   const limit =
     beat.kind === "limit" ? (spec.breaks.find((b) => b.id === review.declaration.breaks)?.cardKey ?? null) : null;
-  const scene = beat.scene ?? (limit ? previous?.scene : null);
+  // Where the analogy stops, a scene that turns it into the real thing plays by itself: the same place, now the molecule.
+  const bridge = limit && !beat.scene ? spec.actions.find((a) => a.bridge) : undefined;
+  const scene =
+    beat.scene ??
+    (bridge && previous?.scene ? { action: bridge.id, part: null, set: [] } : limit ? previous?.scene : null);
   if (!scene) return null;
   let state = previous?.state ?? review.state;
   // A structural set confirms the existing pose. Rebuilding it from numeric

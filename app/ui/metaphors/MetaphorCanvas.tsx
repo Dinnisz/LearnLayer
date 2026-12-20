@@ -330,7 +330,8 @@ export default function MetaphorCanvas({
           if (o.visible) (o as T.Mesh).material = faint;
         }
       }
-      faint.opacity = startFrame && !contrast ? 0.16 * ramp(clock.u, 0.05, 0.35) : 0;
+      // In while the pieces move away, out once they have settled.
+      faint.opacity = startFrame && !contrast ? 0.18 * ramp(clock.u, 0.05, 0.3) * (1 - ramp(clock.u, 0.8, 1)) : 0;
       ghost.group.visible = faint.opacity > 0;
       const extent = extents.get(action);
       if (extent) {

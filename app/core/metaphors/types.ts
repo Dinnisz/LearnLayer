@@ -48,6 +48,9 @@ export interface ActionSpec {
   seconds: number;
   camera?: { focus?: string; dolly?: number; orbit?: number };
   phases?: readonly number[];
+  /** Turns the analogy into the real thing it stands for (balloons into the molecule): played by itself on the beat
+   * that says where the analogy stops, when that beat asks for no scene of its own. */
+  bridge?: boolean;
 }
 
 export interface BreakSpec {
