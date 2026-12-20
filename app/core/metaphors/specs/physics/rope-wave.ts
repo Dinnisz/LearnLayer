@@ -1,4 +1,5 @@
 // OpenStax UP1 §16
+import { ramp } from "../../motion";
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { seq, pi } from "../../sceneKit";
@@ -33,7 +34,16 @@ export default spec({
     { id: "bound-3", text: "Sound in air is longitudinal." },
   ],
   variants: ["rope", "stadium", "slinky"],
-  actions: [{ id: "travel", shows: "travel", sets: ["wavelength", "f"], seconds: 3 }],
+  actions: [
+    { id: "travel", shows: "travel", sets: ["wavelength", "f"], seconds: 3 },
+    {
+      id: "higher",
+      phases: [0, 0.35, 1],
+      shows: "double the frequency: same speed, half the wavelength",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {
     wavelength: param("length", "m", "λ", 2, 1e-10, 1e30, false),
     f: param("rate", "Hz", "f", 5, 1e-10, 1e30, false),
@@ -41,13 +51,16 @@ export default spec({
     period: param("time", "s", "T", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ speed: v.wavelength * v.f, period: 1 / v.f }),
-  ...compose((state, _a, u) => {
+  ...compose((state, action, u) => {
     const mode = state.variant;
     const n = mode === "stadium" ? 10 : 39;
+    // higher: v = λ f stays, so twice the frequency packs twice the crests into the same rope.
+    const v = state.values,
+      k = 4 * pi * (action === "higher" ? (v.wavelength / (v.speed / (2 * v.f))) ** ramp(u, 0, 0.35) : 1);
     return [
       ...seq(n, (i) => {
         const x = i / (n - 1),
-          y = Math.sin(4 * pi * (x - u * 0.81)) * 0.68;
+          y = Math.sin(k * (x - u * 0.81)) * 0.68;
         return p(
           i === Math.floor(n / 2) ? "crest" : "rope." + i,
           mode === "stadium" ? "person" : "sphere",

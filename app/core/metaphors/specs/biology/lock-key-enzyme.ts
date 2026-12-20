@@ -45,18 +45,43 @@ export default spec({
       sets: [],
       seconds: 3,
     },
+    {
+      id: "inhibitor",
+      phases: [0, 0.35, 0.7, 1],
+      camera: { focus: "key", dolly: 0.085, orbit: 5 },
+      shows: "an inhibitor takes the active site: the substrate cannot fit, nothing is made",
+      sets: [],
+      seconds: 3.5,
+    },
   ],
   params: {},
   calculate: (_v, _mode) => ({}),
-  ...compose((state, _a, u) => {
-    const mode = state.variant;
+  ...compose((state, action, u) => {
+    const blocking = action === "inhibitor",
+      mode = blocking ? "blocked" : state.variant,
+      drop = ramp(u, 0, 0.32);
     return [
+      p(
+        "lock.cueInhibitor",
+        "key",
+        0.15,
+        -0.07 + 1.7 * (1 - drop),
+        0.82,
+        0.78,
+        [0, 0, 0],
+        blocking ? ramp(u, 0, 0.08) : 0,
+      ),
       p("lock", "lock", 0.82, 0.31, 0, 1.71),
-      p("key", "key", -2.06 + ramp(u, 0, 0.55) * (mode === "blocked" ? 1.43 : 2.08), -0.07, 0.82, 0.97, [
-        mode === "fit" ? 1.25 * pulse(u, 0.39, 0.86) : 0,
-        0,
-        0,
-      ]),
+      p(
+        "key",
+        "key",
+        -2.06 +
+          ramp(u, blocking ? 0.35 : 0, blocking ? 0.8 : 0.55) * (blocking ? 1.05 : mode === "blocked" ? 1.43 : 2.08),
+        -0.07,
+        0.82,
+        0.97,
+        [mode === "fit" ? 1.25 * pulse(u, 0.39, 0.86) : 0, 0, 0],
+      ),
       p(
         "lock.cueProduct",
         "sphere",

@@ -237,5 +237,15 @@
   "water-circuit/parallel3/cutPipe": "4dc6971d8e6a5fb21f117316f3ca07b5f122dd150b2d374a3c6c7cbcafefebf3",
   "drumbeat-meter/standard/beat": "ccf31bb47a6b2c9b3413d0d59cfd9de0d525863aa677ca71db13ca5db548c609",
   "house-argumentative-text/standard/build": "225c76e700c43076e5a708b17c3cf1e13afc8d9b877ab209a75989429ec9b609",
-  "river-causes-history/standard/merge": "7c1cd7405c85bd020507951ddecbcc2300030132dfbd46491052780c1c30d606"
+  "river-causes-history/standard/merge": "7c1cd7405c85bd020507951ddecbcc2300030132dfbd46491052780c1c30d606",
+  "dance-couples-equilibrium/standard/addReactant": "768ee8fcbe577e4b177dcf64249f2dc6472bbe188fca4f43675fce3e2f81381a",
+  "egg-carton-mole/standard/heavier": "cd83e425308951105432a3f0549c7a5219ead1fbdc01f9604acd05b0d66b3084",
+  "rope-wave/rope/higher": "3d94897b52deb0c5b21e4e3d463858b8d1bec9a10c2b8e6f415c9cbbcf510368",
+  "rope-wave/stadium/higher": "6771f3f4e9da4d2c022d70d74ddbfa8a9ee3cd0008211a570ead0d5ae03d2006",
+  "rope-wave/slinky/higher": "3aab3636ad90eba91f8c4e0967b6c11067af0a28d138e4119604172b992fee46",
+  "spring-mass/standard/heavier": "528c35b1d63001ac062aaaa4287564fd782870fd5c8378b2a1c1956285fcbaa2",
+  "two-balls-drop/standard/faster": "d52c87e75f18470b168b70e97f3b5e7beff780997a36cb01e406400d0ae911f8",
+  "ball-on-string/standard/faster": "52cef1af68d9d9d9753df874864eeeadcde9ab4f780fee9ab3e3b7c593a9b381",
+  "lock-key-enzyme/fit/inhibitor": "c35bafd0bddd382adbd86db59ff02d22024ead8bbfa4c0d23ae9717cfa9f098b",
+  "lock-key-enzyme/blocked/inhibitor": "c35bafd0bddd382adbd86db59ff02d22024ead8bbfa4c0d23ae9717cfa9f098b"
 }

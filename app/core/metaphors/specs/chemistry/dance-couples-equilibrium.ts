@@ -53,7 +53,16 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "exchange", shows: "exchange", sets: ["A", "B", "K"], seconds: 3 }],
+  actions: [
+    { id: "exchange", shows: "exchange", sets: ["A", "B", "K"], seconds: 3 },
+    {
+      id: "addReactant",
+      phases: [0, 0.4, 1],
+      shows: "add more of one reactant: new pairs form until the balance returns",
+      sets: [],
+      seconds: 3.5,
+    },
+  ],
   params: {
     A: param("dimensionless", "mol/L", "A", 1, 0, 1e30, false),
     B: param("dimensionless", "mol/L", "B", 1, 0, 1e30, false),
@@ -76,9 +85,27 @@ export default spec({
     );
     return { product: system?.extent ?? NaN };
   },
-  ...compose((_state, _a, u) => {
+  ...compose((_state, action, raw) => {
+    // addReactant: two dancers walk in on the reactant side, then one of them pairs up with a waiting dancer.
+    const adding = action === "addReactant",
+      u = adding ? 1 : raw,
+      walk = ramp(raw, 0, 0.4),
+      pair = ramp(raw, 0.45, 0.95);
     const x = 0.32 + 0.32 * Math.cos(3 * pi * u);
     return [
+      ...seq(2, (i) =>
+        p(
+          "solo.cueNew" + i,
+          "person",
+          3.4 - 1.25 * walk - (i ? 0.62 : 0) - (i ? 0 : 1.9 * pair),
+          0,
+          0.75 + (i ? 0.62 : 0) - (i ? 0 : 1.5 * pair),
+          0.91,
+          [0, -pi / 2, 0],
+          adding ? ramp(raw, 0, 0.12) : 0,
+          { pose: i || pair < 1 ? "walk" : "point" },
+        ),
+      ),
       p("floor", "block", 0, -0.8, 0, [3.95, 0.11, 2.52]),
       ...seq(4, (i) =>
         p(

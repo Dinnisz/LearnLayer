@@ -45,7 +45,10 @@ export default spec({
     },
   ],
   variants: ["standard"],
-  actions: [{ id: "launch", shows: "launch", sets: ["h", "v", "g", "angle"], seconds: 3 }],
+  actions: [
+    { id: "launch", shows: "launch", sets: ["h", "v", "g", "angle"], seconds: 3 },
+    { id: "faster", shows: "launch twice as fast: it lands at the same moment, twice as far", sets: [], seconds: 3 },
+  ],
   params: {
     h: param("length", "m", "h", 5, 1e-8, 1e30, false),
     v: param("speed", "m/s", "v0", 4, 0, 1e30, false),
@@ -59,15 +62,23 @@ export default spec({
       time = (y + Math.sqrt(y * y + 2 * v.g * v.h)) / v.g;
     return { time, range: time * v.v * Math.cos((v.angle * pi) / 180) };
   },
-  ...compose((state, _a, _u, u) => {
+  ...compose((state, action, _u, u) => {
     const v = state.values,
       vy = v.v * Math.sin((v.angle * pi) / 180);
     const norm = v.h + vy ** 2 / (2 * v.g);
     const y = (t: number) => -1 + (2 * (v.h + vy * v.time * t - (v.g * (v.time * t) ** 2) / 2)) / norm;
     const drop = Math.max(-1, -1 + (2 * (v.h - (v.g * (v.time * u) ** 2) / 2)) / norm);
 
+    // faster: the fall time does not depend on the horizontal speed, so with twice v0 the ball covers twice the
+    // range in the same time; the faint ball keeps the first speed at half the scale.
+    const faster = action === "faster",
+      reach = 3.68,
+      slow = faster ? 0.5 : 1;
     return [
-      p("moving", "sphere", -1.56 + 3.68 * u, y(u), 0, 0.41),
+      p("moving.cueSlow", "sphere", -1.56 + reach * slow * u, y(u), 0, 0.41, 0, faster ? ramp(u, 0, 0.08) : 0, {
+        look: "faint",
+      }),
+      p("moving", "sphere", -1.56 + reach * u, y(u), 0, 0.41),
       p("still", "sphere", -2.19, drop, 0, 0.41),
       p("ground", "block", 0, -1.36, 0, [4, 0.14, 1]),
       ...seq(12, (i) =>

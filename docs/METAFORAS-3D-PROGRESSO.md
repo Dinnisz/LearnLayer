@@ -241,3 +241,16 @@ As 17 cenas mostram a passagem entre etapas, a acumulação por estratos, o ritm
 - **Analogia → realidade.** Uma ação pode ser a ponte para o que a analogia representa (`bridge`). Na frase do limite, se o guião não pedir outra cena, essa ação toca sozinha no mesmo sítio. Hoje só os balões a têm: viram a molécula de amoníaco. As outras cenas não têm uma contraparte 3D real que se possa desenhar no mesmo sítio.
 - **Segunda ação.** A Balança de pratos ganhou «tirar o mesmo dos dois lados» (`subtract`), a Bancada de sandes «pôr à parte o que sobra» (`leftover`) e o Gás numa caixa «aquecer o gás» (`heat`). O modelo vê-as no catálogo. As ações que já existiam mantêm a pose final, e as três novas têm assinatura própria.
 - **Falta:** a segunda ação nas restantes cenas de ação única (são 74, não 20); uma ponte analogia → realidade noutras cenas, que exige desenhar a contraparte; e uniformizar o nível de detalhe, que foi auditado (ver a revisão) mas não refeito.
+
+
+### Segundas ações · terceira ronda
+
+A segunda ação mostra o passo que a primeira deixa de fora. O valor que a cena ensina sai da fórmula da própria cena (`derive`), e os testes em `app/core/metaphors/secondActions.test.ts` comparam a animação com essa fórmula. As ações que já existiam mantêm a pose final.
+
+- **Mola na mesa** · `heavier`: cai um segundo bloco igual e a oscilação abranda; o período cresce √2.
+- **Bola num fio** · `faster`: a bola passa a andar ao dobro da velocidade, o fio não corta e a seta da tração cresce quatro vezes (m v² / r).
+- **Onda na corda** · `higher`: o dobro da frequência à mesma velocidade, com o dobro das cristas na mesma corda.
+- **Pares de dança** · `addReactant`: entram dois dançarinos do lado dos reagentes e forma-se um par novo (Le Chatelier).
+- **Chave na fechadura** · `inhibitor`: um inibidor ocupa a fechadura e a chave pára antes; não sai produto.
+- **Caixa de ovos** · `heavier`: a mesma dúzia de ovos mais pesados; a quantidade fica, a massa na balança duplica.
+- **Duas bolas em queda** · `faster`: lançada ao dobro da velocidade, chega ao chão ao mesmo tempo e duas vezes mais longe; a bola esbatida guarda a primeira velocidade.
