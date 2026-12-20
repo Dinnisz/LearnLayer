@@ -3,6 +3,8 @@
 // the reader keep their own look: a theme dresses the window only.
 
 import { useSyncExternalStore } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "../native";
 
 export const appThemes = ["classic", "hermes", "sky", "midnight", "paper"] as const;
 export type AppTheme = (typeof appThemes)[number];
@@ -42,9 +44,25 @@ function stored(): AppTheme {
 
 let current: AppTheme = stored();
 
-/** Puts the theme on the document, where themes.css reads it. */
+/** The light or dark look of each theme (its `color-scheme` in themes.css); null follows the system. */
+export const appThemeScheme: Record<AppTheme, "light" | "dark" | null> = {
+  classic: null,
+  hermes: "dark",
+  sky: "light",
+  midnight: "dark",
+  paper: "light",
+};
+
+/** Puts the theme on the document, where themes.css reads it, and dresses the window's own title bar (macOS and
+ *  Windows) in the same light or dark, so a light theme never sits under a dark bar. */
 export function applyAppTheme(theme: AppTheme = current): void {
   document.documentElement.dataset.theme = theme;
+  if (!isTauri) return;
+  void getCurrentWindow()
+    .setTheme(appThemeScheme[theme])
+    .catch(() => {
+      // The page keeps its theme; the bar stays as the system draws it.
+    });
 }
 
 export function setAppTheme(theme: AppTheme): void {
