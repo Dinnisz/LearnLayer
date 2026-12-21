@@ -457,3 +457,5 @@ Falta:
 Lote 1 de analogias revisto em docs/analogias/README.md. Ficam 64 cenas sem guião.
 
 Lote 2 de analogias revisto em docs/analogias/README.md. Ficam 56 cenas sem guião.
+
+Lote 3 de analogias revisto em docs/analogias/README.md. Ficam 48 cenas sem guião.

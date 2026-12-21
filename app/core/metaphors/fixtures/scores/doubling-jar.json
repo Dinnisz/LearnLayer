@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Conhecido o tempo de duplicação da colónia, calcula a população final. N0 = 2, T = 3 h, t = 12 h.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "doubling-jar",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "N0",
+        "value": 2,
+        "unit": "",
+        "symbol": "N0"
+      },
+      {
+        "param": "T",
+        "value": 3,
+        "unit": "h",
+        "symbol": "T"
+      },
+      {
+        "param": "t",
+        "value": 12,
+        "unit": "h",
+        "symbol": "t"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Estas esferas representam a colónia.",
+      "show": [],
+      "scene": {
+        "action": "double",
+        "part": "colony",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O frasco contém a população inicial.",
+      "show": [],
+      "scene": {
+        "action": "double",
+        "part": "jar",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A população duplica em intervalos iguais.",
+      "show": [],
+      "scene": {
+        "action": "double",
+        "part": "colony",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "No frasco real faltariam recursos.",
+      "show": [],
+      "scene": {
+        "action": "double",
+        "part": "jar",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Calculamos a população final.",
+      "show": [],
+      "scene": {
+        "action": "double",
+        "part": "colony",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

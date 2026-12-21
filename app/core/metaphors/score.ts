@@ -78,6 +78,9 @@ const scripts: Record<string, string> = {
     "bound-1 separate/lattice/0/.16 separate/weak/.16/.35 separate/weak/.35/.67 separate/lattice/.67/.84 separate/weak/.84/1",
   "full-bus-saturation":
     "bound-2 exchange/bus/0/.16 exchange/passengers/.16/.35 exchange/outside/.35/.67 exchange/bus/.67/.84 exchange/outside/.84/1",
+  "doubling-jar":
+    "bound-1 double/colony/0/.16 double/jar/.16/.35 double/colony/.35/.67 double/jar/.67/.84 double/colony/.84/1",
+  "galton-board": "bound-1 drop/bead/0/.16 drop/pegs/.16/.35 drop/bead/.35/.67 drop/pegs/.67/.84 drop/bins/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

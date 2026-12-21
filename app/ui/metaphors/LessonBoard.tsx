@@ -88,6 +88,12 @@ export function LessonBoard(props: BoardProps) {
     case "full-bus-saturation":
       result = r.excess ? "m = " + r.excess : "";
       break;
+    case "doubling-jar":
+      result = r.N ? "N = " + r.N : "";
+      break;
+    case "galton-board":
+      result = r.probability ? "P(X=k) = " + r.probability : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

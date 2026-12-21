@@ -63,3 +63,11 @@ Entraram oito cenas. As setas das orbitais e os ovos passam a destacar um elemen
 4051 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118216 para 118940 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [egg-carton-mole](lotes/2/egg-carton-mole.mp4) · [sandwich-limiting](lotes/2/sandwich-limiting.mp4) · [sponge-buffer](lotes/2/sponge-buffer.mp4) · [mountain-pass-activation](lotes/2/mountain-pass-activation.mp4) · [hand-off-redox](lotes/2/hand-off-redox.mp4) · [orbital-hotel](lotes/2/orbital-hotel.mp4) · [duck-doppler](lotes/2/duck-doppler.mp4) · [spinning-skater](lotes/2/spinning-skater.mp4)
+
+## Lote 3
+
+Entraram oito cenas. As duas últimas abrem Matemática. Verifiquei a inversão do movimento no tubo, a travagem, a expansão, a separação, a lotação, a rotação e as contagens. O símbolo da probabilidade fecha com vírgula decimal. Nenhuma exclusão.
+
+4155 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118940 para 117374 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[bus-brake-inertia](lotes/3/bus-brake-inertia.mp4) · [piston-ac](lotes/3/piston-ac.mp4) · [flywheel-inductor](lotes/3/flywheel-inductor.mp4) · [dance-floor-heat](lotes/3/dance-floor-heat.mp4) · [magnets-bonds](lotes/3/magnets-bonds.mp4) · [full-bus-saturation](lotes/3/full-bus-saturation.mp4) · [doubling-jar](lotes/3/doubling-jar.mp4) · [galton-board](lotes/3/galton-board.mp4)
