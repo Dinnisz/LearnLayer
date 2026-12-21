@@ -13,8 +13,10 @@ interface BoardProps {
   cast: { id: string; text: string }[];
   t: Translator;
   linear: number;
+  /** Only the result, inline at the end of the spoken line. */
+  answer?: boolean;
 }
-export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, t, linear }: BoardProps) {
+export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, t, linear, answer }: BoardProps) {
   const { values: v, readouts: r } = state;
   const fmt = (n: number) => n.toLocaleString(state.locale ?? "pt-PT", { maximumSignificantDigits: 5 });
   const limit = shot === 3,
@@ -228,6 +230,7 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     }
   }
   if (!result) return null;
+  if (answer) return <mark className="met-answer">{result}</mark>;
   const graph = !!f;
   f ??= () => 0;
   const entries = Array.from({ length: 41 }, (_, i) => lo + (i * (hi - lo)) / 40);

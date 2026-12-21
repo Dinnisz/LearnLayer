@@ -375,3 +375,15 @@ O índice em docs/analogias/README.md reúne as 19 lições locais, 38 vídeos, 
 ### Pontuação de cinco planos tolerante (2026-12-21)
 
 A regra «os cinco planos exatos ou nada» deitava fora lições ao vivo que estavam certas. Agora a app ajusta as frases encenadas pelo modelo à pontuação da cena: um passo em falta vai para a frase seguinte, passos seguidos da mesma ação juntam-se quando há menos frases, frases a mais mantêm a pose, a frase de limite pode estar em qualquer posição e um intervalo desviado é substituído pelo da pontuação. Só recusa quando o modelo encena menos de três momentos diferentes, usa só ações que a cena não tem, ou (cenas estruturais) uma estrutura que não se confirma. Uma imagem de limite só toca na frase de limite. O registo das analogias guarda as reparações em `review.repairs`. Teste: `scoreRepair.test.ts`, 10 mutações em cada uma das 19 lições de referência (antes 48 de 190 passavam, agora 190) e dois casos errados por lição que continuam recusados.
+
+## Analogias 3D em estilo calmo (2026-12-21)
+
+A pedido do Dinis («muito confusos, muitas animações, muito texto»), todas as cenas de analogia passam a seguir um único estilo, definido em `app/ui/metaphors/quiet.ts`:
+- No ecrã ficam só a figura, a peça de que se está a falar (a única a azul) e uma linha com a frase dita. Nessa linha só fica azul a palavra que nomeia a peça.
+- Saíram as etiquetas ao lado das peças e as suas linhas, a linha da palavra até à peça, o painel lateral (lista de correspondências, fórmulas, gráfico, nota riscada), as etiquetas a flutuar sobre as peças, o número que voava, a cópia esbatida da pose anterior, a órbita da câmara e a viragem de entrada.
+- O contador do conta-quilómetros fica, porque faz parte do objeto.
+- No último passo, o resultado (por exemplo «y = 2x − 1») aparece no fim da linha da frase.
+- O anel de foco ficou mais fino. A câmara faz no máximo uma aproximação suave, só no terceiro plano.
+- O leitor de ecrã continua a receber a correspondência completa pelo `aria-label`. O alto contraste mantém a frase a branco sobre preto e sublinha o resultado.
+- `quiet.test.ts` confirma, nas 19 cenas integradas e numa amostra das outras, que nenhuma etiqueta é desenhada em nenhum momento.
+- Para comparar: `?demo=metaphors&score=<id>` reproduz uma lição de referência, e `&loud=1` repõe o estilo antigo. Os vídeos estão em `docs/analogias/simples/`.

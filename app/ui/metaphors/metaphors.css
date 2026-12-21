@@ -348,3 +348,33 @@
   color: white;
   text-decoration: underline;
 }
+
+/* Quiet style (ui/metaphors/quiet.ts): one calm line under the figure; the closing step ends it with the result. */
+.met-view .met-say {
+  max-width: 88%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(12px, 1.25cqw, 16px);
+  color: #ffffffb8;
+}
+.met-view .met-say .met-answer {
+  margin-left: 0.6em;
+  padding-left: 0.6em;
+  border-left: 1px solid #ffffff40;
+  color: var(--accent-dark);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  animation: met-fade 0.4s both;
+}
+.met-view.contrast .met-say .met-answer {
+  color: white;
+  text-decoration: underline;
+}
+.met-leaders .met-ring {
+  stroke-width: 1;
+}
+.met-view .met-say mark.met-answer {
+  display: inline;
+  background: none;
+}

@@ -1,3 +1,4 @@
+import { quiet, shownRows, shownBadge } from "./quiet";
 import { transfer } from "./transfer";
 import { LessonBoard } from "./LessonBoard";
 import * as T from "three";
@@ -382,7 +383,7 @@ export default function MetaphorCanvas({
       }
       // In while the pieces move away, out once they have settled.
       faint.opacity = startFrame && !contrast ? 0.18 * ramp(clock.u, 0.05, 0.3) * (1 - ramp(clock.u, 0.8, 1)) : 0;
-      ghost.group.visible = faint.opacity > 0;
+      ghost.group.visible = quiet.ghost && faint.opacity > 0;
       const extent = extents.get(action);
       if (extent) {
         const now = performance.now();
@@ -416,8 +417,12 @@ export default function MetaphorCanvas({
         camera,
         manual || reduced || fallback || yaw != null
           ? undefined
-          : (config?.camera ??
-              (shot != null ? { dolly: shot === 2 ? 0.11 : 0.045, orbit: shot === 4 ? -4 : 4 } : undefined)),
+          : quiet.orbit
+            ? (config?.camera ??
+              (shot != null ? { dolly: shot === 2 ? 0.11 : 0.045, orbit: shot === 4 ? -4 : 4 } : undefined))
+            : shot != null
+              ? { dolly: shot === 2 ? 0.08 : 0, orbit: 0 }
+              : config?.camera && { ...config.camera, orbit: 0 },
         clock.u,
         yaw != null ? T.MathUtils.degToRad(yaw) : (view.current ?? scene.camera.yaw),
         tilt.current ?? scene.camera.pitch,
@@ -425,7 +430,7 @@ export default function MetaphorCanvas({
       if (entering && !manual) {
         // A gentle settle while it appears: 3° of orbit and a 4 % dolly that ease out to the exercise view.
         const rest = 1 - easeOut(enter / entrance.seconds);
-        group.rotation.y += T.MathUtils.degToRad(3) * rest;
+        if (quiet.orbit) group.rotation.y += T.MathUtils.degToRad(3) * rest;
         camera.zoom *= 1 - 0.04 * rest;
         camera.updateProjectionMatrix();
       }
@@ -606,6 +611,7 @@ export default function MetaphorCanvas({
             : pose;
         if (shot != null && shot < 2 && id === "stall.sign") continue;
         if (f.presence === 0 || !f.label || (id === "angleArc" && rows.some((r) => r.id === id))) continue;
+        if (!shownBadge(id, spec.id)) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
         if (!node || !obj) continue;
@@ -741,7 +747,7 @@ export default function MetaphorCanvas({
         (focus && rows.some((r) => r.id === focus) ? " focused" : "")
       }
     >
-      {shot != null && (
+      {shot != null && quiet.board && (
         <LessonBoard
           t={t}
           linear={from + (to - from) * pageProgress}
@@ -768,15 +774,15 @@ export default function MetaphorCanvas({
       )}
       <svg className="met-leaders">
         <ellipse key={focus ?? ""} className="met-ring" pathLength={1} />
-        <path className="met-thread" />
-        {rows.map((r, i) => (
+        {quiet.thread && <path className="met-thread" />}
+        {shownRows(rows).map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>
             <path data-path={i} />
             <circle data-dot={i} r={r.id === focus ? 5 : 3} />
           </g>
         ))}
       </svg>
-      {rows.map((r, i) => (
+      {shownRows(rows).map((r, i) => (
         <span
           key={r.id}
           className={(r.id === focus ? "focus" : "") + (named.has(r.id) && r.id !== focus ? " lit" : "")}
@@ -794,7 +800,11 @@ export default function MetaphorCanvas({
             piece.key ? (
               <em
                 key={i}
-                className={named.has(piece.key) && said.start + piece.from <= spoken ? "lit" : ""}
+                className={
+                  (quiet.labels ? named.has(piece.key) : piece.key === focus) && said.start + piece.from <= spoken
+                    ? "lit"
+                    : ""
+                }
                 data-focus={piece.key === focus ? "" : undefined}
               >
                 {piece.text}
@@ -802,6 +812,20 @@ export default function MetaphorCanvas({
             ) : (
               piece.text
             ),
+          )}
+          {shot === 4 && !quiet.board && (
+            <LessonBoard
+              t={t}
+              linear={to}
+              spec={spec}
+              state={state}
+              shot={shot}
+              mistake={mistake}
+              progress={pageProgress}
+              u={1}
+              cast={[]}
+              answer
+            />
           )}
         </p>
       ) : null}

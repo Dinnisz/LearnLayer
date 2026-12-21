@@ -332,3 +332,7 @@ O índice em docs/analogias/README.md reúne as 19 lições locais, 38 vídeos, 
 ### Pontuação de cinco planos tolerante (2026-12-21)
 
 A regra «os cinco planos exatos ou nada» deitava fora lições ao vivo que estavam certas. Agora a app ajusta as frases encenadas pelo modelo à pontuação da cena: um passo em falta vai para a frase seguinte, passos seguidos da mesma ação juntam-se quando há menos frases, frases a mais mantêm a pose, a frase de limite pode estar em qualquer posição e um intervalo desviado é substituído pelo da pontuação. Só recusa quando o modelo encena menos de três momentos diferentes, usa só ações que a cena não tem, ou (cenas estruturais) uma estrutura que não se confirma. Uma imagem de limite só toca na frase de limite. O registo das analogias guarda as reparações em `review.repairs`. Teste: `scoreRepair.test.ts`, 10 mutações em cada uma das 19 lições de referência (antes 48 de 190 passavam, agora 190) e dois casos errados por lição que continuam recusados.
+
+## Estilo calmo (2026-12-21)
+
+`app/ui/metaphors/quiet.ts` desliga, em todas as cenas, as etiquetas, as linhas, o painel lateral, os distintivos, o fantasma e a órbita. O resultado final passa para o fim da frase dita. As poses não mudaram. Antes e depois de 4 cenas em `docs/analogias/simples/`.
