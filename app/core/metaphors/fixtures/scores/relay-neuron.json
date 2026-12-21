@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "O impulso nervoso atravessa a sinapse?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "relay-neuron",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os corredores representam neurónios.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "runners",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O testemunho representa a mensagem.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "baton",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A mensagem passa entre neurónios.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "gap",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na sinapse química intervêm neurotransmissores.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "baton",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O próximo neurónio recebe o sinal.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "runners",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

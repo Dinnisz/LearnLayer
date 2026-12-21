@@ -983,7 +983,8 @@
     "gap.concept": "Sinapse",
     "breaks.bound-1.card": "O que passa na sinapse não é o mesmo sinal, são neurotransmissores.",
     "breaks.bound-2.card": "Há período refratário; o estafeta não descansa.",
-    "title": "Estafeta nervosa"
+    "title": "Estafeta nervosa",
+    "result": "Transmissão sináptica"
   },
   "security-immune": {
     "guards.thing": "Seguranças",

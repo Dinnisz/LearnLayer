@@ -121,6 +121,10 @@ const scripts: Record<string, string> = {
     "bound-1 deal/decks/0/.16 deal/draw/.16/.35 deal/draw/.35/.67 deal/decks/.67/.84 deal/draw/.84/1",
   "sieve-osmosis":
     "bound-2 diffuse/mesh/0/.16 diffuse/solute/.16/.35 diffuse/water/.35/.67 diffuse/mesh/.67/.84 diffuse/water/.84/1",
+  "relay-neuron":
+    "bound-1 relay/runners/0/.16 relay/baton/.16/.35 relay/gap/.35/.67 relay/baton/.67/.84 relay/runners/.84/1",
+  "trophic-relay-energy":
+    "bound-1 transfer/producer/0/.16 transfer/primary/.16/.35 transfer/primary/.35/.67 transfer/producer/.67/.84 transfer/secondary/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

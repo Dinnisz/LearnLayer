@@ -160,6 +160,12 @@ export function LessonBoard(props: BoardProps) {
     case "sieve-osmosis":
       result = t(`metaphor.${spec.id}.result`);
       break;
+    case "relay-neuron":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "trophic-relay-energy":
+      result = r.second ? "E = " + r.second : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

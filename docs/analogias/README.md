@@ -87,3 +87,11 @@ As oito cenas ligam o movimento ao cálculo. A queda das peças, a bifurcação 
 4363 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118029 para 118611 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [dominoes-induction](lotes/5/dominoes-induction.mp4) · [garden-paths-tree](lotes/5/garden-paths-tree.mp4) · [sun-shadow-projection](lotes/5/sun-shadow-projection.mp4) · [bike-wheel-valve](lotes/5/bike-wheel-valve.mp4) · [hiking-map](lotes/5/hiking-map.mp4) · [trail-on-hill](lotes/5/trail-on-hill.mp4) · [cart-in-wind](lotes/5/cart-in-wind.mp4) · [rubber-grid](lotes/5/rubber-grid.mp4)
+
+## Lote 6
+
+Oito referências, incluindo rotacional e fluxo. Nas seis de Biologia, o fecho do ADN e as cartas usam a sequência e o quadro validados. O movimento mostra separação e combinação. As letras só se leem no fecho. Sem exclusões.
+
+4467 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118611 para 117830 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[paddle-wheel](lotes/6/paddle-wheel.mp4) · [rain-net](lotes/6/rain-net.mp4) · [lock-key-enzyme](lotes/6/lock-key-enzyme.mp4) · [zipper-dna](lotes/6/zipper-dna.mp4) · [card-decks-meiosis](lotes/6/card-decks-meiosis.mp4) · [sieve-osmosis](lotes/6/sieve-osmosis.mp4) · [relay-neuron](lotes/6/relay-neuron.mp4) · [trophic-relay-energy](lotes/6/trophic-relay-energy.mp4)
