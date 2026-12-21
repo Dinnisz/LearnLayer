@@ -71,6 +71,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "mountain-pass-activation":
       result = r.delta ? "ΔH = " + r.delta : "";
       break;
+    case "hand-off-redox":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "orbital-hotel":
+      result = "p^" + fmt(v.electrons);
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

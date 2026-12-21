@@ -281,7 +281,8 @@
     "donor.thing": "Donor",
     "acceptor.thing": "Receiver",
     "rail.thing": "Rail",
-    "title": "Oxidation and reduction"
+    "title": "Oxidation and reduction",
+    "result": "Oxidant"
   },
   "magnets-bonds": {
     "lattice.thing": "Lattice",

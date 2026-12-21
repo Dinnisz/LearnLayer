@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Na configuração eletrónica do azoto, indica a ocupação do subnível p.",
+    "work": "1s² 2s² 2p³."
+  },
+  "analogy": {
+    "id": "orbital-hotel",
+    "variant": "subshellP",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Cada quarto representa uma orbital.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "rooms",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Entra o primeiro eletrão.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "guests",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os eletrões ocupam orbitais diferentes.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "guests",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As orbitais são estados, não quartos.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "rooms",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As setas indicam spins paralelos.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "guests",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

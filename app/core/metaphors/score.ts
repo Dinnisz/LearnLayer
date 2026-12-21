@@ -59,6 +59,10 @@ const scripts: Record<string, string> = {
     "bound-2 absorb/acid/0/.16 absorb/sponge/.16/.35 absorb/sponge/.35/.67 absorb/acid/.67/.84 absorb/sponge/.84/1",
   "mountain-pass-activation":
     "bound-1 catalyse/runner/0/.18 catalyse/ridge/.18/.4 catalyse/tunnel/.4/.61 catalyse/runner/.61/.8 catalyse/end/.8/1",
+  "hand-off-redox":
+    "bound-1 transfer/donor/0/.16 transfer/electron/.16/.35 transfer/electron/.35/.67 transfer/rail/.67/.84 transfer/acceptor/.84/1",
+  "orbital-hotel":
+    "bound-2 fill/rooms/0/.16 fill/guests/.16/.35 fill/guests/.35/.67 fill/rooms/.67/.84 fill/guests/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

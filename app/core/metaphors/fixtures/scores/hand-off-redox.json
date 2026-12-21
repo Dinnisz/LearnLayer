@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Identifica o agente oxidante na pilha galvânica em que A cede um eletrão a B.",
+    "work": "A é o redutor e B é o oxidante."
+  },
+  "analogy": {
+    "id": "hand-off-redox",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O redutor cede um eletrão.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "donor",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O eletrão afasta-se do dador.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "electron",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O eletrão passa para o outro lado.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "electron",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na solução, a corrente envolve iões.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "rail",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Quem recebe o eletrão é o oxidante.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "acceptor",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

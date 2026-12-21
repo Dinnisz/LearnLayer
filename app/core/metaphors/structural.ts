@@ -52,6 +52,15 @@ export function structure(
     };
     return true;
   }
+  if (s.id === "hand-off-redox") {
+    const pair = /\b([A-Z]) cede um eletr[aã]o a ([A-Z])\b/.exec(question);
+    return (
+      !!pair &&
+      pair[1] !== pair[2] &&
+      normalized.includes(pair[1] + " e o redutor") &&
+      normalized.includes(pair[2] + " e o oxidante")
+    );
+  }
   if (s.id === "orbital-hotel") {
     // Match the occupancy of a p subshell, not the atomic number or an s exponent.
     const shells = parseElectronConfig(normalized).filter(
