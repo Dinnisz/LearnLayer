@@ -118,6 +118,12 @@ export function LessonBoard(props: BoardProps) {
     case "paper-fold-mirror":
       result = "f(−x) = f(x)";
       break;
+    case "dominoes-induction":
+      result = "aₙ = " + fmt(v.term);
+      break;
+    case "garden-paths-tree":
+      result = "P = " + fmt(v.probability);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

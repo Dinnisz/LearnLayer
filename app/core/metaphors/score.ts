@@ -96,6 +96,10 @@ const scripts: Record<string, string> = {
     "bound-1 cross/boat/0/.12 cross/river/.12/.25 cross/motor/.25/.47 cross/boat/.47/.72 cross/boat/.72/1",
   "paper-fold-mirror":
     "bound-2 unfold/fold/0/.16 unfold/paper/.16/.35 unfold/ink/.35/.67 unfold/fold/.67/.84 unfold/ink/.84/1",
+  "dominoes-induction":
+    "bound-1 topple/first/0/.16 topple/row/.16/.35 topple/row/.35/.67 topple/row/.67/.84 topple/row/.84/1",
+  "garden-paths-tree":
+    "bound-2 follow/walker/0/.16 follow/path/.16/.35 follow/path/.35/.67 follow/walker/.67/.84 follow/path/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

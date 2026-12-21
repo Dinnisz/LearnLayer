@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Completa a árvore de probabilidades. Um ramo tem probabilidade 0,6 e o seguinte, condicionada ao primeiro, 0,5. Qual é a probabilidade do percurso?",
+    "work": "P = 0,3"
+  },
+  "analogy": {
+    "id": "garden-paths-tree",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "first",
+        "symbol": "0,6",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "second",
+        "symbol": "0,5",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A esfera percorre a árvore.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "walker",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A primeira bifurcação separa os casos.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "path",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada ramo volta a dividir-se.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "path",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As probabilidades podem depender do percurso anterior.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "walker",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Multiplicamos as probabilidades ao longo do caminho.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "path",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
