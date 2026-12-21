@@ -1,0 +1,103 @@
+.met-view:has(.met-board) {
+  width: 64%;
+}
+.met-board {
+  position: absolute;
+  left: 105%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48%;
+  font: 550 clamp(13px, 3.55cqw, 26px)/1.55 system-ui;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.met-board svg {
+  display: block;
+  width: 94%;
+  margin-bottom: 0.5em;
+  overflow: visible;
+}
+.met-board del {
+  display: block;
+  font-size: 0.7em;
+}
+.met-board .met-bound,
+.met-board .met-result {
+  margin-top: 0.55em;
+  color: var(--accent-dark);
+}
+.met-result {
+  border: 1px solid currentColor;
+  border-radius: 0.5em;
+  padding: 0.35em 0.45em;
+  text-align: center;
+  background: #12151c;
+}
+.met-cast {
+  font-size: 0.84em;
+  line-height: 1.8;
+}
+.met-view:has(.met-board) .met-say {
+  font-size: clamp(14px, 2.7cqw, 22px);
+  max-width: 95%;
+}
+.met-view:has(.met-board) span.focus {
+  animation: met-fly 0.55s both;
+}
+@keyframes met-fly {
+  from {
+    translate: 0 2em;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .met-result {
+    transform: none !important;
+  }
+  .met-view:has(.met-board) span.focus {
+    animation: none;
+  }
+}
+.met-view.contrast .met-board {
+  background: black;
+  color: white;
+}
+
+.met-view b[data-item].met-counter {
+  font:
+    600 clamp(14px, 4cqw, 38px) ui-monospace,
+    monospace;
+  letter-spacing: -0.04em;
+  padding: 0;
+  background: #13151a;
+  color: white;
+  box-shadow: none;
+}
+.met-transfer {
+  position: fixed;
+  translate: -50% -50%;
+  pointer-events: none;
+  z-index: 2147483646;
+  background: #11151b;
+  color: var(--accent-dark);
+  border: 1px solid currentColor;
+  border-radius: 0.5em;
+  padding: 0.35em 0.6em;
+  font: 600 17px system-ui;
+}
+.met-view.contrast .met-result,
+.met-view.contrast .met-bound {
+  background: black;
+  color: white;
+}
+.met-board {
+  overflow-wrap: anywhere;
+}
+
+.met-cast [data-lit] {
+  color: var(--accent-dark);
+}
+.met-view.contrast .met-cast [data-lit] {
+  color: white;
+  text-decoration: underline;
+}

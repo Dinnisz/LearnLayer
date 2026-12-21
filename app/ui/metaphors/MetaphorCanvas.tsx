@@ -519,9 +519,10 @@ export default function MetaphorCanvas({
         ring.classList.toggle("on", on);
         halo.on = on;
         // A thin line from the word being said to the ring round its piece.
-        const word = el.querySelector<HTMLElement>(".met-say .lit[data-focus]");
-        const thread = el.querySelector<SVGPathElement>(".met-thread");
+
+        const thread = import.meta.env.DEV && el.querySelector<SVGPathElement>(".met-thread");
         if (thread) {
+          const word = el.querySelector<HTMLElement>(".met-say .lit[data-focus]");
           if (word && on) {
             const a = word.getBoundingClientRect(),
               r = el.getBoundingClientRect();
@@ -810,7 +811,7 @@ export default function MetaphorCanvas({
       )}
       <svg className="met-leaders">
         <ellipse key={focus ?? ""} className={"met-ring" + (limit && quiet.limitSign ? " limit" : "")} pathLength={1} />
-        {quiet.thread && <path className="met-thread" />}
+        {import.meta.env.DEV && quiet.thread && <path className="met-thread" />}
         {shownRows(rows).map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>
             <path data-path={i} />

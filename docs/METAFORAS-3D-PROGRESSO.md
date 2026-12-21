@@ -414,3 +414,5 @@ Lote 8 · restaurant-queue e road-map-graph passam a ter cinco planos, limite e 
 Lote 8 · russian-dolls-recursion e train-cars-linked-list passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 10 cenas sem guião.
 
 Lote 8 · circular-flow-pipes passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 9 cenas sem guião.
+
+O painel comparativo e a linha entre palavra e peça ficam na demonstração de desenvolvimento. A versão distribuída conserva o estilo calmo e ganha espaço para o último lote. Faltam nove guiões.

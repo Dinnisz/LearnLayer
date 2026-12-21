@@ -1,3 +1,4 @@
+import "../../metaphors/comparison.css";
 import { useEffect, useMemo, useState } from "react";
 import { MetaphorSelector } from "@core/metaphors/selection";
 import { MetaphorCatalog } from "@core/metaphors/catalog";
