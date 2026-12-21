@@ -392,3 +392,5 @@ A pedido do Dinis («muito confusos, muitas animações, muito texto»), todas a
 - Sinal do limite da analogia: na frase em que a analogia deixa de servir, o anel à volta da peça fica tracejado, pode abranger a peça inteira (o cano, a pista) e, se a frase não nomear nenhuma peça, rodeia a última de que se falou (`quiet.limitSign`). Fotogramas por plano, antes e depois, em `docs/analogias/simples/planos-*.jpg`.
 - Revi a bola na paisagem, os balões, o mercado e os degraus. Não mudei as figuras: com o estilo calmo e o azul só na peça em foco, já se leem. No mercado ficam os cinco compradores e nos degraus os seis níveis, porque o número faz parte do conceito.
 - Só as 19 cenas integradas são oferecidas ao modelo (`app/core/metaphors/integrated.ts`). As outras 72 não aparecem aos alunos até terem guião de cinco planos, lição de referência e resultado.
+
+O teste do estilo calmo compara todos os identificadores com os do seletor. As referências conferem os intervalos e os resultados derivados. Uma peça temporária invisível já não impede o realce da peça principal. Seguem-se os lotes por disciplina.

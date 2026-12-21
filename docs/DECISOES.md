@@ -741,3 +741,7 @@ O corte fica no regresso comum. Abrir só um ramo paralelo deixa os restantes a 
 - **Apresentação.** Segue-se a última indicação do Dinis sobre a ampliação. A metáfora partilha a camada da figura e desvanece no centro. O texto fica por baixo e só três rótulos aparecem no palco. O mapa completo fica acessível ao leitor de ecrã. O fundo do restaurante fica escuro em Alto Contraste para se distinguirem as pernas das figuras brancas.
 - **Recursos gráficos.** Um alvo de renderização pertence a um contexto. Guardamos os píxeis filtrados do ambiente para os reutilizar entre contextos e libertamos o alvo. O realce de contorno é calculado no material para evitar uma segunda chamada por peça. O poster usa os objetos no estado final para preservar os pontos de referência.
 - **Revisão.** A versão 6 do catálogo corrige os limites do conta-quilómetros e da lupa. Os sinais de módulo tinham dividido as frases durante a preparação das fichas. Os testes verificam o texto nas duas línguas e a existência de cada ação de limite.
+
+### 2026-12-21 · Lições de cinco planos
+
+Uso as perguntas de cobertura, completadas com dados explícitos do catálogo quando o texto é apenas um tópico. Para o decaimento e o efeito fotoelétrico uso a ficha geral. São exemplos de treino adaptados, sem atribuir a exames oficiais os dados que acrescentei. Testo numa cópia da app sem o ficheiro pessoal zzprobe.test.ts. A comparação de tamanhos usa a mesma base 33e0301 e gzip de nível 9 dos lotes anteriores. A coautoria identifica o assistente que fez estes commits.

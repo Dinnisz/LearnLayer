@@ -340,3 +340,5 @@ A regra «os cinco planos exatos ou nada» deitava fora lições ao vivo que est
 ## Só as cenas integradas são oferecidas (2026-12-21)
 
 `app/core/metaphors/integrated.ts` marca as 19 cenas com pontuação de cinco planos, lição de referência e resultado. `MetaphorSelector.candidates` só oferece essas ao modelo, por isso as outras 72 deixam de aparecer aos alunos até serem integradas. `MetaphorSelector.rank` mantém a ordenação do catálogo inteiro, e os testes de cobertura e de evidência passaram a usá-lo. O teste `integrated.test.ts` garante que nenhuma cena por marcar é oferecida. Próximo passo: `docs/PROMPT-CODEX-ANALOGIAS-CENAS.md`.
+
+O teste do estilo calmo compara todos os identificadores com os do seletor. As referências conferem os intervalos e os resultados derivados. Uma peça temporária invisível já não impede o realce da peça principal. Seguem-se os lotes por disciplina.

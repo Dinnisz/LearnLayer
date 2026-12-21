@@ -28,6 +28,13 @@ for (const file of readdirSync(dir))
     const spec = MetaphorCatalog.byId(raw.analogy.id)!;
     expect(candidateBlock(spec.id)).toContain(score(spec.id)!.row);
     expect(out.review?.playable, JSON.stringify(out.review)).toBe(true);
+    const state = out.review!.state!;
+    if (spec.tier === "Q")
+      for (const [key, value] of Object.entries(spec.derive(state.values, state.variant))) {
+        expect(state.values[key], key).toBeCloseTo(value!);
+        if (state.readouts[key]) expect(state.readouts[key]).not.toMatch(/NaN|undefined|Infinity/);
+      }
+    expect(lesson.beats.map((b) => b.scene)).toEqual(score(spec.id, state.variant)!.shots);
     const trace: object[] = [];
     traceLesson((entry) => trace.push(entry), ctx, "fixture", out, JSON.stringify(raw));
     expect(trace).toHaveLength(1);

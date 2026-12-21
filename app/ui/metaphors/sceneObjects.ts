@@ -183,7 +183,9 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
   const member = (id: string) => (focus ? /^\.[a-z]*(\d+)(\.|$)/i.exec(id.slice(focus.length))?.[1] : undefined);
   const numbers = scene.parts.map((p) => (within(p.id) ? member(p.id) : undefined)).filter((n) => n != null);
   const newest = new Set(numbers).size >= 3 ? String(Math.max(...numbers.map(Number))) : undefined;
-  const marked = scene.parts.some((p) => within(p.id) && p.id !== focus && p.look.startsWith("accent"));
+  const marked = scene.parts.some(
+    (p) => within(p.id) && !p.id.includes(".cue") && p.id !== focus && p.look.startsWith("accent"),
+  );
   const marking = marked && !scene.parts.every((p) => !within(p.id) || p.look.startsWith("accent"));
   const active = (id: string) =>
     within(id) &&
