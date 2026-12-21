@@ -140,6 +140,10 @@ const scripts: Record<string, string> = {
     "bound-2 toggle/base/0/.16 toggle/switch/.16/.35 toggle/lamp/.35/.67 toggle/switch/.67/.84 toggle/lamp/.84/1",
   "lockers-hash":
     "bound-1 store/lockers/0/.16 store/key/.16/.35 store/key/.35/.67 store/lockers/.67/.84 store/lockers/.84/1",
+  "phone-book-binary":
+    "bound-1 search/book/0/.16 search/page/.16/.35 search/page/.35/.67 search/book/.67/.84 search/page/.84/1",
+  "recipe-algorithm":
+    "bound-2 follow/cook/0/.16 follow/steps/.16/.35 follow/steps/.35/.67 follow/cook/.67/.84 follow/dish/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

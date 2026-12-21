@@ -478,7 +478,8 @@
     "cook.thing": "Cook",
     "steps.thing": "Recipe",
     "dish.thing": "Plate",
-    "title": "Algorithm steps"
+    "title": "Algorithm steps",
+    "result": "Sequence of instructions"
   },
   "light-switches-logic": {
     "lamp.thing": "Lamp",

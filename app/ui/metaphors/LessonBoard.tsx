@@ -190,6 +190,12 @@ export function LessonBoard(props: BoardProps) {
     case "lockers-hash":
       result = "h(k) = " + fmt(v.bucket);
       break;
+    case "phone-book-binary":
+      result = "i = " + fmt(v.index);
+      break;
+    case "recipe-algorithm":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

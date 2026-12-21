@@ -831,7 +831,8 @@
     "dish.concept": "Resultado",
     "breaks.bound-1.card": "O computador não tem bom senso: faz exatamente o que está escrito.",
     "breaks.bound-2.card": "Receitas toleram ambiguidade; programas não.",
-    "title": "Receita à letra"
+    "title": "Receita à letra",
+    "result": "Sequência de instruções"
   },
   "light-switches-logic": {
     "lamp.thing": "Lâmpada",

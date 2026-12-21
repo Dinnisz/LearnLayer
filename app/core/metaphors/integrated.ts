@@ -76,4 +76,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "labeled-boxes-variables",
   "light-switches-logic",
   "lockers-hash",
+  "phone-book-binary",
+  "recipe-algorithm",
 ]);

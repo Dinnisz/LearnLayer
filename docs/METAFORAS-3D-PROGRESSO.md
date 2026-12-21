@@ -404,3 +404,7 @@ Lote 7 · car-greenhouse e newspaper-pile-strata passam a ter cinco planos, limi
 Lote 7 · soup-convection-plates e labeled-boxes-variables passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 18 cenas sem guião.
 
 Lote 7 · light-switches-logic e lockers-hash passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 16 cenas sem guião.
+
+Lote 8 · Retirei odometer-binary após a revisão. Sem algarismos, a rotação de discos simétricos não mostra o transporte entre posições. Falta uma representação física dos dois estados. Nas lições estruturais, a verificação dos símbolos antecede os cálculos de caminhos e fatoriais.
+
+Lote 8 · phone-book-binary e recipe-algorithm passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 14 cenas sem guião.
