@@ -4,6 +4,18 @@ Trabalhas no repositório LearnLayer (`/Users/dinissantos/Documents/Projetos/lea
 
 Trabalha sozinho até ao fim. Quando tiveres uma dúvida, escolhe a opção mais razoável e regista-a em `docs/DECISOES.md`. Não paras para perguntar.
 
+## 0. Primeiro passo: só as cenas integradas chegam ao aluno
+
+Antes de integrar qualquer cena, garante que uma cena sem guião nunca é oferecida ao modelo:
+
+- Acrescenta uma marca `integrated` a cada cena do catálogo. Fica `true` só nas 19 que hoje têm uma linha em `score.ts`.
+- `MetaphorSelector.candidates` (`app/core/metaphors/selection.ts`) devolve só cenas integradas. Assim, também só essas chegam ao prompt da lição.
+- Acrescenta um teste que percorra as 91 cenas e confirme que uma cena não integrada nunca é candidata, para nenhuma pergunta de `coverage.fixtures.ts`.
+- Os testes de cobertura que esperam uma cena não integrada passam a esperar nenhuma. Regista cada um destes casos no relatório. Não apagues os testes.
+- Daí para a frente, só pões `integrated: true` numa cena quando ela passar em tudo o que se pede nas secções 1 a 4. É o último commit de cada cena.
+
+Faz commit deste passo sozinho, antes do primeiro lote.
+
 ## 1. O que existe
 
 Quando a mascote explica um exercício («Explica-me»), pode mostrar uma analogia 3D. Por exemplo, a corrente elétrica como água num cano. O catálogo tem 91 cenas, em `app/core/metaphors/specs/<área>/<id>.ts`.
