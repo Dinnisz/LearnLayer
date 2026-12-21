@@ -184,6 +184,12 @@ export function LessonBoard(props: BoardProps) {
     case "labeled-boxes-variables":
       result = state.items?.join(" · ") ?? "";
       break;
+    case "light-switches-logic":
+      result = "A ∧ B = " + fmt(v.output);
+      break;
+    case "lockers-hash":
+      result = "h(k) = " + fmt(v.bucket);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

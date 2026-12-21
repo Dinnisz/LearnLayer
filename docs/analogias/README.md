@@ -95,3 +95,11 @@ Oito referências, incluindo rotacional e fluxo. Nas seis de Biologia, o fecho d
 4467 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118611 para 117830 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [paddle-wheel](lotes/6/paddle-wheel.mp4) · [rain-net](lotes/6/rain-net.mp4) · [lock-key-enzyme](lotes/6/lock-key-enzyme.mp4) · [zipper-dna](lotes/6/zipper-dna.mp4) · [card-decks-meiosis](lotes/6/card-decks-meiosis.mp4) · [sieve-osmosis](lotes/6/sieve-osmosis.mp4) · [relay-neuron](lotes/6/relay-neuron.mp4) · [trophic-relay-energy](lotes/6/trophic-relay-energy.mp4)
+
+## Lote 7
+
+Entraram as oito cenas. As camadas acumulam-se da base para o topo e a chave chega ao cacifo calculado. A validação da tabela de dispersão já não tenta indexar uma chave ausente. As funções dos organelos e a memória imunitária precisam da frase para identificar a analogia. Sem exclusões.
+
+4646 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 117830 para 118442 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[cell-factory](lotes/7/cell-factory.mp4) · [security-immune](lotes/7/security-immune.mp4) · [car-greenhouse](lotes/7/car-greenhouse.mp4) · [newspaper-pile-strata](lotes/7/newspaper-pile-strata.mp4) · [soup-convection-plates](lotes/7/soup-convection-plates.mp4) · [labeled-boxes-variables](lotes/7/labeled-boxes-variables.mp4) · [light-switches-logic](lotes/7/light-switches-logic.mp4) · [lockers-hash](lotes/7/lockers-hash.mp4)

@@ -38,7 +38,9 @@ export default spec({
     key: param("count", "", "key", 10, 0, 1e30, false),
     bucket: param("dimensionless", "", "bucket", 0, 0, 1e30, true),
   },
-  calculate: (v, _mode) => ({ bucket: hashBuckets([v.key], 6).findIndex((b) => b.length > 0) }),
+  calculate: (v, _mode) => ({
+    bucket: Number.isSafeInteger(v.key) ? hashBuckets([v.key], 6).findIndex((b) => b.length > 0) : NaN,
+  }),
   ...compose((state, _a, u) => {
     const v = state.values,
       x = ((v.bucket % 3) - 1) * 1.01,

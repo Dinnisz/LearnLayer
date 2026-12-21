@@ -136,6 +136,10 @@ const scripts: Record<string, string> = {
     "bound-1 spread/pan/0/.16 spread/current/.16/.35 spread/plates/.35/.67 spread/pan/.67/.84 spread/plates/.84/1",
   "labeled-boxes-variables":
     "bound-2 assign/tag/0/.16 assign/box/.16/.35 assign/tag/.35/.67 assign/box/.67/.84 assign/box/.84/1",
+  "light-switches-logic":
+    "bound-2 toggle/base/0/.16 toggle/switch/.16/.35 toggle/lamp/.35/.67 toggle/switch/.67/.84 toggle/lamp/.84/1",
+  "lockers-hash":
+    "bound-1 store/lockers/0/.16 store/key/.16/.35 store/key/.35/.67 store/lockers/.67/.84 store/lockers/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

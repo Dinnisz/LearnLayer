@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Completa a tabela de verdade da conjunção para A = 1 e B = 1.",
+    "work": "A ∧ B = 1"
+  },
+  "analogy": {
+    "id": "light-switches-logic",
+    "variant": "and",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "A",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "B",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O circuito representa uma conjunção.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "base",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Fechamos ambos os interruptores.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "switch",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A lâmpada acende-se.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "lamp",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os sinais reais demoram a propagar-se.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "switch",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ambas as entradas são verdadeiras.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "lamp",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
