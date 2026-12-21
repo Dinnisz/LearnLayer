@@ -184,6 +184,16 @@ export function score(id: string, variant?: string | null, absorption = false) {
     row = row.replace("addParallel/narrow2", "measureFlow/flowMeter");
   if (id === "balloons-vsepr" && variant && !["H2O", "NH3"].includes(variant))
     row = row.replace("addLonePair/loneBalloon1/0/1", "inflate/balloon1/.84/1");
+  if (id === "restaurant-queue") {
+    if (variant === "lifo") row = row.replaceAll("/queue/", "/plateStack/").replace("/door/", "/counter/");
+    if (variant === "rates") row = row.replaceAll("replayOps/", "rush/").replace("people-cut-in", "random-arrivals");
+  }
+  if (id === "rain-net") {
+    if (variant === "flip") row = row.replaceAll("tilt/", "flip/");
+    if (variant === "closed")
+      row = "nothing-moves close/ring/0/.16 close/rain/.16/.35 close/box/.35/.67 close/rain/.67/.84 close/box/.84/1";
+  }
+  if (id === "lock-key-enzyme" && variant === "blocked") row = row.replaceAll("fit/", "inhibitor/");
   if (!row) return;
   const [boundary, ...entries] = row.split(" ");
   return {

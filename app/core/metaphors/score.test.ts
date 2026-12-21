@@ -136,6 +136,18 @@ it("accepts the limit sentence on the last shot, as in the live Taylor reply", (
   expect(out.review?.playable).toBe(true);
   expect(out.beats.filter((b) => b.scene).map((b) => b.scene!.shot)).toEqual([0, 1, 2, 3, 4]);
 });
+it.each([
+  ["lock-key-enzyme", "blocked", "inhibitor", "lock"],
+  ["restaurant-queue", "rates", "rush", "queue"],
+  ["restaurant-queue", "lifo", "replayOps", "plateStack"],
+  ["rain-net", "closed", "close", "box"],
+  ["rain-net", "flip", "flip", "ring"],
+])("stages the visible closing piece for %s (%s)", (id, variant, action, part) => {
+  const plan = score(id, variant)!;
+  expect(plan.shots).toHaveLength(5);
+  expect(plan.shots[4]).toMatchObject({ action, part, to: 1 });
+  expect(candidateBlock(id)).toContain(plan.row);
+});
 
 it.each([
   ["galton-board", "n", 7],

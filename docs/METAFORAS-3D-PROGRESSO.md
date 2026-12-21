@@ -426,3 +426,5 @@ Lote 9 · nested-boxes-classes e drumbeat-meter passam a ter cinco planos, limit
 Lote 9 · house-argumentative-text e river-causes-history passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Fica uma cena sem guião.
 
 O tabuleiro de Galton, a montagem das sandes e o frasco recusam dados incompatíveis com as peças disponíveis. Os testes cobrem os três casos. Falta o contador binário.
+
+As variantes de fluxo, de fila e de inibição ganharam planos próprios. O fecho distingue operações lógicas, extremos, decaimento em massa e frequência abaixo do limiar. Fica por representar o transporte binário.

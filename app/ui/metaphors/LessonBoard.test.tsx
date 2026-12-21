@@ -39,3 +39,9 @@ for (const { ctx, analogy } of Object.values(samples)) {
     }
   });
 }
+
+it("names competitive inhibition in both locales for the blocked enzyme", () => {
+  const key = "metaphor.lock-key-enzyme.blocked";
+  expect(translatorFor("pt-PT", "windows")(key)).toBe("Inibição competitiva");
+  expect(translatorFor("en", "windows")(key)).toBe("Competitive inhibition");
+});

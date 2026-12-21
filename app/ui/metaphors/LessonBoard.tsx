@@ -29,10 +29,10 @@ export function LessonBoard(props: BoardProps) {
       result = r.P ? "p ≈ " + r.P : "";
       break;
     case "coin-flip-decay":
-      result = r.N ? "m = " + r.N : "";
+      result = r.N ? (r.N.endsWith(" g") ? "m = " : "N = ") + r.N : "";
       break;
     case "vending-machine-photoelectric":
-      result = r.kinetic ? "Ec ≈ " + r.kinetic : "";
+      result = v.f < v.threshold ? "f < " + r.threshold : r.kinetic ? "Ec ≈ " + r.kinetic : "";
       break;
     case "two-balls-drop":
       result = r.time ? "t ≈ " + r.time : "";
@@ -134,7 +134,7 @@ export function LessonBoard(props: BoardProps) {
       result = r.directional ? "Dᵤf ≈ " + r.directional : "";
       break;
     case "trail-on-hill":
-      result = r.value ? "máx f = " + r.value : "";
+      result = r.value ? (v.x > 0 ? "máx f = " : "mín f = ") + r.value : "";
       break;
     case "cart-in-wind":
       result = r.work ? "W ≈ " + r.work : "";
@@ -149,7 +149,7 @@ export function LessonBoard(props: BoardProps) {
       result = r.flux ? "Φ ≈ " + r.flux : "";
       break;
     case "lock-key-enzyme":
-      result = t(`metaphor.${spec.id}.result`);
+      result = t(`metaphor.${spec.id}.${state.variant === "blocked" ? "blocked" : "result"}`);
       break;
     case "zipper-dna":
       result = state.ops?.join("") ?? "";
@@ -185,7 +185,7 @@ export function LessonBoard(props: BoardProps) {
       result = state.items?.join(" · ") ?? "";
       break;
     case "light-switches-logic":
-      result = "A ∧ B = " + fmt(v.output);
+      result = (state.variant === "not" ? "¬A" : state.variant === "or" ? "A ∨ B" : "A ∧ B") + " = " + fmt(v.output);
       break;
     case "lockers-hash":
       result = "h(k) = " + fmt(v.bucket);
@@ -197,7 +197,7 @@ export function LessonBoard(props: BoardProps) {
       result = t(`metaphor.${spec.id}.result`);
       break;
     case "restaurant-queue":
-      result = state.outcome ?? "";
+      result = state.variant === "rates" && r.load ? "ρ = " + r.load : (state.outcome ?? "");
       break;
     case "road-map-graph":
       result = "d = " + fmt(v.distance);
