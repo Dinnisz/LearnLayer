@@ -72,4 +72,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "security-immune",
   "car-greenhouse",
   "newspaper-pile-strata",
+  "soup-convection-plates",
+  "labeled-boxes-variables",
 ]);

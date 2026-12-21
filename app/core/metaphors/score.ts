@@ -132,6 +132,10 @@ const scripts: Record<string, string> = {
   "car-greenhouse": "bound-1 warm/car/0/.16 warm/sun/.16/.35 warm/heat/.35/.67 warm/car/.67/.84 warm/heat/.84/1",
   "newspaper-pile-strata":
     "bound-1 stack/bottom/0/.16 stack/papers/.16/.35 stack/papers/.35/.67 stack/papers/.67/.84 stack/bottom/.84/1",
+  "soup-convection-plates":
+    "bound-1 spread/pan/0/.16 spread/current/.16/.35 spread/plates/.35/.67 spread/pan/.67/.84 spread/plates/.84/1",
+  "labeled-boxes-variables":
+    "bound-2 assign/tag/0/.16 assign/box/.16/.35 assign/tag/.35/.67 assign/box/.67/.84 assign/box/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

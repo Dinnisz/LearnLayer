@@ -178,6 +178,12 @@ export function LessonBoard(props: BoardProps) {
     case "newspaper-pile-strata":
       result = state.items?.join(" → ") ?? "";
       break;
+    case "soup-convection-plates":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "labeled-boxes-variables":
+      result = state.items?.join(" · ") ?? "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

@@ -1052,7 +1052,8 @@
     "current.concept": "Convecção",
     "breaks.bound-1.card": "O manto é rocha sólida que se deforma muito devagar.",
     "breaks.bound-2.card": "As placas também são puxadas pela parte que afunda.",
-    "title": "Sopa em convecção"
+    "title": "Sopa em convecção",
+    "result": "Limite divergente"
   },
   "newspaper-pile-strata": {
     "papers.thing": "Jornais",

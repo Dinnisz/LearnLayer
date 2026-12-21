@@ -601,7 +601,8 @@
     "plates.thing": "Bread",
     "pan.thing": "Pan",
     "current.thing": "Movement",
-    "title": "Plate tectonics"
+    "title": "Plate tectonics",
+    "result": "Divergent boundary"
   },
   "newspaper-pile-strata": {
     "papers.thing": "Papers",

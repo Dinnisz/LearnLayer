@@ -452,3 +452,5 @@ O teste do fecho renderiza as respostas em português e inglês. Recusa resultad
 Lote 7 · cell-factory e security-immune passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 22 cenas sem guião.
 
 Lote 7 · car-greenhouse e newspaper-pile-strata passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 20 cenas sem guião.
+
+Lote 7 · soup-convection-plates e labeled-boxes-variables passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 18 cenas sem guião.
