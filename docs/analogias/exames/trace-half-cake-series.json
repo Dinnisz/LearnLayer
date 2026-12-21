@@ -1,0 +1,235 @@
+[
+  {
+    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "question": "Progressão geométrica com a = 0,5, r = 0,5, n = 4. Compara a soma parcial com a soma infinita.",
+    "candidates": [
+      {
+        "id": "half-cake-series",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "half-cake-series",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "a",
+            "symbol": "a",
+            "value": 0.5,
+            "unit": ""
+          },
+          {
+            "param": "r",
+            "symbol": "r",
+            "value": 0.5,
+            "unit": ""
+          },
+          {
+            "param": "n",
+            "symbol": "n",
+            "value": 4,
+            "unit": ""
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "halve",
+          "part": "slice",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "halve",
+          "part": "cake",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "halve",
+          "part": "plate",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "halve",
+          "part": "slice",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "halve",
+          "part": "plate",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "half-cake-series",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "bindings": [
+          {
+            "param": "a",
+            "symbol": "a",
+            "value": 0.5,
+            "unit": ""
+          },
+          {
+            "param": "r",
+            "symbol": "r",
+            "value": 0.5,
+            "unit": ""
+          },
+          {
+            "param": "n",
+            "symbol": "n",
+            "value": 4,
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "a": 0.5,
+          "r": 0.5,
+          "n": 4,
+          "sum": 1,
+          "partial": 0.9375
+        },
+        "variant": "standard",
+        "readouts": {
+          "a": "0,5",
+          "r": "0,5",
+          "n": "4",
+          "sum": "1",
+          "partial": "0,9375"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "halve",
+        "part": "slice",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "halve",
+        "part": "cake",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "halve",
+        "part": "plate",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "halve",
+        "part": "slice",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "halve",
+        "part": "plate",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "beat": 0,
+    "drawn": {
+      "action": "halve",
+      "part": "slice",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "beat": 1,
+    "drawn": {
+      "action": "halve",
+      "part": "cake",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "beat": 2,
+    "drawn": {
+      "action": "halve",
+      "part": "plate",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "beat": 3,
+    "drawn": {
+      "action": "halve",
+      "part": "slice",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "beat": 4,
+    "drawn": {
+      "action": "halve",
+      "part": "plate",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

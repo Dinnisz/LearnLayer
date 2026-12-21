@@ -1,0 +1,254 @@
+[
+  {
+    "key": "f4c2967c-e603-40a5-a3ce-19c19393e10c",
+    "question": "Energia mecânica de um bloco que desliza do repouso sem atrito. m = 1 kg, h0 = 2 m, h = 0 m, g = 9,81 m/s². Calcula a energia cinética final.",
+    "candidates": [
+      {
+        "id": "ball-landscape",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "ball-landscape",
+        "variant": "energy1d",
+        "breaks": "rolling-energy",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "mass",
+            "symbol": "m",
+            "value": 1,
+            "unit": "kg"
+          },
+          {
+            "param": "h0",
+            "symbol": "h0",
+            "value": 2,
+            "unit": "m"
+          },
+          {
+            "param": "h",
+            "symbol": "h",
+            "value": 0,
+            "unit": "m"
+          },
+          {
+            "param": "g",
+            "symbol": "g",
+            "value": 9.81,
+            "unit": "m/s²"
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "release",
+          "part": "puck",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "release",
+          "part": "heightBar",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "release",
+          "part": "speedBar",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "release",
+          "part": "landscape",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "release",
+          "part": "speedBar",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "ball-landscape",
+        "why": "Referência local",
+        "variant": "energy1d",
+        "breaks": "rolling-energy",
+        "bindings": [
+          {
+            "param": "mass",
+            "symbol": "m",
+            "value": 1,
+            "unit": "kg"
+          },
+          {
+            "param": "h0",
+            "symbol": "h0",
+            "value": 2,
+            "unit": "m"
+          },
+          {
+            "param": "h",
+            "symbol": "h",
+            "value": 0,
+            "unit": "m"
+          },
+          {
+            "param": "g",
+            "symbol": "g",
+            "value": 9.81,
+            "unit": "m/s²"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "h0": 2,
+          "h": 0,
+          "g": 9.81,
+          "mass": 1,
+          "friction": 0,
+          "x0": 1,
+          "y0": 0,
+          "speed": 6.26418390534633,
+          "kinetic": 19.62,
+          "potential": 0
+        },
+        "variant": "energy1d",
+        "readouts": {
+          "mass": "1 kg",
+          "h0": "2 m",
+          "h": "0 m",
+          "g": "9,81 m/s²",
+          "speed": "6,2642 m/s",
+          "kinetic": "19,62 J",
+          "potential": "0 J"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "release",
+        "part": "puck",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "release",
+        "part": "heightBar",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "release",
+        "part": "speedBar",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "release",
+        "part": "landscape",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "release",
+        "part": "speedBar",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "f4c2967c-e603-40a5-a3ce-19c19393e10c",
+    "beat": 0,
+    "drawn": {
+      "action": "release",
+      "part": "puck",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "f4c2967c-e603-40a5-a3ce-19c19393e10c",
+    "beat": 1,
+    "drawn": {
+      "action": "release",
+      "part": "heightBar",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "f4c2967c-e603-40a5-a3ce-19c19393e10c",
+    "beat": 2,
+    "drawn": {
+      "action": "release",
+      "part": "speedBar",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "f4c2967c-e603-40a5-a3ce-19c19393e10c",
+    "beat": 3,
+    "drawn": {
+      "action": "release",
+      "part": "landscape",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "f4c2967c-e603-40a5-a3ce-19c19393e10c",
+    "beat": 4,
+    "drawn": {
+      "action": "release",
+      "part": "speedBar",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

@@ -1,0 +1,185 @@
+[
+  {
+    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "question": "No ciclo das rochas, é obrigatório seguir uma única sequência de transformações?",
+    "candidates": [
+      {
+        "id": "recycling-rock-cycle",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "recycling-rock-cycle",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "cycle",
+          "part": "stone",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "cycle",
+          "part": "bins",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "cycle",
+          "part": "stone",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "cycle",
+          "part": "route",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "cycle",
+          "part": "bins",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "recycling-rock-cycle",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "bindings": []
+      },
+      "removed": [],
+      "state": {
+        "values": {},
+        "variant": "standard",
+        "readouts": {}
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "cycle",
+        "part": "stone",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "cycle",
+        "part": "bins",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "cycle",
+        "part": "stone",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "cycle",
+        "part": "route",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "cycle",
+        "part": "bins",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "beat": 0,
+    "drawn": {
+      "action": "cycle",
+      "part": "stone",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "beat": 1,
+    "drawn": {
+      "action": "cycle",
+      "part": "bins",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "beat": 2,
+    "drawn": {
+      "action": "cycle",
+      "part": "stone",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "beat": 3,
+    "drawn": {
+      "action": "cycle",
+      "part": "route",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "beat": 4,
+    "drawn": {
+      "action": "cycle",
+      "part": "bins",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

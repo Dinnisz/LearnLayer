@@ -1,0 +1,233 @@
+[
+  {
+    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "question": "Lei de Snell da refração. n1 = 1, n2 = 1,5, θ1 = 55°. Qual é o ângulo de refração?",
+    "candidates": [
+      {
+        "id": "marching-band-refraction",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "marching-band-refraction",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "n1",
+            "symbol": "n1",
+            "value": 1,
+            "unit": ""
+          },
+          {
+            "param": "n2",
+            "symbol": "n2",
+            "value": 1.5,
+            "unit": ""
+          },
+          {
+            "param": "angle",
+            "symbol": "θ1",
+            "value": 55,
+            "unit": "°"
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "cross",
+          "part": "row",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "cross",
+          "part": "road",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "cross",
+          "part": "sand",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "cross",
+          "part": "row",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "cross",
+          "part": "row",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "marching-band-refraction",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "bindings": [
+          {
+            "param": "n1",
+            "symbol": "n1",
+            "value": 1,
+            "unit": ""
+          },
+          {
+            "param": "n2",
+            "symbol": "n2",
+            "value": 1.5,
+            "unit": ""
+          },
+          {
+            "param": "angle",
+            "symbol": "θ1",
+            "value": 55,
+            "unit": "°"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "n1": 1,
+          "n2": 1.5,
+          "angle": 55,
+          "refracted": 33.099959089185745
+        },
+        "variant": "standard",
+        "readouts": {
+          "n1": "1",
+          "n2": "1,5",
+          "angle": "55 °",
+          "refracted": "33,1 °"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "cross",
+        "part": "row",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "cross",
+        "part": "road",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "cross",
+        "part": "sand",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "cross",
+        "part": "row",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "cross",
+        "part": "row",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "beat": 0,
+    "drawn": {
+      "action": "cross",
+      "part": "row",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "beat": 1,
+    "drawn": {
+      "action": "cross",
+      "part": "road",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "beat": 2,
+    "drawn": {
+      "action": "cross",
+      "part": "sand",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "beat": 3,
+    "drawn": {
+      "action": "cross",
+      "part": "row",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "beat": 4,
+    "drawn": {
+      "action": "cross",
+      "part": "row",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

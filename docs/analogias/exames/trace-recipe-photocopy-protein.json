@@ -1,0 +1,230 @@
+[
+  {
+    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "question": "Na síntese proteica, qual o resultado da tradução do segmento de RNA mensageiro AUG GCU UUU?",
+    "candidates": [
+      {
+        "id": "recipe-photocopy-protein",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "recipe-photocopy-protein",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "items",
+            "symbol": "AUG",
+            "value": null,
+            "unit": null
+          },
+          {
+            "param": "items",
+            "symbol": "GCU",
+            "value": null,
+            "unit": null
+          },
+          {
+            "param": "items",
+            "symbol": "UUU",
+            "value": null,
+            "unit": null
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "read",
+          "part": "library",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "read",
+          "part": "copy",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "read",
+          "part": "cook",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "read",
+          "part": "chain",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "read",
+          "part": "chain",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "recipe-photocopy-protein",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "bindings": [
+          {
+            "param": "items",
+            "symbol": "AUG",
+            "value": null,
+            "unit": null
+          },
+          {
+            "param": "items",
+            "symbol": "GCU",
+            "value": null,
+            "unit": null
+          },
+          {
+            "param": "items",
+            "symbol": "UUU",
+            "value": null,
+            "unit": null
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "items": 3
+        },
+        "variant": "standard",
+        "readouts": {},
+        "items": [
+          "M",
+          "A",
+          "F"
+        ]
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "read",
+        "part": "library",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "read",
+        "part": "copy",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "read",
+        "part": "cook",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "read",
+        "part": "chain",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "read",
+        "part": "chain",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "beat": 0,
+    "drawn": {
+      "action": "read",
+      "part": "library",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "beat": 1,
+    "drawn": {
+      "action": "read",
+      "part": "copy",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "beat": 2,
+    "drawn": {
+      "action": "read",
+      "part": "cook",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "beat": 3,
+    "drawn": {
+      "action": "read",
+      "part": "chain",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "beat": 4,
+    "drawn": {
+      "action": "read",
+      "part": "chain",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]
