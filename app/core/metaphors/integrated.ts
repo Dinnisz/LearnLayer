@@ -58,4 +58,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "bike-wheel-valve",
   "hiking-map",
   "trail-on-hill",
+  "cart-in-wind",
+  "rubber-grid",
 ]);

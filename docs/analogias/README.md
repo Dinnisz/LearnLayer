@@ -79,3 +79,11 @@ Oito referências de Matemática passaram. A máquina exige as duas leis do exem
 4259 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 117374 para 118029 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [marble-bag](lotes/4/marble-bag.mp4) · [function-machine](lotes/4/function-machine.mp4) · [door-walker-limit](lotes/4/door-walker-limit.mp4) · [stairs-slope](lotes/4/stairs-slope.mp4) · [bread-slices-volume](lotes/4/bread-slices-volume.mp4) · [graph-sheet-moves](lotes/4/graph-sheet-moves.mp4) · [river-boat-vectors](lotes/4/river-boat-vectors.mp4) · [paper-fold-mirror](lotes/4/paper-fold-mirror.mp4)
+
+## Lote 5
+
+As oito cenas ligam o movimento ao cálculo. A queda das peças, a bifurcação e a deformação da grelha são visíveis. No mapa, o caminhante indica a subida e a frase distingue a derivada local do percurso inteiro. A sombra e as setas são pequenas em miniatura. Sem exclusões.
+
+4363 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118029 para 118611 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[dominoes-induction](lotes/5/dominoes-induction.mp4) · [garden-paths-tree](lotes/5/garden-paths-tree.mp4) · [sun-shadow-projection](lotes/5/sun-shadow-projection.mp4) · [bike-wheel-valve](lotes/5/bike-wheel-valve.mp4) · [hiking-map](lotes/5/hiking-map.mp4) · [trail-on-hill](lotes/5/trail-on-hill.mp4) · [cart-in-wind](lotes/5/cart-in-wind.mp4) · [rubber-grid](lotes/5/rubber-grid.mp4)

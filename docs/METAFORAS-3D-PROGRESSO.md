@@ -382,3 +382,5 @@ Lote 5 · dominoes-induction e garden-paths-tree passam a ter cinco planos, limi
 Lote 5 · sun-shadow-projection e bike-wheel-valve passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 36 cenas sem guião.
 
 Lote 5 · hiking-map e trail-on-hill passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 34 cenas sem guião.
+
+Lote 5 · cart-in-wind e rubber-grid passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 32 cenas sem guião.

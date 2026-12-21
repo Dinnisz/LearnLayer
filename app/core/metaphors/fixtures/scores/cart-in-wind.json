@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Calcula o integral de linha de uma força constante num percurso retilíneo. F = 3 N, d = 4 m, θ = 35 °.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "cart-in-wind",
+    "variant": "uniform",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "F",
+        "value": 3,
+        "unit": "N",
+        "symbol": "F"
+      },
+      {
+        "param": "d",
+        "value": 4,
+        "unit": "m",
+        "symbol": "d"
+      },
+      {
+        "param": "angle",
+        "value": 35,
+        "unit": "°",
+        "symbol": "θ"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O carro recebe uma força.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "cart",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As setas mostram a direção da força.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "wind",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Só a componente longitudinal realiza trabalho.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "cart",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O vento real depende da velocidade relativa.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "wind",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Somamos o trabalho ao longo do percurso.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "path",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

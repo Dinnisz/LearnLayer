@@ -136,6 +136,12 @@ export function LessonBoard(props: BoardProps) {
     case "trail-on-hill":
       result = r.value ? "máx f = " + r.value : "";
       break;
+    case "cart-in-wind":
+      result = r.work ? "W ≈ " + r.work : "";
+      break;
+    case "rubber-grid":
+      result = r.factor ? "∣det J∣ = " + r.factor : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;
