@@ -130,6 +130,12 @@ export function LessonBoard(props: BoardProps) {
     case "bike-wheel-valve":
       result = r.cosine ? "cos θ ≈ " + r.cosine : "";
       break;
+    case "hiking-map":
+      result = r.directional ? "Dᵤf ≈ " + r.directional : "";
+      break;
+    case "trail-on-hill":
+      result = r.value ? "máx f = " + r.value : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

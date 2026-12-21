@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Determina a derivada direcional de f(x,y)=1-x²-y². Usa o ponto e ângulo indicados. x = -0,5, y = 0, θ = 0 °.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "hiking-map",
+    "variant": "gradient",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "x",
+        "value": -0.5,
+        "unit": "",
+        "symbol": "x"
+      },
+      {
+        "param": "y",
+        "value": 0,
+        "unit": "",
+        "symbol": "y"
+      },
+      {
+        "param": "angle",
+        "value": 0,
+        "unit": "°",
+        "symbol": "θ"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A seta fixa a direção.",
+      "show": [],
+      "scene": {
+        "action": "climb",
+        "part": "direction",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O mapa representa o relevo.",
+      "show": [],
+      "scene": {
+        "action": "climb",
+        "part": "map",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O caminhante sobe nessa direção.",
+      "show": [],
+      "scene": {
+        "action": "climb",
+        "part": "walker",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O gradiente pertence ao plano do mapa.",
+      "show": [],
+      "scene": {
+        "action": "climb",
+        "part": "map",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A derivada direcional mede a subida local.",
+      "show": [],
+      "scene": {
+        "action": "climb",
+        "part": "hill",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

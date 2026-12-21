@@ -104,6 +104,10 @@ const scripts: Record<string, string> = {
     "bound-1 project/pole/0/.16 project/sun/.16/.35 project/shadow/.35/.67 project/shadow/.67/.84 project/pole/.84/1",
   "bike-wheel-valve":
     "bound-1 turn/wheel/0/.16 turn/valve/.16/.35 turn/vertical/.35/.67 turn/wheel/.67/.84 turn/horizontal/.84/1",
+  "hiking-map":
+    "bound-2 climb/direction/0/.16 climb/map/.16/.35 climb/walker/.35/.67 climb/map/.67/.84 climb/hill/.84/1",
+  "trail-on-hill":
+    "bound-1 follow/mountain/0/.16 follow/trail/.16/.35 follow/peak/.35/.67 follow/trail/.67/.84 follow/peak/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];
