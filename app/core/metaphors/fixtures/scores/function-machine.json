@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Qual a imagem de três pela função composta f(g(3)), com f(x)=2x+1 e g(x)=x²?",
+    "work": "f(g(3)) = 19"
+  },
+  "analogy": {
+    "id": "function-machine",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "input",
+        "symbol": "3",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Entra o número três.",
+      "show": [],
+      "scene": {
+        "action": "compose",
+        "part": "input",
+        "set": [],
+        "from": 0,
+        "to": 0.22
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A máquina eleva-o ao quadrado.",
+      "show": [],
+      "scene": {
+        "action": "compose",
+        "part": "machine",
+        "set": [],
+        "from": 0.22,
+        "to": 0.48
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O resultado é duplicado e acrescido de um.",
+      "show": [],
+      "scene": {
+        "action": "compose",
+        "part": "output",
+        "set": [],
+        "from": 0.48,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Nem toda a máquina admite inversa.",
+      "show": [],
+      "scene": {
+        "action": "compose",
+        "part": "machine",
+        "set": [],
+        "from": 0.67,
+        "to": 0.83
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "À saída temos a imagem de três.",
+      "show": [],
+      "scene": {
+        "action": "compose",
+        "part": "output",
+        "set": [],
+        "from": 0.83,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

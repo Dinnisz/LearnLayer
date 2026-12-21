@@ -108,6 +108,12 @@ export function structure(
     Object.assign(state, { items, ops, values });
     return true;
   }
+  if (s.id === "marble-bag" && (values.good > values.total || (state.variant === "remove" && values.total !== 8)))
+    return false;
+  if (s.id === "function-machine") {
+    const laws = plain(question).replace(/\s/g, "");
+    if (!/f\(x\)=2x\+1(?=e|[,;.?]|$)/.test(laws) || !/g\(x\)=x2(?=[,;.?]|$)/.test(laws)) return false;
+  }
   const derived = s.derive(values, state.variant);
   if (!Object.values(derived).some((n) => n != null && numbers.has(n))) return false;
   if (s.id === "odometer-binary") state.items = [];

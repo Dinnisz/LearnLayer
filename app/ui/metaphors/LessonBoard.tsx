@@ -94,6 +94,12 @@ export function LessonBoard(props: BoardProps) {
     case "galton-board":
       result = r.probability ? "P(X=k) = " + r.probability : "";
       break;
+    case "marble-bag":
+      result = "P ≈ " + fmt(v.probability);
+      break;
+    case "function-machine":
+      result = "f(g(x)) = " + fmt(v.output);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

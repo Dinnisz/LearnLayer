@@ -368,3 +368,5 @@ Lote 3 · flywheel-inductor e dance-floor-heat passam a ter cinco planos, limite
 Lote 3 · magnets-bonds e full-bus-saturation passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 50 cenas sem guião.
 
 Lote 3 · doubling-jar e galton-board passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 48 cenas sem guião.
+
+Lote 4 · marble-bag e function-machine passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 46 cenas sem guião.

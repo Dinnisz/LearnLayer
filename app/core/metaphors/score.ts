@@ -81,6 +81,9 @@ const scripts: Record<string, string> = {
   "doubling-jar":
     "bound-1 double/colony/0/.16 double/jar/.16/.35 double/colony/.35/.67 double/jar/.67/.84 double/colony/.84/1",
   "galton-board": "bound-1 drop/bead/0/.16 drop/pegs/.16/.35 drop/bead/.35/.67 drop/pegs/.67/.84 drop/bins/.84/1",
+  "marble-bag": "bound-1 draw/bag/0/.16 draw/draw/.16/.35 draw/draw/.35/.67 draw/rest/.67/.84 draw/rest/.84/1",
+  "function-machine":
+    "bound-1 compose/input/0/.22 compose/machine/.22/.48 compose/output/.48/.67 compose/machine/.67/.83 compose/output/.83/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

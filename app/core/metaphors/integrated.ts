@@ -44,4 +44,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "full-bus-saturation",
   "doubling-jar",
   "galton-board",
+  "marble-bag",
+  "function-machine",
 ]);

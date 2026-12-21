@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Extraem-se duas bolas sem reposição. Das 8 bolas, 7 são brancas. Qual a probabilidade de ambas serem brancas?",
+    "work": "P = 0,75"
+  },
+  "analogy": {
+    "id": "marble-bag",
+    "variant": "remove",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "total",
+        "symbol": "8",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "good",
+        "symbol": "7",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O saco contém as bolas.",
+      "show": [],
+      "scene": {
+        "action": "draw",
+        "part": "bag",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Sai uma bola branca.",
+      "show": [],
+      "scene": {
+        "action": "draw",
+        "part": "draw",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Fica fora do saco.",
+      "show": [],
+      "scene": {
+        "action": "draw",
+        "part": "draw",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As restantes devem ser igualmente prováveis.",
+      "show": [],
+      "scene": {
+        "action": "draw",
+        "part": "rest",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A segunda escolha depende da primeira.",
+      "show": [],
+      "scene": {
+        "action": "draw",
+        "part": "rest",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
