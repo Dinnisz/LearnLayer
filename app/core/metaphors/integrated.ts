@@ -40,4 +40,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "piston-ac",
   "flywheel-inductor",
   "dance-floor-heat",
+  "magnets-bonds",
+  "full-bus-saturation",
 ]);

@@ -481,7 +481,8 @@
     "weak.concept": "Atração fraca",
     "breaks.bound-1.card": "As forças são elétricas, não magnéticas.",
     "breaks.bound-2.card": "A ligação covalente é partilha de eletrões, que ímanes não mostram.",
-    "title": "Ímanes em rede"
+    "title": "Ímanes em rede",
+    "result": "Energia absorvida"
   },
   "full-bus-saturation": {
     "passengers.thing": "Passageiros",

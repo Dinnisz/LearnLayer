@@ -416,3 +416,5 @@ O painel de comparação só é compilado em desenvolvimento. A versão distribu
 Lote 3 · bus-brake-inertia e piston-ac passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 54 cenas sem guião.
 
 Lote 3 · flywheel-inductor e dance-floor-heat passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 52 cenas sem guião.
+
+Lote 3 · magnets-bonds e full-bus-saturation passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 50 cenas sem guião.

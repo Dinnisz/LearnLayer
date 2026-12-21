@@ -82,6 +82,12 @@ export function LessonBoard(props: BoardProps) {
     case "dance-floor-heat":
       result = t(`metaphor.${spec.id}.result`);
       break;
+    case "magnets-bonds":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "full-bus-saturation":
+      result = r.excess ? "m = " + r.excess : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

@@ -289,7 +289,8 @@
   "magnets-bonds": {
     "lattice.thing": "Lattice",
     "weak.thing": "Magnets",
-    "title": "Ionic and intermolecular forces"
+    "title": "Ionic and intermolecular forces",
+    "result": "Energy absorbed"
   },
   "full-bus-saturation": {
     "passengers.thing": "Passengers",

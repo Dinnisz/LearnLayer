@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Que transferência de energia permite vencer as forças intermoleculares?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "magnets-bonds",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A rede mantém-se unida.",
+      "show": [],
+      "scene": {
+        "action": "separate",
+        "part": "lattice",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os blocos representam partículas menos ligadas.",
+      "show": [],
+      "scene": {
+        "action": "separate",
+        "part": "weak",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os blocos afastam-se.",
+      "show": [],
+      "scene": {
+        "action": "separate",
+        "part": "weak",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Estas forças são de origem elétrica.",
+      "show": [],
+      "scene": {
+        "action": "separate",
+        "part": "lattice",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Separar partículas exige energia.",
+      "show": [],
+      "scene": {
+        "action": "separate",
+        "part": "weak",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
