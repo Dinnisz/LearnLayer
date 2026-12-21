@@ -154,6 +154,12 @@ export function LessonBoard(props: BoardProps) {
     case "zipper-dna":
       result = state.ops?.join("") ?? "";
       break;
+    case "card-decks-meiosis":
+      result = state.ops?.join(" · ") ?? "";
+      break;
+    case "sieve-osmosis":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Completa o quadro de Punnett para Aa × Aa.",
+    "work": "AA, Aa, Aa, aa."
+  },
+  "analogy": {
+    "id": "card-decks-meiosis",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "Aa",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "Aa",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Cada baralho representa um progenitor.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "decks",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As cartas representam combinações possíveis.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "draw",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Juntamos os contributos dos progenitores.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "draw",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Genes ligados podem ser herdados juntos.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "decks",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O quadro reúne as combinações.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "draw",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

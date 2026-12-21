@@ -117,6 +117,10 @@ const scripts: Record<string, string> = {
   "lock-key-enzyme": "bound-1 fit/key/0/.16 fit/lock/.16/.35 fit/key/.35/.67 fit/lock/.67/.84 fit/lock/.84/1",
   "zipper-dna":
     "bound-1 openStrands/runner/0/.16 openStrands/teeth/.16/.35 openStrands/copy/.35/.67 openStrands/teeth/.67/.84 openStrands/copy/.84/1",
+  "card-decks-meiosis":
+    "bound-1 deal/decks/0/.16 deal/draw/.16/.35 deal/draw/.35/.67 deal/decks/.67/.84 deal/draw/.84/1",
+  "sieve-osmosis":
+    "bound-2 diffuse/mesh/0/.16 diffuse/solute/.16/.35 diffuse/water/.35/.67 diffuse/mesh/.67/.84 diffuse/water/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

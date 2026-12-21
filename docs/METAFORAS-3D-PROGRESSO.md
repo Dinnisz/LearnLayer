@@ -390,3 +390,5 @@ O modo calmo deixa de construir uma segunda cena para a pose esbatida. Etiquetas
 Lote 6 · paddle-wheel e rain-net passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 30 cenas sem guião.
 
 Lote 6 · lock-key-enzyme e zipper-dna passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 28 cenas sem guião.
+
+Lote 6 · card-decks-meiosis e sieve-osmosis passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 26 cenas sem guião.

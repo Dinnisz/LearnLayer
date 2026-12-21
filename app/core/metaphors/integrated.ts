@@ -64,4 +64,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "rain-net",
   "lock-key-enzyme",
   "zipper-dna",
+  "card-decks-meiosis",
+  "sieve-osmosis",
 ]);

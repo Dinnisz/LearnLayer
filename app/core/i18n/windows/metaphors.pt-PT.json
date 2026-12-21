@@ -1016,7 +1016,8 @@
     "solute.concept": "Soluto",
     "breaks.bound-1.card": "A água vai para o lado com mais soluto, o que contraria a intuição.",
     "breaks.bound-2.card": "As membranas escolhem por mais do que o tamanho (canais).",
-    "title": "Crivo entre copos"
+    "title": "Crivo entre copos",
+    "result": "Osmose"
   },
   "card-decks-meiosis": {
     "draw.thing": "Cartas",

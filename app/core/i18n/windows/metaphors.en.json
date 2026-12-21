@@ -580,7 +580,8 @@
     "water.thing": "Drops",
     "mesh.thing": "Sieve",
     "solute.thing": "Balls",
-    "title": "Osmosis"
+    "title": "Osmosis",
+    "result": "Osmosis"
   },
   "card-decks-meiosis": {
     "draw.thing": "Cards",
