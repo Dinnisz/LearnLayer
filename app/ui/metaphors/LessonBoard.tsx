@@ -47,6 +47,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "vending-machine-photoelectric":
       result = r.kinetic ? "Ec ≈ " + r.kinetic : "";
       break;
+    case "two-balls-drop":
+      result = r.time ? "t ≈ " + r.time : "";
+      break;
+    case "ball-on-string":
+      result = r.acceleration ? "ac = " + r.acceleration : "";
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

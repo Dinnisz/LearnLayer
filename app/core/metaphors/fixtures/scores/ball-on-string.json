@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Determina a aceleração centrípeta antes do corte. m = 1 kg, v = 4 m/s, r = 2 m.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "ball-on-string",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "m",
+        "value": 1,
+        "unit": "kg",
+        "symbol": "m"
+      },
+      {
+        "param": "v",
+        "value": 4,
+        "unit": "m/s",
+        "symbol": "v"
+      },
+      {
+        "param": "r",
+        "value": 2,
+        "unit": "m",
+        "symbol": "r"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A bola descreve uma circunferência.",
+      "show": [],
+      "scene": {
+        "action": "cut",
+        "part": "ball",
+        "set": [],
+        "from": 0,
+        "to": 0.18
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O fio esticado curva a trajetória.",
+      "show": [],
+      "scene": {
+        "action": "cut",
+        "part": "cord",
+        "set": [],
+        "from": 0.18,
+        "to": 0.45
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A aceleração aponta para o centro.",
+      "show": [],
+      "scene": {
+        "action": "cut",
+        "part": "centre",
+        "set": [],
+        "from": 0.45,
+        "to": 0.69
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Não há força a empurrá-la para fora.",
+      "show": [],
+      "scene": {
+        "action": "cut",
+        "part": "ball",
+        "set": [],
+        "from": 0.69,
+        "to": 0.78
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cortado o fio, segue pela tangente.",
+      "show": [],
+      "scene": {
+        "action": "cut",
+        "part": "ball",
+        "set": [],
+        "from": 0.78,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Compara os tempos de queda num lançamento horizontal. h = 5 m, v0 = 4 m/s, g = 9,81 m/s², θ = 0 °.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "two-balls-drop",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "h",
+        "value": 5,
+        "unit": "m",
+        "symbol": "h"
+      },
+      {
+        "param": "v",
+        "value": 4,
+        "unit": "m/s",
+        "symbol": "v0"
+      },
+      {
+        "param": "g",
+        "value": 9.81,
+        "unit": "m/s²",
+        "symbol": "g"
+      },
+      {
+        "param": "angle",
+        "value": 0,
+        "unit": "°",
+        "symbol": "θ"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Uma bola parte horizontalmente.",
+      "show": [],
+      "scene": {
+        "action": "launch",
+        "part": "moving",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A outra cai na vertical.",
+      "show": [],
+      "scene": {
+        "action": "launch",
+        "part": "still",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ambas descem à mesma velocidade vertical.",
+      "show": [],
+      "scene": {
+        "action": "launch",
+        "part": "moving",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Ignoramos a resistência do ar.",
+      "show": [],
+      "scene": {
+        "action": "launch",
+        "part": "moving",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Chegam juntas ao chão.",
+      "show": [],
+      "scene": {
+        "action": "launch",
+        "part": "ground",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -24,4 +24,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "particle-box-gas",
   "coin-flip-decay",
   "vending-machine-photoelectric",
+  "two-balls-drop",
+  "ball-on-string",
 ]);
