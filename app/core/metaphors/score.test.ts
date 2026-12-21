@@ -50,12 +50,23 @@ for (const file of readdirSync(dir))
       prev = m;
     }
     expect(validate(ctx, { ...lesson, beats: lesson.beats.slice(0, 2) }).review?.playable).toBe(false);
-    const silent = structuredClone(lesson);
-    silent.beats[2].say = " ";
-    expect(validate(ctx, silent).review?.playable).toBe(false);
+    // A silent sentence never carries a scene; the other sentences still stage the analogy.
+    const silent = validate(
+      ctx,
+      (() => {
+        const l = structuredClone(lesson);
+        l.beats[2].say = " ";
+        return l;
+      })(),
+    );
+    expect(silent.beats[2]!.scene).toBeNull();
+    expect(silent.review?.playable).toBe(true);
+    // A degenerate interval is fitted to the score's own step, never played as given.
     const invalid = structuredClone(lesson);
     invalid.beats[2].scene!.to = invalid.beats[2].scene!.from;
-    expect(validate(ctx, invalid).review?.playable).toBe(false);
+    const fitted = validate(ctx, invalid);
+    expect(fitted.review?.playable).toBe(true);
+    for (const b of fitted.beats) if (b.scene) expect(b.scene.to).toBeGreaterThan(b.scene.from!);
   });
 it("selects the absorption score only for an upward jump", () => {
   const raw = JSON.parse(readFileSync(dir + "energy-stairs.json", "utf8"));
@@ -93,10 +104,10 @@ it("finishes a score whose last shot the model left out after the limit beat", (
   const out = validate(ctx, lesson);
   expect(out.review?.playable, JSON.stringify(out.review)).toBe(true);
   expect(out.beats[at]!.scene).toMatchObject({ ...shots[at], shot: 4 });
-  // A wrong shot among the first four still drops the whole analogy.
-  const wrong = structuredClone(lesson);
-  wrong.beats[at - 2]!.scene!.part = "car";
-  expect(validate(ctx, wrong).review?.playable).toBe(false);
+  // A part the score does not expect at that step is kept when the scene has it: the camera follows the sentence.
+  const other = structuredClone(lesson);
+  other.beats[at - 2]!.scene!.part = "car";
+  expect(validate(ctx, other).beats[at - 2]!.scene).toMatchObject({ part: "car", shot: 2 });
 });
 it("accepts the limit sentence on the last shot, as in the live Taylor reply", () => {
   const raw = JSON.parse(readFileSync(dir + "car-prediction-taylor.json", "utf8"));
@@ -110,11 +121,10 @@ it("accepts the limit sentence on the last shot, as in the live Taylor reply", (
   lesson.beats[start + 3]!.kind = "analogy";
   lesson.beats[start + 4]!.kind = "limit";
   expect(validate(ctx, structuredClone(lesson)).review?.playable).toBe(true);
-  // With no limit sentence among the shots, or with two, it does not play.
-  const none = structuredClone(lesson);
-  none.beats[start + 4]!.kind = "analogy";
-  expect(validate(ctx, none).review?.playable).toBe(false);
+  // The limit sentence may sit anywhere among the staged ones; the score's steps keep their order.
   const two = structuredClone(lesson);
   two.beats[start + 3]!.kind = "limit";
-  expect(validate(ctx, two).review?.playable).toBe(false);
+  const out = validate(ctx, two);
+  expect(out.review?.playable).toBe(true);
+  expect(out.beats.filter((b) => b.scene).map((b) => b.scene!.shot)).toEqual([0, 1, 2, 3, 4]);
 });

@@ -19,6 +19,8 @@ export type Review = {
   mistake?: string | null;
   inserted?: boolean;
   removed?: string[];
+  /** How the app fitted the model's scenes to the scene's score (a missing step, a merged one, a moved limit…). */
+  repairs?: string[];
 };
 const record = (o: unknown): Record<string, unknown> =>
   o && typeof o === "object" ? (o as Record<string, unknown>) : {};
@@ -231,39 +233,10 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
   info.playable = info.level === "R0" && intervals.size >= 3;
   const values = info.state?.values;
   const plan = score(info.declaration.id ?? "", info.declaration.variant, values && values.from < values.to);
-  if (plan && info.playable) {
-    const start = beats.findIndex((b) => b.scene);
-    // The model often stops at the limit beat: when the first four shots are exactly the score's, the closing
-    // shot (the result) goes on the sentence that follows it, so the analogy still ends where it should.
-    const last = start + plan.shots.length - 1;
-    if (
-      beats.filter((b) => b.scene).length === plan.shots.length - 1 &&
-      beats[last] &&
-      !beats[last].scene &&
-      beats[last].kind !== "limit" &&
-      beats[last].say.trim()
-    )
-      beats[last] = { ...beats[last], scene: { ...plan.shots[plan.shots.length - 1], set: [] } };
-    const complete =
-      plan.boundary === info.declaration.breaks &&
-      plan.shots.every((shot, i) => {
-        const b = beats[start + i],
-          scene = b?.scene;
-        if (
-          !scene ||
-          scene.action !== shot.action ||
-          scene.from !== shot.from ||
-          scene.to !== shot.to ||
-          scene.part !== shot.part ||
-          (b.kind === "limit" && i < 3)
-        )
-          return false;
-        scene.shot = i;
-        return true;
-      });
-    // The limit sentence holds the fourth shot or, as models often order it, the last one: exactly one of them.
-    const limits = plan.shots.filter((_, i) => beats[start + i]?.kind === "limit").length;
-    info.playable = complete && limits === 1 && beats.filter((b) => b.scene).length === 5;
+  if (plan && info.level === "R0") {
+    const repairs = stage(plan, beats, registry.byId(info.declaration.id!)!);
+    info.repairs = repairs.done;
+    info.playable = repairs.ok;
     if (!info.playable) info.reason = "Incomplete or mismatched score";
     info.mistake = lesson.mistake;
     if (info.playable)
@@ -287,4 +260,71 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
       }
   }
   return { ...lesson, beats, analogy: info.declaration, review: info };
+}
+
+/**
+ * Fits the model's staged sentences to the scene's five-shot score. The model's own order and sentences stay; the
+ * app supplies the score's intervals. A missing step goes on the next spoken sentence, adjacent steps of one action
+ * merge when there are fewer sentences, extra sentences hold the last pose, and a limit picture plays only on the
+ * limit sentence. It refuses only when fewer than two sentences stage the analogy with the scene's own actions.
+ */
+function stage(plan: NonNullable<ReturnType<typeof score>>, beats: LessonBeat[], s: MetaphorSpec) {
+  const done: string[] = [];
+  const actions = new Set(plan.shots.map((x) => x.action));
+  const visuals = new Set(s.breaks.map((b) => b.visual).filter(Boolean));
+  for (const [i, b] of beats.entries())
+    if (b.scene && !actions.has(b.scene.action)) {
+      done.push("dropped " + b.scene.action + " on sentence " + i);
+      beats[i] = { ...b, scene: null };
+    }
+  let hosts = beats.flatMap((b, i) => (b.scene ? [i] : []));
+  // The model must stage at least three different moments itself (the prompt's own rule); the app only fills in around them.
+  const own = new Set(hosts.map((i) => beats[i]!.scene!).map((x) => x.action + "/" + x.from + "/" + x.to));
+  if (own.size < 3) return { ok: false, done };
+  // Sentences after the last staged one can carry the steps the model left out.
+  for (let i = hosts.at(-1)! + 1; hosts.length < plan.shots.length && i < beats.length; i++)
+    if (beats[i]!.say.trim() && ["explain", "analogy", "limit"].includes(beats[i]!.kind)) {
+      hosts.push(i);
+      done.push("added a step on sentence " + i);
+    }
+  // Fewer sentences than steps: merge adjacent steps of one action into one interval.
+  let shots = plan.shots.map((x, n) => ({ ...x, shot: n }));
+  while (shots.length > hosts.length) {
+    const k = shots.findIndex((x, n) => n > 0 && shots[n - 1]!.action === x.action && shots[n - 1]!.to === x.from);
+    if (k < 0) break;
+    shots = [...shots.slice(0, k - 1), { ...shots[k - 1]!, to: shots[k]!.to }, ...shots.slice(k + 1)];
+    done.push("merged two steps");
+  }
+  while (shots.length > hosts.length) {
+    // Still too many: drop a middle step, never the closing one.
+    shots.splice(Math.max(0, shots.length - 2), 1);
+    done.push("dropped a step");
+  }
+  if (hosts.length > shots.length) {
+    for (const i of hosts.slice(shots.length)) beats[i] = { ...beats[i]!, scene: null };
+    done.push("held the pose on " + (hosts.length - shots.length) + " extra sentences");
+    hosts = hosts.slice(0, shots.length);
+  }
+  for (const [n, i] of hosts.entries()) {
+    const b = beats[i]!,
+      shot = shots[n]!;
+    if (visuals.has(shot.action) && b.kind !== "limit") {
+      done.push("dropped the limit picture " + shot.action + " off the limit sentence");
+      beats[i] = { ...b, scene: null };
+      continue;
+    }
+    const own = b.scene;
+    if (!own || own.action !== shot.action || own.from !== shot.from || own.to !== shot.to || own.part !== shot.part)
+      done.push("fitted sentence " + i + " to step " + shot.shot);
+    beats[i] = {
+      ...b,
+      scene: {
+        ...shot,
+        part: own?.action === shot.action ? (own.part ?? shot.part) : shot.part,
+        set: own?.action === shot.action ? own.set : [],
+        shot: shot.shot,
+      },
+    };
+  }
+  return { ok: beats.filter((b) => b.scene).length >= 3, done };
 }

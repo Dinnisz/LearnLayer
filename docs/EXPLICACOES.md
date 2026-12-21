@@ -371,3 +371,7 @@ O índice em docs/analogias/README.md reúne as 19 lições locais, 38 vídeos, 
 - Pontuação de cinco planos: quando o modelo acerta os quatro primeiros e pára na frase de limite, o quinto (o resultado) passa para a frase seguinte, em vez de a cena desaparecer toda (Taylor na ficha de Cálculo, 2026-12-21).
 
 - A frase de limite pode estar no quarto plano ou no último (como o modelo a pôs na lição ao vivo de Taylor); tem de haver exatamente uma entre os cinco (2026-12-21).
+
+### Pontuação de cinco planos tolerante (2026-12-21)
+
+A regra «os cinco planos exatos ou nada» deitava fora lições ao vivo que estavam certas. Agora a app ajusta as frases encenadas pelo modelo à pontuação da cena: um passo em falta vai para a frase seguinte, passos seguidos da mesma ação juntam-se quando há menos frases, frases a mais mantêm a pose, a frase de limite pode estar em qualquer posição e um intervalo desviado é substituído pelo da pontuação. Só recusa quando o modelo encena menos de três momentos diferentes, usa só ações que a cena não tem, ou (cenas estruturais) uma estrutura que não se confirma. Uma imagem de limite só toca na frase de limite. O registo das analogias guarda as reparações em `review.repairs`. Teste: `scoreRepair.test.ts`, 10 mutações em cada uma das 19 lições de referência (antes 48 de 190 passavam, agora 190) e dois casos errados por lição que continuam recusados.
