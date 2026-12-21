@@ -350,6 +350,8 @@ pub fn run() {
             tray::set_tray_labels,
             kokoro::kokoro_available,
             kokoro::kokoro_wav,
+            data_files::analogy_debug_enabled,
+            data_files::analogy_debug,
             data_files::data_file_read,
             data_files::data_file_write,
             updates::update_install,

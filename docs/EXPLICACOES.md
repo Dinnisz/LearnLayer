@@ -329,3 +329,7 @@ Nas lições de Cálculo do Dinis (reta tangente, conta-quilómetros) o modelo e
 - numa cena quantitativa, um valor não confirmado sai da cena e ela fica com os valores verificados; uma peça desconhecida passa a «nenhuma»; uma ação que não existe numa frase de analogia passa à primeira ação da cena;
 - numa cena estrutural, uma estrutura não confirmada continua a não ser desenhada;
 - uma frase de analogia sem cena (também nas lições já guardadas em cache) mostra a cena que já estava, ou a primeira ação.
+
+### Registar localmente a revisão e a apresentação das analogias
+
+Com LEARNLAYER_ANALOGY_DEBUG=1 no arranque, a app escreve analogies.jsonl na pasta de dados local. A chave liga pergunta, candidatas, versão, modelo, campos originais da resposta, revisão e cenas montadas. Em cache identifica a origem e não inventa uma resposta crua. O ficheiro contém enunciados, não roda automaticamente e pode ser apagado após o diagnóstico. Os dois excertos de docs/analogias/calculo reproduzem as lições locais em R1 com voz de sistema. Falta ligar os dados e os movimentos.

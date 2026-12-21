@@ -14,6 +14,7 @@ export type Review = {
   state?: MetaphorState;
   reason?: string;
   inserted?: boolean;
+  removed?: string[];
 };
 const record = (o: unknown): Record<string, unknown> =>
   o && typeof o === "object" ? (o as Record<string, unknown>) : {};
@@ -76,6 +77,7 @@ export function review(ctx: Context, raw: unknown): Review {
   const variant = detected ?? (a.variant && s.variants.includes(a.variant) ? a.variant : inferred);
   a.variant = variant;
   a.breaks = s.breaks.find((b) => b.id === a.breaks)?.id ?? s.breaks[0].id;
+  const offered = a.bindings;
   a.bindings = a.bindings.filter(
     (b) =>
       Object.hasOwn(s.params, b.param) &&
@@ -84,6 +86,9 @@ export function review(ctx: Context, raw: unknown): Review {
         ? b.value === null && !!b.symbol && page.includes(b.symbol)
         : grounded(b, s.params[b.param], page)),
   );
+  const removed = offered
+    .filter((b) => !a.bindings.includes(b))
+    .map((b) => b.param + ": unknown parameter, unit, domain or page mismatch");
   const v: Values = Object.fromEntries(a.bindings.filter((b) => b.value !== null).map((b) => [b.param, b.value!]));
   let reason = invariantFailure(s, v, variant, ctx.work ?? "");
   if (!presetMatches(s.id, variant, page)) reason = "Unconfirmed model";
@@ -121,8 +126,8 @@ export function review(ctx: Context, raw: unknown): Review {
   )
     reason = "Unconfirmed structure";
   if (reason || (s.tier === "Q" && !Object.keys(v).length))
-    return { level: "R1", reason: reason ?? "Missing values", declaration: a, state: initial(s, variant) };
-  return { level: "R0", declaration: a, state };
+    return { level: "R1", reason: reason ?? "Missing values", declaration: a, removed, state: initial(s, variant) };
+  return { level: "R0", declaration: a, removed, state };
 }
 export function validBeat(info: Review, beat: LessonBeat, index: number): LessonBeat {
   const a = info.declaration,
@@ -138,6 +143,7 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
     (beat.kind !== "analogy" || index <= 2) &&
     (beat.kind === "limit" ? limit && limit.id === a.breaks : !limit);
   if (!ok) {
+    info.removed?.push(scene.action + ": unknown action or invalid beat");
     // A first analogy beat whose action is unknown still shows the scene: its first action, nothing changed.
     const first = s && !action && beat.kind === "analogy" && index <= 2 ? standingAction(s) : undefined;
     return { ...beat, scene: first ? { action: first, part: null, set: [] } : null };
@@ -152,6 +158,9 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
   // the values it checked; a part it does not know is dropped and the scene still plays.
   if (s.tier === "E" && a.variant !== "rates" && !scene.set.every(confirmed)) return { ...beat, scene: null };
   const part = scene.part !== null && s.parts.some((p) => p.id === scene.part) ? scene.part : null;
+  if (part !== scene.part) info.removed?.push(scene.part + ": unknown part");
+  for (const entry of scene.set)
+    if (!confirmed(entry)) info.removed?.push(entry.param + ": unconfirmed change in " + scene.action);
   return { ...beat, scene: { action: scene.action, part, set: scene.set.filter(confirmed) } };
 }
 /** The action an analogy opens with when the model named none the app knows: not a bridge, not a limit picture. */

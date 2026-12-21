@@ -69,6 +69,7 @@ export interface ViewProps {
   say?: string;
   /** The beat says where the analogy stops: its card is the caption. */
   limit?: boolean;
+  onDraw?: (mode: string) => void;
   onSpot?: (p: { x: number; y: number }) => void;
 }
 export default function MetaphorCanvas({
@@ -87,6 +88,7 @@ export default function MetaphorCanvas({
   symbols,
   say,
   limit,
+  onDraw,
   onSpot,
 }: ViewProps) {
   const canvas = useRef<HTMLDivElement>(null);
@@ -612,6 +614,9 @@ export default function MetaphorCanvas({
       surface?.remove();
     };
   }, [spec, scene, state, reduced, contrast, fallback, focus]);
+  useLayoutEffect(() => {
+    if (fallback || host.current?.dataset.ready) onDraw?.(fallback ? "poster" : reduced ? "reduced" : "webgl");
+  }, [onDraw, fallback, reduced]);
   return (
     <div
       ref={host}

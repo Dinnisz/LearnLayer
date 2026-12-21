@@ -62,6 +62,35 @@ pub fn data_file_write(name: String, contents: String) -> Result<(), String> {
     write(&config::data_dir(), &name, &contents)
 }
 
+#[tauri::command]
+pub fn analogy_debug_enabled() -> bool {
+    std::env::var("LEARNLAYER_ANALOGY_DEBUG").as_deref() == Ok("1")
+}
+
+// A separate append-only file, outside the cache and the set of readable webview files.
+#[tauri::command]
+pub fn analogy_debug(event: serde_json::Value) -> Result<(), String> {
+    use std::io::Write;
+    if !analogy_debug_enabled() {
+        return Ok(());
+    }
+    let dir = config::data_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut options = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options
+        .create(true)
+        .append(true)
+        .open(dir.join("analogies.jsonl"))
+        .map_err(|e| e.to_string())?;
+    file.write_all(format!("{event}\n").as_bytes())
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,3 +1,4 @@
+import { drawn } from "@core/metaphors/diagnostics";
 import type { Review } from "@core/metaphors/metaphorLesson";
 import { lazy, Suspense, useEffect } from "react";
 import { registry } from "@core/metaphors/registry";
@@ -56,6 +57,7 @@ export function MetaphorStage({ moment: m }: { moment: Moment }) {
               .matches
           }
           onSpot={point}
+          onDraw={(mode) => drawn(m.scene, mode)}
         />
       </Suspense>
     </div>

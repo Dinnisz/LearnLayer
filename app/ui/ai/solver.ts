@@ -303,7 +303,11 @@ let lessons: MascotLessonProvider | null = null;
 /** The mascot's lessons («Explica-me»), saved in `lessons.json`. With mocks, a lesson made from the written steps. */
 export function lessonProvider(): MascotLessonProvider {
   if (lessons) return lessons;
+  const debug = isTauri ? invoke<boolean>("analogy_debug_enabled").catch(() => false) : Promise.resolve(false);
   lessons = new MascotLessonProvider({
+    localTrace(event) {
+      void debug.then((enabled) => (enabled ? invoke("analogy_debug", { event }) : undefined)).catch(() => {});
+    },
     cache: new DiskCache<MascotLesson>("lessons.json", 100, dataFiles),
     ...(import.meta.env.DEV
       ? {

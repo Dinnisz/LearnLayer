@@ -1,3 +1,4 @@
+import { traceLesson, type LocalTrace } from "../metaphors/diagnostics";
 import type { MetaphorCandidate } from "../metaphors/selection";
 import { catalogMessage } from "../metaphors/metaphorPrompt";
 import { review, validate, validBeat, type Review } from "../metaphors/metaphorLesson";
@@ -249,6 +250,7 @@ export class LessonStreamReader {
 }
 
 export interface LessonServices {
+  localTrace?: LocalTrace;
   /** `lessons.json`: the lessons already bought. */
   cache: DiskCache<MascotLesson>;
   client(options: ModelOptions): ModelClient;
@@ -267,6 +269,17 @@ export class MascotLessonProvider {
 
   constructor(private readonly services: LessonServices) {}
 
+  private traced(request: LessonRequest, lesson: MascotLesson, raw?: string, model = LessonRequests.modelID(request)) {
+    if (this.services.localTrace) {
+      try {
+        traceLesson(this.services.localTrace, request, model, lesson, raw);
+      } catch {
+        /* Diagnostics cannot stop a lesson. */
+      }
+    }
+    return lesson;
+  }
+
   private decode(content: string) {
     const lesson = MascotLessons.decode(content);
     this.services.recordReply?.(lesson, content);
@@ -284,21 +297,23 @@ export class MascotLessonProvider {
   private async fill(request: LessonRequest, feed: LessonFeed, signal?: AbortSignal): Promise<void> {
     const key = await LessonRequests.key(request);
     const saved = await this.services.cache.cached(key);
-    if (saved) return feed.finish(saved);
+    if (saved) return feed.finish(this.traced(request, saved, undefined, "cache"));
     const mock = this.services.mock;
     if (mock) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       const response = mock(request);
       const lesson = LessonRequests.sanitize(request, typeof response === "string" ? this.decode(response) : response);
       await this.services.cache.store(lesson, key);
-      return feed.finish(lesson);
+      return feed.finish(
+        this.traced(request, lesson, typeof response === "string" ? response : JSON.stringify(response), "fixture"),
+      );
     }
     // One call per request: a second feed for the same lesson waits for the first one's and reads the cache.
     const pending = this.inFlight.get(key);
     if (pending) {
       await pending.catch(() => {});
       const lesson = await this.services.cache.cached(key);
-      if (lesson) return feed.finish(lesson);
+      if (lesson) return feed.finish(this.traced(request, lesson, undefined, "cache"));
     }
     const work = this.stream(request, feed, signal).then(async () => {
       if (feed.lesson) await this.services.cache.store(feed.lesson, key);
@@ -354,7 +369,9 @@ export class MascotLessonProvider {
       if (!tooWeak) {
         feed.review = review(request, whole.analogy);
         last.forEach(append);
-        feed.finish(validate(request, MascotLessons.finished(whole, feed.beats)));
+        feed.finish(
+          this.traced(request, validate(request, MascotLessons.finished(whole, feed.beats)), completion.content),
+        );
       }
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -402,7 +419,7 @@ export class MascotLessonProvider {
           lastError = new LessonFailure("empty");
           continue;
         }
-        return lesson;
+        return this.traced(request, lesson, completion.content);
       } catch (error) {
         if (!(error instanceof LessonFailure)) throw error;
         lastError = error;
