@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Calcula a elasticidade da procura pelo método do ponto médio, com preços p1, p2 e quantidades q1, q2. p1 = 4 €, p2 = 6 €, q1 = 100, q2 = 60.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "rubber-band-elasticity",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "p1",
+        "value": 4,
+        "unit": "€",
+        "symbol": "p1"
+      },
+      {
+        "param": "p2",
+        "value": 6,
+        "unit": "€",
+        "symbol": "p2"
+      },
+      {
+        "param": "q1",
+        "value": 100,
+        "unit": "",
+        "symbol": "q1"
+      },
+      {
+        "param": "q2",
+        "value": 60,
+        "unit": "",
+        "symbol": "q2"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O elástico representa a procura.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "band",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Puxar as pontas representa aumentar o preço.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "ends",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O alongamento mostra a intensidade da resposta.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "band",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Por vezes usamos o valor absoluto.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "ends",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Aqui conservamos o sinal.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "band",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

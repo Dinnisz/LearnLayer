@@ -154,6 +154,10 @@ const scripts: Record<string, string> = {
     "bound-1 insert/car/0/.12 insert/link/.12/.29 insert/car/.29/.68 insert/link/.68/.85 insert/car/.85/1",
   "circular-flow-pipes":
     "bound-1 circulate/firm/0/.16 circulate/home/.16/.35 circulate/flow/.35/.67 circulate/firm/.67/.84 circulate/flow/.84/1",
+  "one-oven-bakery":
+    "bound-1 choose/oven/0/.16 choose/loaf/.16/.35 choose/cake/.35/.67 choose/oven/.67/.84 choose/cake/.84/1",
+  "rubber-band-elasticity":
+    "bound-2 stretch/band/0/.16 stretch/ends/.16/.35 stretch/band/.35/.67 stretch/ends/.67/.84 stretch/band/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

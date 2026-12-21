@@ -211,6 +211,12 @@ export function LessonBoard(props: BoardProps) {
     case "circular-flow-pipes":
       result = t(`metaphor.${spec.id}.result`);
       break;
+    case "one-oven-bakery":
+      result = "C = " + r.cost;
+      break;
+    case "rubber-band-elasticity":
+      result = r.elasticity ? "E = " + r.elasticity : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

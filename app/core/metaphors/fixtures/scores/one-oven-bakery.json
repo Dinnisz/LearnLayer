@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Calcula o custo de oportunidade de um bolo. O forno permite produzir apenas pão (bread) ou apenas bolos (cake). bread = 12, cake = 4.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "one-oven-bakery",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "bread",
+        "value": 12,
+        "unit": "",
+        "symbol": "bread"
+      },
+      {
+        "param": "cake",
+        "value": 4,
+        "unit": "",
+        "symbol": "cake"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Só temos um forno.",
+      "show": [],
+      "scene": {
+        "action": "choose",
+        "part": "oven",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O pão sai do forno.",
+      "show": [],
+      "scene": {
+        "action": "choose",
+        "part": "loaf",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O bolo ocupa o espaço disponível.",
+      "show": [],
+      "scene": {
+        "action": "choose",
+        "part": "cake",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Mudar a produção também pode custar dinheiro.",
+      "show": [],
+      "scene": {
+        "action": "choose",
+        "part": "oven",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Quantos pães sacrificamos por bolo?",
+      "show": [],
+      "scene": {
+        "action": "choose",
+        "part": "cake",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
