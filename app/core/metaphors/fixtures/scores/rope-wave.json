@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Entre cristas mede-se o comprimento de onda.",
+      "say": "A velocidade é comprimento de onda vezes frequência.",
       "show": [],
       "scene": {
         "action": "toGraph",

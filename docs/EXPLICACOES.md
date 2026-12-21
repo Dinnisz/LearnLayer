@@ -480,3 +480,4 @@ O tabuleiro de Galton, a montagem das sandes e o frasco recusam dados incompatí
 As variantes de fluxo, de fila e de inibição ganharam planos próprios. O fecho distingue operações lógicas, extremos, decaimento em massa e frequência abaixo do limiar. Fica por representar o transporte binário.
 
 Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referências e 71 vídeos novos. Faltam o contador binário e a avaliação com voz real.
+- Onda na corda: a última frase da lição de referência passa a dizer a velocidade («A velocidade é comprimento de onda vezes frequência.»), que é o resultado mostrado (v = 10 m/s).
