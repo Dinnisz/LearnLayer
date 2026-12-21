@@ -106,6 +106,12 @@ export function LessonBoard(props: BoardProps) {
     case "stairs-slope":
       result = r.slope ? "m = " + r.slope : "";
       break;
+    case "bread-slices-volume":
+      result = r.sum ? "V ≈ " + r.sum : "";
+      break;
+    case "graph-sheet-moves":
+      result = "(" + r.X + "; " + r.Y + ")";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

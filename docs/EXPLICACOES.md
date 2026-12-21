@@ -424,3 +424,5 @@ Lote 3 · doubling-jar e galton-board passam a ter cinco planos, limite e respos
 Lote 4 · marble-bag e function-machine passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 46 cenas sem guião.
 
 Lote 4 · door-walker-limit e stairs-slope passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 44 cenas sem guião.
+
+Lote 4 · bread-slices-volume e graph-sheet-moves passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 42 cenas sem guião.

@@ -1,0 +1,113 @@
+{
+  "ctx": {
+    "questionText": "Faz a translação do gráfico para a direita e para cima. Determina a imagem do ponto (x,y) em Y=k f(b(X−a))+c. k = 1, a = 1, b = 1, c = 1, x = 0, y = 0.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "graph-sheet-moves",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "k",
+        "value": 1,
+        "unit": "",
+        "symbol": "k"
+      },
+      {
+        "param": "a",
+        "value": 1,
+        "unit": "",
+        "symbol": "a"
+      },
+      {
+        "param": "b",
+        "value": 1,
+        "unit": "",
+        "symbol": "b"
+      },
+      {
+        "param": "c",
+        "value": 1,
+        "unit": "",
+        "symbol": "c"
+      },
+      {
+        "param": "x",
+        "value": 0,
+        "unit": "",
+        "symbol": "x"
+      },
+      {
+        "param": "y",
+        "value": 0,
+        "unit": "",
+        "symbol": "y"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A folha transporta o gráfico.",
+      "show": [],
+      "scene": {
+        "action": "translate",
+        "part": "sheet",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A grelha fica fixa.",
+      "show": [],
+      "scene": {
+        "action": "translate",
+        "part": "grid",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A curva desloca-se para cima e direita.",
+      "show": [],
+      "scene": {
+        "action": "translate",
+        "part": "curve",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Rodar poderia destruir a representação funcional.",
+      "show": [],
+      "scene": {
+        "action": "translate",
+        "part": "sheet",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O ponto acompanha a curva.",
+      "show": [],
+      "scene": {
+        "action": "translate",
+        "part": "curve",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

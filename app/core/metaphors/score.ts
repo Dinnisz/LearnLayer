@@ -88,6 +88,10 @@ const scripts: Record<string, string> = {
     "bound-1 approach/door/0/.16 approach/walker/.16/.35 approach/walker/.35/.67 approach/door/.67/.84 approach/door/.84/1",
   "stairs-slope":
     "bound-2 measure/steps/0/.17 measure/rise/.17/.4 measure/run/.4/.69 measure/steps/.69/.83 measure/steps/.83/1",
+  "bread-slices-volume":
+    "bound-1 slice/loaf/0/.16 slice/loaf/.16/.35 slice/slice/.35/.67 slice/slice/.67/.84 slice/board/.84/1",
+  "graph-sheet-moves":
+    "bound-1 translate/sheet/0/.16 translate/grid/.16/.35 translate/curve/.35/.67 translate/sheet/.67/.84 translate/curve/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

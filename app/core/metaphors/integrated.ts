@@ -48,4 +48,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "function-machine",
   "door-walker-limit",
   "stairs-slope",
+  "bread-slices-volume",
+  "graph-sheet-moves",
 ]);
