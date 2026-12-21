@@ -173,6 +173,8 @@ export interface AnalogyDeclaration {
 }
 
 export interface BeatScene {
+  from?: number;
+  to?: number;
   action: string;
   part: string | null;
   set: { param: string; value: number }[];

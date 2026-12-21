@@ -1,7 +1,7 @@
 import { traceLesson, type LocalTrace } from "../metaphors/diagnostics";
 import type { MetaphorCandidate } from "../metaphors/selection";
 import { catalogMessage } from "../metaphors/metaphorPrompt";
-import { review, validate, validBeat, type Review } from "../metaphors/metaphorLesson";
+import { review, validate, type Review } from "../metaphors/metaphorLesson";
 // Port of LearnLayer/Lesson/MascotLessonProvider.swift and LessonFeed (LearnLayer/Lesson/LessonRun.swift)
 // @ ref 2026-11-04: one lesson call, streamed beat by beat, kept in a cache, asked once however often it is wanted,
 // and asked of Sonnet when the lesson model's reply is not a lesson.
@@ -329,10 +329,12 @@ export class MascotLessonProvider {
   /** The streamed call. Before the first beat, a failure or a weak reply is asked again (of Sonnet when it was the
    * lesson model's); after it, what arrived is played without a closing. */
   private async stream(request: LessonRequest, feed: LessonFeed, signal?: AbortSignal): Promise<void> {
-    let count = 0;
+    // Keep the ordinary introduction streaming. Never flash an unverified
+    // scene, even if the stream fails before the third movement arrives.
+    const pending: LessonBeat[] = [];
     const append = (beat: LessonBeat) => {
-      if (beat.kind === "analogy") count++;
-      feed.append(validBeat(feed.review ?? review(request, null), beat, count));
+      if (pending.length || beat.scene || (beat.kind === "analogy" && feed.review?.declaration.id)) pending.push(beat);
+      else feed.append(beat);
     };
     const reader = new LessonStreamReader(
       new LessonStream(request.solutionTexts, request.correctOption, request.optionLetters.length > 0),
@@ -365,12 +367,17 @@ export class MascotLessonProvider {
       const whole = this.decode(completion.content);
       const last = reader.read(completion.content, true);
       // Nothing is being said yet: a reply short of a lesson, or one that skips a step, is Sonnet's to give.
-      tooWeak = feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, last);
+      tooWeak =
+        feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, [...pending, ...last]);
       if (!tooWeak) {
         feed.review = review(request, whole.analogy);
         last.forEach(append);
         feed.finish(
-          this.traced(request, validate(request, MascotLessons.finished(whole, feed.beats)), completion.content),
+          this.traced(
+            request,
+            validate(request, MascotLessons.finished(whole, [...feed.beats, ...pending])),
+            completion.content,
+          ),
         );
       }
     } catch (error) {
@@ -379,6 +386,7 @@ export class MascotLessonProvider {
       if (feed.beats.length === 0 && again) return feed.finish(await this.lesson(again));
       if (feed.beats.length === 0) throw error;
       reader.finish().forEach(append);
+      pending.forEach((b) => feed.append({ ...b, scene: null }));
       feed.end(error);
     }
     if (tooWeak && fallback) feed.finish(await this.lesson(fallback));

@@ -59,7 +59,9 @@
       "scene": {
         "action": "open",
         "part": "narrow2",
-        "set": []
+        "set": [],
+        "from": 0,
+        "to": 1
       },
       "show": [
         {
@@ -87,16 +89,24 @@
       "scene": {
         "action": "cutPipe",
         "part": "pipe",
-        "set": []
+        "set": [],
+        "from": 0,
+        "to": 1
       },
       "show": []
     },
     {
-      "kind": "explain",
+      "kind": "analogy",
       "say": "Os inversos das resistências somam-se e dão meio por ohm. A resistência equivalente é de dois ohms.",
       "calc": null,
       "check": null,
-      "scene": null,
+      "scene": {
+        "action": "toCircuit",
+        "part": "flowMeter",
+        "set": [],
+        "from": 0,
+        "to": 1
+      },
       "show": [
         {
           "op": "highlight",

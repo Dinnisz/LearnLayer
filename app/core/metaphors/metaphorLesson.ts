@@ -6,7 +6,7 @@ import { grounded, within, plain } from "./binding";
 import { registry } from "./registry";
 import { invariantFailure, presetMatches } from "./invariants";
 import { initial, type Values } from "./spec";
-import type { BeatScene, AnalogyDeclaration, MetaphorState, MetaphorSpec } from "./types";
+import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
 
 export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
 export type Review = {
@@ -14,6 +14,7 @@ export type Review = {
   declaration: AnalogyDeclaration;
   state?: MetaphorState;
   reason?: string;
+  playable?: boolean;
   inserted?: boolean;
   removed?: string[];
 };
@@ -47,7 +48,20 @@ export function decodeScene(value: unknown): BeatScene | null {
     const a = record(raw);
     return typeof a.param === "string" && typeof a.value === "number" ? [{ param: a.param, value: a.value }] : [];
   });
-  return set.length === o.set.length ? { action: o.action, part: o.part, set } : null;
+  const { from, to } = o;
+  if (
+    (from != null || to != null) &&
+    !(typeof from === "number" && typeof to === "number" && 0 <= from && from < to && to <= 1)
+  )
+    return null;
+  return set.length === o.set.length
+    ? {
+        action: o.action,
+        part: o.part,
+        set,
+        ...(typeof from === "number" && typeof to === "number" ? { from, to } : {}),
+      }
+    : null;
 }
 export function review(ctx: Context, raw: unknown): Review {
   const a = declaration(raw),
@@ -152,13 +166,11 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
     s &&
     action &&
     ["analogy", "play", "limit"].includes(beat.kind) &&
-    (beat.kind !== "analogy" || index <= 2) &&
-    (beat.kind === "limit" ? limit && limit.id === a.breaks : !limit);
+    (beat.kind !== "analogy" || index <= 5) &&
+    (beat.kind === "limit" ? !limit || limit.id === a.breaks : !limit);
   if (!ok) {
     info.removed?.push(scene.action + ": unknown action or invalid beat");
-    // A first analogy beat whose action is unknown still shows the scene: its first action, nothing changed.
-    const first = s && !action && beat.kind === "analogy" && index <= 2 ? standingAction(s) : undefined;
-    return { ...beat, scene: first ? { action: first, part: null, set: [] } : null };
+    return { ...beat, scene: null };
   }
   const confirmed = ({ param, value }: { param: string; value: number }) =>
     action.sets.includes(param) &&
@@ -173,11 +185,7 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
   if (part !== scene.part) info.removed?.push(scene.part + ": unknown part");
   for (const entry of scene.set)
     if (!confirmed(entry)) info.removed?.push(entry.param + ": unconfirmed change in " + scene.action);
-  return { ...beat, scene: { action: scene.action, part, set: scene.set.filter(confirmed) } };
-}
-/** The action an analogy opens with when the model named none the app knows: not a bridge, not a limit picture. */
-export function standingAction(s: MetaphorSpec): string | undefined {
-  return s.actions.find((x) => !x.bridge && !s.breaks.some((b) => b.visual === x.id))?.id;
+  return { ...beat, scene: { ...scene, part, set: scene.set.filter(confirmed) } };
 }
 export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
   const info = review(ctx, lesson.analogy);
@@ -189,6 +197,18 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
     const say = t(a.id ? "metaphor." + a.id + ".breaks." + a.breaks + ".spoken" : "metaphor.limit.generic");
     beats.push({ kind: "limit", say, show: [], scene: null });
     info.inserted = true;
+  }
+  const intervals = new Set(
+    beats.flatMap(({ scene, say }) =>
+      scene && say.trim() && scene.from != null && scene.to != null
+        ? [scene.action + "/" + scene.from + "/" + scene.to]
+        : [],
+    ),
+  );
+  info.playable = info.level === "R0" && intervals.size >= 3;
+  if (!info.playable) {
+    if (info.level === "R0") info.reason = "Fewer than three narrated intervals";
+    for (const b of beats) if (b.scene) b.scene = null;
   }
   return { ...lesson, beats, analogy: info.declaration, review: info };
 }

@@ -41,6 +41,8 @@ export function MetaphorStage({ moment: m }: { moment: Moment }) {
         <Canvas
           spec={spec}
           state={m.state}
+          from={m.scene.from}
+          to={m.scene.to}
           action={m.scene.action}
           focus={m.scene.part}
           progress={m.progress}

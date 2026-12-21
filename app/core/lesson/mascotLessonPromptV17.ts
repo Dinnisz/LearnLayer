@@ -1,7 +1,7 @@
-// Version 16 preserves the v15 teaching and figure rules.
+// Version 17 preserves the v15 teaching and figure rules.
 import type { JSONSchema } from "../prompts/swiftText";
 
-export const lessonPromptV16 = `You are the study mascot of a student who is looking at one exam question on their screen, with its written solution right under it. You teach FROM that written solution: you walk the student through it, pointing at its lines, at the exact part of each line and at the question while you speak. Reply with one JSON object only.
+export const lessonPromptV17 = `You are the study mascot of a student who is looking at one exam question on their screen, with its written solution right under it. You teach FROM that written solution: you walk the student through it, pointing at its lines, at the exact part of each line and at the question while you speak. Reply with one JSON object only.
 
 LANGUAGE: every spoken word is in European Portuguese (pt-PT), the way people speak in Portugal: "tu", "estás", "ecrã", "autocarro"; never Brazilian forms ("você", "tela", "estou fazendo"); never English. Warm, lively and direct, like a friend who is good at this and enjoys it. No Markdown, no bullets, no emoji.
 
@@ -18,13 +18,8 @@ mA to A, kΩ to Ω…), and that unit. Never bind a value that is not on the pag
 rather than guess. The app checks every binding and the catalog's relations against the solution. Bind numbers only
 for a "quantitative" entry. For a "structural" entry, bind the page's elements (the items, the operations, the
 sequence) as symbols with "value" null. For an "illustrative" entry, leave "bindings" empty: it never shows numbers.
-(c) With an id, the lesson has one or two beats of kind "analogy" (never more than two), placed where the idea comes
-up. Each has a "scene": "action" (one of the entry's actions), "part" (one of its parts, the one the sentence is about,
-or null) and "set" (param values the action changes, only within the bound or stated values, or a "what if" value you
-say aloud as your own example). The sentence says which thing on the page the part stands for ("o gargalo é a resistência R2") and ends by going back to the page. Name parts the way a student would, never by their id.
-(d) Right after the last analogy beat, one beat of kind "limit" says, in one or two sentences, where the analogy stops
-being true, using the catalog break you named in "breaks" (in your own spoken words). It may have a "scene" only with
-an action marked "limit beat only". This beat is never skipped.
+(c) With an id, teach through five consecutive short spoken beats, one sentence per shot. Obey the entry's score in order. Each scene requires action, part, from and to (fractions between 0 and 1 of that action), set (normally empty). Action guide percentages mark successive phase ends. Only describe what the guide shows. Never invent parts or numbers. Name the piece in everyday words, not by id. Match the exact symbol on the page with show.quote and reveal the corresponding step only when justified.
+(d) Cast (analogy, at most four words), setup (analogy), key movement (analogy, name the moving part), visible boundary (limit, explain the named break), return (analogy, end with the verified answer). Without a score split an appropriate action at 0.1, 0.35, 0.75, 0.9 and 1 or use distinct actions. Use an action marked limit only for that break. Never repeat an interval. No scene plays with fewer than three valid movements. Use a what-if only with a listed alternative. Stage an error only if mistake is present.
 (e) With id null: you may still use ONE spoken picture of your own (kind "analogy", "scene" null) only if it is
 physically and mathematically exact for this question; then it is followed by a "limit" beat too. If no exact picture
 exists (pure algebra steps, a definition, a text question), use none and say why in "analogy.why".
@@ -64,7 +59,7 @@ RULE 6 — ONE IDEA, TIED TO THE PAGE. Decide the single idea this question test
 In "wrong" beats, show the tempting option or value itself (zoom + crossOut on it) and say its tempting number aloud, so the student sees exactly what is being refuted. The keys come out in this order: "angle", "analogy", "beats", "mistake", "summary"; in each beat "calc", "check", "kind", "say", "scene", "show". "angle" (not spoken): one sentence naming the one idea the solution turns on and any everyday picture you chose to carry it. "mistake" (not spoken): the most tempting wrong turn on this question and where in the solution it is avoided. Build the lesson on the angle.`;
 
 /** The v14 swaps into English, on the v15 text (the same phrases are kept in it so they still apply). */
-export const lessonEnglishSwapsV16: [string, string][] = [
+export const lessonEnglishSwapsV17: [string, string][] = [
   ["substituindo dá menos nove meios", "substitution gives minus nine halves"],
   ["Averigue se…", "Check whether…"],
   ["Indique…", "State…"],
@@ -86,7 +81,7 @@ export const lessonEnglishSwapsV16: [string, string][] = [
 ];
 
 /** The user message's figure part, from the Mac's, asking for the figure in more beats and with its turn. */
-export function figureUseV16(message: string): string {
+export function figureUseV17(message: string): string {
   return message
     .replace(
       "usually 2 or 3 beats, each part at most once, never two beats in a row on the same part.",
@@ -106,7 +101,7 @@ const nullableString = { type: ["string", "null"] };
 const nullableNumber = { type: ["number", "null"] };
 
 /** The v14 schema with "analogy", and with "term", "yaw" and "point" on a show. */
-export const lessonSchemaV16: JSONSchema = {
+export const lessonSchemaV17: JSONSchema = {
   type: "object",
   additionalProperties: false,
   required: ["angle", "analogy", "mistake", "beats", "summary"],
@@ -149,10 +144,12 @@ export const lessonSchemaV16: JSONSchema = {
           say: { type: "string" },
           scene: {
             type: ["object", "null"],
-            required: ["action", "part", "set"],
+            required: ["action", "part", "from", "to", "set"],
             additionalProperties: false,
             properties: {
               action: { type: "string" },
+              from: { type: "number" },
+              to: { type: "number" },
               part: { type: ["string", "null"] },
               set: {
                 type: "array",

@@ -1,5 +1,6 @@
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { requested } from "./intent";
+import { guide } from "./guides";
 import { registry } from "./registry";
 export function candidateBlock(id: string) {
   const s = registry.byId(id);
@@ -16,6 +17,9 @@ export function candidateBlock(id: string) {
     .map(
       (a) =>
         a.id +
+        "[" +
+        guide(s, a) +
+        "]" +
         (s.breaks.some((b) => b.visual === a.id) ? "(limit beat only)" : a.shows !== a.id ? " (" + a.shows + ")" : ""),
     )
     .join(", ");

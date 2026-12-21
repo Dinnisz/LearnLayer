@@ -58,7 +58,7 @@ export const MetaphorSelector = {
       ];
     });
     const strong = choices.some((c) => c.tier !== "I");
-    let remaining = 1830;
+    let remaining = 4200;
     return choices
       .filter((c) => !strong || c.tier !== "I")
       .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))

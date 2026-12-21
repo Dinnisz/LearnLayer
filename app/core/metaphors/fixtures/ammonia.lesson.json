@@ -45,7 +45,9 @@
             "param": "lone",
             "value": 1
           }
-        ]
+        ],
+        "from": 0,
+        "to": 1
       },
       "show": [
         {
@@ -82,7 +84,9 @@
             "param": "lone",
             "value": 1
           }
-        ]
+        ],
+        "from": 0,
+        "to": 1
       },
       "show": [
         {
@@ -107,7 +111,13 @@
       "check": null,
       "kind": "limit",
       "say": "Os balões empurram-se quando se tocam. Os pares de eletrões repelem-se à distância.",
-      "scene": null,
+      "scene": {
+        "action": "morphToMolecule",
+        "part": "molecule",
+        "set": [],
+        "from": 0,
+        "to": 1
+      },
       "show": []
     },
     {

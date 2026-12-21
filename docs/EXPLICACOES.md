@@ -337,3 +337,7 @@ Com LEARNLAYER_ANALOGY_DEBUG=1 no arranque, a app escreve analogies.jsonl na pas
 ### Reconhecer os dados das duas fichas no texto extraído pelo PDF.js
 
 Os testes guardam as quebras do PDF, incluindo índices e expoentes. As três questões de Cálculo e as doze aplicáveis da ficha geral chegam a R0, com resolução para as duas sequências de operações. O depósito converte litros por minuto para SI e restitui a unidade pedida. O hidrogénio usa hc da ficha quando indicado. A leitura é restrita às leis reconhecidas, não é um interpretador geral. Faltam os guiões e a reprodução sincronizada.
+
+### Versão 17 da lição com fases do catálogo e intervalos narrados
+
+Os guias são amostrados nas poses de cada ação. A versão da cache passou a 17 e a do catálogo a 8. A introdução continua em streaming, mas o bloco com cena aguarda a revisão. Só se desenha em R0 com três intervalos distintos. O jogador guarda a pose no fim do intervalo. Na cópia limpa passaram 3405 testes, lint, build e as verificações Rust. O acréscimo de JS e CSS é de 115 382 bytes gzip face a 33e0301. Faltam os guiões específicos, os gráficos e as gravações depois.

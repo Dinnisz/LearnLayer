@@ -57,6 +57,8 @@ export interface ViewProps {
   focus?: string | null;
   t: Translator;
   progress?: number;
+  from?: number;
+  to?: number;
   startFrame?: ReturnType<MetaphorSpec["simulate"]>;
   duration?: number;
   reduced?: boolean;
@@ -79,6 +81,8 @@ export default function MetaphorCanvas({
   focus,
   t,
   progress: narrationProgress,
+  from = 0,
+  to = 1,
   startFrame,
   duration,
   reduced,
@@ -101,7 +105,7 @@ export default function MetaphorCanvas({
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const map = useMemo(() => labels(spec, state, scene, t, focus, symbols), [spec, state, scene, t, focus, symbols]);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
-  const last = useMemo(() => spec.simulate(state, action, seconds), [state, action, seconds, spec]);
+  const last = useMemo(() => spec.simulate(state, action, to * seconds), [state, action, seconds, spec, to]);
   const rows = useMemo(
     () =>
       map
@@ -295,7 +299,11 @@ export default function MetaphorCanvas({
               elapsed: (performance.now() - start) / 1000,
             };
       const sample = (u: number) =>
-        u === 1 ? last : u === 0 && startFrame ? startFrame : spec.simulate(state, action, u * seconds);
+        u === 1
+          ? last
+          : u === 0 && startFrame
+            ? startFrame
+            : spec.simulate(state, action, (from + (to - from) * u) * seconds);
       const keys =
         reduced && !fallback ? keyframes(clock.u, clock.duration, config?.phases ?? [0, 0.33, 0.67, 1]) : null;
       const opening = !still && action === arrival.current.action && !startFrame;
@@ -613,7 +621,7 @@ export default function MetaphorCanvas({
       active = false;
       surface?.remove();
     };
-  }, [spec, scene, state, reduced, contrast, fallback, focus]);
+  }, [spec, scene, state, reduced, contrast, fallback, focus, from, to]);
   useLayoutEffect(() => {
     if (fallback || host.current?.dataset.ready) onDraw?.(fallback ? "poster" : reduced ? "reduced" : "webgl");
   }, [onDraw, fallback, reduced]);

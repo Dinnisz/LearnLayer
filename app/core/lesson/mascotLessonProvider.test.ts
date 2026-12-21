@@ -83,7 +83,7 @@ function scripted(replies: Record<string, string>, record = false) {
 }
 
 describe("MascotLessonProvider", () => {
-  it("keeps both ammonia scenes while streaming and logs the exact reply before validation in development", async () => {
+  it("streams the introduction and gates the ammonia scenes until review and logs the exact reply before validation in development", async () => {
     const work = sample.solution.parts[0].steps.map((step, i) => `Step ${i + 1}: ${step}`).join("\n");
     const req = request({
       questionText: sample.question,
@@ -95,13 +95,15 @@ describe("MascotLessonProvider", () => {
     raw.beats.splice(3, 0, {
       ...raw.beats[2],
       kind: "play",
-      scene: { action: "showAngle", part: "knot", set: [{ param: "lone", value: 2 }] },
+      scene: { action: "showAngle", part: "knot", from: 0, to: 1, set: [{ param: "lone", value: 2 }] },
     });
     const content = "  " + JSON.stringify(raw) + "\n";
     const { provider, files } = scripted({ [AISettings.lessonModel]: content }, true);
     const feed = provider.feed(req);
-    while (feed.beats.length < 3 && !feed.isFinished) await feed.changed();
+    while (!feed.beats.length && !feed.isFinished) await feed.changed();
     expect(feed.isFinished).toBe(false);
+    expect(feed.beats.some((b) => b.scene)).toBe(false);
+    await feed.whole();
     expect(feed.beats.slice(1, 3).map((b) => b.scene)).toEqual(ammonia.beats.slice(1, 3).map((b) => b.scene));
     const lesson = await feed.whole();
     expect(lesson.review).toMatchObject({ level: "R0", state: { values: { bonding: 3, lone: 1, angle: 107 } } });

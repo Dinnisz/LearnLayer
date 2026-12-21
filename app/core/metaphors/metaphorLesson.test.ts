@@ -65,15 +65,15 @@ it("validates R0, R1, R2 and supplies a missing spoken limit", () => {
   expect(corrected.beats.at(-1)?.say).toContain("cano");
   expect(MetaphorCatalog.byId("restaurant-queue")!.check({ size: 7, arrivalRate: 3, wait: 2 })?.ok).toBe(false);
 });
-it("drops a third scene and forbids a cut during ordinary beats", () => {
+it("rejects repeated intervals and forbids a cut during ordinary beats", () => {
   const b = lesson.beats[1];
   const { beats } = validate(ctx, { ...lesson, beats: [{ ...b, scene: lesson.beats[2].scene }, b, b] });
   expect(beats[0].scene).toBeNull();
-  expect(beats[1].scene?.action).toBe("open");
+  expect(beats[1].scene).toBeNull();
   expect(beats[2].scene).toBeNull();
 });
-it("keeps the v16 schema strict, compact and stable", async () => {
-  expect(MascotLessonPrompt.version).toBe("16");
+it("keeps the v17 schema strict, compact and stable", async () => {
+  expect(MascotLessonPrompt.version).toBe("17");
   function strict(value: unknown) {
     if (!value || typeof value !== "object") return;
     if ("properties" in value) {
@@ -85,7 +85,7 @@ it("keeps the v16 schema strict, compact and stable", async () => {
   strict(MascotLessonPrompt.schema);
   expect(MascotLessons.decode(JSON.stringify({ ...fixture, analogy: undefined })).analogy?.id).toBeNull();
   expect(MascotLessonPrompt.system("en")).not.toContain("gargalo");
-  for (const s of MetaphorCatalog.all()) expect(candidateBlock(s.id).length).toBeLessThanOrEqual(1200);
+  for (const s of MetaphorCatalog.all()) expect(candidateBlock(s.id).length).toBeLessThanOrEqual(2400);
   expect(LessonRequests.userText(ctx)).toContain("water-circuit");
   expect(LessonRequests.userText(ctx)).not.toContain("restaurant-queue");
   expect(await LessonRequests.key(ctx)).not.toBe(await LessonRequests.key({ ...ctx, metaphors: [] }));
@@ -115,7 +115,7 @@ it("does not substitute preview flows for an incomplete accumulation", () => {
   expect(result.level).toBe("R1");
   expect(result.state?.readouts).toEqual({});
 });
-it("keeps the analogy on screen when the model names a part or a number the app cannot confirm", async () => {
+it("withholds decorative scenes when the model names a part or a number the app cannot confirm", async () => {
   const { moment } = await import("./metaphorScript");
   const tangent: LessonRequest = {
     ...ctx,
@@ -143,12 +143,8 @@ it("keeps the analogy on screen when the model names a part or a number the app 
       { kind: "analogy", say, show: [], calc: null, check: null, scene: { action: "magnify", part: null, set: [] } },
     ],
   });
-  // The unknown part and the unconfirmed x are dropped; the zoom still plays.
-  expect(out.beats[0].scene).toEqual({ action: "zoom", part: null, set: [] });
-  // An action the scene does not have falls back to its first one.
-  expect(out.beats[1].scene).toEqual({ action: "zoom", part: null, set: [] });
-  // A lesson saved with no scene on its analogy beat (as the cache may hold) still shows the scene.
-  const bare = { ...out.beats[0], scene: null };
-  expect(moment(out.review, bare, null)?.scene.action).toBe("zoom");
-  expect(moment(out.review, { ...bare, kind: "explain" }, null)).toBeNull();
+  expect(out.review?.playable).toBe(false);
+  expect(out.review?.removed?.join(" ")).toContain("magnifier");
+  expect(out.beats.every((b) => !b.scene)).toBe(true);
+  expect(moment(out.review, out.beats[0], null)).toBeNull();
 });

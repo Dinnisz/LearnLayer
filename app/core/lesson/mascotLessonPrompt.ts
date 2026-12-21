@@ -78,15 +78,15 @@ export const MascotLessonPromptV15 = {
   schema: lessonSchemaV15,
 };
 
-import { lessonPromptV16, lessonEnglishSwapsV16, lessonSchemaV16 } from "./mascotLessonPromptV16";
+import { lessonPromptV17, lessonEnglishSwapsV17, lessonSchemaV17 } from "./mascotLessonPromptV17";
 export const MascotLessonPrompt = {
   ...MascotLessonPromptV15,
-  version: "16",
+  version: "17",
   maxTokens: 9000,
-  schema: lessonSchemaV16,
+  schema: lessonSchemaV17,
   system(language: TutorLanguage) {
     return language === "en"
-      ? lessonEnglishSwapsV16.reduce((s, [from, to]) => s.replaceAll(from, to), lessonPromptV16)
-      : lessonPromptV16;
+      ? lessonEnglishSwapsV17.reduce((s, [from, to]) => s.replaceAll(from, to), lessonPromptV17)
+      : lessonPromptV17;
   },
 };

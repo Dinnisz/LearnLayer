@@ -1,5 +1,5 @@
 import type { LessonBeat } from "../lesson/mascotLesson";
-import { standingAction, type Review } from "./metaphorLesson";
+import type { Review } from "./metaphorLesson";
 import type { MetaphorState, BeatScene, MetaphorFrame } from "./types";
 import { registry } from "./registry";
 import { initial } from "./spec";
@@ -28,19 +28,8 @@ export function moment(
   if (!spec) return null;
   const limit =
     beat.kind === "limit" ? (spec.breaks.find((b) => b.id === review.declaration.breaks)?.cardKey ?? null) : null;
-  // Where the analogy stops, a scene that turns it into the real thing plays by itself: the same place, now the molecule.
-  const bridge = limit && !beat.scene ? spec.actions.find((a) => a.bridge) : undefined;
-  // An analogy beat that came without a scene (or from a lesson saved before scenes were repaired) still shows it.
-  const standing = beat.kind === "analogy" && !beat.scene ? standingAction(spec) : undefined;
-  const scene =
-    beat.scene ??
-    (standing
-      ? (previous?.scene ?? { action: standing, part: null, set: [] })
-      : bridge && previous?.scene
-        ? { action: bridge.id, part: null, set: [] }
-        : limit
-          ? previous?.scene
-          : null);
+  const scene = beat.scene;
+  if (review.playable === false || review.level !== "R0") return null;
   if (!scene) return null;
   let state = previous?.state ?? review.state;
   // A structural set confirms the existing pose. Rebuilding it from numeric
@@ -69,9 +58,13 @@ export function moment(
     say: beat.say,
     start:
       continuous && previous && previous.id === id
-        ? spec.simulate(previous.state, previous.scene.action, Infinity)
+        ? spec.simulate(
+            previous.state,
+            previous.scene.action,
+            (previous.scene.to ?? 1) * (spec.actions.find((a) => a.id === previous.scene.action)?.seconds ?? 3),
+          )
         : spec.simulate(state, scene.action === "inflate" ? "inflate" : "", 0),
-    progress: beat.scene ? undefined : 1,
+
     yaw: beat.show.find((s) => s.yaw != null)?.yaw,
   };
 }
