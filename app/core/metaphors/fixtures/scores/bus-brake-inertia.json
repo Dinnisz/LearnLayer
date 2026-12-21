@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Dá um exemplo de um referencial não inercial",
+    "work": ""
+  },
+  "analogy": {
+    "id": "bus-brake-inertia",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O autocarro avança.",
+      "show": [],
+      "scene": {
+        "action": "brake",
+        "part": "bus",
+        "set": [],
+        "from": 0,
+        "to": 0.19
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O autocarro trava.",
+      "show": [],
+      "scene": {
+        "action": "brake",
+        "part": "bus",
+        "set": [],
+        "from": 0.19,
+        "to": 0.4
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O passageiro continua em movimento.",
+      "show": [],
+      "scene": {
+        "action": "brake",
+        "part": "rider",
+        "set": [],
+        "from": 0.4,
+        "to": 0.59
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Só o autocarro para de imediato.",
+      "show": [],
+      "scene": {
+        "action": "brake",
+        "part": "bus",
+        "set": [],
+        "from": 0.59,
+        "to": 0.71
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O passageiro inclina-se por inércia.",
+      "show": [],
+      "scene": {
+        "action": "brake",
+        "part": "rider",
+        "set": [],
+        "from": 0.71,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

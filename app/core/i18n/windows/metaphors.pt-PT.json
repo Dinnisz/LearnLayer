@@ -283,7 +283,8 @@
     "bus.concept": "Referencial",
     "breaks.bound-1.card": "Nenhuma força atira o passageiro para a frente: é o autocarro que para e ele continua.",
     "breaks.bound-2.card": "Dentro do autocarro parece haver uma força, mas é fictícia.",
-    "title": "Travagem no autocarro"
+    "title": "Travagem no autocarro",
+    "result": "Inércia"
   },
   "ball-on-string": {
     "ball.thing": "Bola",

@@ -70,6 +70,12 @@ export function LessonBoard(props: BoardProps) {
     case "spinning-skater":
       result = r.omega2 ? "ω₂ = " + r.omega2 : "";
       break;
+    case "bus-brake-inertia":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "piston-ac":
+      result = r.rms ? "Uef ≈ " + r.rms : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

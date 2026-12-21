@@ -36,4 +36,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "orbital-hotel",
   "duck-doppler",
   "spinning-skater",
+  "bus-brake-inertia",
+  "piston-ac",
 ]);

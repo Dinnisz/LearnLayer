@@ -360,3 +360,5 @@ Lote 2 · hand-off-redox e orbital-hotel passam a ter cinco planos, limite e res
 Lote 2 · duck-doppler e spinning-skater passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 56 cenas sem guião.
 
 O painel de comparação só é compilado em desenvolvimento. A versão distribuída conserva o resultado na frase e poupa cerca de 2 kB gzip. O efeito de desenho acompanha a ação e a duração. Faltam sete lotes.
+
+Lote 3 · bus-brake-inertia e piston-ac passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 54 cenas sem guião.

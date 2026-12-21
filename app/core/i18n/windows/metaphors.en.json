@@ -181,7 +181,8 @@
   "bus-brake-inertia": {
     "rider.thing": "Passenger",
     "bus.thing": "Bus",
-    "title": "Inertia during braking"
+    "title": "Inertia during braking",
+    "result": "Inertia"
   },
   "ball-on-string": {
     "ball.thing": "Ball",

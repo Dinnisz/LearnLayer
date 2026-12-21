@@ -66,6 +66,10 @@ const scripts: Record<string, string> = {
   "duck-doppler": "bound-2 swim/duck/0/.16 swim/front/.16/.35 swim/front/.35/.67 swim/duck/.67/.84 swim/front/.84/1",
   "spinning-skater":
     "bound-1 pullIn/body/0/.16 pullIn/arms/.16/.35 pullIn/arms/.35/.67 pullIn/body/.67/.84 pullIn/body/.84/1",
+  "bus-brake-inertia":
+    "bound-1 brake/bus/0/.19 brake/bus/.19/.4 brake/rider/.4/.59 brake/bus/.59/.71 brake/rider/.71/1",
+  "piston-ac":
+    "bound-1 oscillate/piston/0/.16 oscillate/pipe/.16/.35 oscillate/neck/.35/.67 oscillate/pipe/.67/.84 oscillate/piston/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

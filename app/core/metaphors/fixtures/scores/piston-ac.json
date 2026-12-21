@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Qual o valor eficaz da tensão alternada sinusoidal? Vmax = 12 V, f = 50 Hz, R = 4 Ω.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "piston-ac",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "peak",
+        "value": 12,
+        "unit": "V",
+        "symbol": "Vmax"
+      },
+      {
+        "param": "f",
+        "value": 50,
+        "unit": "Hz",
+        "symbol": "f"
+      },
+      {
+        "param": "R",
+        "value": 4,
+        "unit": "Ω",
+        "symbol": "R"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O êmbolo põe a água em movimento.",
+      "show": [],
+      "scene": {
+        "action": "oscillate",
+        "part": "piston",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No tubo, o fluxo inverte-se.",
+      "show": [],
+      "scene": {
+        "action": "oscillate",
+        "part": "pipe",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O estreitamento representa uma resistência.",
+      "show": [],
+      "scene": {
+        "action": "oscillate",
+        "part": "neck",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O tubo não mostra desfasamentos elétricos.",
+      "show": [],
+      "scene": {
+        "action": "oscillate",
+        "part": "pipe",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Calculamos a tensão eficaz da onda sinusoidal.",
+      "show": [],
+      "scene": {
+        "action": "oscillate",
+        "part": "piston",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
