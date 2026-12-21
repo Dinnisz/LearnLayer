@@ -172,6 +172,12 @@ export function LessonBoard(props: BoardProps) {
     case "security-immune":
       result = t(`metaphor.${spec.id}.result`);
       break;
+    case "car-greenhouse":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "newspaper-pile-strata":
+      result = state.items?.join(" → ") ?? "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

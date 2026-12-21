@@ -1072,7 +1072,8 @@
     "heat.concept": "Infravermelho",
     "breaks.bound-1.card": "O carro aquece sobretudo porque impede o ar quente de sair; a atmosfera absorve e reemite infravermelho, que é outro mecanismo.",
     "breaks.bound-2.card": "O efeito de estufa natural é necessário à vida.",
-    "title": "Carro ao sol"
+    "title": "Carro ao sol",
+    "result": "Efeito de estufa"
   },
   "recycling-rock-cycle": {
     "stone.thing": "Material",

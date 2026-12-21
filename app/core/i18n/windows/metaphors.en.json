@@ -612,7 +612,8 @@
     "car.thing": "Car",
     "sun.thing": "Rays",
     "heat.thing": "Waves",
-    "title": "Greenhouse warming"
+    "title": "Greenhouse warming",
+    "result": "Greenhouse effect"
   },
   "recycling-rock-cycle": {
     "stone.thing": "Material",

@@ -129,6 +129,9 @@ const scripts: Record<string, string> = {
     "bound-1 transport/office/0/.16 transport/belt/.16/.35 transport/pack/.35/.67 transport/power/.67/.84 transport/gate/.84/1",
   "security-immune":
     "bound-2 recognize/guards/0/.16 recognize/badge/.16/.35 recognize/entry/.35/.67 recognize/guards/.67/.84 recognize/guards/.84/1",
+  "car-greenhouse": "bound-1 warm/car/0/.16 warm/sun/.16/.35 warm/heat/.35/.67 warm/car/.67/.84 warm/heat/.84/1",
+  "newspaper-pile-strata":
+    "bound-1 stack/bottom/0/.16 stack/papers/.16/.35 stack/papers/.35/.67 stack/papers/.67/.84 stack/bottom/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

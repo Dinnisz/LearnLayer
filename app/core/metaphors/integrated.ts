@@ -70,4 +70,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "trophic-relay-energy",
   "cell-factory",
   "security-immune",
+  "car-greenhouse",
+  "newspaper-pile-strata",
 ]);
