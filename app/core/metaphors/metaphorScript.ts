@@ -1,5 +1,5 @@
 import type { LessonBeat } from "../lesson/mascotLesson";
-import type { Review } from "./metaphorLesson";
+import { standingAction, type Review } from "./metaphorLesson";
 import type { MetaphorState, BeatScene, MetaphorFrame } from "./types";
 import { registry } from "./registry";
 import { initial } from "./spec";
@@ -30,9 +30,17 @@ export function moment(
     beat.kind === "limit" ? (spec.breaks.find((b) => b.id === review.declaration.breaks)?.cardKey ?? null) : null;
   // Where the analogy stops, a scene that turns it into the real thing plays by itself: the same place, now the molecule.
   const bridge = limit && !beat.scene ? spec.actions.find((a) => a.bridge) : undefined;
+  // An analogy beat that came without a scene (or from a lesson saved before scenes were repaired) still shows it.
+  const standing = beat.kind === "analogy" && !beat.scene ? standingAction(spec) : undefined;
   const scene =
     beat.scene ??
-    (bridge && previous?.scene ? { action: bridge.id, part: null, set: [] } : limit ? previous?.scene : null);
+    (standing
+      ? (previous?.scene ?? { action: standing, part: null, set: [] })
+      : bridge && previous?.scene
+        ? { action: bridge.id, part: null, set: [] }
+        : limit
+          ? previous?.scene
+          : null);
   if (!scene) return null;
   let state = previous?.state ?? review.state;
   // A structural set confirms the existing pose. Rebuilding it from numeric

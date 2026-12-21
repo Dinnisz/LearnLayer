@@ -321,3 +321,11 @@ Na frase do limite, quando o guião não pede outra cena, toca sozinha a ação 
 - **Balança de pratos** · `toEquation`: por cima da balança aparece a equação a x + b = c x + d com os valores do exercício (2x + 1 = x + 3).
 
 Os testes verificam que a pressão final é a da cena, que o λ mede a distância entre duas cristas, que a equação se cumpre com o x da cena e que há uma resistência por estrangulamento.
+
+### A analogia não desaparece por um pormenor do modelo (2026-12-21)
+
+Nas lições de Cálculo do Dinis (reta tangente, conta-quilómetros) o modelo escolheu a analogia certa, mas nenhuma frase trazia cena: a validação deitava fora a cena inteira quando o modelo dava um valor que a app não confirma (por exemplo x = 1 sem ligação) ou uma peça com um nome que não existe. Agora:
+
+- numa cena quantitativa, um valor não confirmado sai da cena e ela fica com os valores verificados; uma peça desconhecida passa a «nenhuma»; uma ação que não existe numa frase de analogia passa à primeira ação da cena;
+- numa cena estrutural, uma estrutura não confirmada continua a não ser desenhada;
+- uma frase de analogia sem cena (também nas lições já guardadas em cache) mostra a cena que já estava, ou a primeira ação.

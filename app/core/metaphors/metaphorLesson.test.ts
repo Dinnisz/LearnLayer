@@ -115,3 +115,40 @@ it("does not substitute preview flows for an incomplete accumulation", () => {
   expect(result.level).toBe("R1");
   expect(result.state?.readouts).toEqual({});
 });
+it("keeps the analogy on screen when the model names a part or a number the app cannot confirm", async () => {
+  const { moment } = await import("./metaphorScript");
+  const tangent: LessonRequest = {
+    ...ctx,
+    questionText:
+      "1. Considera a função f definida por f(x) = x².\nDetermina a equação da reta tangente ao gráfico de f no ponto de abcissa x = 1.",
+    work: "f'(1) = 2\ny = 2x - 1",
+    subject: "Matemática",
+    metaphors: MetaphorSelector.candidates({ question: "a equação da reta tangente", area: "math" }),
+  };
+  expect(tangent.metaphors?.[0]?.id).toBe("zoom-lens-tangent");
+  const analogy = { id: "zoom-lens-tangent", why: "", variant: "square", breaks: "bound-3", bindings: [] };
+  const say = "Pensa numa lupa sobre a parábola.";
+  const out = validate(tangent, {
+    ...lesson,
+    analogy,
+    beats: [
+      {
+        kind: "analogy",
+        say,
+        show: [],
+        calc: null,
+        check: null,
+        scene: { action: "zoom", part: "magnifier", set: [{ param: "x", value: 7 }] },
+      },
+      { kind: "analogy", say, show: [], calc: null, check: null, scene: { action: "magnify", part: null, set: [] } },
+    ],
+  });
+  // The unknown part and the unconfirmed x are dropped; the zoom still plays.
+  expect(out.beats[0].scene).toEqual({ action: "zoom", part: null, set: [] });
+  // An action the scene does not have falls back to its first one.
+  expect(out.beats[1].scene).toEqual({ action: "zoom", part: null, set: [] });
+  // A lesson saved with no scene on its analogy beat (as the cache may hold) still shows the scene.
+  const bare = { ...out.beats[0], scene: null };
+  expect(moment(out.review, bare, null)?.scene.action).toBe("zoom");
+  expect(moment(out.review, { ...bare, kind: "explain" }, null)).toBeNull();
+});

@@ -5,7 +5,7 @@ import { grounded, within, plain } from "./binding";
 import { registry } from "./registry";
 import { invariantFailure, presetMatches } from "./invariants";
 import { initial, type Values } from "./spec";
-import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
+import type { BeatScene, AnalogyDeclaration, MetaphorState, MetaphorSpec } from "./types";
 
 export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
 export type Review = {
@@ -136,17 +136,27 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
     action &&
     ["analogy", "play", "limit"].includes(beat.kind) &&
     (beat.kind !== "analogy" || index <= 2) &&
-    (beat.kind === "limit" ? limit && limit.id === a.breaks : !limit) &&
-    (scene.part === null || s.parts.some((p) => p.id === scene.part)) &&
-    scene.set.every(
-      ({ param, value }) =>
-        action.sets.includes(param) &&
-        within(s.params[param], value) &&
-        (s.tier === "E" && a.variant !== "rates"
-          ? info.level === "R0" && info.state?.values[param] === value && s.id !== "restaurant-queue"
-          : a.bindings.some((b) => b.param === param && b.value === value)),
-    );
-  return { ...beat, scene: ok ? scene : null };
+    (beat.kind === "limit" ? limit && limit.id === a.breaks : !limit);
+  if (!ok) {
+    // A first analogy beat whose action is unknown still shows the scene: its first action, nothing changed.
+    const first = s && !action && beat.kind === "analogy" && index <= 2 ? standingAction(s) : undefined;
+    return { ...beat, scene: first ? { action: first, part: null, set: [] } : null };
+  }
+  const confirmed = ({ param, value }: { param: string; value: number }) =>
+    action.sets.includes(param) &&
+    within(s.params[param], value) &&
+    (s.tier === "E" && a.variant !== "rates"
+      ? info.level === "R0" && info.state?.values[param] === value && s.id !== "restaurant-queue"
+      : a.bindings.some((b) => b.param === param && b.value === value));
+  // A structure the app cannot confirm is not drawn. A number it cannot confirm is left out and the scene keeps
+  // the values it checked; a part it does not know is dropped and the scene still plays.
+  if (s.tier === "E" && a.variant !== "rates" && !scene.set.every(confirmed)) return { ...beat, scene: null };
+  const part = scene.part !== null && s.parts.some((p) => p.id === scene.part) ? scene.part : null;
+  return { ...beat, scene: { action: scene.action, part, set: scene.set.filter(confirmed) } };
+}
+/** The action an analogy opens with when the model named none the app knows: not a bridge, not a limit picture. */
+export function standingAction(s: MetaphorSpec): string | undefined {
+  return s.actions.find((x) => !x.bridge && !s.breaks.some((b) => b.visual === x.id))?.id;
 }
 export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
   const info = review(ctx, lesson.analogy);
