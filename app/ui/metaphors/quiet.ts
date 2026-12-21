@@ -18,6 +18,8 @@ export const quiet = {
   ghost: false,
   /** Camera orbit and settle turns; a gentle dolly per sentence stays. */
   orbit: false,
+  /** Blue only on the piece being talked about: with no piece in focus, every blue part rests in its pale tint. */
+  blueOnlyOnFocus: true,
 };
 /** The in-scene label rows the canvas draws for a scene's mapping. */
 export function shownRows<T extends { id: string }>(rows: readonly T[]): readonly T[] {

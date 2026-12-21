@@ -1,3 +1,4 @@
+import { quiet } from "./quiet";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { personGeometry } from "./person";
 import { contact } from "./studio";
@@ -119,7 +120,7 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
   // Restraint: while one part is in focus, the other blue parts rest in a pale tint of the same blue, so the one
   // full blue on the stage is the part being talked about (high contrast keeps every blue full).
   const rest = new T.Color(SYSTEM_BLUE_DARK).lerp(new T.Color(0xdde3ea), 0.62);
-  const resting = (id: string) => !!focus && !contrast && !active(id);
+  const resting = (id: string) => (!!focus || quiet.blueOnlyOnFocus) && !contrast && !active(id);
   const people = new Map<string, T.Object3D[]>();
   const contacts = new Map<string, T.Object3D[]>();
   const positions = new Map(scene.parts.map((p) => [p.id, p]));

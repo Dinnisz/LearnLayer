@@ -387,3 +387,4 @@ A pedido do Dinis («muito confusos, muitas animações, muito texto»), todas a
 - O leitor de ecrã continua a receber a correspondência completa pelo `aria-label`. O alto contraste mantém a frase a branco sobre preto e sublinha o resultado.
 - `quiet.test.ts` confirma, nas 19 cenas integradas e numa amostra das outras, que nenhuma etiqueta é desenhada em nenhum momento.
 - Para comparar: `?demo=metaphors&score=<id>` reproduz uma lição de referência, e `&loud=1` repõe o estilo antigo. Os vídeos estão em `docs/analogias/simples/`.
+- O teste passou a correr nas 91 cenas do catálogo, com todas as variantes e cada peça em foco. Encontrou 26 cenas com partes a azul forte sem nenhuma peça em foco. Agora, sem foco, o azul fica no tom pálido (`quiet.blueOnlyOnFocus`), e o azul forte aparece só na peça de que se fala.
