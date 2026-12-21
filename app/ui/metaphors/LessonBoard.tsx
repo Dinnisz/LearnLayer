@@ -1,3 +1,5 @@
+import { moleculeOf } from "@core/illustrations/molecule";
+import type { Translator } from "@core/i18n";
 import type { MetaphorState, MetaphorSpec } from "@core/metaphors/types";
 import { ramp } from "@core/metaphors/motion";
 
@@ -9,8 +11,10 @@ interface BoardProps {
   u: number;
   mistake?: string | null;
   cast: string[];
+  t: Translator;
+  linear: number;
 }
-export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast }: BoardProps) {
+export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, t, linear }: BoardProps) {
   const { values: v, readouts: r } = state;
   const fmt = (n: number) => n.toLocaleString("pt-PT", { maximumSignificantDigits: 5 });
   const limit = shot === 3,
@@ -22,7 +26,87 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast }
   let lo = 0,
     hi = 1,
     area = false;
+  let plot = false;
   switch (spec.id) {
+    case "bucket-rate": {
+      if (state.variant === "exponential") {
+        rows = [r.sourceLevel!, "τ = RC = " + r.tau, "t = " + r.tEnd];
+        result = "U ≈ " + r.level;
+        warning = "Q⁺ + Q⁻ = 0";
+      } else {
+        const minutes = r.tEnd?.endsWith(" min");
+        rows = [
+          "V₀ = " + r.level0,
+          r.inflow + " − " + r.outflow,
+          "ΔV/Δt = " + r.rate,
+          "t = " + fmt((v.tEnd * linear) / (minutes ? 60 : 1)) + (minutes ? " min" : " s"),
+        ];
+        result = "V = " + r.level;
+        warning = "V ≥ 0";
+      }
+      hi = v.tEnd;
+      f = (x) => spec.derive({ ...v, tEnd: x }, state.variant).level!;
+      plot = true;
+      u = linear;
+      break;
+    }
+    case "water-circuit": {
+      const parallel = state.variant.startsWith("parallel");
+      rows = [
+        "U = " + r.head,
+        "R = " + r.req,
+        parallel ? [r.flow1, r.flow2, r.flow3].filter(Boolean).join(" + ") : "I = U / R",
+      ];
+      result = "I = " + r.flow;
+      warning = "⎯○  ○⎯   I = 0";
+      break;
+    }
+    case "balloons-vsepr": {
+      const mol = moleculeOf({ premade: { type: "molecule3d", params: { formula: state.variant } } });
+      rows = [state.variant, "AX" + v.bonding + (v.lone ? "E" + (v.lone === 1 ? "" : v.lone) : ""), "θ ≈ " + r.angle];
+      result = mol ? t(mol.geometry) : "θ ≈ " + r.angle;
+      warning = "← e⁻   e⁻ →";
+      break;
+    }
+    case "balance-scale": {
+      rows = [v.a + "x + (" + v.b + ")", "= " + v.c + "x + (" + v.d + ")", fmt(v.a - v.c) + "x = " + fmt(v.d - v.b)];
+      result = (Number.isInteger(v.x) ? "x = " : "x ≈ ") + r.x;
+      warning = "÷ 0   ✕";
+      break;
+    }
+    case "spring-mass": {
+      const factor = shot === 2 ? 2 : 1;
+      const period = spec.derive({ ...v, m: v.m * factor }).period!;
+      rows = [r.k!, "m = " + fmt(v.m * factor) + " kg", "T ≈ " + fmt(period) + " s"];
+      result = "T ≈ " + r.period;
+      warning = "E ↓";
+      f = (x) => v.amplitude * Math.cos((2 * Math.PI * x) / period) * (limit ? Math.exp(-x / v.period) : 1);
+      hi = v.period * 2;
+      plot = true;
+      break;
+    }
+    case "market-stalls": {
+      const a = limit ? v.a * (1 + 0.25 * ramp(u, 0.3, 0.9)) : v.a;
+      rows = ["Qᴅ = " + fmt(a) + " − " + v.b + "P", "Qₛ = " + v.c + " + " + v.d + "P", "Qᴅ = Qₛ"];
+      result = "P = " + r.price + " · Q = " + r.quantity;
+      f = (x) => a - v.b * x;
+      g = (x) => v.c + v.d * x;
+      hi = Math.max(1, 1.8 * v.price);
+      warning = "P ↑";
+      break;
+    }
+    case "ice-skaters-push": {
+      rows = [r.m1 + " · " + r.m2, "v₁ = " + r.v, state.variant === "push" ? "Σp = 0" : "Σp = m₁v₁"];
+      result = "|v₂| ≈ " + r.v2?.replace(/^-/, "");
+      warning = "← F →";
+      break;
+    }
+    case "energy-stairs": {
+      rows = ["n = " + v.from + " → " + v.to, "|ΔE| ≈ " + r.delta, "λ = hc / |ΔE|"];
+      result = "λ ≈ " + r.wavelength;
+      warning = "n ∈ ℕ⁺";
+      break;
+    }
     case "zoom-lens-tangent": {
       const square = state.variant === "square";
       f = square ? (x) => x * x : Math.sin;
@@ -68,6 +152,8 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast }
     }
   }
   if (!result) return null;
+  const graph = !!f;
+  f ??= () => 0;
   const entries = Array.from({ length: 41 }, (_, i) => lo + (i * (hi - lo)) / 40);
   const values = [...entries.map(f!), ...(g ? entries.map(g) : [0])];
   const min = Math.min(...values),
@@ -90,34 +176,38 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast }
       )}
       {!show && (
         <>
-          <svg viewBox="0 0 210 105" fill="none" stroke="currentColor" strokeWidth="2">
-            {area && <path d="M5 6V90H205" opacity=".3" />}
-            {g && <circle cx={5 + (200 * (v.x - lo)) / (hi - lo)} cy={y(f!(v.x))} r="3" fill="currentColor" />}
-            {area && (
+          {graph && (
+            <svg viewBox="0 0 210 105" fill="none" stroke="currentColor" strokeWidth="2">
+              {area && <path d="M5 6V90H205" opacity=".3" />}
+              {g && v.x != null && (
+                <circle cx={5 + (200 * (v.x - lo)) / (hi - lo)} cy={y(f!(v.x))} r="3" fill="currentColor" />
+              )}
+              {area && (
+                <path
+                  d={"M5 90V" + y(f!(lo)) + "L" + bar + " " + y(f!(x)) + "V90Z"}
+                  fill="var(--accent-dark)"
+                  opacity=".32"
+                />
+              )}
               <path
-                d={"M5 90V" + y(f!(lo)) + "L" + bar + " " + y(f!(x)) + "V90Z"}
-                fill="var(--accent-dark)"
-                opacity=".32"
-              />
-            )}
-            <path
-              d={path(f!)}
-              strokeDasharray={shot === 1 ? "1" : "none"}
-              pathLength="1"
-              strokeDashoffset={shot === 1 ? 1 - p : 0}
-            />
-            {g && shot > 1 && (
-              <path
-                d={path(g)}
-                stroke="var(--accent-dark)"
+                d={path(f!)}
+                strokeDasharray={shot === 1 ? "1" : "none"}
                 pathLength="1"
-                strokeDasharray="1"
-                strokeDashoffset={shot === 2 ? 1 - p : 0}
+                strokeDashoffset={shot === 1 ? 1 - p : 0}
               />
-            )}
-            {area && <circle cx={bar} cy={y(f!(x))} r="4" fill="var(--accent-dark)" />}
-            {limit && area && <path d={"M190 48h-" + 125 * p + "l8 -6m-8 6l8 6"} stroke="var(--accent-dark)" />}
-          </svg>
+              {g && shot > 1 && (
+                <path
+                  d={path(g)}
+                  stroke="var(--accent-dark)"
+                  pathLength="1"
+                  strokeDasharray="1"
+                  strokeDashoffset={shot === 2 ? 1 - p : 0}
+                />
+              )}
+              {(area || plot) && <circle cx={bar} cy={y(f!(x))} r="4" fill="var(--accent-dark)" />}
+              {limit && area && <path d={"M190 48h-" + 125 * p + "l8 -6m-8 6l8 6"} stroke="var(--accent-dark)" />}
+            </svg>
+          )}
           {rows.slice(0, shot + 1).map((text) => (
             <div key={text}>{text}</div>
           ))}

@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "No átomo de hidrogénio, um eletrão transita do nível n = 3 para o nível n = 2.\nDetermine o comprimento de onda da radiação emitida, sabendo que E\nn =\n−13,6/n\n2 eV. (h·c = 1240 eV·nm)",
+    "work": ""
+  },
+  "analogy": {
+    "id": "energy-stairs",
+    "variant": "hydrogen",
+    "breaks": "no-climbing",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Degraus de energia.",
+      "show": [],
+      "scene": {
+        "action": "emit",
+        "part": "energyAxis",
+        "set": [],
+        "from": 0.0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Do nível três para o dois.",
+      "show": [],
+      "scene": {
+        "action": "emit",
+        "part": "electron",
+        "set": [],
+        "from": 0.12,
+        "to": 0.36
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A diferença sai num fotão.",
+      "show": [],
+      "scene": {
+        "action": "emit",
+        "part": "photon",
+        "set": [],
+        "from": 0.36,
+        "to": 0.69
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Não há degraus intermédios.",
+      "show": [],
+      "scene": {
+        "action": "emit",
+        "part": "energyAxis",
+        "set": [],
+        "from": 0.69,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Aproximadamente seiscentos e cinquenta e seis nanómetros.",
+      "show": [],
+      "scene": {
+        "action": "emit",
+        "part": "photon",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

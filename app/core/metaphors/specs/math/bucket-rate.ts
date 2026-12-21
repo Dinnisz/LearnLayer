@@ -212,7 +212,7 @@ export default spec({
         : volume(state, x * v.tEnd);
     const level = at(t),
       low = Math.min(0, v.level0, at(1)),
-      high = Math.max(1, exp ? v.sourceLevel : 0, v.level0, at(1));
+      high = Math.max(state.readouts.level?.endsWith(" L") ? 1e-9 : 1, exp ? v.sourceLevel : 0, v.level0, at(1));
     const h = 0.04 + 1.93 * clamp((level - low) / (high - low) - (action === "drainMore" ? u * 0.55 : 0));
     const area: import("../../types").MetaphorFrame["parts"] = {};
     if (action === "markArea" && u < 1)

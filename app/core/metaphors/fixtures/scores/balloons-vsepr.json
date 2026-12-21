@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Indique a geometria da molécula de amoníaco, NH\n3, e justifique, com base no\nmodelo da repulsão dos pares eletrónicos de valência, o valor aproximado do\nângulo de ligação.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "balloons-vsepr",
+    "variant": "NH3",
+    "breaks": "contact-vs-charge",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Balões são ligações.",
+      "show": [],
+      "scene": {
+        "action": "inflate",
+        "part": "knot",
+        "set": [],
+        "from": 0.0,
+        "to": 0.32
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Três ligações no azoto.",
+      "show": [],
+      "scene": {
+        "action": "inflate",
+        "part": "balloon1",
+        "set": [],
+        "from": 0.32,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O par livre aperta o ângulo.",
+      "show": [],
+      "scene": {
+        "action": "addLonePair",
+        "part": "loneBalloon1",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os eletrões repelem-se sem contacto.",
+      "show": [],
+      "scene": {
+        "action": "showAngle",
+        "part": "angleArc",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Pirâmide trigonal, cerca de cento e sete graus.",
+      "show": [],
+      "scene": {
+        "action": "morphToMolecule",
+        "part": "molecule",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -64,7 +64,9 @@ export default spec({
     const x = 1 - amplitude + 2 * amplitude * Math.exp(-2.2 * u) * Math.cos(3 * pi * rate * u) * (1 - u * u);
     const land = ramp(linear, 0, 0.18);
     return [
-      p("mass.cueExtra", "block", x, 0.72 + 1.6 * (1 - land), 0, 0.62, 0, heavier ? ramp(linear, 0, 0.06) : 0),
+      p("mass.cueExtra", "block", x, 0.72 + 1.6 * (1 - land), 0, 0.62, 0, heavier ? ramp(linear, 0, 0.06) : 0, {
+        label: heavier && state.readouts.m && linear < 1 ? "Σm = " + 2 * v.m + " kg" : undefined,
+      }),
       p("mass", "block", x, 0, 0, 0.81),
       p("coil", "spring", (x - 2.85) / 2, 0, 0, [(x + 1.75) / 2.14, 0.91, 0.91]),
       p("bench", "block", 0, -0.57, 0, [4, 0.16, 1.3]),

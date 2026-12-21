@@ -122,6 +122,16 @@ export function evidence(s: MetaphorSpec, variant: string, question: string, wor
       }
       break;
     }
+    case "balance-scale": {
+      const m = /\b(\d*)x\s*([+-])\s*(\d+)\s*=\s*(\d*)x\s*([+-])\s*(\d+)(?![\d.]*\d|[+\-*/\w])/.exec(text);
+      if (m) {
+        bind("a", +(m[1] || 1));
+        bind("b", +(m[2] + m[3]));
+        bind("c", +(m[4] || 1));
+        bind("d", +(m[5] + m[6]));
+      }
+      break;
+    }
     case "market-stalls":
       for (const [re, a, b] of [
         [/\bQd\s*=\s*([\d.]+)\s*-\s*([\d.]+)P\b/, "a", "b"],

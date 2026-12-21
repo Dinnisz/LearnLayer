@@ -302,3 +302,7 @@ Os guias são amostrados nas poses de cada ação. A versão da cache passou a 1
 ### Sincronizar as três lições de Cálculo com o gráfico e a resposta
 
 Guiões validados em cinco frases, animação por intervalo, resultado calculado e gráficos ligados à lupa, ao velocímetro e à previsão. O contador já não revela a distância antes de a percorrer. Os seis vídeos, limites da leitura visual e registos estão em docs/analogias/calculo. Passaram 3409 testes, lint, build e Rust. Acréscimo de 117 991 bytes gzip. Falta levar a apresentação às oito cenas-modelo e fazer a transição até à resposta da página.
+
+### Encenar oito analogias com a resolução e a experiência da mascote
+
+O balde, canos, balões, balança, mola, mercado, patinadores e degraus ganharam cinco planos cada. A mola e a procura usam ações alternativas. O inglês reaproveita o catálogo sem duplicar 480 textos. A leitura sem legendas e os limites a reforçar estão em docs/analogias/modelos. Os testes passaram (3417, mais 12 ignorados), assim como lint, build e Rust. Acréscimo de 113 489 bytes gzip. Segue-se a seleção pelos exames de 2026.

@@ -1,0 +1,192 @@
+[
+  {
+    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "question": "Indique a geometria da molécula de amoníaco, NH\n3, e justifique, com base no\nmodelo da repulsão dos pares eletrónicos de valência, o valor aproximado do\nângulo de ligação.",
+    "candidates": [
+      {
+        "id": "balloons-vsepr",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "balloons-vsepr",
+        "variant": "NH3",
+        "breaks": "contact-vs-charge",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "inflate",
+          "part": "knot",
+          "set": [],
+          "from": 0,
+          "to": 0.32
+        },
+        {
+          "action": "inflate",
+          "part": "balloon1",
+          "set": [],
+          "from": 0.32,
+          "to": 0.84
+        },
+        {
+          "action": "addLonePair",
+          "part": "loneBalloon1",
+          "set": [],
+          "from": 0,
+          "to": 1
+        },
+        {
+          "action": "showAngle",
+          "part": "angleArc",
+          "set": [],
+          "from": 0,
+          "to": 1
+        },
+        {
+          "action": "morphToMolecule",
+          "part": "molecule",
+          "set": [],
+          "from": 0,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "balloons-vsepr",
+        "why": "Referência local",
+        "variant": "NH3",
+        "breaks": "contact-vs-charge",
+        "bindings": []
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "bonding": 3,
+          "lone": 1,
+          "angle": 107
+        },
+        "variant": "NH3",
+        "readouts": {
+          "angle": "107°"
+        },
+        "ideal": false
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "inflate",
+        "part": "knot",
+        "set": [],
+        "from": 0,
+        "to": 0.32,
+        "shot": 0
+      },
+      {
+        "action": "inflate",
+        "part": "balloon1",
+        "set": [],
+        "from": 0.32,
+        "to": 0.84,
+        "shot": 1
+      },
+      {
+        "action": "addLonePair",
+        "part": "loneBalloon1",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 2
+      },
+      {
+        "action": "showAngle",
+        "part": "angleArc",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 3
+      },
+      {
+        "action": "morphToMolecule",
+        "part": "molecule",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "beat": 0,
+    "drawn": {
+      "action": "inflate",
+      "part": "knot",
+      "set": [],
+      "from": 0,
+      "to": 0.32,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "beat": 1,
+    "drawn": {
+      "action": "inflate",
+      "part": "balloon1",
+      "set": [],
+      "from": 0.32,
+      "to": 0.84,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "beat": 2,
+    "drawn": {
+      "action": "addLonePair",
+      "part": "loneBalloon1",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "beat": 3,
+    "drawn": {
+      "action": "showAngle",
+      "part": "angleArc",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "beat": 4,
+    "drawn": {
+      "action": "morphToMolecule",
+      "part": "molecule",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

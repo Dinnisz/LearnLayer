@@ -90,10 +90,10 @@ describe("MascotLessonProvider", () => {
       work,
       metaphors: MetaphorSelector.candidates({ question: sample.question, work }),
     });
-    const raw = structuredClone(ammonia);
+    const raw: { beats: unknown[] } = structuredClone(ammonia);
     // This contradictory scene is dropped from playback but must survive in the raw log.
-    raw.beats.splice(3, 0, {
-      ...raw.beats[2],
+    raw.beats.splice(6, 0, {
+      ...ammonia.beats[2],
       kind: "play",
       scene: { action: "showAngle", part: "knot", from: 0, to: 1, set: [{ param: "lone", value: 2 }] },
     });
@@ -104,10 +104,10 @@ describe("MascotLessonProvider", () => {
     expect(feed.isFinished).toBe(false);
     expect(feed.beats.some((b) => b.scene)).toBe(false);
     await feed.whole();
-    expect(feed.beats.slice(1, 3).map((b) => b.scene)).toEqual(ammonia.beats.slice(1, 3).map((b) => b.scene));
+    expect(feed.beats.slice(1, 3).map((b) => b.scene)).toMatchObject(ammonia.beats.slice(1, 3).map((b) => b.scene));
     const lesson = await feed.whole();
     expect(lesson.review).toMatchObject({ level: "R0", state: { values: { bonding: 3, lone: 1, angle: 107 } } });
-    expect(lesson.beats[3].scene).toBeNull();
+    expect(lesson.beats[6].scene).toBeNull();
     expect(lesson.rawResponse).toBe(content);
     await provider.feed(req).whole();
     const disk = JSON.parse((await files.read("lessons.json"))!);

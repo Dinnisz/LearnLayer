@@ -1,0 +1,224 @@
+[
+  {
+    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "question": "Num mercado, a procura de um bem é dada por Q\nd = 100 − 2P e a oferta por\nQ\ns = 20 + 2P. Determine o preço e a quantidade de equilíbrio.",
+    "candidates": [
+      {
+        "id": "market-stalls",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "market-stalls",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "adjust",
+          "part": "stall",
+          "set": [],
+          "from": 0,
+          "to": 0.22
+        },
+        {
+          "action": "adjust",
+          "part": "buyers",
+          "set": [],
+          "from": 0.22,
+          "to": 0.52
+        },
+        {
+          "action": "adjust",
+          "part": "stall",
+          "set": [],
+          "from": 0.52,
+          "to": 1
+        },
+        {
+          "action": "demand",
+          "part": "buyers",
+          "set": [],
+          "from": 0,
+          "to": 1
+        },
+        {
+          "action": "adjust",
+          "part": "stall",
+          "set": [],
+          "from": 0.7,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "market-stalls",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "bindings": [
+          {
+            "param": "a",
+            "value": 100,
+            "symbol": "a",
+            "unit": ""
+          },
+          {
+            "param": "b",
+            "value": 2,
+            "symbol": "b",
+            "unit": ""
+          },
+          {
+            "param": "c",
+            "value": 20,
+            "symbol": "c",
+            "unit": ""
+          },
+          {
+            "param": "d",
+            "value": 2,
+            "symbol": "d",
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "a": 100,
+          "b": 2,
+          "c": 20,
+          "d": 2,
+          "price": 20,
+          "quantity": 60
+        },
+        "variant": "standard",
+        "readouts": {
+          "a": "100",
+          "b": "2",
+          "c": "20",
+          "d": "2",
+          "price": "20",
+          "quantity": "60"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "adjust",
+        "part": "stall",
+        "set": [],
+        "from": 0,
+        "to": 0.22,
+        "shot": 0
+      },
+      {
+        "action": "adjust",
+        "part": "buyers",
+        "set": [],
+        "from": 0.22,
+        "to": 0.52,
+        "shot": 1
+      },
+      {
+        "action": "adjust",
+        "part": "stall",
+        "set": [],
+        "from": 0.52,
+        "to": 1,
+        "shot": 2
+      },
+      {
+        "action": "demand",
+        "part": "buyers",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 3
+      },
+      {
+        "action": "adjust",
+        "part": "stall",
+        "set": [],
+        "from": 0.7,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "beat": 0,
+    "drawn": {
+      "action": "adjust",
+      "part": "stall",
+      "set": [],
+      "from": 0,
+      "to": 0.22,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "beat": 1,
+    "drawn": {
+      "action": "adjust",
+      "part": "buyers",
+      "set": [],
+      "from": 0.22,
+      "to": 0.52,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "beat": 2,
+    "drawn": {
+      "action": "adjust",
+      "part": "stall",
+      "set": [],
+      "from": 0.52,
+      "to": 1,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "beat": 3,
+    "drawn": {
+      "action": "demand",
+      "part": "buyers",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "beat": 4,
+    "drawn": {
+      "action": "adjust",
+      "part": "stall",
+      "set": [],
+      "from": 0.7,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

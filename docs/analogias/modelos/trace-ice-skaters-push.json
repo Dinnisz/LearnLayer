@@ -1,0 +1,214 @@
+[
+  {
+    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "question": "Dois patinadores, de massas 60 kg e 40 kg, estão parados sobre o gelo e\nempurram-se mutuamente. O patinador de 60 kg afasta-se com velocidade de\nmódulo 2,0 m/s. Determine o módulo da velocidade do outro patinador.",
+    "candidates": [
+      {
+        "id": "ice-skaters-push",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "ice-skaters-push",
+        "variant": "push",
+        "breaks": "bound-1",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "push",
+          "part": "left",
+          "set": [],
+          "from": 0,
+          "to": 0.14
+        },
+        {
+          "action": "push",
+          "part": "right",
+          "set": [],
+          "from": 0.14,
+          "to": 0.34
+        },
+        {
+          "action": "push",
+          "part": "left",
+          "set": [],
+          "from": 0.34,
+          "to": 0.67
+        },
+        {
+          "action": "push",
+          "part": "ice",
+          "set": [],
+          "from": 0.67,
+          "to": 0.82
+        },
+        {
+          "action": "push",
+          "part": "right",
+          "set": [],
+          "from": 0.82,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "ice-skaters-push",
+        "why": "Referência local",
+        "variant": "push",
+        "breaks": "bound-1",
+        "bindings": [
+          {
+            "param": "m1",
+            "value": 60,
+            "symbol": "m1",
+            "unit": "kg"
+          },
+          {
+            "param": "m2",
+            "value": 40,
+            "symbol": "m2",
+            "unit": "kg"
+          },
+          {
+            "param": "v",
+            "value": 2,
+            "symbol": "v1",
+            "unit": "m/s"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "m1": 60,
+          "m2": 40,
+          "v": 2,
+          "v2": -3
+        },
+        "variant": "push",
+        "readouts": {
+          "m1": "60 kg",
+          "m2": "40 kg",
+          "v": "2 m/s",
+          "v2": "-3 m/s"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "push",
+        "part": "left",
+        "set": [],
+        "from": 0,
+        "to": 0.14,
+        "shot": 0
+      },
+      {
+        "action": "push",
+        "part": "right",
+        "set": [],
+        "from": 0.14,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "push",
+        "part": "left",
+        "set": [],
+        "from": 0.34,
+        "to": 0.67,
+        "shot": 2
+      },
+      {
+        "action": "push",
+        "part": "ice",
+        "set": [],
+        "from": 0.67,
+        "to": 0.82,
+        "shot": 3
+      },
+      {
+        "action": "push",
+        "part": "right",
+        "set": [],
+        "from": 0.82,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "beat": 0,
+    "drawn": {
+      "action": "push",
+      "part": "left",
+      "set": [],
+      "from": 0,
+      "to": 0.14,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "beat": 1,
+    "drawn": {
+      "action": "push",
+      "part": "right",
+      "set": [],
+      "from": 0.14,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "beat": 2,
+    "drawn": {
+      "action": "push",
+      "part": "left",
+      "set": [],
+      "from": 0.34,
+      "to": 0.67,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "beat": 3,
+    "drawn": {
+      "action": "push",
+      "part": "ice",
+      "set": [],
+      "from": 0.67,
+      "to": 0.82,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "beat": 4,
+    "drawn": {
+      "action": "push",
+      "part": "right",
+      "set": [],
+      "from": 0.82,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

@@ -550,7 +550,11 @@ export default function MetaphorCanvas({
         if (leader) leader.style.opacity = opacity;
         const reading = frame.parts[row.id]?.label;
         const text =
-          shot != null && shot < 4 && row.id !== "lens" && row.id !== "road"
+          shot != null &&
+          shot < 4 &&
+          ((row.id === "mass" && action === "heavier") ||
+            (row.id !== "lens" &&
+              !["road", "tap", "drain", "pump", "narrow1", "narrow2", "mass", "left"].includes(row.id)))
             ? row.text.split(" · ")[0].split(" = ")[0]
             : row.id === "angleArc" && reading
               ? row.text.split(" · ")[0] + " · " + reading
@@ -571,6 +575,7 @@ export default function MetaphorCanvas({
           id === "length" && spec.id === "speedometer-odometer" && !pose.label
             ? { ...pose, label: state.readouts.distance }
             : pose;
+        if (shot != null && shot < 2 && id === "stall.sign") continue;
         if (f.presence === 0 || !f.label || (id === "angleArc" && rows.some((r) => r.id === id))) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
@@ -695,6 +700,8 @@ export default function MetaphorCanvas({
     >
       {shot != null && (
         <LessonBoard
+          t={t}
+          linear={from + (to - from) * pageProgress}
           spec={spec}
           state={state}
           shot={shot}

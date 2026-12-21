@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Dois patinadores, de massas 60 kg e 40 kg, estão parados sobre o gelo e\nempurram-se mutuamente. O patinador de 60 kg afasta-se com velocidade de\nmódulo 2,0 m/s. Determine o módulo da velocidade do outro patinador.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "ice-skaters-push",
+    "variant": "push",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Dois patinadores.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "left",
+        "set": [],
+        "from": 0.0,
+        "to": 0.14
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Sessenta e quarenta quilos.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "right",
+        "set": [],
+        "from": 0.14,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Impulsos iguais, sentidos opostos.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "left",
+        "set": [],
+        "from": 0.34,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O gelo real trava o movimento.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "ice",
+        "set": [],
+        "from": 0.67,
+        "to": 0.82
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O mais leve faz três metros por segundo.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "right",
+        "set": [],
+        "from": 0.82,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

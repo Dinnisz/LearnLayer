@@ -52,17 +52,8 @@
       ]
     },
     {
-      "calc": null,
-      "check": null,
       "kind": "analogy",
-      "say": "Imagina dois canos lado a lado ligados à mesma bomba: a bomba é a pilha e cada gargalo é uma resistência. O de três ohms é mais largo, por isso passa mais água.",
-      "scene": {
-        "action": "open",
-        "part": "narrow2",
-        "set": [],
-        "from": 0,
-        "to": 1
-      },
+      "say": "Água é corrente.",
       "show": [
         {
           "op": "highlight",
@@ -79,39 +70,23 @@
           "mistake": null,
           "why": null
         }
-      ]
-    },
-    {
-      "calc": null,
-      "check": null,
-      "kind": "limit",
-      "say": "Mas atenção: se cortares um cano, a água verte; se cortares um fio, a corrente simplesmente para. Num circuito, a carga precisa de um caminho fechado.",
+      ],
       "scene": {
-        "action": "cutPipe",
-        "part": "pipe",
+        "action": "open",
+        "part": "pump",
         "set": [],
-        "from": 0,
-        "to": 1
-      },
-      "show": []
+        "from": 0.0,
+        "to": 0.28
+      }
     },
     {
       "kind": "analogy",
-      "say": "Os inversos das resistências somam-se e dão meio por ohm. A resistência equivalente é de dois ohms.",
-      "calc": null,
-      "check": null,
-      "scene": {
-        "action": "toCircuit",
-        "part": "flowMeter",
-        "set": [],
-        "from": 0,
-        "to": 1
-      },
+      "say": "A pilha alimenta dois ramos.",
       "show": [
         {
           "op": "highlight",
           "step": 1,
-          "term": null,
+          "term": "R_{eq}",
           "option": null,
           "quote": null,
           "label": null,
@@ -123,14 +98,42 @@
           "mistake": null,
           "why": null
         }
-      ]
+      ],
+      "scene": {
+        "action": "open",
+        "part": "narrow1",
+        "set": [],
+        "from": 0.28,
+        "to": 0.73
+      }
     },
     {
-      "kind": "explain",
-      "say": "Divide a tensão de doze volts por esses dois ohms. A pilha fornece seis amperes.",
-      "calc": null,
-      "check": null,
-      "scene": null,
+      "kind": "analogy",
+      "say": "As correntes somam-se.",
+      "show": [],
+      "scene": {
+        "action": "addParallel",
+        "part": "narrow2",
+        "set": [],
+        "from": 0.3,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Um fio cortado não entorna eletrões.",
+      "show": [],
+      "scene": {
+        "action": "cutPipe",
+        "part": "pipe",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O circuito fornece seis amperes.",
       "show": [
         {
           "op": "highlight",
@@ -147,7 +150,14 @@
           "mistake": null,
           "why": null
         }
-      ]
+      ],
+      "scene": {
+        "action": "toCircuit",
+        "part": "flowMeter",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
     },
     {
       "kind": "explain",

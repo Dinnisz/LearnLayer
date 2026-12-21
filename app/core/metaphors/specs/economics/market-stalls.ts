@@ -103,10 +103,10 @@ export default spec({
       p("stall.sign", "card", 1.36, 0.24 + spring(u) * 0.71 + 0.3 * shift, -0.63, 0.65, 0, 1, {
         label: demand
           ? raw < 1
-            ? shown.toFixed(2) + " €"
+            ? shown.toFixed(2) + (!state.readouts.price || state.readouts.price.includes("€") ? " €" : "")
             : undefined
           : u < 1
-            ? (state.values.price * spring(u)).toFixed(2) + " €"
+            ? state.readouts.price
             : undefined,
       }),
     ];

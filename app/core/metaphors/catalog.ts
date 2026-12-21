@@ -40,6 +40,15 @@ for (const [lang, scenes] of [
       if (key.endsWith(".card")) target[key.slice(0, -4) + "spoken"] ??= value;
     }
 }
+// The English glosses and limits are already part of the model's catalogue.
+// Keep only translation overrides in the locale bundle.
+for (const s of entries) {
+  for (const p of s.parts) additions.en[p.labelKey.replace(/thing$/, "concept")] ??= p.standsFor;
+  for (const b of s.breaks) {
+    const card = (additions.en[b.cardKey] ??= b.text);
+    additions.en[b.cardKey.replace(/card$/, "spoken")] ??= card;
+  }
+}
 registry.install(entries, structure);
 export const MetaphorCatalog = {
   version: registry.version,

@@ -123,7 +123,7 @@ export default spec({
         0.71,
         0,
         incoming ? 1 - ramp(u, 0.4, 0.55) : ramp(u, 0.38, 0.54),
-        { focused: true, label: u < 1 && v.wavelength ? Math.round(v.wavelength) + " nm" : undefined },
+        { focused: true, label: u < 1 && u > 0.88 && v.wavelength ? Math.round(v.wavelength) + " nm" : undefined },
       ),
       ...seq(6, (i) => p("shelf" + (i + 1), "block", -0.55, level(i + 1), 0, [1.52, 0.022, 0.65])),
       p("top", "block", -0.55, 1.4, 0, [1.65, 0.025, 0.78]),

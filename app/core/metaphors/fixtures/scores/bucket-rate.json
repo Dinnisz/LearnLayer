@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Um depósito contém inicialmente 10 L de água. Entra água à taxa de 3 L/min e\nsai à taxa de 1 L/min. Determine o volume de água no depósito ao fim de 15\nminutos.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "bucket-rate",
+    "variant": "accumulate",
+    "breaks": "no-negative-level",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Entra e sai.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "tap",
+        "set": [],
+        "from": 0.0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Dez litros. Entram três, sai um.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "drain",
+        "set": [],
+        "from": 0.12,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ganhamos dois litros por minuto.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "bucket",
+        "set": [],
+        "from": 0.34,
+        "to": 0.72
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A água nunca desce abaixo de zero.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "levelMark",
+        "set": [],
+        "from": 0.72,
+        "to": 0.86
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Quinze minutos depois, quarenta litros.",
+      "show": [],
+      "scene": {
+        "action": "fill",
+        "part": "bucket",
+        "set": [],
+        "from": 0.86,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -1,0 +1,226 @@
+[
+  {
+    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "question": "Resolve a equação linear 2x + 1 = x + 3.",
+    "candidates": [
+      {
+        "id": "balance-scale",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "balance-scale",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "balance",
+          "part": "scale",
+          "set": [],
+          "from": 0,
+          "to": 0.38
+        },
+        {
+          "action": "balance",
+          "part": "bag",
+          "set": [],
+          "from": 0.38,
+          "to": 1
+        },
+        {
+          "action": "subtract",
+          "part": "weights",
+          "set": [],
+          "from": 0,
+          "to": 0.73
+        },
+        {
+          "action": "subtract",
+          "part": "scale",
+          "set": [],
+          "from": 0.73,
+          "to": 1
+        },
+        {
+          "action": "toEquation",
+          "part": "bag",
+          "set": [],
+          "from": 0,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "balance-scale",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "bindings": [
+          {
+            "param": "a",
+            "value": 2,
+            "symbol": "a",
+            "unit": ""
+          },
+          {
+            "param": "b",
+            "value": 1,
+            "symbol": "b",
+            "unit": ""
+          },
+          {
+            "param": "c",
+            "value": 1,
+            "symbol": "c",
+            "unit": ""
+          },
+          {
+            "param": "d",
+            "value": 3,
+            "symbol": "d",
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "a": 2,
+          "b": 1,
+          "c": 1,
+          "d": 3,
+          "x": 2,
+          "left": 5,
+          "right": 5
+        },
+        "variant": "standard",
+        "readouts": {
+          "a": "2",
+          "b": "1",
+          "c": "1",
+          "d": "3",
+          "x": "2",
+          "left": "5",
+          "right": "5"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "balance",
+        "part": "scale",
+        "set": [],
+        "from": 0,
+        "to": 0.38,
+        "shot": 0
+      },
+      {
+        "action": "balance",
+        "part": "bag",
+        "set": [],
+        "from": 0.38,
+        "to": 1,
+        "shot": 1
+      },
+      {
+        "action": "subtract",
+        "part": "weights",
+        "set": [],
+        "from": 0,
+        "to": 0.73,
+        "shot": 2
+      },
+      {
+        "action": "subtract",
+        "part": "scale",
+        "set": [],
+        "from": 0.73,
+        "to": 1,
+        "shot": 3
+      },
+      {
+        "action": "toEquation",
+        "part": "bag",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "beat": 0,
+    "drawn": {
+      "action": "balance",
+      "part": "scale",
+      "set": [],
+      "from": 0,
+      "to": 0.38,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "beat": 1,
+    "drawn": {
+      "action": "balance",
+      "part": "bag",
+      "set": [],
+      "from": 0.38,
+      "to": 1,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "beat": 2,
+    "drawn": {
+      "action": "subtract",
+      "part": "weights",
+      "set": [],
+      "from": 0,
+      "to": 0.73,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "beat": 3,
+    "drawn": {
+      "action": "subtract",
+      "part": "scale",
+      "set": [],
+      "from": 0.73,
+      "to": 1,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "beat": 4,
+    "drawn": {
+      "action": "toEquation",
+      "part": "bag",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

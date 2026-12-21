@@ -33,22 +33,8 @@
       ]
     },
     {
-      "calc": null,
-      "check": null,
       "kind": "analogy",
-      "say": "Imagina três balões brancos presos pelo mesmo nó. Cada um representa uma ligação. O balão maior representa o par livre do azoto.",
-      "scene": {
-        "action": "addLonePair",
-        "part": "loneBalloon1",
-        "set": [
-          {
-            "param": "lone",
-            "value": 1
-          }
-        ],
-        "from": 0,
-        "to": 1
-      },
+      "say": "Balões são ligações.",
       "show": [
         {
           "op": "highlight",
@@ -65,29 +51,46 @@
           "mistake": null,
           "why": null
         }
-      ]
+      ],
+      "scene": {
+        "action": "inflate",
+        "part": "knot",
+        "set": [],
+        "from": 0.0,
+        "to": 0.32
+      }
     },
     {
-      "calc": null,
-      "check": null,
       "kind": "analogy",
-      "say": "O balão maior precisa de mais espaço e aproxima os outros três. No amoníaco, o ângulo entre as ligações diminui para cerca de cento e sete graus.",
+      "say": "Três ligações no azoto.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
       "scene": {
-        "action": "showAngle",
-        "part": "loneBalloon1",
-        "set": [
-          {
-            "param": "bonding",
-            "value": 3
-          },
-          {
-            "param": "lone",
-            "value": 1
-          }
-        ],
-        "from": 0,
-        "to": 1
-      },
+        "action": "inflate",
+        "part": "balloon1",
+        "set": [],
+        "from": 0.32,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O par livre aperta o ângulo.",
       "show": [
         {
           "op": "highlight",
@@ -104,45 +107,54 @@
           "mistake": null,
           "why": null
         }
-      ]
+      ],
+      "scene": {
+        "action": "addLonePair",
+        "part": "loneBalloon1",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
     },
     {
-      "calc": null,
-      "check": null,
       "kind": "limit",
-      "say": "Os balões empurram-se quando se tocam. Os pares de eletrões repelem-se à distância.",
+      "say": "Os eletrões repelem-se sem contacto.",
+      "show": [],
+      "scene": {
+        "action": "showAngle",
+        "part": "angleArc",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Pirâmide trigonal, cerca de cento e sete graus.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
       "scene": {
         "action": "morphToMolecule",
         "part": "molecule",
         "set": [],
-        "from": 0,
-        "to": 1
-      },
-      "show": []
-    },
-    {
-      "calc": null,
-      "check": null,
-      "kind": "explain",
-      "say": "Para descrever a forma da molécula, olha apenas para a posição dos átomos. Os três hidrogénios formam a base e o azoto fica no vértice.",
-      "scene": null,
-      "show": [
-        {
-          "op": "highlight",
-          "step": 2,
-          "term": null,
-          "option": null,
-          "quote": null,
-          "label": null,
-          "box": null,
-          "note": null,
-          "on": null,
-          "yaw": null,
-          "point": null,
-          "mistake": null,
-          "why": null
-        }
-      ]
+        "from": 0.0,
+        "to": 1.0
+      }
     },
     {
       "calc": null,

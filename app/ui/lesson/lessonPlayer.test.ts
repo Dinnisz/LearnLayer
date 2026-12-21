@@ -271,9 +271,12 @@ describe("a lesson played beat by beat", () => {
     void player.play(LessonFeed.of(lesson), said.narrate);
     expect(player.state.metaphor).toBeNull();
     await said.next();
-    expect(player.state.metaphor?.scene.part).toBe("narrow2");
+    expect(player.state.metaphor?.scene.part).toBe("pump");
     said.heard(0.5, 1);
     expect(player.state.metaphor?.progress).toBe(0.5);
+    await said.next();
+    await said.next();
+    expect(player.state.metaphor?.scene.part).toBe("narrow2");
     await said.next();
     expect(player.state.metaphor?.limit).toContain("cut-wire");
     player.stop();

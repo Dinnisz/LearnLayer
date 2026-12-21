@@ -57,7 +57,15 @@ export default spec({
       d = hit ? Math.max(0, 1 - 2 * u) : ramp(u, 0.14, 1),
       shift = hit ? Math.max(0, 2 * u - 1) : 0;
     return [
-      p("left", "skater", -0.48 - 1.6 * d + shift, 0, 0, 1, -0.15 * pulse(u, 0, 0.29)),
+      p(
+        "left",
+        "skater",
+        -0.48 - 1.6 * d * (state.readouts.v2 && !hit ? Math.min(1, v.m2 / v.m1) : 1) + shift,
+        0,
+        0,
+        1,
+        -0.15 * pulse(u, 0, 0.29),
+      ),
       p("right", "skater", 0.48 + shift + (hit ? 0 : 1.6 * d * Math.min(1, v.m1 / v.m2)), 0, 0, 1, [
         0,
         pi,
