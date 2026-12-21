@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Calcula o produto escalar dos vetores u = 2, v = 3, θ = 45 °.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "sun-shadow-projection",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "length",
+        "value": 2,
+        "unit": "",
+        "symbol": "u"
+      },
+      {
+        "param": "b",
+        "value": 3,
+        "unit": "",
+        "symbol": "v"
+      },
+      {
+        "param": "angle",
+        "value": 45,
+        "unit": "°",
+        "symbol": "θ"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A haste representa um vetor.",
+      "show": [],
+      "scene": {
+        "action": "project",
+        "part": "pole",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A luz projeta a haste.",
+      "show": [],
+      "scene": {
+        "action": "project",
+        "part": "sun",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A sombra encurta quando a haste sobe.",
+      "show": [],
+      "scene": {
+        "action": "project",
+        "part": "shadow",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Uma projeção escalar pode ser negativa.",
+      "show": [],
+      "scene": {
+        "action": "project",
+        "part": "shadow",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Multiplicamos a projeção pelo outro comprimento.",
+      "show": [],
+      "scene": {
+        "action": "project",
+        "part": "pole",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -430,3 +430,5 @@ Lote 4 · bread-slices-volume e graph-sheet-moves passam a ter cinco planos, lim
 Lote 4 · river-boat-vectors e paper-fold-mirror passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 40 cenas sem guião.
 
 Lote 5 · dominoes-induction e garden-paths-tree passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 38 cenas sem guião.
+
+Lote 5 · sun-shadow-projection e bike-wheel-valve passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 36 cenas sem guião.

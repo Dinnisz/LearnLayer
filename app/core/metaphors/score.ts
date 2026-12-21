@@ -100,6 +100,10 @@ const scripts: Record<string, string> = {
     "bound-1 topple/first/0/.16 topple/row/.16/.35 topple/row/.35/.67 topple/row/.67/.84 topple/row/.84/1",
   "garden-paths-tree":
     "bound-2 follow/walker/0/.16 follow/path/.16/.35 follow/path/.35/.67 follow/walker/.67/.84 follow/path/.84/1",
+  "sun-shadow-projection":
+    "bound-1 project/pole/0/.16 project/sun/.16/.35 project/shadow/.35/.67 project/shadow/.67/.84 project/pole/.84/1",
+  "bike-wheel-valve":
+    "bound-1 turn/wheel/0/.16 turn/valve/.16/.35 turn/vertical/.35/.67 turn/wheel/.67/.84 turn/horizontal/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

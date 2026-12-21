@@ -54,4 +54,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "paper-fold-mirror",
   "dominoes-induction",
   "garden-paths-tree",
+  "sun-shadow-projection",
+  "bike-wheel-valve",
 ]);

@@ -124,6 +124,12 @@ export function LessonBoard(props: BoardProps) {
     case "garden-paths-tree":
       result = "P = " + fmt(v.probability);
       break;
+    case "sun-shadow-projection":
+      result = r.dot ? "u·v ≈ " + r.dot : "";
+      break;
+    case "bike-wheel-valve":
+      result = r.cosine ? "cos θ ≈ " + r.cosine : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;
