@@ -82,4 +82,5 @@ export const integrated: ReadonlySet<string> = new Set([
   "road-map-graph",
   "russian-dolls-recursion",
   "train-cars-linked-list",
+  "circular-flow-pipes",
 ]);

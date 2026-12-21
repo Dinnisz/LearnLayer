@@ -530,7 +530,8 @@
     "firm.thing": "Factory",
     "home.thing": "Home",
     "flow.thing": "Pipes",
-    "title": "Circular flow of income"
+    "title": "Circular flow of income",
+    "result": "Circular flow"
   },
   "cell-factory": {
     "belt.thing": "Line",

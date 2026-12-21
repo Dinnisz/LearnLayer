@@ -152,6 +152,8 @@ const scripts: Record<string, string> = {
     "bound-2 unpack/dolls/0/.15 unpack/dolls/.15/.36 unpack/core/.36/.53 unpack/core/.53/.73 unpack/dolls/.73/1",
   "train-cars-linked-list":
     "bound-1 insert/car/0/.12 insert/link/.12/.29 insert/car/.29/.68 insert/link/.68/.85 insert/car/.85/1",
+  "circular-flow-pipes":
+    "bound-1 circulate/firm/0/.16 circulate/home/.16/.35 circulate/flow/.35/.67 circulate/firm/.67/.84 circulate/flow/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

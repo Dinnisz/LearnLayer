@@ -208,6 +208,9 @@ export function LessonBoard(props: BoardProps) {
     case "train-cars-linked-list":
       result = state.outcome ?? "";
       break;
+    case "circular-flow-pipes":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

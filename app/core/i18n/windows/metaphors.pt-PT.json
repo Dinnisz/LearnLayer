@@ -923,7 +923,8 @@
     "flow.concept": "Rendimento",
     "breaks.bound-1.card": "A economia não é uma máquina.",
     "breaks.bound-2.card": "O dinheiro não se conserva como a água: o crédito cria dinheiro.",
-    "title": "Circuito do rendimento"
+    "title": "Circuito do rendimento",
+    "result": "Fluxo circular"
   },
   "cell-factory": {
     "belt.thing": "Linha",

@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Representa o fluxo circular do rendimento",
+    "work": ""
+  },
+  "analogy": {
+    "id": "circular-flow-pipes",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A fábrica representa as empresas.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "firm",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A casa representa as famílias.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "home",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Bens e pagamentos seguem sentidos opostos.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "flow",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A economia não funciona mecanicamente.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "firm",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os fluxos ligam famílias e empresas.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "flow",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

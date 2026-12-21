@@ -103,3 +103,11 @@ Entraram as oito cenas. As camadas acumulam-se da base para o topo e a chave che
 4646 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 117830 para 118442 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [cell-factory](lotes/7/cell-factory.mp4) · [security-immune](lotes/7/security-immune.mp4) · [car-greenhouse](lotes/7/car-greenhouse.mp4) · [newspaper-pile-strata](lotes/7/newspaper-pile-strata.mp4) · [soup-convection-plates](lotes/7/soup-convection-plates.mp4) · [labeled-boxes-variables](lotes/7/labeled-boxes-variables.mp4) · [light-switches-logic](lotes/7/light-switches-logic.mp4) · [lockers-hash](lotes/7/lockers-hash.mp4)
+
+## Lote 8
+
+Integrei as sete cenas abaixo. Retirei odometer-binary porque as rodas simétricas escondem o transporte entre posições sem algarismos. A fila e a lista apresentam a ordem verificada no fecho. A pesquisa, o grafo e a recursão usam exemplos explícitos de treino.
+
+4744 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118442 para 118999 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[phone-book-binary](lotes/8/phone-book-binary.mp4) · [recipe-algorithm](lotes/8/recipe-algorithm.mp4) · [restaurant-queue](lotes/8/restaurant-queue.mp4) · [road-map-graph](lotes/8/road-map-graph.mp4) · [russian-dolls-recursion](lotes/8/russian-dolls-recursion.mp4) · [train-cars-linked-list](lotes/8/train-cars-linked-list.mp4) · [circular-flow-pipes](lotes/8/circular-flow-pipes.mp4)
