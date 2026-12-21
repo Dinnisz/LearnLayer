@@ -77,6 +77,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "orbital-hotel":
       result = "p^" + fmt(v.electrons);
       break;
+    case "duck-doppler":
+      result = r.heard ? "f′ ≈ " + r.heard : "";
+      break;
+    case "spinning-skater":
+      result = r.omega2 ? "ω₂ = " + r.omega2 : "";
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

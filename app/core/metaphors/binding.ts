@@ -33,7 +33,7 @@ export function grounded(b: Binding, p: ParamSpec, page: string) {
   const literal = /^[-+]?\d/.test(symbol);
   if (!literal && !p.symbols.some((s) => plain(s).toLowerCase() === symbol.toLowerCase())) return false;
   for (const match of text.matchAll(
-    /(?<![\p{L}\d.])([-+]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(1\/min|min-1|\/min|[\p{L}°Ωµ%€]+\d*(?:\/[\p{L}]+\d*)?)?/giu,
+    /(?<![\p{L}\d.])([-+]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*(kg·m2(?:\/s)?|1\/min|min-1|\/min|[\p{L}°Ωµ%€]+\d*(?:\/[\p{L}]+\d*)?)?/giu,
   )) {
     const before = text
       .slice(0, match.index)

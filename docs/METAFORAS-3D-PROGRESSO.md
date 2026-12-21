@@ -356,3 +356,5 @@ Lote 2 · egg-carton-mole e sandwich-limiting passam a ter cinco planos, limite 
 Lote 2 · sponge-buffer e mountain-pass-activation passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 60 cenas sem guião.
 
 Lote 2 · hand-off-redox e orbital-hotel passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 58 cenas sem guião.
+
+Lote 2 · duck-doppler e spinning-skater passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 56 cenas sem guião.

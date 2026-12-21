@@ -55,3 +55,11 @@ Entraram as oito cenas de Física e Química. A onda progride, o gás comprime-s
 3947 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 117631 para 118216 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [rope-wave](lotes/1/rope-wave.mp4) · [particle-box-gas](lotes/1/particle-box-gas.mp4) · [coin-flip-decay](lotes/1/coin-flip-decay.mp4) · [vending-machine-photoelectric](lotes/1/vending-machine-photoelectric.mp4) · [two-balls-drop](lotes/1/two-balls-drop.mp4) · [ball-on-string](lotes/1/ball-on-string.mp4) · [gears-transformer](lotes/1/gears-transformer.mp4) · [dodgem-collisions](lotes/1/dodgem-collisions.mp4)
+
+## Lote 2
+
+Entraram oito cenas. As setas das orbitais e os ovos passam a destacar um elemento presente no plano. O exemplo redox exige dador e recetor explícitos e confirmação dos papéis na resolução. As unidades compostas do momento de inércia já são reconhecidas. O lint indicou uma dependência a declarar no efeito de desenho. Sem exclusões.
+
+4051 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118216 para 118940 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[egg-carton-mole](lotes/2/egg-carton-mole.mp4) · [sandwich-limiting](lotes/2/sandwich-limiting.mp4) · [sponge-buffer](lotes/2/sponge-buffer.mp4) · [mountain-pass-activation](lotes/2/mountain-pass-activation.mp4) · [hand-off-redox](lotes/2/hand-off-redox.mp4) · [orbital-hotel](lotes/2/orbital-hotel.mp4) · [duck-doppler](lotes/2/duck-doppler.mp4) · [spinning-skater](lotes/2/spinning-skater.mp4)

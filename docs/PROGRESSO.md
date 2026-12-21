@@ -455,3 +455,5 @@ Falta:
 4. Ver ao vivo, numa pergunta lida do ecrã com transcrição, a lente e o tamanho da pergunta tipografada. Os sublinhados numa pergunta lida como texto já se veem no browser com `overlay.html?demo=sample` (a pergunta de exemplo do onboarding e a sua resolução de exemplo: passar o rato num passo sublinha «from 0 to 20 m/s»).
 
 Lote 1 de analogias revisto em docs/analogias/README.md. Ficam 64 cenas sem guião.
+
+Lote 2 de analogias revisto em docs/analogias/README.md. Ficam 56 cenas sem guião.
