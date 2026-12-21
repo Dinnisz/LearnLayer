@@ -13,6 +13,7 @@ export const plain = (s: string) =>
     .trim();
 const prefixes: Record<string, number> = { m: 1e-3, k: 1e3, M: 1e6, G: 1e9, n: 1e-9, p: 1e-12, µ: 1e-6, u: 1e-6 };
 function factor(raw: string, unit: string) {
+  if (unit === "" && ["e", "and", "com", "para", "ou"].includes(raw)) return 1;
   if (raw === unit || plain(unit) === raw || (unit === "1/min" && ["min-1", "/min"].includes(raw))) return 1;
   return isUnitWord(raw) && raw.slice(1) === unit ? prefixes[raw[0]] : undefined;
 }

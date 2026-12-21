@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Progressão geométrica com a = 0,5, r = 0,5, n = 4. Compara a soma parcial com a soma infinita.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "half-cake-series",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "a",
+        "symbol": "a",
+        "value": 0.5,
+        "unit": ""
+      },
+      {
+        "param": "r",
+        "symbol": "r",
+        "value": 0.5,
+        "unit": ""
+      },
+      {
+        "param": "n",
+        "symbol": "n",
+        "value": 4,
+        "unit": ""
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Fatias sucessivas.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "slice",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Começamos por metade.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "cake",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada fatia vale metade da anterior.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "plate",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O bolo real tem limites.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "slice",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A soma aproxima-se de um.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "plate",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

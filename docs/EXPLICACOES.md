@@ -349,3 +349,7 @@ Guiões validados em cinco frases, animação por intervalo, resultado calculado
 ### Encenar oito analogias com a resolução e a experiência da mascote
 
 O balde, canos, balões, balança, mola, mercado, patinadores e degraus ganharam cinco planos cada. A mola e a procura usam ações alternativas. O inglês reaproveita o catálogo sem duplicar 480 textos. A leitura sem legendas e os limites a reforçar estão em docs/analogias/modelos. Os testes passaram (3417, mais 12 ignorados), assim como lint, build e Rust. Acréscimo de 113 489 bytes gzip. Segue-se a seleção pelos exames de 2026.
+
+### Adicionar oito guiões para temas das provas de 2026
+
+Seleção local de oito temas de FQA, Matemática A e BG. Critério, vídeos, registos e limitações em docs/analogias/exames. As lições usam exercícios de demonstração e a cadeia animada respeita o comprimento confirmado. Passaram 3425 testes, lint, build e Rust. Acréscimo de 114 728 bytes gzip. Na janela completa a mascote ainda pode cobrir a resposta lateral.

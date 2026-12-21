@@ -22,6 +22,22 @@ const scripts: Record<string, string> = {
   "ice-skaters-push": "bound-1 push/left/0/.14 push/right/.14/.34 push/left/.34/.67 push/ice/.67/.82 push/right/.82/1",
   "energy-stairs":
     "no-climbing emit/energyAxis/0/.12 emit/electron/.12/.36 emit/photon/.36/.69 emit/energyAxis/.69/.84 emit/photon/.84/1",
+  "recycling-rock-cycle":
+    "bound-2 cycle/stone/0/.15 cycle/bins/.15/.34 cycle/stone/.34/.68 cycle/route/.68/.84 cycle/bins/.84/1",
+  "recipe-photocopy-protein":
+    "bound-2 read/library/0/.15 read/copy/.15/.34 read/cook/.34/.68 read/chain/.68/.84 read/chain/.84/1",
+  "two-pumps-circulation":
+    "bound-1 circulate/heart/0/.15 circulate/lungs/.15/.34 circulate/body/.34/.68 circulate/body/.68/.84 circulate/heart/.84/1",
+  "ball-landscape":
+    "rolling-energy release/puck/0/.15 release/heightBar/.15/.34 release/speedBar/.34/.68 release/landscape/.68/.84 release/speedBar/.84/1",
+  "dance-couples-equilibrium":
+    "bound-2 exchange/solo/0/.15 exchange/pairs/.15/.34 exchange/solo/.34/.68 exchange/floor/.68/.84 exchange/pairs/.84/1",
+  "marching-band-refraction":
+    "bound-2 cross/row/0/.15 cross/road/.15/.34 cross/sand/.34/.68 cross/row/.68/.84 cross/row/.84/1",
+  "half-cake-series":
+    "bound-2 halve/slice/0/.15 halve/cake/.15/.34 halve/plate/.34/.68 halve/slice/.68/.84 halve/plate/.84/1",
+  "turntable-zoom-complex":
+    "bound-1 raisePower/arm/0/.15 raisePower/turntable/.15/.34 raisePower/arm/.34/.68 raisePower/turntable/.68/.84 raisePower/arm/.84/1",
 };
 export function score(id: string) {
   const row = scripts[id];

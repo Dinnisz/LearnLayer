@@ -61,7 +61,7 @@ export default spec({
     const v = state.values;
     return [
       p("plate", "disc", 0, -0.62, 0, [3.32, 0.49, 1.91], 0, 1, {
-        label: u < 1 ? (v.sum * (1 - v.r ** Math.floor(u * 6))).toFixed(3) : undefined,
+        label: u < 1 ? (v.sum * (1 - v.r ** Math.floor(u * Math.min(v.n, 6)))).toFixed(3) : undefined,
       }),
       ...seq(6, (i) => {
         const width = v.r ** i * (1 - v.r);
@@ -73,7 +73,7 @@ export default spec({
           i === 0 ? u * 0.91 : 0,
           [3.22 * width, 0.79, 1.3],
           0,
-          stagger(i, 6, u, 0.8),
+          state.readouts.partial && i >= v.n ? 0 : stagger(i, state.readouts.partial ? Math.min(6, v.n) : 6, u, 0.8),
         );
       }),
     ];

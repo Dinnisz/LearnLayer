@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Equilíbrio químico A + B ⇌ AB. Concentrações iniciais A = 1 mol/L, B = 1 mol/L, sem produto. Kc = 4 L/mol. Determina a concentração final de AB.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "dance-couples-equilibrium",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "A",
+        "symbol": "A",
+        "value": 1,
+        "unit": "mol/L"
+      },
+      {
+        "param": "B",
+        "symbol": "B",
+        "value": 1,
+        "unit": "mol/L"
+      },
+      {
+        "param": "K",
+        "symbol": "Kc",
+        "value": 4,
+        "unit": "L/mol"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Um baile.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "solo",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Duas pessoas formam um par.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "pairs",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Outros pares separam-se ao mesmo ritmo.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "solo",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A constante depende da temperatura.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "floor",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cerca de zero vírgula sessenta e um mol por litro.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "pairs",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

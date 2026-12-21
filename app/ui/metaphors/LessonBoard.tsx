@@ -27,7 +27,62 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     hi = 1,
     area = false;
   let plot = false;
+  const concept = (id: string) => {
+    const key = spec.parts.find((part) => part.id === id)!.labelKey;
+    return t(spec.mapping.find((m) => m.thingKey === key)!.conceptKey);
+  };
   switch (spec.id) {
+    case "recycling-rock-cycle":
+      rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
+      warning = "● ⇄ ▲ ⇄ ◇";
+      result = t("metaphor.rockRoutes");
+      break;
+    case "two-pumps-circulation": {
+      rows = ["♥ → " + concept("lungs") + " → ♥", "♥ → " + concept("body") + " → ♥"];
+      warning = "O₂ ⇄ CO₂";
+      result = t("metaphor.doubleCircuit");
+      break;
+    }
+    case "recipe-photocopy-protein":
+      rows = [
+        "RNA → " + concept("cook"),
+        (state.items ?? []).slice(0, Math.ceil(u * (state.items?.length ?? 0))).join(" · "),
+      ];
+      result = state.items?.join("–") ?? "";
+      warning = "RNA → AA";
+      break;
+    case "ball-landscape":
+      rows = ["Eₚ = mgh", "Eₚ ↓   Eₖ ↑", "Eₖ = ½mv²"];
+      result = "Eₖ ≈ " + r.kinetic;
+      warning = "↻   + ½Iω²";
+      f = (x) => v.mass * v.g * (v.h0 - x * (v.h0 - v.h));
+      g = (x) => v.kinetic * x;
+      plot = true;
+      u = Math.sin((Math.PI * u) / 2) ** 2;
+      break;
+    case "dance-couples-equilibrium":
+      rows = ["A + B ⇌ AB", "Kc = " + r.K, "v(→) = v(←)"];
+      warning = "T ↕    K(T)";
+      result = "[AB] ≈ " + r.product;
+      break;
+    case "marching-band-refraction":
+      rows = ["n₁ = " + r.n1 + " · n₂ = " + r.n2, "θ₁ = " + r.angle, "n₁ sin θ₁ = n₂ sin θ₂"];
+      warning = "f₁ = f₂";
+      result = "θ₂ ≈ " + r.refracted;
+      break;
+    case "half-cake-series":
+      rows = ["a = " + r.a + " · r = " + r.r, "S(" + r.n + ") ≈ " + r.partial, "S∞ = a / (1 − r)"];
+      hi = Math.min(6, v.n);
+      f = (x) => v.sum * (1 - v.r ** Math.floor(x));
+      warning = "n → ∞";
+      result = "S∞ ≈ " + r.sum;
+      plot = true;
+      break;
+    case "turntable-zoom-complex":
+      rows = ["r = " + r.r, "θ = " + r.theta, "rⁿ · exp(i nθ)"];
+      result = "rⁿ ≈ " + r.radius + " · arg ≈ " + r.phase + " (mod 2π)";
+      warning = "z + w  →";
+      break;
     case "bucket-rate": {
       if (state.variant === "exponential") {
         rows = [r.sourceLevel!, "τ = RC = " + r.tau, "t = " + r.tEnd];

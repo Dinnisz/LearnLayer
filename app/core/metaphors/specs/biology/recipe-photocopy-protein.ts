@@ -74,7 +74,7 @@ export default spec({
           0.72,
           0.26,
           0,
-          stagger(i, 6, ramp(u, 0.32, 1), 0.8),
+          i < (state.items?.length ?? 6) ? stagger(i, state.items?.length ?? 6, ramp(u, 0.32, 1), 0.8) : 0,
           {
             label: state.items?.[i],
           },

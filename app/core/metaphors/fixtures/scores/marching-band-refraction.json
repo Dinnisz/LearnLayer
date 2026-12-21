@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Lei de Snell da refração. n1 = 1, n2 = 1,5, θ1 = 55°. Qual é o ângulo de refração?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "marching-band-refraction",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "n1",
+        "symbol": "n1",
+        "value": 1,
+        "unit": ""
+      },
+      {
+        "param": "n2",
+        "symbol": "n2",
+        "value": 1.5,
+        "unit": ""
+      },
+      {
+        "param": "angle",
+        "symbol": "θ1",
+        "value": 55,
+        "unit": "°"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Uma fila avança.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "row",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Chega à fronteira em diagonal.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "road",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Um lado abranda e a fila vira.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "sand",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A frequência mantém-se.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "row",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O ângulo é aproximadamente trinta e três graus.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "row",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}
