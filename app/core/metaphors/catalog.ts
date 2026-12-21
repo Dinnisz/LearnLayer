@@ -43,7 +43,13 @@ for (const [lang, scenes] of [
 // The English glosses and limits are already part of the model's catalogue.
 // Keep only translation overrides in the locale bundle.
 for (const s of entries) {
-  for (const p of s.parts) additions.en[p.labelKey.replace(/thing$/, "concept")] ??= p.standsFor;
+  // An English title is the first thing the scene holds, and a piece is named by its id («eggs» → «Eggs»), unless
+  // metaphors.en.json says otherwise.
+  additions.en[s.titleKey] ??= s.holds[0];
+  for (const p of s.parts) {
+    additions.en[p.labelKey] ??= p.id[0].toUpperCase() + p.id.slice(1);
+    additions.en[p.labelKey.replace(/thing$/, "concept")] ??= p.standsFor;
+  }
   for (const b of s.breaks) {
     const card = (additions.en[b.cardKey] ??= b.text);
     additions.en[b.cardKey.replace(/card$/, "spoken")] ??= card;

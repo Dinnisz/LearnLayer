@@ -431,3 +431,4 @@ As variantes de fluxo, de fila e de inibição ganharam planos próprios. O fech
 
 Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referências e 71 vídeos novos. Faltam o contador binário e a avaliação com voz real.
 - 2026-12-21: verificação estrutural reposta em `metaphorLesson.ts`; teste de coerência entre a última frase e o resultado (`LessonBoard.test.tsx`); correções de texto em rope-wave, ball-on-string, cell-factory, orbital-hotel e drumbeat-meter.
+- 2026-12-21: peso. A lista de cenas integradas passa a sair da tabela de guiões (`score.ts`, `scored`), e o inglês deixa de repetir o título (= `holds[0]`) e os nomes de peças iguais ao id (`eggs` → «Eggs»): `catalog.ts` preenche-os. Soma gzip -9 de JS+CSS: 1 508 927 → 1 506 939 bytes (acréscimo face a 33e0301: 119 565 → 117 577 com a base compilada aqui; 120 100 → 118 112 com a base do relatório do Codex, 1 388 827).

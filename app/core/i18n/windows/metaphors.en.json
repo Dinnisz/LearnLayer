@@ -64,31 +64,22 @@
     "graph": "Graph"
   },
   "water-circuit": {
-    "pump.thing": "Pump",
-    "pipe.thing": "Pipe",
     "narrow1.thing": "Narrow section",
     "narrow2.thing": "Narrow section",
     "narrow3.thing": "Narrow section",
-    "junction.thing": "Junction",
     "flowMeter.thing": "Flow",
     "pressureGauge.thing": "Pressure",
     "title": "Water in pipes"
   },
   "restaurant-queue": {
-    "door.thing": "Door",
     "queue.thing": "Line",
-    "counter.thing": "Counter",
     "waiter1.thing": "Waiter",
     "waiter2.thing": "Waiter",
     "waiter3.thing": "Waiter",
     "plateStack.thing": "Plates",
-    "kitchen.thing": "Kitchen",
     "title": "The restaurant"
   },
   "bucket-rate": {
-    "tap.thing": "Tap",
-    "drain.thing": "Drain",
-    "bucket.thing": "Bucket",
     "reservoir.thing": "Tank",
     "thinPipe.thing": "Thin pipe",
     "levelMark.thing": "Level",
@@ -100,34 +91,21 @@
     "landscape.thing": "Terrain",
     "speedBar.thing": "Motion",
     "heightBar.thing": "Height",
-    "valley.thing": "Valley",
-    "peak.thing": "Peak",
     "saddle.thing": "Pass",
-    "gradientArrow.thing": "Arrow",
-    "title": "Energy and critical points"
+    "gradientArrow.thing": "Arrow"
   },
   "paddle-wheel": {
-    "wheel.thing": "Wheel",
-    "river.thing": "River",
     "axisArrow.thing": "Axis",
-    "probePoint.thing": "Probe",
-    "title": "Local curl and circulation"
+    "probePoint.thing": "Probe"
   },
   "rain-net": {
-    "ring.thing": "Hoop",
-    "rain.thing": "Rain",
-    "normal.thing": "Normal",
-    "box.thing": "Box",
-    "source.thing": "Source",
-    "title": "Flux through a surface"
+    "ring.thing": "Hoop"
   },
   "balloons-vsepr": {
     "angleArc.thing": "Arc",
-    "knot.thing": "Knot",
     "balloon1.thing": "Balloon",
     "loneBalloon1.thing": "Larger balloon",
     "molecule.thing": "Model",
-    "title": "VSEPR and bond angles",
     "balloon2.thing": "Balloon 2",
     "balloon3.thing": "Balloon 3",
     "balloon4.thing": "Balloon 4",
@@ -140,9 +118,7 @@
     "electron.thing": "Bead",
     "photon.thing": "Wave",
     "shelf1.thing": "Shelf",
-    "top.thing": "Top",
     "energyAxis.thing": "Axis",
-    "title": "Hydrogen spectrum",
     "shelf2.thing": "Shelf 2",
     "shelf3.thing": "Shelf 3",
     "shelf4.thing": "Shelf 4",
@@ -152,502 +128,269 @@
   "spring-mass": {
     "mass.thing": "Block",
     "coil.thing": "Spring",
-    "bench.thing": "Table",
-    "title": "Hooke and harmonic motion"
+    "bench.thing": "Table"
   },
   "rope-wave": {
-    "crest.thing": "Crest",
-    "rope.thing": "Rope",
-    "travel.thing": "Arrow",
-    "title": "Wave propagation"
+    "travel.thing": "Arrow"
   },
   "duck-doppler": {
-    "duck.thing": "Duck",
-    "front.thing": "Rings",
-    "title": "Doppler shift"
+    "front.thing": "Rings"
   },
   "ice-skaters-push": {
     "left.thing": "Skater",
-    "right.thing": "Partner",
-    "ice.thing": "Ice",
-    "title": "Linear momentum"
+    "right.thing": "Partner"
   },
   "spinning-skater": {
     "body.thing": "Skater",
-    "arms.thing": "Arms",
-    "track.thing": "Rink",
-    "title": "Angular momentum"
+    "track.thing": "Rink"
   },
   "bus-brake-inertia": {
     "rider.thing": "Passenger",
-    "bus.thing": "Bus",
-    "title": "Inertia during braking",
     "result": "Inertia"
   },
   "ball-on-string": {
-    "ball.thing": "Ball",
-    "cord.thing": "String",
-    "centre.thing": "Centre",
-    "title": "Centripetal force"
+    "cord.thing": "String"
   },
   "two-balls-drop": {
     "moving.thing": "Launch",
-    "still.thing": "Drop",
-    "ground.thing": "Ground",
-    "title": "Projectile motion"
+    "still.thing": "Drop"
   },
   "dance-floor-heat": {
     "crowd.thing": "Group",
-    "floor.thing": "Floor",
-    "title": "Thermal agitation",
     "result": "Thermal expansion"
   },
   "particle-box-gas": {
-    "piston.thing": "Piston",
-    "box.thing": "Box",
-    "gas.thing": "Balls",
-    "title": "Ideal gas law"
+    "gas.thing": "Balls"
   },
   "flywheel-inductor": {
     "rotor.thing": "Flywheel",
-    "torque.thing": "Arrow",
-    "axis.thing": "Axis",
-    "title": "Inductance and RL circuits"
+    "torque.thing": "Arrow"
   },
   "marching-band-refraction": {
-    "row.thing": "Rank",
-    "road.thing": "Road",
-    "sand.thing": "Sand",
-    "title": "Snell law"
+    "row.thing": "Rank"
   },
   "vending-machine-photoelectric": {
-    "token.thing": "Coin",
-    "machine.thing": "Machine",
-    "sweet.thing": "Sweet",
-    "title": "Photoelectric threshold"
-  },
-  "coin-flip-decay": {
-    "coins.thing": "Coins",
-    "tray.thing": "Tray",
-    "title": "Radioactive decay"
+    "token.thing": "Coin"
   },
   "gears-transformer": {
     "drive.thing": "Gear",
-    "driven.thing": "Large gear",
-    "title": "Ideal transformer"
-  },
-  "piston-ac": {
-    "piston.thing": "Piston",
-    "pipe.thing": "Pipe",
-    "neck.thing": "Neck",
-    "title": "Alternating current"
+    "driven.thing": "Large gear"
   },
   "dance-couples-equilibrium": {
-    "pairs.thing": "Pairs",
-    "solo.thing": "Dancers",
-    "floor.thing": "Floor",
-    "title": "Dynamic equilibrium"
+    "solo.thing": "Dancers"
   },
   "mountain-pass-activation": {
     "runner.thing": "Ball",
-    "ridge.thing": "Ridge",
     "tunnel.thing": "Pass",
-    "end.thing": "Valley",
-    "title": "Activation energy and catalysts"
-  },
-  "orbital-hotel": {
-    "guests.thing": "Guests",
-    "rooms.thing": "Rooms",
-    "title": "Pauli and Hund rules"
+    "end.thing": "Valley"
   },
   "sandwich-limiting": {
-    "bread.thing": "Bread",
-    "filling.thing": "Filling",
-    "bench.thing": "Counter",
-    "title": "Limiting reactant"
+    "bench.thing": "Counter"
   },
   "egg-carton-mole": {
-    "eggs.thing": "Eggs",
-    "pack.thing": "Carton",
-    "scale.thing": "Scale",
-    "title": "Moles and molar mass"
+    "pack.thing": "Carton"
   },
   "sponge-buffer": {
-    "sponge.thing": "Sponge",
     "acid.thing": "Drops",
-    "title": "Buffer capacity",
     "result": "Buffering"
   },
   "hand-off-redox": {
     "electron.thing": "Ball",
-    "donor.thing": "Donor",
     "acceptor.thing": "Receiver",
-    "rail.thing": "Rail",
-    "title": "Oxidation and reduction",
     "result": "Oxidant"
   },
   "magnets-bonds": {
-    "lattice.thing": "Lattice",
     "weak.thing": "Magnets",
-    "title": "Ionic and intermolecular forces",
     "result": "Energy absorbed"
   },
   "full-bus-saturation": {
-    "passengers.thing": "Passengers",
     "bus.thing": "Capacity",
-    "outside.thing": "Stop",
-    "title": "Saturation and solubility"
+    "outside.thing": "Stop"
   },
   "dodgem-collisions": {
     "cart.thing": "Cars",
     "arena.thing": "Track",
-    "title": "Collision theory",
     "result": "Effective collisions"
   },
   "balance-scale": {
-    "bag.thing": "Bag",
-    "scale.thing": "Scales",
-    "weights.thing": "Weights",
-    "title": "Linear equations"
-  },
-  "function-machine": {
-    "input.thing": "Input",
-    "machine.thing": "Machine",
-    "output.thing": "Output",
-    "title": "Function composition"
-  },
-  "graph-sheet-moves": {
-    "sheet.thing": "Sheet",
-    "grid.thing": "Grid",
-    "curve.thing": "Curve",
-    "title": "Graph transformations"
+    "scale.thing": "Scales"
   },
   "bike-wheel-valve": {
-    "valve.thing": "Valve",
     "vertical.thing": "Height",
-    "horizontal.thing": "Base",
-    "wheel.thing": "Wheel",
-    "title": "Unit circle and radians"
+    "horizontal.thing": "Base"
   },
   "doubling-jar": {
-    "colony.thing": "Beads",
-    "jar.thing": "Jar",
-    "title": "Exponential growth and logarithms"
+    "colony.thing": "Beads"
   },
   "dominoes-induction": {
-    "first.thing": "First tile",
-    "row.thing": "Row",
-    "title": "Mathematical induction"
-  },
-  "half-cake-series": {
-    "slice.thing": "Slice",
-    "cake.thing": "Cake",
-    "plate.thing": "Plate",
-    "title": "Convergent geometric series"
+    "first.thing": "First tile"
   },
   "garden-paths-tree": {
-    "path.thing": "Paths",
-    "walker.thing": "Walker",
-    "title": "Probability trees"
+    "path.thing": "Paths"
   },
   "marble-bag": {
-    "draw.thing": "Draw",
-    "bag.thing": "Bag",
-    "rest.thing": "Marbles",
-    "title": "Sampling and combinations"
+    "rest.thing": "Marbles"
   },
   "galton-board": {
     "bead.thing": "Ball",
-    "pegs.thing": "Pins",
-    "bins.thing": "Bins",
-    "title": "Binomial distribution"
+    "pegs.thing": "Pins"
   },
   "paper-fold-mirror": {
-    "paper.thing": "Sheet",
-    "ink.thing": "Ink",
-    "fold.thing": "Fold",
-    "title": "Reflection symmetry"
-  },
-  "river-boat-vectors": {
-    "boat.thing": "Boat",
-    "river.thing": "River",
-    "motor.thing": "Motor",
-    "title": "Vector addition"
+    "paper.thing": "Sheet"
   },
   "sun-shadow-projection": {
-    "shadow.thing": "Shadow",
     "pole.thing": "Rod",
-    "sun.thing": "Rays",
-    "title": "Scalar product and projection"
+    "sun.thing": "Rays"
   },
   "turntable-zoom-complex": {
-    "arm.thing": "Arrow",
-    "turntable.thing": "Turntable",
-    "title": "Complex powers"
-  },
-  "door-walker-limit": {
-    "walker.thing": "Walker",
-    "door.thing": "Door",
-    "title": "Sequence limits"
+    "arm.thing": "Arrow"
   },
   "stairs-slope": {
-    "steps.thing": "Stairs",
-    "rise.thing": "Rise",
-    "run.thing": "Run",
-    "title": "Slope and average rate"
+    "steps.thing": "Stairs"
   },
   "speedometer-odometer": {
     "dial.thing": "Speedometer",
-    "length.thing": "Odometer",
-    "road.thing": "Road",
-    "title": "Fundamental theorem of calculus"
-  },
-  "zoom-lens-tangent": {
-    "lens.thing": "Lens",
-    "line.thing": "Line",
-    "curve.thing": "Curve",
-    "title": "Tangent and linearization"
-  },
-  "bread-slices-volume": {
-    "slice.thing": "Slice",
-    "loaf.thing": "Loaf",
-    "board.thing": "Board",
-    "title": "Volume by slicing"
+    "length.thing": "Odometer"
   },
   "hiking-map": {
-    "walker.thing": "Walker",
-    "hill.thing": "Hill",
-    "map.thing": "Map",
-    "direction.thing": "Arrow",
-    "title": "Gradient and directional derivatives"
+    "direction.thing": "Arrow"
   },
   "rubber-grid": {
-    "grid.thing": "Grid",
-    "patch.thing": "Cell",
-    "title": "Jacobian area scale"
+    "patch.thing": "Cell"
   },
   "trail-on-hill": {
     "peak.thing": "Marker",
-    "trail.thing": "Trail",
-    "mountain.thing": "Hillside",
-    "title": "Lagrange multipliers"
+    "mountain.thing": "Hillside"
   },
   "car-prediction-taylor": {
-    "car.thing": "Car",
-    "track.thing": "Path",
-    "arrow.thing": "Arrow",
-    "title": "Taylor approximation"
-  },
-  "cart-in-wind": {
-    "cart.thing": "Cart",
-    "wind.thing": "Wind",
-    "path.thing": "Path",
-    "title": "Work and line integrals"
+    "track.thing": "Path"
   },
   "labeled-boxes-variables": {
-    "tag.thing": "Label",
-    "box.thing": "Box",
-    "title": "Assignments and aliasing"
+    "tag.thing": "Label"
   },
   "russian-dolls-recursion": {
-    "dolls.thing": "Dolls",
-    "core.thing": "Centre",
-    "title": "Recursive calls"
+    "core.thing": "Centre"
   },
   "phone-book-binary": {
-    "page.thing": "Page",
-    "book.thing": "List",
-    "title": "Binary search"
-  },
-  "lockers-hash": {
-    "key.thing": "Key",
-    "lockers.thing": "Lockers",
-    "title": "Hash table buckets"
+    "book.thing": "List"
   },
   "train-cars-linked-list": {
     "car.thing": "Carriage",
-    "link.thing": "Coupler",
-    "title": "Linked list insertion"
+    "link.thing": "Coupler"
   },
   "road-map-graph": {
-    "marker.thing": "GPS",
-    "roads.thing": "Roads",
-    "title": "Shortest paths"
+    "marker.thing": "GPS"
   },
   "recipe-algorithm": {
-    "cook.thing": "Cook",
     "steps.thing": "Recipe",
     "dish.thing": "Plate",
-    "title": "Algorithm steps",
     "result": "Sequence of instructions"
   },
   "light-switches-logic": {
-    "lamp.thing": "Lamp",
     "switch.thing": "Switches",
-    "base.thing": "Board",
-    "title": "Boolean gates"
+    "base.thing": "Board"
   },
   "odometer-binary": {
-    "bits.thing": "Wheels",
-    "case.thing": "Case",
-    "title": "Binary addition"
+    "bits.thing": "Wheels"
   },
   "bridge-argument": {
     "deck.thing": "Bridge",
     "support.thing": "Pillars",
     "support.concept": "Premises",
-    "title": "Premises and conclusion",
     "result": "Deductive validity"
   },
   "nested-boxes-classes": {
     "inner.thing": "Small box",
     "outer.thing": "Large box",
     "middle.thing": "Middle box",
-    "title": "Categorical syllogisms",
     "result": "Valid syllogism"
   },
   "courtroom": {
     "balance.thing": "Scales",
-    "judge.thing": "Judge",
     "case.thing": "Bench",
-    "title": "Burden of proof",
     "result": "Burden of proof"
   },
   "market-stalls": {
-    "stall.thing": "Stalls",
-    "buyers.thing": "Buyers",
-    "title": "Linear supply and demand"
+    "stall.thing": "Stalls"
   },
   "one-oven-bakery": {
-    "oven.thing": "Oven",
-    "loaf.thing": "Bread",
-    "cake.thing": "Cake",
-    "title": "Opportunity cost"
-  },
-  "rubber-band-elasticity": {
-    "band.thing": "Band",
-    "ends.thing": "Ends",
-    "title": "Midpoint price elasticity"
+    "loaf.thing": "Bread"
   },
   "circular-flow-pipes": {
     "firm.thing": "Factory",
-    "home.thing": "Home",
     "flow.thing": "Pipes",
-    "title": "Circular flow of income",
     "result": "Circular flow"
   },
   "cell-factory": {
     "belt.thing": "Line",
-    "office.thing": "Office",
     "power.thing": "Plant",
-    "gate.thing": "Gate",
     "pack.thing": "Packing",
-    "title": "Cell organelles",
     "result": "Division of labour"
   },
   "zipper-dna": {
-    "teeth.thing": "Teeth",
     "runner.thing": "Slider",
-    "copy.thing": "New teeth",
-    "title": "Complementary DNA strands"
+    "copy.thing": "New teeth"
   },
   "recipe-photocopy-protein": {
-    "copy.thing": "Copy",
-    "library.thing": "Library",
-    "cook.thing": "Cook",
-    "chain.thing": "Beads",
-    "title": "Protein synthesis"
+    "chain.thing": "Beads"
   },
   "lock-key-enzyme": {
-    "key.thing": "Key",
-    "lock.thing": "Lock",
-    "title": "Enzyme specificity",
     "result": "Enzyme catalysis",
     "blocked": "Competitive inhibition"
   },
   "relay-neuron": {
-    "baton.thing": "Baton",
-    "runners.thing": "Runners",
-    "gap.thing": "Gap",
-    "title": "Neural transmission",
     "result": "Synaptic transmission"
   },
   "security-immune": {
-    "guards.thing": "Guards",
     "entry.thing": "Door",
-    "badge.thing": "Badge",
-    "title": "Immune memory",
     "result": "Memory lymphocytes"
   },
   "two-pumps-circulation": {
     "heart.thing": "Pumps",
     "lungs.thing": "Short loop",
-    "body.thing": "Long loop",
-    "title": "Pulmonary and systemic circulation"
+    "body.thing": "Long loop"
   },
   "sieve-osmosis": {
     "water.thing": "Drops",
     "mesh.thing": "Sieve",
     "solute.thing": "Balls",
-    "title": "Osmosis",
     "result": "Osmosis"
   },
   "card-decks-meiosis": {
-    "draw.thing": "Cards",
-    "decks.thing": "Decks",
-    "title": "Mendelian inheritance"
+    "draw.thing": "Cards"
   },
   "trophic-relay-energy": {
     "producer.thing": "First bucket",
     "primary.thing": "Second bucket",
-    "secondary.thing": "Last bucket",
-    "title": "Trophic energy transfer"
+    "secondary.thing": "Last bucket"
   },
   "soup-convection-plates": {
     "plates.thing": "Bread",
-    "pan.thing": "Pan",
     "current.thing": "Movement",
-    "title": "Plate tectonics",
     "result": "Divergent boundary"
   },
   "newspaper-pile-strata": {
-    "papers.thing": "Papers",
-    "bottom.thing": "Base",
-    "title": "Relative dating"
+    "bottom.thing": "Base"
   },
   "car-greenhouse": {
-    "car.thing": "Car",
     "sun.thing": "Rays",
     "heat.thing": "Waves",
-    "title": "Greenhouse warming",
     "result": "Greenhouse effect"
   },
   "recycling-rock-cycle": {
     "stone.thing": "Material",
-    "bins.thing": "Bins",
-    "route.thing": "Routes",
-    "title": "Rock cycle"
+    "route.thing": "Routes"
   },
   "house-argumentative-text": {
-    "roof.thing": "Roof",
     "base.thing": "Foundation",
-    "walls.thing": "Walls",
-    "window.thing": "Window",
-    "title": "Argumentative text structure",
     "result": "Argumentative text"
   },
   "river-causes-history": {
     "tributary.thing": "Tributaries",
-    "river.thing": "River",
-    "delta.thing": "Delta",
-    "title": "Multiple historical causes",
     "result": "Multiple causes"
   },
   "drumbeat-meter": {
-    "result": "{n} metrical syllables",
-    "drum.thing": "Drum",
-    "stick.thing": "Stick",
-    "title": "Poetic metre"
+    "result": "{n} metrical syllables"
   },
   "area": {
     "math": "Mathematics",

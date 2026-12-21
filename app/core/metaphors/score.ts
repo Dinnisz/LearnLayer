@@ -170,6 +170,8 @@ const scripts: Record<string, string> = {
   "river-causes-history":
     "bound-1 merge/tributary/0/.15 merge/tributary/.15/.33 merge/river/.33/.57 merge/river/.57/.72 merge/delta/.72/1",
 };
+/** Every scene with a five-shot score. */
+export const scored: readonly string[] = Object.keys(scripts);
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];
   if (id === "energy-stairs" && absorption)
