@@ -95,6 +95,7 @@ export interface MetaphorState<P extends string = string> {
   locale?: "pt-PT" | "en";
   ideal?: boolean;
   damped?: boolean;
+  outcome?: string;
   previousAction?: string;
   items?: string[];
   ops?: string[];

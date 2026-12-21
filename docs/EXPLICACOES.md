@@ -458,3 +458,5 @@ Lote 7 · soup-convection-plates e labeled-boxes-variables passam a ter cinco pl
 Lote 7 · light-switches-logic e lockers-hash passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 16 cenas sem guião.
 
 Lote 8 · phone-book-binary e recipe-algorithm passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 14 cenas sem guião.
+
+Lote 8 · restaurant-queue e road-map-graph passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 12 cenas sem guião.

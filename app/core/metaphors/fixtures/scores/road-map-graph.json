@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Executa Dijkstra neste grafo ponderado não orientado. AB custa 2, BC custa 1, AD custa 4 e DC custa 3. Qual a distância de A a C?",
+    "work": "A distância é 3."
+  },
+  "analogy": {
+    "id": "road-map-graph",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "cost",
+        "symbol": "2",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "As estradas representam arestas.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "roads",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O marcador parte da origem.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "marker",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Seguimos o percurso de menor custo.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "marker",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Dijkstra exige pesos não negativos.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "roads",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Somamos os custos das arestas percorridas.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "marker",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -78,4 +78,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "lockers-hash",
   "phone-book-binary",
   "recipe-algorithm",
+  "restaurant-queue",
+  "road-map-graph",
 ]);

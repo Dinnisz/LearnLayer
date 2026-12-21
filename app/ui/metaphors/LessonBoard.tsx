@@ -196,6 +196,12 @@ export function LessonBoard(props: BoardProps) {
     case "recipe-algorithm":
       result = t(`metaphor.${spec.id}.result`);
       break;
+    case "restaurant-queue":
+      result = state.outcome ?? "";
+      break;
+    case "road-map-graph":
+      result = "d = " + fmt(v.distance);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

@@ -118,7 +118,8 @@ export function review(ctx: Context, raw: unknown): Review {
     a.bindings = a.bindings.filter((b) => b.param !== param);
     a.bindings.push({ param, value, symbol: s.params[param].symbols[0], unit: s.params[param].unit });
   }
-  let reason = invariantFailure(s, v, variant, ctx.work ?? "");
+  const structural = s.tier === "E" && variant !== "rates";
+  let reason = structural ? null : invariantFailure(s, v, variant, ctx.work ?? "");
   if (!presetMatches(s.id, variant, page)) reason = "Unconfirmed model";
   if (s.id === "bucket-rate") {
     const inputs =
@@ -132,7 +133,7 @@ export function review(ctx: Context, raw: unknown): Review {
   if (s.id === "bucket-rate" && variant === "accumulate" && (v.level0 < 0 || (s.derive(v, variant).level ?? 0) < 0))
     reason = "Negative volume";
   if (s.id === "water-circuit" && v.head == null) reason = "Missing voltage";
-  const derived = s.derive(v, variant);
+  const derived = structural ? {} : s.derive(v, variant);
   const readouts: Record<string, string> = {};
   for (const [k, n] of Object.entries({ ...v, ...derived })) {
     const p = s.params[k];

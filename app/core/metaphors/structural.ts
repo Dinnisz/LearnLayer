@@ -34,6 +34,7 @@ export function structure(
   if (s.id === "restaurant-queue") {
     const result = replay(items, ops, state.variant === "lifo");
     if (!result || !ops.length || !work || result.removed.some((id) => !matches(id))) return false;
+    state.outcome = result.removed.join(" → ") + "  [" + result.list.join(", ") + "]";
     Object.assign(state, { items, ops, values: { ...state.values, items: items.length, ops: ops.length } });
     return true;
   }
@@ -105,6 +106,7 @@ export function structure(
   if (s.id === "train-cars-linked-list") {
     const after = linkedListAfter(items, "insert", values.index, ops[0] ?? null);
     if (items.length > 4 || !after || !matches(after.join(","))) return false;
+    state.outcome = after.join(" → ");
     Object.assign(state, { items, ops, values });
     return true;
   }
