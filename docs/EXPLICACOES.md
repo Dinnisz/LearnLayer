@@ -353,3 +353,7 @@ O balde, canos, balões, balança, mola, mercado, patinadores e degraus ganharam
 ### Adicionar oito guiões para temas das provas de 2026
 
 Seleção local de oito temas de FQA, Matemática A e BG. Critério, vídeos, registos e limitações em docs/analogias/exames. As lições usam exercícios de demonstração e a cadeia animada respeita o comprimento confirmado. Passaram 3425 testes, lint, build e Rust. Acréscimo de 114 728 bytes gzip. Na janela completa a mascote ainda pode cobrir a resposta lateral.
+
+### Validar as variantes e os intervalos antes da reprodução
+
+A lição distingue circuitos em série e em paralelo, condensadores, moléculas com pares livres e saltos de absorção ou emissão. Frases silenciosas, intervalos ausentes e entradas antigas sem aprovação ficam sem movimento. Os testes cobrem o diagnóstico por frase e a identificação de moléculas inteiras. A validação verifica os dados e as ações, mas não compreende toda a fala livre.

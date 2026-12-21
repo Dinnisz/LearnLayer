@@ -2,7 +2,7 @@ import { translatorFor } from "../i18n";
 import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { evidence, formulaText } from "./evidence";
-import { grounded, within, plain } from "./binding";
+import { grounded, within } from "./binding";
 import { score } from "./score";
 import { registry } from "./registry";
 import { invariantFailure, presetMatches } from "./invariants";
@@ -73,7 +73,7 @@ export function review(ctx: Context, raw: unknown): Review {
   const page = ctx.questionText + "\n" + (ctx.work ?? "");
   const inferred =
     s.id === "water-circuit" && /paral|série|series/i.test(page)
-      ? (/paral/i.test(page) ? "parallel" : "series") + (/R3/.test(plain(page)) ? 3 : 2)
+      ? (/paral/i.test(page) ? "parallel" : "series") + (/R3/.test(formulaText(page)) ? 3 : 2)
       : s.id === "bucket-rate" && /condensador|RC\b|capacitor/i.test(page)
         ? "exponential"
         : s.id === "restaurant-queue" && /lifo|push|pop/i.test(page)
@@ -82,7 +82,7 @@ export function review(ctx: Context, raw: unknown): Review {
   // A solution may compare the target with other molecules in the catalogue.
   const formulaIn = (text: string) => {
     const normalized = formulaText(text);
-    const matches = s.variants.filter((x) => normalized.includes(x));
+    const matches = s.variants.filter((x) => new RegExp("(^|[^A-Za-z0-9])" + x + "(?![A-Za-z0-9])").test(normalized));
     return matches.find((x) => x === a.variant) ?? (matches.length === 1 ? matches[0] : undefined);
   };
   const detected =
@@ -127,6 +127,9 @@ export function review(ctx: Context, raw: unknown): Review {
   }
   if (s.id === "speedometer-odometer" && !(v.b > v.a)) reason = "Invalid interval";
   if (s.id === "water-circuit" && inferred !== "single" && variant !== inferred) reason = "Topology mismatch";
+  if (s.id === "bucket-rate" && variant === "accumulate" && (v.level0 < 0 || (s.derive(v, variant).level ?? 0) < 0))
+    reason = "Negative volume";
+  if (s.id === "water-circuit" && v.head == null) reason = "Missing voltage";
   const derived = s.derive(v, variant);
   const readouts: Record<string, string> = {};
   for (const [k, n] of Object.entries({ ...v, ...derived })) {
@@ -146,6 +149,7 @@ export function review(ctx: Context, raw: unknown): Review {
       (shownUnit ? " " + shownUnit : "");
   }
   const state = initial(s, variant, v, readouts);
+  state.locale = ctx.language === "en" ? "en" : "pt-PT";
   if (s.id === "balloons-vsepr") state.ideal = /109[.,]5/.test(page);
   if (
     s.tier === "E" &&
@@ -163,6 +167,12 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
     scene = beat.scene;
   if (!scene) return beat;
   const action = s && s.actions.find((item) => item.id === scene.action);
+  if (scene.from != null || scene.to != null) {
+    if (!(scene.from != null && scene.to != null && scene.from >= 0 && scene.from < scene.to && scene.to <= 1)) {
+      info.removed?.push(scene.action + ": invalid interval");
+      return { ...beat, scene: null };
+    }
+  }
   const limit = s && s.breaks.find((b) => b.visual === scene.action);
   const ok =
     s &&
@@ -182,7 +192,11 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
       : a.bindings.some((b) => b.param === param && b.value === value));
   // A structure the app cannot confirm is not drawn. A number it cannot confirm is left out and the scene keeps
   // the values it checked; a part it does not know is dropped and the scene still plays.
-  if (s.tier === "E" && a.variant !== "rates" && !scene.set.every(confirmed)) return { ...beat, scene: null };
+  if (s.tier === "E" && a.variant !== "rates" && !scene.set.every(confirmed)) {
+    for (const entry of scene.set)
+      if (!confirmed(entry)) info.removed?.push(entry.param + ": unconfirmed structure in " + scene.action);
+    return { ...beat, scene: null };
+  }
   const part = scene.part !== null && s.parts.some((p) => p.id === scene.part) ? scene.part : null;
   if (part !== scene.part) info.removed?.push(scene.part + ": unknown part");
   for (const entry of scene.set)
@@ -192,7 +206,14 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
 export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
   const info = review(ctx, lesson.analogy);
   let count = 0;
-  const beats = lesson.beats.map((beat) => validBeat(info, beat, beat.kind === "analogy" ? ++count : count));
+  const beats = lesson.beats.map((beat) => {
+    const checked = validBeat(info, beat, beat.kind === "analogy" ? ++count : count);
+    if (checked.scene && (!checked.say.trim() || checked.scene.from == null || checked.scene.to == null)) {
+      info.removed?.push(checked.scene.action + ": missing narration or interval");
+      return { ...checked, scene: null };
+    }
+    return checked;
+  });
   if (count && !beats.some((b) => b.kind === "limit")) {
     const a = info.declaration,
       t = translatorFor(ctx.language === "en" ? "en" : "pt-PT", "windows");
@@ -208,7 +229,8 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
     ),
   );
   info.playable = info.level === "R0" && intervals.size >= 3;
-  const plan = score(info.declaration.id ?? "");
+  const values = info.state?.values;
+  const plan = score(info.declaration.id ?? "", info.declaration.variant, values && values.from < values.to);
   if (plan && info.playable) {
     const start = beats.findIndex((b) => b.scene);
     const complete =
@@ -245,7 +267,11 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
   }
   if (!info.playable) {
     if (info.level === "R0") info.reason ??= "Fewer than three narrated intervals";
-    for (const b of beats) if (b.scene) b.scene = null;
+    for (const b of beats)
+      if (b.scene) {
+        info.removed?.push(b.scene.action + ": " + info.reason);
+        b.scene = null;
+      }
   }
   return { ...lesson, beats, analogy: info.declaration, review: info };
 }

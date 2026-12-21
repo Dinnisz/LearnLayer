@@ -6,7 +6,7 @@ import type { Values } from "./spec";
 // Preserve the boundary at the end of a formula: x²+x is not x².
 export function formulaText(page: string) {
   return plain(page.replace(/(\bNH|\bR|\bQ)\s+(?=[123ds]\b)/g, "$1").replace(/([xe])\s*\n\s*(?=[2x\d])/g, "$1"))
-    .replace(/([a-z])\s*[·*]\s*(?=[a-z])/gi, "$1")
+    .replace(/\bh\s*[·*]\s*c\b/g, "hc")
     .replace(/(\d)\s*[·*]\s*([tx])/g, "$1$2");
 }
 export function law(page: string) {
@@ -50,7 +50,7 @@ export function evidence(s: MetaphorSpec, variant: string, question: string, wor
       bind("n", number(/(?:grau|degree|ordem|order|n\s*=)\s*(\d+)\b/i));
       bind(
         "x",
-        number(variant === "exp" ? /(?:\be\s*|exp\()(-?\d+\.\d+)(?!\d)/ : /\b(?:sin|sen)\(\s*(-?\d+(?:\.\d+)?)\s*\)/),
+        number(variant === "exp" ? /(?:\be|exp\()(-?\d+\.\d+)(?!\d)/ : /\b(?:sin|sen)\(\s*(-?\d+(?:\.\d+)?)\s*\)/),
       );
       break;
     case "speedometer-odometer": {

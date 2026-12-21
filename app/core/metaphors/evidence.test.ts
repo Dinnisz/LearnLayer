@@ -41,6 +41,7 @@ for (const [i, questionText] of [...calculus, ...general.slice(0, 12)].entries()
         expect(state.values[k]).toBeCloseTo(n!);
   });
 it("recognises exact laws", () => {
+  expect(law("g(x)=e*x")).toBeNull();
   expect(law("f(x)=x².")).toBe("square");
   expect(law("f(x)=x^2")).toBe("square");
   expect(law("f(x)=x²+x")).toBeNull();
@@ -56,4 +57,12 @@ it.each(["[1, 3]", "entre 0 e 4 s"])("binds times in %s", (interval) => {
   );
   expect(r.level).toBe("R0");
   expect([r.state?.values.a, r.state?.values.b]).toEqual(interval.match(/\d+/g)?.map(Number));
+});
+it("cannot use a substring of a different molecule", () => {
+  const questionText = general[8].replace("NH\n3", "NH3OH");
+  const info = review(
+    { questionText, work: "", language: "pt", metaphors: MetaphorSelector.candidates({ question: questionText }) },
+    { id: "balloons-vsepr", variant: "NH3" },
+  );
+  expect(info.level).not.toBe("R0");
 });

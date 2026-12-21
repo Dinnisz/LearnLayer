@@ -149,9 +149,14 @@ export class LessonPlayer {
       // This line first, so its clips are made before the next one's.
       this.prepare?.(beat.say);
       if (next) this.prepare?.(next);
-      const current = moment(feed.review, beat, this.state.previousMetaphor, !!this.state.metaphor);
+      const current = feed.review?.playable
+        ? moment(feed.review, beat, this.state.previousMetaphor, !!this.state.metaphor)
+        : null;
       if (current && current.progress == null && this.voiceIsOn) current.progress = 0;
-      this.set({ metaphor: current, previousMetaphor: current ?? this.state.previousMetaphor });
+      this.set({
+        metaphor: current,
+        previousMetaphor: current ? { ...current, progress: 1 } : this.state.previousMetaphor,
+      });
       await this.playBeat(beat, index, narrate);
       index += 1;
     }

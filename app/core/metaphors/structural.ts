@@ -44,7 +44,8 @@ export function structure(
     return true;
   }
   if (s.id === "balloons-vsepr") {
-    if (!formulaText(question + " " + work).includes(state.variant)) return false;
+    if (!new RegExp("(^|[^A-Za-z0-9])" + state.variant + "(?![A-Za-z0-9])").test(formulaText(question + " " + work)))
+      return false;
     if (citedAngleAgrees(normalized, state.values.angle) === false) return false;
     state.readouts = {
       angle: (state.variant.startsWith("AX") ? "≈ " : "") + Number(state.values.angle.toFixed(1)) + "°",

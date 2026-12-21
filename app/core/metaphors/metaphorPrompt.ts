@@ -24,6 +24,15 @@ export function candidateBlock(id: string) {
         (s.breaks.some((b) => b.visual === a.id) ? "(limit beat only)" : a.shows !== a.id ? " (" + a.shows + ")" : ""),
     )
     .join(", ");
+  const plan = score(id);
+  const alternatives = [
+    ...new Set(
+      s.variants.flatMap((v) => {
+        const alt = score(id, v);
+        return alt && alt.row !== plan?.row ? [alt.row] : [];
+      }),
+    ),
+  ];
   const level = { Q: "quantitative", I: "illustrative", E: "structural" }[s.tier];
   return [
     "- " + id + " " + level,
@@ -31,7 +40,15 @@ export function candidateBlock(id: string) {
     "parts " + maps,
     "bind " + params,
     "actions " + actions,
-    ...(score(id) ? ["Exact score (break then action/part/from/to): " + score(id)!.row] : []),
+    ...(plan
+      ? [
+          "Exact score (break then action/part/from/to): " + plan.row,
+          ...(id === "energy-stairs" ? ["For absorption: " + score(id, null, true)!.row] : []),
+          ...alternatives.map(
+            (row) => "Instead for " + s.variants.filter((v) => score(id, v)?.row === row).join("|") + ": " + row,
+          ),
+        ]
+      : []),
     "holds " + s.holds,
     "never " + s.neverFor,
     "breaks " + s.breaks.map((b) => b.id + "=" + b.text).join(" / "),

@@ -92,7 +92,9 @@ export interface MetaphorSpec<P extends string = string> {
 }
 
 export interface MetaphorState<P extends string = string> {
+  locale?: "pt-PT" | "en";
   ideal?: boolean;
+  damped?: boolean;
   previousAction?: string;
   items?: string[];
   ops?: string[];

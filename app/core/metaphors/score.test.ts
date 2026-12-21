@@ -7,6 +7,7 @@ import { moment, type Moment } from "./metaphorScript";
 import { MascotLessons } from "../lesson/mascotLesson";
 import { guide } from "./guides";
 import { candidateBlock } from "./metaphorPrompt";
+import { drawn, traceLesson } from "./diagnostics";
 import { score } from "./score";
 
 it("gives every action a timed guide ending at its settled pose", () => {
@@ -27,10 +28,21 @@ for (const file of readdirSync(dir))
     const spec = MetaphorCatalog.byId(raw.analogy.id)!;
     expect(candidateBlock(spec.id)).toContain(score(spec.id)!.row);
     expect(out.review?.playable, JSON.stringify(out.review)).toBe(true);
+    const trace: object[] = [];
+    traceLesson((entry) => trace.push(entry), ctx, "fixture", out, JSON.stringify(raw));
+    expect(trace).toHaveLength(1);
+    expect(trace[0]).toMatchObject({
+      model: "fixture",
+      raw: { analogy: raw.analogy, scenes: raw.beats.map((b: { scene: unknown }) => b.scene) },
+    });
     let prev: Moment | null = null;
     for (const [i, b] of out.beats.entries()) {
       const m: Moment = moment(out.review, b, prev)!;
       expect(m.scene.shot).toBe(i);
+      drawn(m.scene, "webgl");
+      drawn(m.scene, "poster");
+      expect(trace).toHaveLength(i + 2);
+      expect(trace[i + 1]).toMatchObject({ beat: i, drawn: m.scene, mode: "webgl" });
       if (prev) {
         const act = spec.actions.find((a) => a.id === prev!.scene.action)!;
         expect(m.start).toEqual(spec.simulate(prev.state, act.id, act.seconds * prev.scene.to!));
@@ -38,7 +50,31 @@ for (const file of readdirSync(dir))
       prev = m;
     }
     expect(validate(ctx, { ...lesson, beats: lesson.beats.slice(0, 2) }).review?.playable).toBe(false);
+    const silent = structuredClone(lesson);
+    silent.beats[2].say = " ";
+    expect(validate(ctx, silent).review?.playable).toBe(false);
     const invalid = structuredClone(lesson);
     invalid.beats[2].scene!.to = invalid.beats[2].scene!.from;
     expect(validate(ctx, invalid).review?.playable).toBe(false);
   });
+it("selects the absorption score only for an upward jump", () => {
+  const raw = JSON.parse(readFileSync(dir + "energy-stairs.json", "utf8"));
+  const id = raw.analogy.id;
+  const questionText = raw.ctx.questionText
+    .replace("n = 3 para o nível n = 2", "n = 2 para o nível n = 3")
+    .replace("emitida", "absorvida");
+  const ctx = {
+    questionText,
+    work: "",
+    language: "pt" as const,
+    metaphors: MetaphorSelector.candidates({ question: questionText }),
+  };
+  const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
+  expect(validate(ctx, lesson).review?.playable).toBe(false);
+  const plan = score(id, null, true)!;
+  expect(candidateBlock(id)).toContain(plan.row);
+  lesson.beats.forEach((b, i) => {
+    b.scene = plan.shots[i];
+  });
+  expect(validate(ctx, lesson).review?.playable).toBe(true);
+});

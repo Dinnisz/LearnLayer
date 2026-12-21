@@ -39,8 +39,20 @@ const scripts: Record<string, string> = {
   "turntable-zoom-complex":
     "bound-1 raisePower/arm/0/.15 raisePower/turntable/.15/.34 raisePower/arm/.34/.68 raisePower/turntable/.68/.84 raisePower/arm/.84/1",
 };
-export function score(id: string) {
-  const row = scripts[id];
+export function score(id: string, variant?: string | null, absorption = false) {
+  let row = scripts[id];
+  if (id === "energy-stairs" && absorption)
+    row =
+      "no-climbing absorb/energyAxis/0/.12 absorb/photon/.12/.36 absorb/electron/.36/.69 absorb/energyAxis/.69/.84 absorb/electron/.84/1";
+  if (id === "bucket-rate" && variant === "exponential")
+    row = row
+      .replace("no-negative-level", "capacitor-charge")
+      .replace("/tap/", "/reservoir/")
+      .replace("/drain/", "/thinPipe/");
+  if (id === "water-circuit" && variant && !variant.startsWith("parallel"))
+    row = row.replace("addParallel/narrow2", "measureFlow/flowMeter");
+  if (id === "balloons-vsepr" && variant && !["H2O", "NH3"].includes(variant))
+    row = row.replace("addLonePair/loneBalloon1/0/1", "inflate/balloon1/.84/1");
   if (!row) return;
   const [boundary, ...entries] = row.split(" ");
   return {

@@ -49,6 +49,7 @@ export const MetaphorSelector = {
         (!reading && area && area !== "other" && !s.areas.includes(area))
       )
         return [];
+      if (id === "restaurant-queue" && terms.size === 1 && terms.has("clientes") && !has("fila")) return [];
       if ([...s.antiTriggers.pt, ...s.antiTriggers.en].some(has)) return [];
       const numeric = /\d/.test(text);
       const bonus =
