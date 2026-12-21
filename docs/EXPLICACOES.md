@@ -396,3 +396,5 @@ A pedido do Dinis («muito confusos, muitas animações, muito texto»), todas a
 O teste do estilo calmo compara todos os identificadores com os do seletor. As referências conferem os intervalos e os resultados derivados. Uma peça temporária invisível já não impede o realce da peça principal. Seguem-se os lotes por disciplina.
 
 Lote 1 · rope-wave e particle-box-gas passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 70 cenas sem guião.
+
+Lote 1 · coin-flip-decay e vending-machine-photoelectric passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 68 cenas sem guião.

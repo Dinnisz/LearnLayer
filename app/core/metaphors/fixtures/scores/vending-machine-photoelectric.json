@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Uma radiação de comprimento de onda 400 nm incide numa placa metálica\ncuja energia de remoção é 2,0 eV. Determine a energia cinética máxima dos\neletrões emitidos. (h·c = 1240 eV·nm)",
+    "work": ""
+  },
+  "analogy": {
+    "id": "vending-machine-photoelectric",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A ficha representa um fotão.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "token",
+        "set": [],
+        "from": 0,
+        "to": 0.18
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A ficha entra na máquina.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "token",
+        "set": [],
+        "from": 0.18,
+        "to": 0.51
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Há energia para libertar o eletrão.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "sweet",
+        "set": [],
+        "from": 0.51,
+        "to": 0.75
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O material pode dissipar energia.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "machine",
+        "set": [],
+        "from": 0.75,
+        "to": 0.9
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Esta é a energia cinética máxima.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "sweet",
+        "set": [],
+        "from": 0.9,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

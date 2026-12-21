@@ -42,6 +42,9 @@ const scripts: Record<string, string> = {
     "bound-2 travel/rope/0/.16 travel/crest/.16/.35 travel/travel/.35/.67 travel/rope/.67/1 toGraph/crest/0/1",
   "particle-box-gas":
     "bound-2 compress/box/0/.16 compress/gas/.16/.35 compress/piston/.35/.67 compress/gas/.67/1 toGraph/piston/0/1",
+  "coin-flip-decay": "bound-2 toss/tray/0/.16 toss/coins/.16/.35 toss/coins/.35/.67 toss/coins/.67/.84 toss/tray/.84/1",
+  "vending-machine-photoelectric":
+    "bound-2 insert/token/0/.18 insert/token/.18/.51 insert/sweet/.51/.75 insert/machine/.75/.9 insert/sweet/.9/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

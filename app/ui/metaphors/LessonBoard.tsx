@@ -41,6 +41,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "particle-box-gas":
       result = r.P ? "p ≈ " + r.P : "";
       break;
+    case "coin-flip-decay":
+      result = r.N ? "m = " + r.N : "";
+      break;
+    case "vending-machine-photoelectric":
+      result = r.kinetic ? "Ec ≈ " + r.kinetic : "";
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";
