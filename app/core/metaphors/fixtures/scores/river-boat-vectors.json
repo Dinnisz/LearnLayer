@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Determina o módulo da soma de vetores perpendiculares, corrente do rio e velocidade do barco. vx = 3 m/s, vy = 4 m/s.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "river-boat-vectors",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "x",
+        "value": 3,
+        "unit": "m/s",
+        "symbol": "vx"
+      },
+      {
+        "param": "y",
+        "value": 4,
+        "unit": "m/s",
+        "symbol": "vy"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O barco atravessa o rio.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "boat",
+        "set": [],
+        "from": 0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O rio arrasta o barco.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "river",
+        "set": [],
+        "from": 0.12,
+        "to": 0.25
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Somamos a velocidade do motor à corrente.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "motor",
+        "set": [],
+        "from": 0.25,
+        "to": 0.47
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Velocidade e trajetória são conceitos diferentes.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "boat",
+        "set": [],
+        "from": 0.47,
+        "to": 0.72
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O barco segue na direção resultante.",
+      "show": [],
+      "scene": {
+        "action": "cross",
+        "part": "boat",
+        "set": [],
+        "from": 0.72,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

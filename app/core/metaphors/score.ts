@@ -92,6 +92,10 @@ const scripts: Record<string, string> = {
     "bound-1 slice/loaf/0/.16 slice/loaf/.16/.35 slice/slice/.35/.67 slice/slice/.67/.84 slice/board/.84/1",
   "graph-sheet-moves":
     "bound-1 translate/sheet/0/.16 translate/grid/.16/.35 translate/curve/.35/.67 translate/sheet/.67/.84 translate/curve/.84/1",
+  "river-boat-vectors":
+    "bound-1 cross/boat/0/.12 cross/river/.12/.25 cross/motor/.25/.47 cross/boat/.47/.72 cross/boat/.72/1",
+  "paper-fold-mirror":
+    "bound-2 unfold/fold/0/.16 unfold/paper/.16/.35 unfold/ink/.35/.67 unfold/fold/.67/.84 unfold/ink/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

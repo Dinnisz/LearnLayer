@@ -71,3 +71,11 @@ Entraram oito cenas. As duas últimas abrem Matemática. Verifiquei a inversão 
 4155 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118940 para 117374 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [bus-brake-inertia](lotes/3/bus-brake-inertia.mp4) · [piston-ac](lotes/3/piston-ac.mp4) · [flywheel-inductor](lotes/3/flywheel-inductor.mp4) · [dance-floor-heat](lotes/3/dance-floor-heat.mp4) · [magnets-bonds](lotes/3/magnets-bonds.mp4) · [full-bus-saturation](lotes/3/full-bus-saturation.mp4) · [doubling-jar](lotes/3/doubling-jar.mp4) · [galton-board](lotes/3/galton-board.mp4)
+
+## Lote 4
+
+Oito referências de Matemática passaram. A máquina exige as duas leis do exemplo e o saco sem reposição exige oito bolas. As fatias representam a soma de pontos médios. A grelha torna mais difícil distinguir a curva em miniatura. A leitura da transformação precisa da folha em movimento. Sem exclusões.
+
+4259 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 117374 para 118029 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[marble-bag](lotes/4/marble-bag.mp4) · [function-machine](lotes/4/function-machine.mp4) · [door-walker-limit](lotes/4/door-walker-limit.mp4) · [stairs-slope](lotes/4/stairs-slope.mp4) · [bread-slices-volume](lotes/4/bread-slices-volume.mp4) · [graph-sheet-moves](lotes/4/graph-sheet-moves.mp4) · [river-boat-vectors](lotes/4/river-boat-vectors.mp4) · [paper-fold-mirror](lotes/4/paper-fold-mirror.mp4)

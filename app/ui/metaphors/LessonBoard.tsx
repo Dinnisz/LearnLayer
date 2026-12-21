@@ -112,6 +112,12 @@ export function LessonBoard(props: BoardProps) {
     case "graph-sheet-moves":
       result = "(" + r.X + "; " + r.Y + ")";
       break;
+    case "river-boat-vectors":
+      result = r.norm ? "v = " + r.norm : "";
+      break;
+    case "paper-fold-mirror":
+      result = "f(−x) = f(x)";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;
