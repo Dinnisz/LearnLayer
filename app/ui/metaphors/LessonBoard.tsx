@@ -53,6 +53,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "ball-on-string":
       result = r.acceleration ? "ac = " + r.acceleration : "";
       break;
+    case "gears-transformer":
+      result = r.Is ? "Is = " + r.Is : "";
+      break;
+    case "dodgem-collisions":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

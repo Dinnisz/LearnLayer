@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Explica a reação pela teoria das colisões",
+    "work": ""
+  },
+  "analogy": {
+    "id": "dodgem-collisions",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os carrinhos representam moléculas.",
+      "show": [],
+      "scene": {
+        "action": "collide",
+        "part": "cart",
+        "set": [],
+        "from": 0,
+        "to": 0.13
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Colidem e afastam-se.",
+      "show": [],
+      "scene": {
+        "action": "collide",
+        "part": "cart",
+        "set": [],
+        "from": 0.13,
+        "to": 0.3
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No recinto há novos encontros.",
+      "show": [],
+      "scene": {
+        "action": "collide",
+        "part": "arena",
+        "set": [],
+        "from": 0.3,
+        "to": 0.49
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As moléculas não escolhem a direção.",
+      "show": [],
+      "scene": {
+        "action": "collide",
+        "part": "cart",
+        "set": [],
+        "from": 0.49,
+        "to": 0.69
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Só algumas colisões provocam reação.",
+      "show": [],
+      "scene": {
+        "action": "collide",
+        "part": "cart",
+        "set": [],
+        "from": 0.69,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

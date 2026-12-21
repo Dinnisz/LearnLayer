@@ -48,6 +48,10 @@ const scripts: Record<string, string> = {
   "two-balls-drop":
     "bound-1 launch/moving/0/.16 launch/still/.16/.35 launch/moving/.35/.67 launch/moving/.67/.84 launch/ground/.84/1",
   "ball-on-string": "bound-1 cut/ball/0/.18 cut/cord/.18/.45 cut/centre/.45/.69 cut/ball/.69/.78 cut/ball/.78/1",
+  "gears-transformer":
+    "bound-2 turn/drive/0/.16 turn/driven/.16/.35 turn/driven/.35/.67 turn/drive/.67/.84 turn/driven/.84/1",
+  "dodgem-collisions":
+    "bound-1 collide/cart/0/.13 collide/cart/.13/.3 collide/arena/.3/.49 collide/cart/.49/.69 collide/cart/.69/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

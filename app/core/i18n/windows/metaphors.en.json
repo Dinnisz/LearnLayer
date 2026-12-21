@@ -296,7 +296,8 @@
   "dodgem-collisions": {
     "cart.thing": "Cars",
     "arena.thing": "Track",
-    "title": "Collision theory"
+    "title": "Collision theory",
+    "result": "Effective collisions"
   },
   "balance-scale": {
     "bag.thing": "Bag",

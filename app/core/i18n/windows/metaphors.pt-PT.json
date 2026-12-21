@@ -497,7 +497,8 @@
     "arena.concept": "Meio",
     "breaks.bound-1.card": "As moléculas não são conduzidas.",
     "breaks.bound-2.card": "Só uma fração dos choques tem energia ≥ Ea.",
-    "title": "Carrinhos de choque"
+    "title": "Carrinhos de choque",
+    "result": "Colisões eficazes"
   },
   "balance-scale": {
     "bag.thing": "Saco",

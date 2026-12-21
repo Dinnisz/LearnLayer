@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Determina a corrente no secundário do transformador ideal. Np = 50, Ns = 100, Vp = 12 V, Ip = 2 A.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "gears-transformer",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "Np",
+        "value": 50,
+        "unit": "",
+        "symbol": "Np"
+      },
+      {
+        "param": "Ns",
+        "value": 100,
+        "unit": "",
+        "symbol": "Ns"
+      },
+      {
+        "param": "Vp",
+        "value": 12,
+        "unit": "V",
+        "symbol": "Vp"
+      },
+      {
+        "param": "Ip",
+        "value": 2,
+        "unit": "A",
+        "symbol": "Ip"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A roda pequena representa o primário.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "drive",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A maior representa o secundário.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "driven",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Roda mais devagar, como diminui a corrente.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "driven",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Um transformador real dissipa energia.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "drive",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No secundário, a corrente reduz-se a metade.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "driven",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

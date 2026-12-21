@@ -47,3 +47,11 @@ Picos de `renderer.info.render` nos fotogramas das referências, em Chrome com W
 | marching-band-refraction | 8500 | 4 |
 | half-cake-series | 1654 | 6 |
 | turntable-zoom-complex | 1604 | 6 |
+
+## Lote 1
+
+Entraram as oito cenas de Física e Química. A onda progride, o gás comprime-se e as bolas atingem o solo juntas. A máquina e as engrenagens mostram a troca e a relação de velocidades. A frase identifica o fenómeno físico correspondente. Nenhuma exclusão.
+
+3947 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 117631 para 118216 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
+
+[rope-wave](lotes/1/rope-wave.mp4) · [particle-box-gas](lotes/1/particle-box-gas.mp4) · [coin-flip-decay](lotes/1/coin-flip-decay.mp4) · [vending-machine-photoelectric](lotes/1/vending-machine-photoelectric.mp4) · [two-balls-drop](lotes/1/two-balls-drop.mp4) · [ball-on-string](lotes/1/ball-on-string.mp4) · [gears-transformer](lotes/1/gears-transformer.mp4) · [dodgem-collisions](lotes/1/dodgem-collisions.mp4)
