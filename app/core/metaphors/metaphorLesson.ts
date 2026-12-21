@@ -118,8 +118,11 @@ export function review(ctx: Context, raw: unknown): Review {
     a.bindings = a.bindings.filter((b) => b.param !== param);
     a.bindings.push({ param, value, symbol: s.params[param].symbols[0], unit: s.params[param].unit });
   }
-  const structural = s.tier === "E" && variant !== "rates";
-  let reason = structural ? null : invariantFailure(s, v, variant, ctx.work ?? "");
+  // A structure scene (queue, graph, recursion) reads its structure later, from the statement; its invariants and
+  // formula still run, on its own defaults wherever the statement gave no number.
+  const structure = s.tier === "E" && variant !== "rates";
+  const checked: Values = structure ? { ...initial(s, variant).values, ...v } : v;
+  let reason = invariantFailure(s, checked, variant, ctx.work ?? "");
   if (!presetMatches(s.id, variant, page)) reason = "Unconfirmed model";
   if (s.id === "bucket-rate") {
     const inputs =
@@ -133,7 +136,7 @@ export function review(ctx: Context, raw: unknown): Review {
   if (s.id === "bucket-rate" && variant === "accumulate" && (v.level0 < 0 || (s.derive(v, variant).level ?? 0) < 0))
     reason = "Negative volume";
   if (s.id === "water-circuit" && v.head == null) reason = "Missing voltage";
-  const derived = structural ? {} : s.derive(v, variant);
+  const derived = s.derive(checked, variant);
   const readouts: Record<string, string> = {};
   for (const [k, n] of Object.entries({ ...v, ...derived })) {
     const p = s.params[k];

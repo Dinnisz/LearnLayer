@@ -481,3 +481,4 @@ As variantes de fluxo, de fila e de inibição ganharam planos próprios. O fech
 
 Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referências e 71 vídeos novos. Faltam o contador binário e a avaliação com voz real.
 - Onda na corda: a última frase da lição de referência passa a dizer a velocidade («A velocidade é comprimento de onda vezes frequência.»), que é o resultado mostrado (v = 10 m/s).
+- Analogias (2026-12-21): as cenas de estrutura (fila, grafo, recursão, ADN…) voltam a passar pela verificação dos invariantes e pela fórmula da cena, com os valores por defeito onde o enunciado não dá números. O resultado final mostra «p³» (não «p^3»), «10 sílabas métricas» e o sinal menos tipográfico. A bola no fio e a fábrica da célula fecham com a frase da grandeza mostrada. Um teste novo exige que, quando a última frase nomeia uma grandeza (velocidade, população, período, corrente…), o resultado mostrado seja essa grandeza.

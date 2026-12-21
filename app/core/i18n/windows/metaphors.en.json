@@ -644,6 +644,7 @@
     "result": "Multiple causes"
   },
   "drumbeat-meter": {
+    "result": "{n} metrical syllables",
     "drum.thing": "Drum",
     "stick.thing": "Stick",
     "title": "Poetic metre"

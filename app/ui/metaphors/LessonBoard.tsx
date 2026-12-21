@@ -62,7 +62,7 @@ export function LessonBoard(props: BoardProps) {
       result = t(`metaphor.${spec.id}.result`);
       break;
     case "orbital-hotel":
-      result = "p^" + fmt(v.electrons);
+      result = "p" + String(v.electrons).replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(d)]);
       break;
     case "duck-doppler":
       result = r.heard ? "f′ ≈ " + r.heard : "";
@@ -227,7 +227,7 @@ export function LessonBoard(props: BoardProps) {
       result = t(`metaphor.${spec.id}.result`);
       break;
     case "drumbeat-meter":
-      result = fmt(v.beats);
+      result = t("metaphor.drumbeat-meter.result").replace("{n}", fmt(v.beats));
       break;
     case "house-argumentative-text":
       result = t(`metaphor.${spec.id}.result`);
@@ -317,7 +317,8 @@ export function LessonBoard(props: BoardProps) {
     }
   }
   if (!result) return null;
-  if (props.answer) return <mark className="met-answer">{result}</mark>;
+  // A typographic minus, as in the steps: «−15 kJ/mol», not «-15».
+  if (props.answer) return <mark className="met-answer">{result.replace(/(^|[\s=(≈])-(?=\d)/g, "$1−")}</mark>;
   return import.meta.env.DEV ? <PreviewBoard {...props} result={result} /> : null;
 }
 

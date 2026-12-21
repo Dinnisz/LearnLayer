@@ -1120,6 +1120,7 @@
     "result": "Multicausalidade"
   },
   "drumbeat-meter": {
+    "result": "{n} sílabas métricas",
     "drum.thing": "Tambor",
     "drum.concept": "Verso",
     "stick.thing": "Baqueta",
