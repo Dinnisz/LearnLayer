@@ -84,6 +84,10 @@ const scripts: Record<string, string> = {
   "marble-bag": "bound-1 draw/bag/0/.16 draw/draw/.16/.35 draw/draw/.35/.67 draw/rest/.67/.84 draw/rest/.84/1",
   "function-machine":
     "bound-1 compose/input/0/.22 compose/machine/.22/.48 compose/output/.48/.67 compose/machine/.67/.83 compose/output/.83/1",
+  "door-walker-limit":
+    "bound-1 approach/door/0/.16 approach/walker/.16/.35 approach/walker/.35/.67 approach/door/.67/.84 approach/door/.84/1",
+  "stairs-slope":
+    "bound-2 measure/steps/0/.17 measure/rise/.17/.4 measure/run/.4/.69 measure/steps/.69/.83 measure/steps/.83/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

@@ -100,6 +100,12 @@ export function LessonBoard(props: BoardProps) {
     case "function-machine":
       result = "f(g(x)) = " + fmt(v.output);
       break;
+    case "door-walker-limit":
+      result = r.limit ? "lim = " + r.limit : "";
+      break;
+    case "stairs-slope":
+      result = r.slope ? "m = " + r.slope : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

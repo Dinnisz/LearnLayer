@@ -46,4 +46,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "galton-board",
   "marble-bag",
   "function-machine",
+  "door-walker-limit",
+  "stairs-slope",
 ]);
