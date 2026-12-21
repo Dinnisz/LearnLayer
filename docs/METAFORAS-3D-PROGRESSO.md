@@ -423,4 +423,6 @@ Lote 9 · bridge-argument e courtroom passam a ter cinco planos, limite e respos
 
 Lote 9 · nested-boxes-classes e drumbeat-meter passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 3 cenas sem guião.
 
-Lote 9 · house-argumentative-text e river-causes-history passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 1 cenas sem guião.
+Lote 9 · house-argumentative-text e river-causes-history passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Fica uma cena sem guião.
+
+O tabuleiro de Galton, a montagem das sandes e o frasco recusam dados incompatíveis com as peças disponíveis. Os testes cobrem os três casos. Falta o contador binário.

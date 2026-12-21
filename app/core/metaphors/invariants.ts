@@ -13,6 +13,14 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
       })
     )
       return "Incomplete or undefined relation";
+    // These models have fixed geometry. A correct number cannot justify showing
+    // a different experiment (for example a board with the wrong row count).
+    if (
+      (s.id === "galton-board" && v.n !== s.params.n.default) ||
+      (s.id === "sandwich-limiting" && ["A", "B", "a", "b"].some((k) => v[k] !== s.params[k].default)) ||
+      (s.id === "doubling-jar" && (outputs.N ?? 0) > 36)
+    )
+      return "Geometry mismatch";
     if (s.id === "trail-on-hill" && (outputs.residual ?? 1) > 1e-5) return "Constraint mismatch";
     for (const [key, p] of derived) {
       const expected = outputs[key]!;

@@ -1,3 +1,4 @@
+import { invariantFailure } from "./invariants";
 import { it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { MetaphorSelector } from "./selection";
@@ -134,4 +135,14 @@ it("accepts the limit sentence on the last shot, as in the live Taylor reply", (
   const out = validate(ctx, two);
   expect(out.review?.playable).toBe(true);
   expect(out.beats.filter((b) => b.scene).map((b) => b.scene!.shot)).toEqual([0, 1, 2, 3, 4]);
+});
+
+it.each([
+  ["galton-board", "n", 7],
+  ["sandwich-limiting", "A", 8],
+  ["doubling-jar", "t", 18],
+] as const)("rejects an experiment outside the fixed geometry of %s", (id, key, n) => {
+  const spec = MetaphorCatalog.byId(id)!;
+  const values = Object.fromEntries(Object.entries(spec.params).map(([k, p]) => [k, p.default]));
+  expect(invariantFailure(spec, { ...values, [key]: n }, "standard", "")).toBe("Geometry mismatch");
 });
