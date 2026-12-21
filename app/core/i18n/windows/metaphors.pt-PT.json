@@ -873,7 +873,8 @@
     "middle.concept": "Termo médio",
     "breaks.bound-1.card": "«alguns» pede caixas que se sobrepõem em parte, que caixas não fazem: aí usa-se o diagrama de Venn.",
     "breaks.bound-2.card": "Uma classe pode estar vazia.",
-    "title": "Caixas dentro de caixas"
+    "title": "Caixas dentro de caixas",
+    "result": "Silogismo válido"
   },
   "courtroom": {
     "balance.thing": "Balança",

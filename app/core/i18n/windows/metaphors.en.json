@@ -503,7 +503,8 @@
     "inner.thing": "Small box",
     "outer.thing": "Large box",
     "middle.thing": "Middle box",
-    "title": "Categorical syllogisms"
+    "title": "Categorical syllogisms",
+    "result": "Valid syllogism"
   },
   "courtroom": {
     "balance.thing": "Scales",

@@ -420,3 +420,5 @@ O painel comparativo e a linha entre palavra e peça ficam na demonstração de 
 Lote 9 · one-oven-bakery e rubber-band-elasticity passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 7 cenas sem guião.
 
 Lote 9 · bridge-argument e courtroom passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 5 cenas sem guião.
+
+Lote 9 · nested-boxes-classes e drumbeat-meter passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 3 cenas sem guião.

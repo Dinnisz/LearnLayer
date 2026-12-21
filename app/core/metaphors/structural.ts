@@ -116,6 +116,8 @@ export function structure(
     const laws = plain(question).replace(/\s/g, "");
     if (!/f\(x\)=2x\+1(?=e|[,;.?]|$)/.test(laws) || !/g\(x\)=x2(?=[,;.?]|$)/.test(laws)) return false;
   }
+  // Full nesting depicts only Barbara (AAA in the first figure).
+  if (s.id === "nested-boxes-classes" && values.figure !== 1) return false;
   const derived = s.derive(values, state.variant);
   if (!Object.values(derived).some((n) => n != null && numbers.has(n))) return false;
   if (s.id === "odometer-binary") state.items = [];

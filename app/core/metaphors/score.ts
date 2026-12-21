@@ -162,6 +162,9 @@ const scripts: Record<string, string> = {
     "bound-1 support/support/0/.18 support/support/.18/.38 support/deck/.38/.52 support/support/.52/.83 support/deck/.83/1",
   courtroom:
     "bound-1 weigh/judge/0/.16 weigh/case/.16/.35 weigh/balance/.35/.67 weigh/judge/.67/.84 weigh/balance/.84/1",
+  "nested-boxes-classes":
+    "bound-1 nest/outer/0/.12 nest/middle/.12/.41 nest/inner/.41/.69 nest/middle/.69/.81 nest/inner/.81/1",
+  "drumbeat-meter": "bound-1 beat/drum/0/.1 beat/stick/.1/.3 beat/stick/.3/.6 beat/drum/.6/.8 beat/stick/.8/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

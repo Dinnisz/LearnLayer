@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Conta as sílabas métricas deste verso de Camões. «Amor é fogo que arde sem se ver»",
+    "work": "A/mor/é/fo/go/que_ar/de/sem/se/ver. São 10 sílabas métricas."
+  },
+  "analogy": {
+    "id": "drumbeat-meter",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O tambor marca o ritmo do verso.",
+      "show": [],
+      "scene": {
+        "action": "beat",
+        "part": "drum",
+        "set": [],
+        "from": 0,
+        "to": 0.1
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada toque corresponde a uma sílaba métrica.",
+      "show": [],
+      "scene": {
+        "action": "beat",
+        "part": "stick",
+        "set": [],
+        "from": 0.1,
+        "to": 0.3
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os pontos registam os toques.",
+      "show": [],
+      "scene": {
+        "action": "beat",
+        "part": "stick",
+        "set": [],
+        "from": 0.3,
+        "to": 0.6
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A elisão pode alterar a contagem.",
+      "show": [],
+      "scene": {
+        "action": "beat",
+        "part": "drum",
+        "set": [],
+        "from": 0.6,
+        "to": 0.8
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Paramos na última sílaba tónica.",
+      "show": [],
+      "scene": {
+        "action": "beat",
+        "part": "stick",
+        "set": [],
+        "from": 0.8,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
