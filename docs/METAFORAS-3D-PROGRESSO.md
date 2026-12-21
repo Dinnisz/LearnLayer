@@ -386,3 +386,5 @@ Lote 5 · hiking-map e trail-on-hill passam a ter cinco planos, limite e respost
 Lote 5 · cart-in-wind e rubber-grid passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 32 cenas sem guião.
 
 O modo calmo deixa de construir uma segunda cena para a pose esbatida. Etiquetas, linhas de chamada e transporte de valores ficam reservados à comparação local em desenvolvimento. A rotação e a descrição acessível mantêm-se. Restam quatro lotes.
+
+Lote 6 · paddle-wheel e rain-net passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 30 cenas sem guião.

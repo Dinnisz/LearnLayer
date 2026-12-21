@@ -1,0 +1,107 @@
+{
+  "ctx": {
+    "questionText": "Qual é o fluxo elétrico através do disco? O ângulo mede-se relativamente à normal. E = 5 N/C, A = 2 m², θ = 40 °, closed = 0, q = 0 C.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "rain-net",
+    "variant": "plane",
+    "breaks": "nothing-moves",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "field",
+        "value": 5,
+        "unit": "N/C",
+        "symbol": "E"
+      },
+      {
+        "param": "area",
+        "value": 2,
+        "unit": "m²",
+        "symbol": "A"
+      },
+      {
+        "param": "angle",
+        "value": 40,
+        "unit": "°",
+        "symbol": "θ"
+      },
+      {
+        "param": "closed",
+        "value": 0,
+        "unit": "",
+        "symbol": "closed"
+      },
+      {
+        "param": "charge",
+        "value": 0,
+        "unit": "C",
+        "symbol": "q"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O aro delimita o disco.",
+      "show": [],
+      "scene": {
+        "action": "tilt",
+        "part": "ring",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A chuva representa o campo elétrico.",
+      "show": [],
+      "scene": {
+        "action": "tilt",
+        "part": "rain",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A normal inclina-se com o disco.",
+      "show": [],
+      "scene": {
+        "action": "tilt",
+        "part": "normal",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O fluxo elétrico não transporta matéria.",
+      "show": [],
+      "scene": {
+        "action": "tilt",
+        "part": "rain",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Conta a área perpendicular ao campo.",
+      "show": [],
+      "scene": {
+        "action": "tilt",
+        "part": "ring",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

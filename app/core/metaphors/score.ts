@@ -111,6 +111,9 @@ const scripts: Record<string, string> = {
   "cart-in-wind": "bound-1 push/cart/0/.16 push/wind/.16/.35 push/cart/.35/.67 push/wind/.67/.84 push/path/.84/1",
   "rubber-grid":
     "bound-1 stretch/grid/0/.16 stretch/patch/.16/.35 stretch/grid/.35/.67 stretch/patch/.67/.84 stretch/grid/.84/1",
+  "paddle-wheel":
+    "finite-wheel drop/river/0/.16 drop/wheel/.16/.35 drop/wheel/.35/.67 drop/probePoint/.67/.84 drop/axisArrow/.84/1",
+  "rain-net": "nothing-moves tilt/ring/0/.16 tilt/rain/.16/.35 tilt/normal/.35/.67 tilt/rain/.67/.84 tilt/ring/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

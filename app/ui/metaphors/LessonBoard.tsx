@@ -142,6 +142,12 @@ export function LessonBoard(props: BoardProps) {
     case "rubber-grid":
       result = r.factor ? "∣det J∣ = " + r.factor : "";
       break;
+    case "paddle-wheel":
+      result = r.curl ? "rot F · e_z = " + r.curl : "";
+      break;
+    case "rain-net":
+      result = r.flux ? "Φ ≈ " + r.flux : "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Determina a componente vertical do rotacional no ponto P. F=(-y,x,0). x = 0, y = 0, z = 0, wheelSize = 1.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "paddle-wheel",
+    "variant": "rotation",
+    "breaks": "finite-wheel",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "x",
+        "value": 0,
+        "unit": "",
+        "symbol": "x"
+      },
+      {
+        "param": "y",
+        "value": 0,
+        "unit": "",
+        "symbol": "y"
+      },
+      {
+        "param": "z",
+        "value": 0,
+        "unit": "",
+        "symbol": "z"
+      },
+      {
+        "param": "wheelSize",
+        "value": 1,
+        "unit": "",
+        "symbol": "wheelSize"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "As setas representam o campo.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "river",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A roda entra no campo.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "wheel",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A roda começa a girar.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "wheel",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Uma roda finita abrange pontos vizinhos.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "probePoint",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O eixo indica a direção do rotacional.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "axisArrow",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
