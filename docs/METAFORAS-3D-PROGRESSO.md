@@ -434,3 +434,10 @@ Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referên
 - 2026-12-21: peso. A lista de cenas integradas passa a sair da tabela de guiões (`score.ts`, `scored`), e o inglês deixa de repetir o título (= `holds[0]`) e os nomes de peças iguais ao id (`eggs` → «Eggs»): `catalog.ts` preenche-os. Soma gzip -9 de JS+CSS: 1 508 927 → 1 506 939 bytes (acréscimo face a 33e0301: 119 565 → 117 577 com a base compilada aqui; 120 100 → 118 112 com a base do relatório do Codex, 1 388 827).
 - 2026-12-21: `quiet.tags` (letras que nomeiam peças, até 3 caracteres, teste em `quiet.test.ts`), 16 marcas por cena em vez de 8; lock-key-enzyme, courtroom e sieve-osmosis com movimento novo a meio (poses finais iguais, `endpoints.json` intacto); sieve-osmosis retirada das cenas oferecidas (89 integradas).
 - 2026-12-21: anel de foco e anel tracejado do limite desligados (`quiet.ring: false`); só a cor azul da peça marca o foco.
+
+## Primeiras 25 cenas (2026-12-21)
+
+- `integrated.ts`: `launched` substitui `withheld`. Uma cena entra na lista quando passa `pointer.test.ts` (em cada frase há uma peça azul visível e, fora da frase do limite, a frase nomeia-a) e `framing.test.ts` (nada cortado, nada por baixo da legenda, figura com mais de 55 % da largura ou da altura).
+- `pointer.ts` substitui as regras «só o membro mais novo» e «só o pormenor azul» de `sceneObjects.ts`.
+- `MetaphorCanvas.tsx`: o renderer vive num `ref` durante a aula; `pointAt` muda o azul sem reconstruir a figura. Medido em modo de desenvolvimento: 2 contextos por aula de cinco frases (um é a dupla montagem do StrictMode), antes 6.
+- `endpoints.json`: mudaram só as poses de trophic-relay-energy, full-bus-saturation, balance-scale (`toEquation`) e marble-bag.

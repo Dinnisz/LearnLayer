@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os círculos representam frentes de onda.",
+      "say": "As ondas representam o som que ele emite.",
       "show": [],
       "scene": {
         "action": "swim",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "À frente, a frequência aumenta.",
+      "say": "À frente, as ondas chegam com maior frequência.",
       "show": [],
       "scene": {
         "action": "swim",

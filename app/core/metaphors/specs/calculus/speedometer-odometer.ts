@@ -58,20 +58,23 @@ export default spec({
     const f = PlottedFunction.make("2*x")!;
     return { speed: f.value(v.b), distance: integral(f, v.a, v.b) ?? NaN };
   },
-  ...compose((state, _a, u) => {
-    return [
-      p("dial", "gauge", -1.26, 0.11, 0, 1.3, -1.7 * u),
-      p("length", "count", 1.24, 0.15, 0, 1.17, 0, true, {
-        label:
-          u < 1
-            ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toLocaleString(
-                state.locale ?? "pt-PT",
-                { maximumFractionDigits: 2 },
-              ) + " m"
-            : undefined,
-        display: "",
-      }),
-      p("road", "road", 0, -1.18, -0.21, 1.83),
-    ];
-  }),
+  ...compose(
+    (state, _a, u) => {
+      return [
+        p("dial", "gauge", -1.26, 0.11, 0, 1.3, -1.7 * u),
+        p("length", "count", 1.24, 0.15, 0, 1.17, 0, true, {
+          label:
+            u < 1
+              ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toLocaleString(
+                  state.locale ?? "pt-PT",
+                  { maximumFractionDigits: 2 },
+                ) + " m"
+              : undefined,
+          display: "",
+        }),
+        p("road", "road", 0, -1.18, -0.21, 1.83),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.27 }),
+  ),
 });

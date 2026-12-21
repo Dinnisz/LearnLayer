@@ -68,9 +68,9 @@
     "pump.concept": "Pilha",
     "pipe.thing": "Cano",
     "pipe.concept": "Fio",
-    "narrow1.thing": "Gargalo",
+    "narrow1.thing": "Aperto",
     "narrow1.concept": "Resistência",
-    "narrow2.thing": "Gargalo",
+    "narrow2.thing": "Outro aperto",
     "narrow2.concept": "Resistência",
     "narrow3.thing": "Gargalo",
     "narrow3.concept": "Resistência",
@@ -109,7 +109,7 @@
   "bucket-rate": {
     "tap.thing": "Torneira",
     "tap.concept": "Entrada",
-    "drain.thing": "Saída",
+    "drain.thing": "Cano de saída",
     "drain.concept": "Saída",
     "bucket.thing": "Balde",
     "bucket.concept": "Acumulação",
@@ -248,7 +248,7 @@
   "duck-doppler": {
     "duck.thing": "Pato",
     "duck.concept": "Fonte",
-    "front.thing": "Anéis",
+    "front.thing": "Ondas",
     "front.concept": "Frequência ouvida",
     "breaks.bound-1.card": "Para a luz, o Doppler não depende de um meio e usa a relatividade.",
     "breaks.bound-2.card": "Para o som, mover a fonte ou o observador não dá exatamente o mesmo.",
@@ -298,9 +298,9 @@
     "title": "Bola num fio"
   },
   "two-balls-drop": {
-    "moving.thing": "Lançamento",
+    "moving.thing": "Bola lançada",
     "moving.concept": "Alcance",
-    "still.thing": "Queda",
+    "still.thing": "Bola largada",
     "still.concept": "Altura",
     "ground.thing": "Chão",
     "ground.concept": "Tempo de voo",
@@ -324,7 +324,7 @@
     "piston.concept": "Pressão",
     "box.thing": "Caixa",
     "box.concept": "Volume",
-    "gas.thing": "Bolas",
+    "gas.thing": "Partículas",
     "gas.concept": "Temperatura",
     "breaks.bound-1.card": "O gás ideal ignora o volume e a atração das partículas: falha a pressões altas e temperaturas baixas.",
     "breaks.bound-2.card": "A cena tem poucas bolinhas; um gás real tem ~10²³.",
@@ -374,7 +374,7 @@
     "title": "Tabuleiro de moedas"
   },
   "gears-transformer": {
-    "drive.thing": "Engrenagem",
+    "drive.thing": "Roda pequena",
     "drive.concept": "Primário",
     "driven.thing": "Roda maior",
     "driven.concept": "Secundário",
@@ -408,7 +408,7 @@
   "mountain-pass-activation": {
     "runner.thing": "Bola",
     "runner.concept": "Reação",
-    "ridge.thing": "Serra",
+    "ridge.thing": "Barreira",
     "ridge.concept": "Barreira",
     "tunnel.thing": "Passagem",
     "tunnel.concept": "Via alternativa",
@@ -487,9 +487,9 @@
   "full-bus-saturation": {
     "passengers.thing": "Passageiros",
     "passengers.concept": "Soluto dissolvido",
-    "bus.thing": "Lotação",
+    "bus.thing": "Autocarro",
     "bus.concept": "Solubilidade",
-    "outside.thing": "Paragem",
+    "outside.thing": "Passageiro de fora",
     "outside.concept": "Excesso",
     "breaks.bound-1.card": "Nos gases a solubilidade baixa com a temperatura (o «autocarro» encolhe).",
     "breaks.bound-2.card": "Existem soluções sobressaturadas, instáveis.",
@@ -564,7 +564,7 @@
   "dominoes-induction": {
     "first.thing": "Primeira peça",
     "first.concept": "Caso base",
-    "row.thing": "Fila",
+    "row.thing": "Peças seguintes",
     "row.concept": "Passo indutivo",
     "breaks.bound-1.card": "Uma fila real acaba; a indução vale para todos os naturais.",
     "breaks.bound-2.card": "A imagem não mostra a indução forte (cada peça precisar de várias anteriores).",
@@ -591,11 +591,11 @@
     "title": "Caminhos no jardim"
   },
   "marble-bag": {
-    "draw.thing": "Escolha",
+    "draw.thing": "Bola tirada",
     "draw.concept": "Caso favorável",
     "bag.thing": "Saco",
     "bag.concept": "Universo",
-    "rest.thing": "Berlindes",
+    "rest.thing": "Bolas restantes",
     "rest.concept": "Casos possíveis",
     "breaks.bound-1.card": "Supõe berlindes bem misturados e todos igualmente prováveis.",
     "breaks.bound-2.card": "Muitos fenómenos reais não são equiprováveis.",
@@ -604,9 +604,9 @@
   "galton-board": {
     "bead.thing": "Bola",
     "bead.concept": "Probabilidade",
-    "pegs.thing": "Pregos",
+    "pegs.thing": "Pinos",
     "pegs.concept": "Ensaios",
-    "bins.thing": "Colunas",
+    "bins.thing": "Barras",
     "bins.concept": "Média",
     "breaks.bound-1.card": "Os ressaltos reais não são exatamente 50/50 nem independentes.",
     "breaks.bound-2.card": "A normal é um limite: com poucas filas a distribuição é a binomial.",
@@ -665,11 +665,11 @@
     "title": "Caminho até à porta"
   },
   "stairs-slope": {
-    "steps.thing": "Escada",
+    "steps.thing": "Degraus",
     "steps.concept": "Declive",
-    "rise.thing": "Altura",
+    "rise.thing": "Subida",
     "rise.concept": "Variação vertical",
-    "run.thing": "Base",
+    "run.thing": "Avanço",
     "run.concept": "Variação horizontal",
     "breaks.bound-1.card": "A escada é aos saltos; a reta é contínua.",
     "breaks.bound-2.card": "Numa curva o declive muda de ponto para ponto: a escada só dá a média (usa zoom-lens-tangent para o instantâneo).",
@@ -779,7 +779,7 @@
   "russian-dolls-recursion": {
     "dolls.thing": "Bonecas",
     "dolls.concept": "Chamadas",
-    "core.thing": "Centro",
+    "core.thing": "Boneca menor",
     "core.concept": "Caso base",
     "breaks.bound-1.card": "Uma função pode chamar-se várias vezes (Fibonacci): as bonecas só têm uma dentro.",
     "breaks.bound-2.card": "Sem caso base, a recursão não para; as bonecas acabam sozinhas.",
@@ -855,7 +855,7 @@
     "title": "Contador binário"
   },
   "bridge-argument": {
-    "deck.thing": "Ponte",
+    "deck.thing": "Tabuleiro",
     "deck.concept": "Conclusão",
     "support.thing": "Pilares",
     "support.concept": "Premissas",

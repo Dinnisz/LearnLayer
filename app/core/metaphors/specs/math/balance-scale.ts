@@ -1,4 +1,4 @@
-import { stagger, ramp, easeInOut } from "../../motion";
+import { stagger, ramp, easeInOut, pulse } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -76,62 +76,58 @@ export default spec({
       right: evaluate(parseExpression("c*x+d"), { c: v.c, x, d: v.d }),
     };
   },
-  ...compose((state, action, raw) => {
-    // toEquation: the settled balance steps back and the equation it stands for appears over the beam.
-    const equation = action === "toEquation",
-      u = equation ? 1 : raw,
-      morph = equation ? ramp(raw, 0.2, 0.7) : 0,
-      v = state.values;
-    const taking = action === "subtract";
-    const sway = taking ? 0 : 0.19 * Math.sin(5 * Math.PI * u) * (1 - ramp(u, 0.18, 0.72));
-    // subtract: one weight under the bag and one on top of the stack, both taken away together.
-    const shown = taking ? ramp(u, 0, 0.12) : 0;
-    const off = taking ? easeInOut(ramp(u, 0.2, 0.62)) : 0;
-    const lift = taking ? 0.13 * shown * (1 - off) : 0;
-    return [
-      p("scale.cueEquation", "sphere", 0, 1.1, 0.4, 0.02, 0, morph, {
-        label: side(v.a!, v.b!) + " = " + side(v.c!, v.d!),
-      }),
-      p("scale", "scale", 0, -0.22, 0, 1.66, sway),
-      // Large enough to read as the unknown, with its blue tie; its bottom still rests where it did on the pan.
-      p("bag", "bag", -1.42, 0.39 + lift - sway * 1.42, 0, 0.98),
-      p(
-        "weights.cueLeft",
-        "disc",
-        -1.42,
-        -0.33 + 0.05 * off,
-        1.1 * off,
-        0.49,
-        0,
-        taking ? shown * (1 - ramp(u, 0.45, 0.66)) : 0,
-      ),
-      ...seq(2, (i) =>
+  ...compose(
+    (state, action, raw) => {
+      // toEquation: the settled balance steps back and the equation it stands for appears over the beam.
+      const equation = action === "toEquation",
+        u = equation ? 1 : raw,
+        morph = equation ? ramp(raw, 0.2, 0.7) : 0,
+        v = state.values;
+      const taking = action === "subtract";
+      // The bag's side is heavier until the last weight lands; from then on the beam stays level.
+      const sway = taking ? 0 : 0.13 * (1 - ramp(u, 0.02, 0.27));
+      // As many weights as x is worth, when it can be counted, and one more that leaves both sides.
+      const worth = Number.isInteger(v.x) && v.x! >= 1 && v.x! <= 5 ? v.x! : 2;
+      // The bag is lifted a little as it is named.
+      const nod = taking || equation ? 0 : 0.12 * pulse(u, 0.45, 0.8);
+      // subtract: one weight under the bag and one on top of the stack, both taken away together.
+      const shown = taking ? ramp(u, 0, 0.12) : 0;
+      const off = taking ? easeInOut(ramp(u, 0.2, 0.62)) : 0;
+      const lift = taking ? 0.13 * shown * (1 - off) : 0;
+      return [
+        p("scale.cueEquation", "sphere", 0, 1.1, 0.4, 0.02, 0, morph, {
+          label: side(v.a!, v.b!) + " = " + side(v.c!, v.d!),
+        }),
+        p("scale", "scale", 0, -0.22, 0, 1.66, sway),
+        // Large enough to read as the unknown, with its blue tie; its bottom still rests where it did on the pan.
+        p("bag", "bag", -1.42, 0.39 + lift + nod - sway * 1.42, 0, 0.98),
         p(
-          "weights.cue" + i,
+          "weights.cueLeft",
           "disc",
-          i ? 1.43 : -1.42,
-          0.51 + 0.65 * ramp(u, 0.69, 1),
-          0,
-          0.41,
-          0,
-          1 - ramp(u, 0.71, 0.99),
-        ),
-      ),
-      ...seq(3, (i) =>
-        p(
-          "weights." + i,
-          "disc",
-          1.43,
-          -0.23 +
-            0.14 * i +
-            sway * 1.43 +
-            (taking ? (i === 2 ? 0.75 * off : 0) : (1 - stagger(i, 3, u, 0.4)) * i * 0.69),
-          0,
+          -1.42,
+          -0.33 + 0.05 * off,
+          1.1 * off,
           0.49,
           0,
-          taking && i === 2 ? 1 - ramp(u, 0.45, 0.66) : true,
+          taking ? shown * (1 - ramp(u, 0.45, 0.66)) : 0,
         ),
-      ),
-    ];
-  }),
+        ...seq(worth + 1, (i) =>
+          p(
+            "weights." + i,
+            "disc",
+            1.43,
+            -0.23 +
+              0.14 * i +
+              sway * 1.43 +
+              (taking ? (i === worth ? 0.75 * off : 0) : (1 - stagger(i, worth + 1, ramp(u, 0, 0.27), 0.4)) * i * 0.5),
+            0,
+            0.49,
+            0,
+            i === worth ? (equation ? 0 : taking ? 1 - ramp(u, 0.45, 0.66) : true) : true,
+          ),
+        ),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.27 }),
+  ),
 });

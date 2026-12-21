@@ -5,7 +5,8 @@ import { contact } from "./studio";
 export { lit } from "./studio";
 import * as T from "three";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
-import type { Look, MetaphorScene, ScenePrimitive, Point } from "@core/metaphors/types";
+import { covers } from "@core/metaphors/pointer";
+import type { Look, MetaphorScene, ScenePrimitive, ScenePart, Point } from "@core/metaphors/types";
 export const vector = (p: Point) => new T.Vector3(...p);
 export function geometry(p: ScenePrimitive) {
   switch (p.kind) {
@@ -101,7 +102,8 @@ export function geometry(p: ScenePrimitive) {
       return new T.BufferGeometry();
   }
 }
-const opacity = {
+type Tone = Look | "accentGlass";
+const opacity: Record<Tone, number> = {
   floor: 0.085,
   solid: 1,
   shade: 1,
@@ -110,16 +112,25 @@ const opacity = {
   faint: 0.24,
   accent: 1,
   accentFaint: 0.55,
+  accentGlass: 0.32,
   line: 0.7,
   accentLine: 1,
 };
+/** The box a person fills: they are drawn in one batch, so their own objects have no geometry to measure. */
+export function standing(obj: T.Object3D, { primitive: p }: ScenePart) {
+  const box = new T.Box3();
+  if (p.kind !== "person") return box;
+  box.min.set(-0.28 * p.width, -0.75 * p.height, -0.2 * p.width);
+  box.max.set(0.28 * p.width, 0.75 * p.height, 0.2 * p.width);
+  obj.updateMatrix();
+  return box.applyMatrix4(obj.matrix);
+}
 export function objects(
   scene: MetaphorScene,
   contrast = false,
-  focus?: string | null,
+  initialFocus?: string | null,
   reduced = false,
   specId = "",
-  present?: (id: string) => boolean,
 ) {
   const materials = new Map<string, T.Material>();
   const group = new T.Group();
@@ -131,7 +142,7 @@ export function objects(
   const people = new Map<string, T.Object3D[]>();
   const contacts = new Map<string, T.Object3D[]>();
   const positions = new Map(scene.parts.map((p) => [p.id, p]));
-  function material(look: Look, basic = false, id = "") {
+  function material(look: Tone, basic = false, id = "") {
     const calm = id.startsWith("~");
     const key = look + basic + id;
     const cached = materials.get(key);
@@ -184,57 +195,51 @@ export function objects(
     materials.set(key, m);
     return m;
   }
-  const within = (id: string) => !!focus && (id === focus || id.startsWith(focus + "."));
-  // One strong blue: when the focus is a numbered set (twelve eggs, four wheels, five dolls), only its newest member
-  // is blue; when the focused piece carries its own blue detail, only that detail is.
-  const member = (id: string) => (focus ? /^\.[a-z]*(\d+)(\.|$)/i.exec(id.slice(focus.length))?.[1] : undefined);
-  const numbers = scene.parts.map((p) => (within(p.id) ? member(p.id) : undefined)).filter((n) => n != null);
-  const visible = scene.parts
-    .filter((p) => within(p.id) && (!present || present(p.id)))
-    .map((p) => member(p.id))
-    .filter((n) => n != null);
-  const newest =
-    new Set(numbers).size >= 3 ? String(Math.max(...(visible.length ? visible : numbers).map(Number))) : undefined;
-  const marked = scene.parts.some(
-    (p) => within(p.id) && !p.id.includes(".cue") && p.id !== focus && p.look.startsWith("accent"),
-  );
-  const marking = marked && !scene.parts.every((p) => !within(p.id) || p.look.startsWith("accent"));
-  const active = (id: string) =>
-    within(id) &&
-    (positions.get(id)?.detail ?? true) &&
-    (marking ? !!positions.get(id)?.look.startsWith("accent") : !newest || member(id) == null || member(id) === newest);
+  // Blue is what the sentence is about: the whole part in focus, or the pieces of it the scene points at (pointer.ts).
+  let focus = initialFocus ?? null;
+  let pieces: readonly string[] | null = null;
+  const active = (id: string) => !!focus && (pieces ? covers(pieces, id) : id === focus || id.startsWith(focus + "."));
+  // Glass in focus tints blue and stays glass; a pane beside it (a gauge's face, a bucket's wall) keeps its own look.
+  const toned = (id: string, look: Look): Tone =>
+    !active(id) || look === "shade"
+      ? look
+      : look !== "faint" && look !== "floor"
+        ? "accent"
+        : pieces || id === focus
+          ? "accentGlass"
+          : look;
+  const paints: Array<() => void> = [];
   const dropped = thinned(specId, scene.parts);
   for (const { primitive: p, position, rotation, id, look } of scene.parts) {
     if (p.kind === "label" || dropped.has(id)) continue;
     let obj: T.Object3D;
     if (p.kind === "person") {
       obj = new T.Object3D();
+      obj.userData.person = scene.parts.find((q) => q.id === id);
       const batch = people.get(p.pose) ?? [];
       batch.push(obj);
       people.set(p.pose, batch);
     } else {
-      const tone =
-        active(id) && look !== "shade" && (look !== "faint" || id === focus)
-          ? look === "faint"
-            ? "faint"
-            : "accent"
-          : look;
       const basic = p.kind === "particles" || p.kind === "arrow";
-      const calm = tone.startsWith("accent") && resting(id) ? "~" : "";
-      const mat = material(tone, basic, calm);
       const g =
         p.kind === "particles" && reduced
           ? geometry({ kind: "arrow", from: [0, -0.16, 0], to: [0, 0.16, 0] }).scale(0.57, 1, 0.57)
           : geometry(p);
       obj =
         p.kind === "particles"
-          ? new T.InstancedMesh(g, mat, reduced ? Math.min(4, Math.ceil(p.count / 8)) : p.count)
-          : new T.Mesh(g, mat);
-      // The untouched material keeps the exercise’s original draw order.
-      const fade = material(tone, basic, calm + id);
-      fade.transparent = true;
-      fade.depthWrite = false;
-      obj.userData.fade = fade;
+          ? new T.InstancedMesh(g, undefined, reduced ? Math.min(4, Math.ceil(p.count / 8)) : p.count)
+          : new T.Mesh(g);
+      const mesh = obj as T.Mesh;
+      paints.push(() => {
+        const tone = toned(id, look);
+        const calm = tone.startsWith("accent") && resting(id) ? "~" : "";
+        // The untouched material keeps the exercise’s original draw order.
+        const fade = material(tone, basic, calm + id);
+        fade.transparent = true;
+        fade.depthWrite = false;
+        mesh.userData.fade = fade;
+        mesh.material = mesh.userData.solid = material(tone, basic, calm);
+      });
     }
     obj.position.set(...position);
     if (rotation) obj.rotation.set(...rotation);
@@ -332,39 +337,53 @@ export function objects(
   shadows.name = scene.parts[0]?.id ?? "";
   shadows.frustumCulled = false;
   effects.add(shadows);
-  let index = 0;
-  for (const list of contacts.values()) {
-    const initial = list[0].position.clone();
-    const bounds = new T.Box3();
-    for (const item of list) bounds.expandByObject(item);
-    const size = bounds.getSize(new T.Vector3());
-    const at = bounds.getCenter(new T.Vector3());
-    at.y = bounds.min.y - 0.012;
-    if (bounds.isEmpty()) {
-      at.copy(initial);
-      at.y -= 0.748;
-      size.set(0.55, 1, 0.6);
+  // One floor, under the lowest piece of the current pose. A shadow lies on it and fades as its piece rises, so none is
+  // ever drawn across another object.
+  const lists = [...contacts.values()].map((list) => ({ list, box: new T.Box3() }));
+  const piece = new T.Box3();
+  batches.push(() => {
+    let floor = Infinity;
+    for (const { list, box } of lists) {
+      box.makeEmpty();
+      for (const item of list) {
+        if (!item.visible || (item.userData.presence ?? 1) < 0.05) continue;
+        if (item instanceof T.Mesh) {
+          if (!item.geometry.boundingBox) item.geometry.computeBoundingBox();
+          item.updateMatrix();
+          piece.copy(item.geometry.boundingBox!).applyMatrix4(item.matrix);
+        } else piece.copy(standing(item, positions.get(item.name)!));
+        box.union(piece);
+      }
+      if (!box.isEmpty()) floor = Math.min(floor, box.min.y);
     }
-    const slot = index++;
-    batches.push(() => {
-      point.copy(at).add(list[0].position).sub(initial);
+    for (const [slot, { list, box }] of lists.entries()) {
+      const strength = box.isEmpty()
+        ? 0
+        : (list[0].userData.presence ?? 1) ** 3 * T.MathUtils.clamp(1 - (box.min.y - floor) / 0.9, 0, 1);
+      const x = box.max.x - box.min.x,
+        z = box.max.z - box.min.z;
       shadows.setMatrixAt(
         slot,
-        matrix
-          .makeScale(
-            Math.max(0.38, size.x * 1.35) * (list[0].userData.presence ?? 1),
-            1,
-            Math.max(size.z * 1.5, 0.57) * (list[0].userData.presence ?? 1),
-          )
-          .setPosition(point),
+        strength
+          ? matrix
+              .makeScale(Math.max(0.38, x * 1.35) * strength, 1, Math.max(0.57, Math.min(z, 2 * x) * 1.5) * strength)
+              .setPosition((box.min.x + box.max.x) / 2, floor - 0.012, (box.min.z + box.max.z) / 2)
+          : matrix.makeScale(0, 0, 0),
       );
-      shadows.instanceMatrix.needsUpdate = true;
-    });
-  }
+    }
+    shadows.instanceMatrix.needsUpdate = true;
+  });
   function sync() {
     for (let i = 0; i < batches.length; i++) batches[i]();
   }
-  sync();
+  /** Moves the blue to another part, or to some of its pieces, without rebuilding the figure. */
+  function pointAt(to: string | null | undefined, only: readonly string[] | null = null) {
+    focus = to ?? null;
+    pieces = only;
+    for (const paint of paints) paint();
+    sync();
+  }
+  pointAt(focus);
   function dispose() {
     const resources = new Set<T.BufferGeometry>();
     group.traverse((m) => {
@@ -375,5 +394,5 @@ export function objects(
     for (const mat of materials.values()) mat.dispose();
     group.clear();
   }
-  return { group, dispose, sync };
+  return { group, dispose, sync, pointAt };
 }

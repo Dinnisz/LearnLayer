@@ -32,7 +32,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada chamada reduz o problema.",
+      "say": "Cada boneca guarda um problema menor.",
       "show": [],
       "scene": {
         "action": "unpack",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A menor representa o caso base.",
+      "say": "A boneca menor representa o caso base.",
       "show": [],
       "scene": {
         "action": "unpack",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os resultados regressam pela ordem inversa.",
+      "say": "As bonecas fecham-se pela ordem inversa.",
       "show": [],
       "scene": {
         "action": "unpack",

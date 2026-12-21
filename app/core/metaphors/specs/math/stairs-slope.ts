@@ -46,16 +46,19 @@ export default spec({
     slope: param("dimensionless", "", "m", -1e12, -1e12, 1e30, true),
   },
   calculate: (v, _mode) => ({ slope: v.dy / v.dx }),
-  ...compose((state, _a, u) => {
-    return [
-      p("steps", "stairs", 0, -0.22, 0, 1.63),
-      p("rise", "arrow", 1.93, -0.9 + ramp(u, 0, 0.45), 0, 1.12 * ramp(u, 0, 0.45), pi / 2),
-      p("run", "arrow", 0, -1.18, 0.98, 2.26 * ramp(u, 0.37, 0.79), 0, 1, {
-        label:
-          u > 0.74 && u < 1
-            ? state.values.dy + " / " + state.values.dx + " = " + state.values.slope?.toPrecision(3)
-            : undefined,
-      }),
-    ];
-  }),
+  ...compose(
+    (state, _a, u) => {
+      return [
+        p("steps", "stairs", 0, -0.22, 0, 1.63),
+        p("rise", "arrow", 1.93, -0.9 + ramp(u, 0, 0.45), 0, 1.12 * ramp(u, 0, 0.45), pi / 2),
+        p("run", "arrow", 0, -1.18, 0.98, 2.26 * ramp(u, 0.37, 0.79), 0, 1, {
+          label:
+            u > 0.74 && u < 1
+              ? state.values.dy + " / " + state.values.dx + " = " + state.values.slope?.toPrecision(3)
+              : undefined,
+        }),
+      ];
+    },
+    () => ({ yaw: -0.2, pitch: 0.27 }),
+  ),
 });

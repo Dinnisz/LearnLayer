@@ -117,7 +117,6 @@ export function prop(name: string, create: (o: Options) => ScenePart[]) {
       const pos = move(child.position);
       return {
         ...child,
-        detail: !hasDetail || child.look.startsWith("accent"),
         id: i ? id + "." + (child.id || i) : id,
         look:
           look ??

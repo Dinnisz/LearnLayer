@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Uma esfera começa a cair.",
+      "say": "Uma bola começa a cair.",
       "show": [],
       "scene": {
         "action": "drop",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A esfera muda de direção.",
+      "say": "A bola muda de direção.",
       "show": [],
       "scene": {
         "action": "drop",

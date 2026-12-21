@@ -53,26 +53,29 @@ export default spec({
     energy: (v.k * v.amplitude ** 2) / 2,
     force: -v.k * v.amplitude,
   }),
-  ...compose((state, action, _u, linear) => {
-    const v = state.values;
-    // The exercise ends at the left turning point. Dampen around that position.
-    const amplitude = Math.min(1, v.amplitude * 1.6);
-    // heavier: a second block of the same mass lands first, then the swing runs at T(m)/T(2m) of the speed.
-    const heavier = action === "heavier",
-      u = heavier ? ramp(linear, 0.22, 1) : linear,
-      rate = heavier ? Math.sqrt(v.m / (2 * v.m)) : 1;
-    const x = state.readouts.period
-      ? 1 + amplitude * oscillation(springTime(linear, heavier), heavier, !!state.damped)
-      : 1 - amplitude + 2 * amplitude * Math.exp(-2.2 * u) * Math.cos(3 * pi * rate * u) * (1 - u * u);
-    const land = ramp(linear, 0, 0.18);
-    return [
-      p("mass.cueExtra", "block", x, 0.72 + 1.6 * (1 - land), 0, 0.62, 0, heavier ? ramp(linear, 0, 0.06) : 0, {
-        label: heavier && state.readouts.m && linear < 1 ? "Σm = " + 2 * v.m + " kg" : undefined,
-      }),
-      p("mass", "block", x, 0, 0, 0.81),
-      p("coil", "spring", (x - 2.85) / 2, 0, 0, [(x + 1.75) / 2.14, 0.91, 0.91]),
-      p("bench", "block", 0, -0.57, 0, [4, 0.16, 1.3]),
-      p("bench.wall", "block", -2.44, 0.15, 0, [0.18, 1.18, 1.2]),
-    ];
-  }),
+  ...compose(
+    (state, action, _u, linear) => {
+      const v = state.values;
+      // The exercise ends at the left turning point. Dampen around that position.
+      const amplitude = Math.min(1, v.amplitude * 1.6);
+      // heavier: a second block of the same mass lands first, then the swing runs at T(m)/T(2m) of the speed.
+      const heavier = action === "heavier",
+        u = heavier ? ramp(linear, 0.22, 1) : linear,
+        rate = heavier ? Math.sqrt(v.m / (2 * v.m)) : 1;
+      const x = state.readouts.period
+        ? 1 + amplitude * oscillation(springTime(linear, heavier), heavier, !!state.damped)
+        : 1 - amplitude + 2 * amplitude * Math.exp(-2.2 * u) * Math.cos(3 * pi * rate * u) * (1 - u * u);
+      const land = ramp(linear, 0, 0.18);
+      return [
+        p("mass.cueExtra", "block", x, 0.72 + 1.6 * (1 - land), 0, 0.62, 0, heavier ? ramp(linear, 0, 0.06) : 0, {
+          label: heavier && state.readouts.m && linear < 1 ? "Σm = " + 2 * v.m + " kg" : undefined,
+        }),
+        p("mass", "block", x, 0, 0, 0.81),
+        p("coil", "spring", (x - 2.85) / 2, 0, 0, [(x + 1.75) / 2.14, 0.91, 0.91]),
+        p("bench", "block", 0, -0.57, 0, [4, 0.16, 1.3]),
+        p("bench.wall", "block", -2.44, 0.15, 0, [0.18, 1.18, 1.2]),
+      ];
+    },
+    () => ({ yaw: -0.12, pitch: 0.3 }),
+  ),
 });

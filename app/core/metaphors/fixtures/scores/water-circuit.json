@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Água é corrente.",
+      "say": "A bomba empurra a água como a pilha.",
       "show": [],
       "scene": {
         "action": "open",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A pilha alimenta dois ramos.",
+      "say": "Cada aperto é uma resistência.",
       "show": [],
       "scene": {
         "action": "open",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As correntes somam-se.",
+      "say": "No outro aperto passa mais água, e as correntes somam-se.",
       "show": [],
       "scene": {
         "action": "addParallel",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O circuito fornece seis amperes.",
+      "say": "A corrente total é de seis amperes.",
       "show": [],
       "scene": {
         "action": "toCircuit",

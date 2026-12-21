@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O catalisador abre um percurso mais baixo.",
+      "say": "O catalisador abre uma passagem mais baixa.",
       "show": [],
       "scene": {
         "action": "catalyse",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O destino energético é o mesmo.",
+      "say": "O vale de chegada é o mesmo.",
       "show": [],
       "scene": {
         "action": "catalyse",

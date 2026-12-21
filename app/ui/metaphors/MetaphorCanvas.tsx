@@ -8,11 +8,12 @@ import type { MetaphorSpec, MetaphorState } from "@core/metaphors/types";
 import { draggedView } from "@core/illustrations/figureTurn";
 import { beginTurn, continueTurn } from "../figures/turnDrag";
 import { objects, lit } from "./sceneObjects";
+import { pointed } from "@core/metaphors/pointer";
 import { cameraFor, project, labels, addOutline, extentOf, fitDistance, screenBox, type Extent } from "./anchors";
 import { easeInOut, keyframes, speechClock, ramp, easeOut, entrance, afterEntrance } from "@core/metaphors/motion";
 import { animator, framing } from "./animators";
 import { MetaphorPoster } from "./MetaphorPoster";
-import { sentenceAt, mentions, held, holdPoint, type Mention } from "@core/metaphors/narration";
+import { sentenceAt, mentions, held, holdPoint, namesOf, type Mention } from "@core/metaphors/narration";
 import "./metaphors.css";
 const built = new WeakMap<MetaphorState, ReturnType<MetaphorSpec["build"]>>();
 function sceneFor(spec: MetaphorSpec, state: MetaphorState) {
@@ -103,6 +104,8 @@ export default function MetaphorCanvas({
   onSpot,
 }: ViewProps) {
   const canvas = useRef<HTMLDivElement>(null);
+  // One WebGL context for the whole lesson: a new sentence or a new state only changes what it draws.
+  const stage = useRef<{ renderer: T.WebGLRenderer; world: T.Scene } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(16 / 9);
   const [failed, fail] = useState(false);
@@ -139,11 +142,8 @@ export default function MetaphorCanvas({
         .slice(0, onSpot ? 3 : 4),
     [map, onSpot, last, shot, focus],
   );
-  // The words that name a piece: the focused part by its label, and every bound piece by the exercise's letter.
-  const names = useMemo(() => {
-    const part = spec.parts.find((p) => p.id === focus);
-    return part ? [{ key: part.id, label: t(part.labelKey) }] : [];
-  }, [spec, focus, t]);
+  // The words that name a piece: the focused part by its label or what it stands for, and every bound piece by the exercise's letter.
+  const names = useMemo(() => namesOf(spec, focus, t), [spec, focus, t]);
   const letters = useMemo(
     () =>
       spec.mapping.flatMap((m) => {
@@ -190,6 +190,9 @@ export default function MetaphorCanvas({
     duration,
     keyWord,
     captioned: false,
+    from,
+    to,
+    shot,
   });
   const refresh = useRef<() => void>(() => {});
   useLayoutEffect(() => {
@@ -206,9 +209,41 @@ export default function MetaphorCanvas({
       duration,
       keyWord,
       captioned,
+      from,
+      to,
+      shot,
     };
     refresh.current();
-  }, [progress, yaw, focus, onSpot, rows, action, seconds, last, startFrame, duration, keyWord, spoken, captioned]);
+  }, [
+    progress,
+    yaw,
+    focus,
+    onSpot,
+    rows,
+    action,
+    seconds,
+    last,
+    startFrame,
+    duration,
+    keyWord,
+    spoken,
+    captioned,
+    from,
+    to,
+    shot,
+  ]);
+  useLayoutEffect(() => {
+    if (fallback) return;
+    return () => {
+      const held = stage.current;
+      stage.current = null;
+      if (!held) return;
+      held.renderer.dispose();
+      held.renderer.forceContextLoss();
+      held.renderer.domElement.remove();
+      active = false;
+    };
+  }, [fallback]);
   const angle = yaw == null ? scene.camera.yaw : (yaw * Math.PI) / 180;
   useLayoutEffect(() => {
     const el = host.current!;
@@ -218,41 +253,34 @@ export default function MetaphorCanvas({
     let renderer: T.WebGLRenderer | undefined;
     if (target && !fallback) {
       try {
-        window.clearTimeout(expiry);
-        renderer = prepared ?? createRenderer();
-        prepared = undefined;
-        active = true;
+        if (stage.current) ({ renderer, world } = stage.current);
+        else {
+          window.clearTimeout(expiry);
+          renderer = prepared ?? createRenderer();
+          prepared = undefined;
+          active = true;
+          target.append(renderer.domElement);
+          world = lit(renderer);
+          stage.current = { renderer, world };
+        }
         surface = renderer.domElement;
-        target.append(surface);
-        world = lit(renderer);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       } catch {
         discardPreview();
         renderer?.dispose();
         active = false;
-        surface?.remove();
+        renderer?.domElement.remove();
+        stage.current = null;
         queueMicrotask(() => fail(true));
         return;
       }
     } else world = lit();
-    // Choose a member already visible during the sentence, even when the last
-    // slot in the model is empty (for example a partly filled subshell).
-    const middle = spec.simulate(state, action, 0.5 * (from + to) * seconds).parts;
-    const { group, dispose, sync } = objects(
-      scene,
-      contrast,
-      focus,
-      reduced,
-      spec.id,
-      (id) => (middle[id]?.presence ?? 1) > 0.05,
-    );
+    const { group, dispose, sync, pointAt } = objects(scene, contrast, null, reduced, spec.id);
     world.add(group);
     const update = animator(scene, group, sync, reduced);
     // Frame what each action draws (its start, middle and end), so nothing leaves the frame and the figure fills it;
     // between actions the camera eases from one framing to the next.
     const extents = new Map<string, Extent>();
-    // Where the part being talked about ends each action: the camera leans a little towards a small one.
-    const near = new Map<string, { center: T.Vector3; share: number }>();
     for (const a of spec.actions) {
       const outline: T.Vector3[] = [];
       for (const k of [0, 0.25, 0.5, 0.75, 1]) {
@@ -261,12 +289,6 @@ export default function MetaphorCanvas({
       }
       const extent = extentOf(outline);
       if (extent) extents.set(a.id, extent);
-      if (!focus || !extent) continue;
-      const piece = new T.Box3().setFromPoints(addOutline(group, [], focus));
-      if (piece.isEmpty()) continue;
-      const whole = new T.Box3().setFromPoints(outline);
-      const share = piece.getSize(new T.Vector3()).length() / Math.max(1e-6, whole.getSize(new T.Vector3()).length());
-      near.set(a.id, { center: piece.getCenter(new T.Vector3()), share });
     }
     // The previous beat's pose, faint behind the new one: what changed reads as before and after.
     const ghost = import.meta.env.DEV && quiet.ghost ? objects(scene, contrast, null, reduced) : null;
@@ -281,9 +303,7 @@ export default function MetaphorCanvas({
     const box = { x0: 0, y0: 0, x1: 0, y1: 0 };
     const halo = { x: 0, y: 0, rx: 0, ry: 0, on: false };
     const fit = { center: new T.Vector3(), distance: 0, key: "", target: 0, at: 0 };
-    const aim = new T.Vector3();
-    let lean: { center: T.Vector3; share: number } | undefined;
-    let grown = false;
+    let blueAt = "";
     const overlay = reduced && surface ? document.createElement("canvas") : null;
     if (overlay) target?.append(overlay);
     let lastKey = -1;
@@ -312,11 +332,18 @@ export default function MetaphorCanvas({
       if (!el.clientWidth || !el.clientHeight) return;
       const { action, seconds, progress, focus, rows, yaw, onSpot, last, startFrame, duration, keyWord, captioned } =
         pose.current;
-      if (previous !== action || lastStart !== startFrame) {
+      const { from, to, shot } = pose.current;
+      const beat = [action, from, to, shot].join("/");
+      if (blueAt !== focus + "/" + shot) {
+        blueAt = focus + "/" + shot;
+        pointAt(focus, pointed(spec.id, focus, shot, state));
+        lastKey = -1;
+      }
+      if (previous !== beat || lastStart !== startFrame) {
         lastStart = startFrame;
         manual = false;
         lastKey = -1;
-        previous = action;
+        previous = beat;
         start = performance.now();
       }
       if (w !== el.clientWidth || h !== el.clientHeight) {
@@ -410,17 +437,18 @@ export default function MetaphorCanvas({
       if (extent) {
         const now = performance.now();
         if (fit.key !== action) {
-          const first = !fit.key;
-          grown = false;
+          const first = !fit.distance;
           fit.key = action;
-          fit.target = fitDistance(scene, w / h, tilt.current ?? scene.camera.pitch, extent);
-          lean = near.get(action);
-          // A small part in focus is brought closer (up to 14 %), never out of the frame's middle.
-          if (lean && lean.share < 0.5) fit.target *= 1 - 0.14 * Math.min(1, (0.5 - lean.share) / 0.3);
+          fit.target = fitDistance(
+            scene,
+            w / h,
+            tilt.current ?? scene.camera.pitch,
+            extent,
+            view.current == null ? 0 : (70 * Math.PI) / 180,
+          );
           if (first || still) {
             fit.distance = fit.target;
             fit.center.copy(extent.center);
-            if (lean && lean.share < 0.5) fit.center.lerp(lean.center, 0.3);
           }
           fit.at = now;
         }
@@ -428,9 +456,7 @@ export default function MetaphorCanvas({
         const k = still ? 1 : 1 - Math.exp(-Math.min(0.1, (now - fit.at) / 1000) * 9);
         fit.at = now;
         fit.distance += (fit.target - fit.distance) * k;
-        aim.copy(extent.center);
-        if (lean && lean.share < 0.5 && !manual) aim.lerp(lean.center, 0.3);
-        fit.center.lerp(aim, k);
+        fit.center.lerp(extent.center, k);
         camera.position.z = fit.distance;
       }
       framing(
@@ -443,7 +469,7 @@ export default function MetaphorCanvas({
             ? (config?.camera ??
               (shot != null ? { dolly: shot === 2 ? 0.11 : 0.045, orbit: shot === 4 ? -4 : 4 } : undefined))
             : shot != null
-              ? { dolly: shot === 2 ? 0.08 : 0, orbit: 0 }
+              ? { dolly: shot === 2 ? 0.05 : 0, orbit: 0 }
               : config?.camera && { ...config.camera, orbit: 0 },
         clock.u,
         yaw != null ? T.MathUtils.degToRad(yaw) : (view.current ?? scene.camera.yaw),
@@ -484,15 +510,6 @@ export default function MetaphorCanvas({
       else if (camera.view?.enabled) camera.clearViewOffset();
       group.updateMatrixWorld();
       renderer?.render(world, camera);
-      // A labelled piece smaller than about 28 px on screen (a bag, a drop, a bit) brings the camera closer, once per
-      // action and by at most 12 %, so every named piece can be seen.
-      if (extent && !grown && !still && !entering && !manual) {
-        grown = true;
-        let least = Infinity;
-        for (const r of rows)
-          if (screenBox(group, r.id, camera, w, h, box)) least = Math.min(least, box.x1 - box.x0, box.y1 - box.y0);
-        if (least < 28) fit.target *= Math.max(0.88, least / 28);
-      }
       // A thin blue ring drawn round the part being talked about, as the mascot would circle it on paper. A part that
       // already fills most of the frame (the whole balance) needs no ring.
       if (ring) {
@@ -687,6 +704,7 @@ export default function MetaphorCanvas({
       beginTurn(e, el);
       manual = true;
       view.current = group.rotation.y;
+      fit.key = "";
       drag = {
         y: e.clientY,
         pitch: tilt.current ?? scene.camera.pitch,
@@ -730,16 +748,14 @@ export default function MetaphorCanvas({
       el.removeEventListener("lostpointercapture", up);
       surface?.removeEventListener("webglcontextlost", lost);
       overlay?.remove();
+      world.remove(group);
       dispose();
+      if (ghost) world.remove(ghost.group);
       ghost?.dispose();
       faint.dispose();
       if (renderer) discardPreview();
-      renderer?.dispose();
-      renderer?.forceContextLoss();
-      active = false;
-      surface?.remove();
     };
-  }, [spec, scene, state, reduced, contrast, fallback, focus, from, to, shot, action, seconds]);
+  }, [spec, scene, state, reduced, contrast, fallback]);
   useLayoutEffect(() => {
     if (fallback || host.current?.dataset.ready) onDraw?.(fallback ? "poster" : reduced ? "reduced" : "webgl");
   }, [onDraw, fallback, reduced]);
@@ -804,6 +820,7 @@ export default function MetaphorCanvas({
           aspect={aspect}
           contrast={contrast}
           focus={focus}
+          pieces={pointed(spec.id, focus, shot, state)}
           scene={scene}
           frame={last}
           yaw={constrainedYaw(angle, scene.camera.yaw)}

@@ -38,8 +38,6 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
     const cue = ids.find((id) => id.split(".").at(-1)?.startsWith("cue"));
     const rank = Math.max(0, order.indexOf(p.id.split(".")[0]));
     const path = p.primitive.kind === "particles" ? curves.get(p.primitive.path) : undefined;
-    const mat = mesh instanceof T.Mesh ? (mesh.material as T.Material) : undefined;
-    const fade = mesh.userData.fade as T.Material;
     const samples =
       path && reduced && mesh instanceof T.InstancedMesh
         ? Array.from({ length: mesh.count }, (_, i) => {
@@ -106,6 +104,9 @@ export function animator(scene: MetaphorScene, group: T.Group, sync?: () => void
       mesh.userData.presence = presence;
       if (p.primitive.kind === "person")
         mesh.userData.stride = reduced ? 0 : T.MathUtils.lerp(prior.stride ?? 0, f.stride ?? 0, mix);
+      // Read each time: the piece's materials change when the blue moves to it (sceneObjects.pointAt).
+      const mat = mesh.userData.solid as T.Material | undefined,
+        fade = mesh.userData.fade as T.Material | undefined;
       if (mat && fade && mesh instanceof T.Mesh) {
         fade.opacity = mat.opacity * presence;
         mesh.material = presence === 1 ? mat : fade;

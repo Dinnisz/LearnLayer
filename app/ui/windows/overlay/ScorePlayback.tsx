@@ -20,7 +20,7 @@ export function ScorePlayback({ id, loud, seconds }: { id: string; loud: boolean
     const ctx = {
       ...raw.ctx,
       language: "pt" as const,
-      metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+      metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
     };
     const lesson = validate(ctx, MascotLessons.decode(JSON.stringify({ ...raw, summary: null })));
     const out: Moment[] = [];

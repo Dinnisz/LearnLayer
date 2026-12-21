@@ -14,9 +14,9 @@ const scripts: Record<string, string> = {
   "balloons-vsepr":
     "contact-vs-charge inflate/knot/0/.32 inflate/balloon1/.32/.84 addLonePair/loneBalloon1/0/1 showAngle/angleArc/0/1 morphToMolecule/molecule/0/1",
   "balance-scale":
-    "bound-2 balance/scale/0/.38 balance/bag/.38/1 subtract/weights/0/.73 subtract/scale/.73/1 toEquation/bag/0/1",
+    "bound-1 balance/scale/0/.38 balance/bag/.38/1 subtract/weights/0/.73 subtract/scale/.73/1 toEquation/bag/0/1",
   "spring-mass":
-    "bound-1 release/mass/0/.16 release/coil/.16/.64 heavier/mass/0/1 release/coil/.32/.8 release/bench/.8/1",
+    "bound-1 release/mass/0/.16 release/coil/.16/.64 heavier/mass/0/1 release/coil/.32/.8 release/mass/.8/1",
   "market-stalls":
     "bound-1 adjust/stall/0/.22 adjust/buyers/.22/.52 adjust/stall/.52/1 demand/buyers/0/1 adjust/stall/.7/1",
   "ice-skaters-push": "bound-1 push/left/0/.14 push/right/.14/.34 push/left/.34/.67 push/ice/.67/.82 push/right/.82/1",
@@ -131,7 +131,7 @@ const scripts: Record<string, string> = {
     "bound-2 recognize/guards/0/.16 recognize/badge/.16/.35 recognize/entry/.35/.67 recognize/guards/.67/.84 recognize/guards/.84/1",
   "car-greenhouse": "bound-1 warm/car/0/.16 warm/sun/.16/.35 warm/heat/.35/.67 warm/car/.67/.84 warm/heat/.84/1",
   "newspaper-pile-strata":
-    "bound-1 stack/bottom/0/.16 stack/papers/.16/.35 stack/papers/.35/.67 stack/papers/.67/.84 stack/bottom/.84/1",
+    "bound-1 stack/bottom/0/.2 stack/papers/.2/.5 stack/papers/.5/.8 stack/papers/.8/.92 stack/bottom/.92/1",
   "soup-convection-plates":
     "bound-1 spread/pan/0/.16 spread/current/.16/.35 spread/plates/.35/.67 spread/pan/.67/.84 spread/plates/.84/1",
   "labeled-boxes-variables":

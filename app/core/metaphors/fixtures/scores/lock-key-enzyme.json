@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A fechadura representa o centro ativo.",
+      "say": "A fechadura representa a enzima.",
       "show": [],
       "scene": {
         "action": "fit",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "O centro ativo também muda de forma.",
+      "say": "A enzima verdadeira também muda de forma.",
       "show": [],
       "scene": {
         "action": "fit",

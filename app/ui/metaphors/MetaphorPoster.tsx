@@ -4,6 +4,7 @@ import type { MetaphorScene, MetaphorFrame, Point } from "@core/metaphors/types"
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
 import { objects } from "./sceneObjects";
 import { animator } from "./animators";
+import { covers } from "@core/metaphors/pointer";
 import { cameraFor, project } from "./anchors";
 // Project the same posed meshes. Tubes retain their paths, solid silhouettes use the convex hull.
 type XY = { x: number; y: number };
@@ -29,10 +30,13 @@ export const MetaphorPoster = memo(function MetaphorPoster({
   frame,
   yaw,
   focus,
+  pieces,
   aspect,
   contrast,
 }: {
   focus?: string | null;
+  /** The pieces of the part in focus to turn blue, when not all of it (pointer.ts). */
+  pieces?: readonly string[] | null;
   aspect: number;
   contrast?: boolean;
   scene: MetaphorScene;
@@ -73,11 +77,7 @@ export const MetaphorPoster = memo(function MetaphorPoster({
         : p.kind === "tube"
           ? p.path.map(pixel)
           : hull(Array.from({ length: attr.count }, (_, i) => pixel([attr.getX(i), attr.getY(i), attr.getZ(i)])));
-      const color =
-        (focus && (parts.get(obj.name)?.detail ?? true) && (obj.name === focus || obj.name.startsWith(focus + "."))) ||
-        look.startsWith("accent")
-          ? SYSTEM_BLUE_DARK
-          : "white";
+      const color = focus && covers(pieces ?? [focus], obj.name) ? SYSTEM_BLUE_DARK : "white";
       return (
         <polyline
           key={obj.name}

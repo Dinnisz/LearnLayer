@@ -2,8 +2,23 @@ import { ramp, pulse } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
-import { seq, pi } from "../../sceneKit";
+import { seq } from "../../sceneKit";
+import type { Point } from "../../types";
 
+// Where the balls left in the bag lie: a layer on its bottom and one above.
+const REST: readonly Point[] = [
+  [-0.5, -0.92, 0.2],
+  [0, -0.95, 0.5],
+  [0.5, -0.92, 0.2],
+  [0, -0.95, -0.35],
+  [-0.3, -0.5, 0.1],
+  [0.3, -0.5, 0.1],
+  [0, -0.5, -0.45],
+  [0, -0.48, 0.55],
+  [0, -0.08, 0],
+];
+// Up through the neck, over, and down to rest beside the bag.
+const drawY = (u: number) => -0.1 + 1.9 * ramp(u, 0, 0.35) - 2.82 * ramp(u, 0.5, 1);
 export default spec({
   id: "marble-bag",
   version: 1,
@@ -42,24 +57,33 @@ export default spec({
   calculate: (v, mode) => ({
     probability: (v.good / v.total) * (mode === "replace" ? v.good / v.total : (v.good - 1) / (v.total - 1)),
   }),
-  ...compose((state, _a, u) => {
-    return [
-      p("bag", "bag", -1.21, 0, 0, 1.5, 0, 1, {
-        label:
-          u < 1 ? String(state.values.total - Number(u > 0.31 && (state.variant === "remove" || u < 0.79))) : undefined,
-      }),
-      p("draw", "sphere", -1.12 + 3 * u, 0.48 + 1.16 * Math.sin(pi * u), 0, 0.46),
-      p(
-        "draw.cueReturn",
-        "sphere",
-        1.88 - 3 * ramp(u, 0.58, 0.96),
-        0.48 + pulse(u, 0.58, 0.96),
-        0,
-        0.46,
-        0,
-        state.variant === "replace" ? pulse(u, 0.52, 1) : 0,
-      ),
-      ...seq(7, (i) => p("rest." + i, "sphere", 0.77 + (i % 4) * 0.54, -0.48, Math.floor(i / 4) * 0.58, 0.35)),
-    ];
-  }),
+  ...compose(
+    (state, _a, u) => {
+      return [
+        // A see-through bag: the balls it still holds are the possible cases of the next draw.
+        p("bag", "bag", -0.9, 0, 0, 1.5, 0, 1, {
+          look: "faint",
+          label:
+            u < 1
+              ? String(state.values.total - Number(u > 0.31 && (state.variant === "remove" || u < 0.79)))
+              : undefined,
+        }),
+        p("draw", "sphere", -0.9 + 2.3 * ramp(u, 0.3, 1), drawY(u), 0, 0.4),
+        p(
+          "draw.cueReturn",
+          "sphere",
+          1.4 - 2.3 * ramp(u, 0.58, 0.96),
+          -1.02 + 2.6 * pulse(u, 0.58, 0.96),
+          0,
+          0.4,
+          0,
+          state.variant === "replace" ? pulse(u, 0.52, 1) : 0,
+        ),
+        ...seq(Math.min(REST.length, Math.max(1, Math.round(state.values.total) - 1)), (i) =>
+          p("rest." + i, "sphere", -0.9 + REST[i][0], REST[i][1], REST[i][2], 0.4),
+        ),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.27 }),
+  ),
 });

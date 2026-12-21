@@ -38,7 +38,7 @@ const integrated = Object.values(
     import: "default",
   }),
 ).map((f) => f.analogy.id);
-expect(integrated.sort()).toEqual([...offered].sort());
+for (const id of offered) expect(integrated).toContain(id);
 for (const id of MetaphorCatalog.all().map((s) => s.id))
   it(id + " shows no label over or beside its pieces at any moment", () => {
     const spec = MetaphorCatalog.byId(id)!;

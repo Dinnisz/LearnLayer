@@ -22,7 +22,7 @@ for (const file of readdirSync(dir))
     const ctx = {
       ...raw.ctx,
       language: "pt",
-      metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+      metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
     };
     const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
     const out = validate(ctx, lesson);
@@ -86,7 +86,7 @@ it("selects the absorption score only for an upward jump", () => {
     questionText,
     work: "",
     language: "pt" as const,
-    metaphors: MetaphorSelector.candidates({ question: questionText }),
+    metaphors: MetaphorSelector.scored({ question: questionText }),
   };
   const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
   expect(validate(ctx, lesson).review?.playable).toBe(false);
@@ -102,7 +102,7 @@ it("finishes a score whose last shot the model left out after the limit beat", (
   const ctx = {
     ...raw.ctx,
     language: "pt",
-    metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+    metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
   };
   const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
   const shots = lesson.beats.map((b) => b.scene);
@@ -122,7 +122,7 @@ it("accepts the limit sentence on the last shot, as in the live Taylor reply", (
   const ctx = {
     ...raw.ctx,
     language: "pt",
-    metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+    metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
   };
   const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
   const start = lesson.beats.findIndex((b) => b.scene);

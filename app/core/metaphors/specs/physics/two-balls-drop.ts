@@ -62,28 +62,31 @@ export default spec({
       time = (y + Math.sqrt(y * y + 2 * v.g * v.h)) / v.g;
     return { time, range: time * v.v * Math.cos((v.angle * pi) / 180) };
   },
-  ...compose((state, action, _u, u) => {
-    const v = state.values,
-      vy = v.v * Math.sin((v.angle * pi) / 180);
-    const norm = v.h + vy ** 2 / (2 * v.g);
-    const y = (t: number) => -1 + (2 * (v.h + vy * v.time * t - (v.g * (v.time * t) ** 2) / 2)) / norm;
-    const drop = Math.max(-1, -1 + (2 * (v.h - (v.g * (v.time * u) ** 2) / 2)) / norm);
+  ...compose(
+    (state, action, _u, u) => {
+      const v = state.values,
+        vy = v.v * Math.sin((v.angle * pi) / 180);
+      const norm = v.h + vy ** 2 / (2 * v.g);
+      const y = (t: number) => -1 + (2 * (v.h + vy * v.time * t - (v.g * (v.time * t) ** 2) / 2)) / norm;
+      const drop = Math.max(-1, -1 + (2 * (v.h - (v.g * (v.time * u) ** 2) / 2)) / norm);
 
-    // faster: the fall time does not depend on the horizontal speed, so with twice v0 the ball covers twice the
-    // range in the same time; the faint ball keeps the first speed at half the scale.
-    const faster = action === "faster",
-      reach = 3.68,
-      slow = faster ? 0.5 : 1;
-    return [
-      p("moving.cueSlow", "sphere", -1.56 + reach * slow * u, y(u), 0, 0.41, 0, faster ? ramp(u, 0, 0.08) : 0, {
-        look: "faint",
-      }),
-      p("moving", "sphere", -1.56 + reach * u, y(u), 0, 0.41),
-      p("still", "sphere", -2.19, drop, 0, 0.41),
-      p("ground", "block", 0, -1.36, 0, [4, 0.14, 1]),
-      ...seq(12, (i) =>
-        p("moving." + i, "sphere", -1.56 + (3.68 * i) / 12, y(i / 12), 0, 0.062, 0, ramp(u, i / 12, (i + 1) / 12)),
-      ),
-    ];
-  }),
+      // faster: the fall time does not depend on the horizontal speed, so with twice v0 the ball covers twice the
+      // range in the same time; the faint ball keeps the first speed at half the scale.
+      const faster = action === "faster",
+        reach = 3.68,
+        slow = faster ? 0.5 : 1;
+      return [
+        p("moving.cueSlow", "sphere", -1.56 + reach * slow * u, y(u), 0, 0.41, 0, faster ? ramp(u, 0, 0.08) : 0, {
+          look: "faint",
+        }),
+        p("moving", "sphere", -1.56 + reach * u, y(u), 0, 0.41),
+        p("still", "sphere", -2.19, drop, 0, 0.41),
+        p("ground", "block", 0, -1.36, 0, [4, 0.14, 1]),
+        ...seq(12, (i) =>
+          p("moving." + i, "sphere", -1.56 + (3.68 * i) / 12, y(i / 12), 0, 0.062, 0, ramp(u, i / 12, (i + 1) / 12)),
+        ),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.27 }),
+  ),
 });

@@ -50,19 +50,22 @@ export default spec({
     term: param("dimensionless", "", "term", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ term: v.first + (v.n - 1) * v.step }),
-  ...compose((state, _a, u) => {
-    const v = state.values;
-    return seq(v.n, (i) => {
-      const a = -1.05 * stagger(i, v.n, u, (v.n - 1) / (v.n + 0.55));
-      return p(
-        i ? "row." + i : "first",
-        "block",
-        (i - (v.n - 1) * 0.5) * 0.51 - 0.67 * Math.sin(a),
-        0.67 * Math.cos(a) - 0.67,
-        0,
-        [0.15, 1.21, 0.69],
-        a,
-      );
-    });
-  }),
+  ...compose(
+    (state, _a, u) => {
+      const v = state.values;
+      return seq(v.n, (i) => {
+        const a = -1.05 * stagger(i, v.n, u, (v.n - 1) / (v.n + 0.55));
+        return p(
+          i ? "row." + i : "first",
+          "block",
+          (i - (v.n - 1) * 0.5) * 0.51 - 0.67 * Math.sin(a),
+          0.67 * Math.cos(a) - 0.67,
+          0,
+          [0.15, 1.21, 0.69],
+          a,
+        );
+      });
+    },
+    () => ({ yaw: -0.35, pitch: 0.27 }),
+  ),
 });

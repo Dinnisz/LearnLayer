@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Estas esferas representam a colónia.",
+      "say": "As bolas representam a população.",
       "show": [],
       "scene": {
         "action": "double",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O frasco contém a população inicial.",
+      "say": "O frasco guarda a população inicial.",
       "show": [],
       "scene": {
         "action": "double",

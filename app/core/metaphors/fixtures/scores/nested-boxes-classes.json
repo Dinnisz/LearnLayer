@@ -32,7 +32,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Dentro ficam todos os mamíferos.",
+      "say": "Na caixa média ficam todos os mamíferos.",
       "show": [],
       "scene": {
         "action": "nest",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os cães pertencem aos mamíferos.",
+      "say": "Na caixa pequena ficam os cães.",
       "show": [],
       "scene": {
         "action": "nest",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Logo, todos os cães são animais.",
+      "say": "A caixa pequena está na maior: os cães são animais.",
       "show": [],
       "scene": {
         "action": "nest",

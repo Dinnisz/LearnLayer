@@ -6,14 +6,14 @@
   "analogy": {
     "id": "balance-scale",
     "variant": "standard",
-    "breaks": "bound-2",
+    "breaks": "bound-1",
     "why": "Referência local",
     "bindings": []
   },
   "beats": [
     {
       "kind": "analogy",
-      "say": "Balança é igualdade.",
+      "say": "A balança em equilíbrio é uma igualdade.",
       "show": [],
       "scene": {
         "action": "balance",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Nunca podemos dividir por zero.",
+      "say": "Numa balança real não cabem pesos negativos.",
       "show": [],
       "scene": {
         "action": "subtract",

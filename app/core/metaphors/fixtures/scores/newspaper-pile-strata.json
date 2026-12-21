@@ -38,38 +38,38 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A primeira camada forma a base.",
+      "say": "O primeiro jornal forma a base.",
       "show": [],
       "scene": {
         "action": "stack",
         "part": "bottom",
         "set": [],
         "from": 0,
-        "to": 0.16
+        "to": 0.2
       }
     },
     {
       "kind": "analogy",
-      "say": "Outras camadas depositam-se por cima.",
+      "say": "Outros jornais ficam por cima.",
       "show": [],
       "scene": {
         "action": "stack",
         "part": "papers",
         "set": [],
-        "from": 0.16,
-        "to": 0.35
+        "from": 0.2,
+        "to": 0.5
       }
     },
     {
       "kind": "analogy",
-      "say": "A pilha regista a sequência.",
+      "say": "Os jornais registam a sequência.",
       "show": [],
       "scene": {
         "action": "stack",
         "part": "papers",
         "set": [],
-        "from": 0.35,
-        "to": 0.67
+        "from": 0.5,
+        "to": 0.8
       }
     },
     {
@@ -80,8 +80,8 @@
         "action": "stack",
         "part": "papers",
         "set": [],
-        "from": 0.67,
-        "to": 0.84
+        "from": 0.8,
+        "to": 0.92
       }
     },
     {
@@ -92,7 +92,7 @@
         "action": "stack",
         "part": "bottom",
         "set": [],
-        "from": 0.84,
+        "from": 0.92,
         "to": 1
       }
     }

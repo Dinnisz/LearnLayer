@@ -57,32 +57,36 @@ export default spec({
     excess: param("dimensionless", "g", "excess", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ dissolved: Math.min(v.m, v.S * v.V), excess: Math.max(0, v.m - v.S * v.V) }),
-  ...compose((state, _a, u) => {
-    const v = state.values;
-    return [
-      p("bus", "block", 0, 0, 0, [3.07, 1.68, 1.14], 0, true, { look: "faint" }),
-      ...seq(2, (i) => p("bus." + i, "wheel", i ? 1.32 : -1.32, -1, 0.74, 0.5)),
-      ...seq(5, (i) =>
-        p(
-          "passengers." + i,
-          "person",
-          i * 0.72 - 1.49 + (i === 4 ? (v.excess > 0 ? ramp(u, 0.13, 0.86) : 1 - ramp(u, 0.1, 0.76) + u) : 0),
-          -0.12,
-          0,
-          0.81,
+  ...compose(
+    (state, _a, u) => {
+      const v = state.values;
+      return [
+        p("bus", "block", 0, 0, 0, [3.07, 1.68, 1.14], 0, true, { look: "faint" }),
+        ...seq(2, (i) => p("bus." + i, "wheel", i ? 1.32 : -1.32, -1, 0.74, 0.5)),
+        ...seq(5, (i) =>
+          p(
+            "passengers." + i,
+            "person",
+            // Saturated: the last seat is taken first, and only then does one more passenger find the bus full.
+            i * 0.6 - 1.2 + (i === 4 ? (v.excess > 0 ? 1.3 * (1 - ramp(u, 0, 0.3)) : 1 - ramp(u, 0.1, 0.76) + u) : 0),
+            -0.12,
+            0,
+            0.81,
+          ),
         ),
-      ),
-      p(
-        "outside",
-        "person",
-        2.5 - ramp(u, 0.08, 0.8),
-        -0.12,
-        0.28,
-        0.81,
-        0,
-        v.excess > 0 ? 1 : 1 - ramp(u, 0.55, 0.88),
-        { pose: "walk" },
-      ),
-    ];
-  }),
+        p(
+          "outside",
+          "person",
+          v.excess > 0 ? 3.5 - 0.95 * ramp(u, 0.3, 0.62) : 2.5 - ramp(u, 0.08, 0.8),
+          -0.12,
+          0.28,
+          0.81,
+          0,
+          v.excess > 0 ? 1 : 1 - ramp(u, 0.55, 0.88),
+          { pose: "walk" },
+        ),
+      ];
+    },
+    () => ({ yaw: -0.12, pitch: 0.27 }),
+  ),
 });

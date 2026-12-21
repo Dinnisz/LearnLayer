@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O primeiro consumidor recebe uma fração.",
+      "say": "O consumidor primário recebe uma fração.",
       "show": [],
       "scene": {
         "action": "transfer",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Parte da energia dissipa-se.",
+      "say": "No segundo balde, parte da energia dissipa-se.",
       "show": [],
       "scene": {
         "action": "transfer",

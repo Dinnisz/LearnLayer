@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A seguinte recebe o impulso.",
+      "say": "A peça seguinte recebe o impulso.",
       "show": [],
       "scene": {
         "action": "topple",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada queda provoca a próxima.",
+      "say": "Cada peça que cai derruba a próxima.",
       "show": [],
       "scene": {
         "action": "topple",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A regra alcança o termo pedido.",
+      "say": "A regra alcança a última peça, o termo pedido.",
       "show": [],
       "scene": {
         "action": "topple",

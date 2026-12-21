@@ -68,51 +68,54 @@ export default spec({
   actions: [{ id: "merge", shows: "merge", sets: [], seconds: 3 }],
   params: {},
   calculate: (_v, _mode) => ({}),
-  ...compose((_state, _a, u) => {
-    const join = ramp(u, 0, 0.4);
-    return [
-      p("river", "block", 0, 0, 0, [1.67, 0.42, 0.3]),
-      ...seq(4, (i) =>
-        p(
-          (i < 2 ? "tributary." : "delta.") + i,
-          "block",
-          i < 2 ? -1.85 : 1.85,
-          i % 2 ? 0.54 : -0.54,
-          0,
-          [1.44, 0.17, 0.22],
-          (i < 2 ? 1 : -1) * (i % 2 ? -0.58 : 0.58),
+  ...compose(
+    (_state, _a, u) => {
+      const join = ramp(u, 0, 0.4);
+      return [
+        p("river", "block", 0, 0, 0, [1.67, 0.42, 0.3]),
+        ...seq(4, (i) =>
+          p(
+            (i < 2 ? "tributary." : "delta.") + i,
+            "block",
+            i < 2 ? -1.85 : 1.85,
+            i % 2 ? 0.54 : -0.54,
+            0,
+            [1.44, 0.17, 0.22],
+            (i < 2 ? 1 : -1) * (i % 2 ? -0.58 : 0.58),
+          ),
         ),
-      ),
-      ...seq(2, (i) =>
-        p(
-          "river.cue" + i,
-          "sphere",
-          -2.54 + 1.54 * join,
-          (i ? 1 : -1) * 0.95 * (1 - join),
-          0.19,
-          0.18,
-          0,
-          1 - ramp(u, 0.32, 0.42),
-          { focused: true },
+        ...seq(2, (i) =>
+          p(
+            "river.cue" + i,
+            "sphere",
+            -2.54 + 1.54 * join,
+            (i ? 1 : -1) * 0.95 * (1 - join),
+            0.19,
+            0.18,
+            0,
+            1 - ramp(u, 0.32, 0.42),
+            { focused: true },
+          ),
         ),
-      ),
-      // The joined water runs down the river and splits into both arms of the delta: one event, several consequences.
-      ...seq(2, (i) => {
-        const [x, y] = along(_a ? ramp(u, 0.35, 1) : 0, i ? -1 : 1);
-        return p(
-          i ? "river.flow.split" : "river.flow",
-          "sphere",
-          x,
-          y,
-          0.19,
-          i ? 0.16 : 0.19,
-          0,
-          i ? ramp(u, 0.62, 0.7) : ramp(u, 0.32, 0.42),
-          {
-            focused: true,
-          },
-        );
-      }),
-    ];
-  }),
+        // The joined water runs down the river and splits into both arms of the delta: one event, several consequences.
+        ...seq(2, (i) => {
+          const [x, y] = along(_a ? ramp(u, 0.35, 1) : 0, i ? -1 : 1);
+          return p(
+            i ? "river.flow.split" : "river.flow",
+            "sphere",
+            x,
+            y,
+            0.19,
+            i ? 0.16 : 0.19,
+            0,
+            i ? ramp(u, 0.62, 0.7) : ramp(u, 0.32, 0.42),
+            {
+              focused: true,
+            },
+          );
+        }),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.6 }),
+  ),
 });

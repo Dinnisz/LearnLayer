@@ -1,5 +1,6 @@
 // What the mascot is saying about the figure, word by word: the sentence under the figure, the words in it that name a
 // piece of the analogy (or the exercise's letter for it), and the short hold the action makes as that word is said.
+import type { MetaphorSpec } from "./types";
 export interface Said {
   text: string;
   /** Where the sentence starts in the whole line. */
@@ -9,6 +10,13 @@ export interface Mention {
   key: string;
   from: number;
   to: number;
+}
+/** The words a sentence may use for a piece: what it is («Saco») and what it stands for («Incógnita»). */
+export function namesOf(spec: MetaphorSpec, part: string | null | undefined, t: (key: string) => string) {
+  const labelKey = spec.parts.find((p) => p.id === part)?.labelKey;
+  if (!part || !labelKey) return [];
+  const concept = spec.mapping.find((m) => m.thingKey === labelKey)?.conceptKey;
+  return [{ key: part, label: t(labelKey) }, ...(concept ? [{ key: part, label: t(concept), whole: true }] : [])];
 }
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** The sentence being said when `progress` (0–1) of `say` has been spoken. */
@@ -27,17 +35,24 @@ export function sentenceAt(say: string, progress: number): Said {
  */
 export function mentions(
   text: string,
-  names: readonly { key: string; label: string }[],
+  names: readonly { key: string; label: string; whole?: boolean }[],
   letters: readonly { key: string; symbol: string }[] = [],
 ): Mention[] {
   const found: Mention[] = [];
   const flat = plain(text);
-  for (const { key, label } of names) {
+  for (const { key, label, whole: strict } of names) {
     const whole = plain(label).trim();
     if (!whole) continue;
     let i = flat.indexOf(whole);
     if (i >= 0) {
       found.push({ key, from: i, to: i + whole.length });
+      continue;
+    }
+    // A concept is matched whole («caso base», «premissas»), never by one of its words: «entram» is not «Entrada».
+    if (strict) {
+      const forms = whole.split(/\s+/).map((w) => w.slice(0, w.length > 4 ? -1 : undefined) + "\\p{L}{0,2}");
+      const m = new RegExp("(^|[^\\p{L}])(" + forms.join("\\s+") + ")(?!\\p{L})", "u").exec(flat);
+      if (m) found.push({ key, from: m.index + m[1].length, to: m.index + m[0].length });
       continue;
     }
     for (const word of whole.split(/\s+/).filter((w) => w.length >= 4)) {

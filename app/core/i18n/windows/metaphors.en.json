@@ -65,7 +65,7 @@
   },
   "water-circuit": {
     "narrow1.thing": "Narrow section",
-    "narrow2.thing": "Narrow section",
+    "narrow2.thing": "Other narrow section",
     "narrow3.thing": "Narrow section",
     "flowMeter.thing": "Flow",
     "pressureGauge.thing": "Pressure",
@@ -84,7 +84,8 @@
     "thinPipe.thing": "Thin pipe",
     "levelMark.thing": "Level",
     "rateGauge.thing": "Net flow",
-    "title": "Bucket and tap"
+    "title": "Bucket and tap",
+    "drain.thing": "Outlet pipe"
   },
   "ball-landscape": {
     "puck.thing": "Disc",
@@ -134,7 +135,7 @@
     "travel.thing": "Arrow"
   },
   "duck-doppler": {
-    "front.thing": "Rings"
+    "front.thing": "Waves"
   },
   "ice-skaters-push": {
     "left.thing": "Skater",
@@ -152,15 +153,15 @@
     "cord.thing": "String"
   },
   "two-balls-drop": {
-    "moving.thing": "Launch",
-    "still.thing": "Drop"
+    "moving.thing": "Launched ball",
+    "still.thing": "Dropped ball"
   },
   "dance-floor-heat": {
     "crowd.thing": "Group",
     "result": "Thermal expansion"
   },
   "particle-box-gas": {
-    "gas.thing": "Balls"
+    "gas.thing": "Particles"
   },
   "flywheel-inductor": {
     "rotor.thing": "Flywheel",
@@ -173,7 +174,7 @@
     "token.thing": "Coin"
   },
   "gears-transformer": {
-    "drive.thing": "Gear",
+    "drive.thing": "Small gear",
     "driven.thing": "Large gear"
   },
   "dance-couples-equilibrium": {
@@ -182,7 +183,8 @@
   "mountain-pass-activation": {
     "runner.thing": "Ball",
     "tunnel.thing": "Pass",
-    "end.thing": "Valley"
+    "end.thing": "Valley",
+    "ridge.thing": "Barrier"
   },
   "sandwich-limiting": {
     "bench.thing": "Counter"
@@ -204,8 +206,8 @@
     "result": "Energy absorbed"
   },
   "full-bus-saturation": {
-    "bus.thing": "Capacity",
-    "outside.thing": "Stop"
+    "bus.thing": "Bus",
+    "outside.thing": "Passenger left out"
   },
   "dodgem-collisions": {
     "cart.thing": "Cars",
@@ -223,17 +225,20 @@
     "colony.thing": "Beads"
   },
   "dominoes-induction": {
-    "first.thing": "First tile"
+    "first.thing": "First tile",
+    "row.thing": "Next tiles"
   },
   "garden-paths-tree": {
     "path.thing": "Paths"
   },
   "marble-bag": {
-    "rest.thing": "Marbles"
+    "rest.thing": "Remaining balls",
+    "draw.thing": "Drawn ball"
   },
   "galton-board": {
     "bead.thing": "Ball",
-    "pegs.thing": "Pins"
+    "pegs.thing": "Pins",
+    "bins.thing": "Bars"
   },
   "paper-fold-mirror": {
     "paper.thing": "Sheet"
@@ -246,7 +251,9 @@
     "arm.thing": "Arrow"
   },
   "stairs-slope": {
-    "steps.thing": "Stairs"
+    "steps.thing": "Steps",
+    "rise.thing": "Rise",
+    "run.thing": "Run"
   },
   "speedometer-odometer": {
     "dial.thing": "Speedometer",
@@ -269,7 +276,7 @@
     "tag.thing": "Label"
   },
   "russian-dolls-recursion": {
-    "core.thing": "Centre"
+    "core.thing": "Smallest doll"
   },
   "phone-book-binary": {
     "book.thing": "List"
@@ -294,7 +301,7 @@
     "bits.thing": "Wheels"
   },
   "bridge-argument": {
-    "deck.thing": "Bridge",
+    "deck.thing": "Deck",
     "support.thing": "Pillars",
     "support.concept": "Premises",
     "result": "Deductive validity"

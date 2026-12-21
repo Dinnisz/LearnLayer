@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Fica fora do saco.",
+      "say": "Essa bola fica fora do saco.",
       "show": [],
       "scene": {
         "action": "draw",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A segunda escolha depende da primeira.",
+      "say": "A segunda escolha faz-se só entre as bolas restantes.",
       "show": [],
       "scene": {
         "action": "draw",

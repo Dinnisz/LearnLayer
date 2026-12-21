@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Massa e mola.",
+      "say": "O bloco é a massa.",
       "show": [],
       "scene": {
         "action": "release",
@@ -80,11 +80,11 @@
     },
     {
       "kind": "analogy",
-      "say": "O período inicial é quase dois segundos.",
+      "say": "O bloco vai e volta em quase dois segundos.",
       "show": [],
       "scene": {
         "action": "release",
-        "part": "bench",
+        "part": "mass",
         "set": [],
         "from": 0.8,
         "to": 1.0

@@ -59,21 +59,29 @@ export default spec({
     cosine: param("dimensionless", "", "cosine", -1, -1, 1, true),
   },
   calculate: (v, _mode) => ({ sine: Math.sin((v.angle * pi) / 180), cosine: Math.cos((v.angle * pi) / 180) }),
-  ...compose((state, _a, u) => {
-    const v = state.values;
-    const t = (u * v.angle * pi) / 180,
-      x = 1.52 * Math.cos(t),
-      y = 1.52 * Math.sin(t);
-    return [
-      p("valve.cueTrace", "angle", 0, 0, -0.2, 1, 0, ramp(u, 0, 0.1) * (1 - ramp(u, 0.91, 1)), {
-        draw: u,
-        path: Array.from({ length: 61 }, (_, i) => [-1.95 + i * 0.065, 1.52 * Math.sin((i * v.angle * pi) / 10800), 0]),
-        focused: true,
-      }),
-      p("wheel", "wheel", 0, 0, 0, 1.8, t),
-      p("valve", "sphere", x, y, 0.23, 0.25),
-      p("vertical", "block", x, y / 2, 0.2, [0.045, Math.abs(y) / 1.15, 0.04]),
-      p("horizontal", "block", x / 2, 0, 0.2, [Math.abs(x) / 1.34, 0.045, 0.04]),
-    ];
-  }),
+  ...compose(
+    (state, _a, u) => {
+      const v = state.values;
+      const t = (u * v.angle * pi) / 180,
+        x = 1.52 * Math.cos(t),
+        y = 1.52 * Math.sin(t);
+      return [
+        // The arc the valve has described so far, over the rim.
+        p("valve.cueTrace", "angle", 0, 0, 0.3, 1, 0, ramp(u, 0, 0.1) * (1 - ramp(u, 0.91, 1)), {
+          draw: u,
+          path: Array.from({ length: 61 }, (_, i) => [
+            1.52 * Math.cos((i * v.angle * pi) / 10800),
+            1.52 * Math.sin((i * v.angle * pi) / 10800),
+            0,
+          ]),
+          focused: true,
+        }),
+        p("wheel", "wheel", 0, 0, 0, 1.8, t),
+        p("valve", "sphere", x, y, 0.23, 0.25),
+        p("vertical", "block", x, y / 2, 0.2, [0.045, Math.abs(y) / 1.15, 0.04]),
+        p("horizontal", "block", x / 2, 0, 0.2, [Math.abs(x) / 1.34, 0.045, 0.04]),
+      ];
+    },
+    () => ({ yaw: -0.12, pitch: 0.27 }),
+  ),
 });

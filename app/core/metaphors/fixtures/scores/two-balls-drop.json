@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Uma bola parte horizontalmente.",
+      "say": "Esta bola é lançada na horizontal.",
       "show": [],
       "scene": {
         "action": "launch",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A outra cai na vertical.",
+      "say": "Esta bola é largada e cai na vertical.",
       "show": [],
       "scene": {
         "action": "launch",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Ambas descem à mesma velocidade vertical.",
+      "say": "Esta bola desce tão depressa como a outra.",
       "show": [],
       "scene": {
         "action": "launch",

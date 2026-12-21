@@ -88,7 +88,7 @@ describe("MascotLessonProvider", () => {
     const req = request({
       questionText: sample.question,
       work,
-      metaphors: MetaphorSelector.candidates({ question: sample.question, work }),
+      metaphors: MetaphorSelector.scored({ question: sample.question, work }),
     });
     const raw: { beats: unknown[] } = structuredClone(ammonia);
     // This contradictory scene is dropped from playback but must survive in the raw log.

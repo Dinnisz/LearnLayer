@@ -52,34 +52,38 @@ export default spec({
     second: param("dimensionless", "kJ", "E2", 0, 0, 1e30, true),
   },
   calculate: (v, _mode) => ({ first: (v.energy * v.efficiency) / 100, second: v.energy * (v.efficiency / 100) ** 2 }),
-  ...compose((state, _a, u) => {
-    const v = state.values;
-    return [
-      ...["producer", "primary", "secondary"].flatMap((key, i) => [
-        p(
-          key + ".cueHeat",
-          "wave",
-          (i - 1) * 1.84,
-          0.77 - i * 0.78 + phase(u, i * 0.37, i * 0.37 + 0.55),
-          0.46,
-          0.49,
-          0,
-          i < 2 ? (1 - v.efficiency / 100) * pulse(u, i * 0.37 + 0.04, i * 0.37 + 0.56) : 0,
-          { look: "faint" },
-        ),
-        p(key, "bucket", (i - 1) * 1.84, 0.77 - i * 0.78, 0, 0.91),
-        p(
-          key + ".level",
-          "disc",
-          (i - 1) * 1.84,
-          0.22 - i * 0.78,
-          0,
-          [0.79, 0.084 + 4.4 * (v.efficiency / 100) ** i, 0.79],
-          0,
-          i === 0 ? 1 : ramp(u, i * 0.37 - 0.13, i * 0.37 + 0.14),
-          { look: "accentFaint" },
-        ),
-      ]),
-    ];
-  }),
+  ...compose(
+    (state, _a, u) => {
+      const v = state.values;
+      return [
+        ...["producer", "primary", "secondary"].flatMap((key, i) => [
+          p(
+            key + ".cueHeat",
+            "wave",
+            (i - 1) * 1.84,
+            0.77 - i * 0.78 + phase(u, i * 0.37, i * 0.37 + 0.55),
+            0.46,
+            0.49,
+            0,
+            i < 2 ? (1 - v.efficiency / 100) * pulse(u, i * 0.37 + 0.04, i * 0.37 + 0.56) : 0,
+            { look: "faint" },
+          ),
+          p(key, "bucket", (i - 1) * 1.84, 0.77 - i * 0.78, 0, 0.91),
+          p(
+            key + ".level",
+            "disc",
+            (i - 1) * 1.84,
+            // The energy fills the bucket from its bottom up.
+            0.1 - i * 0.78 + 0.1 * (0.084 + 4.4 * (v.efficiency / 100) ** i),
+            0,
+            [0.79, 0.084 + 4.4 * (v.efficiency / 100) ** i, 0.79],
+            0,
+            i === 0 ? 1 : ramp(u, i * 0.37 - 0.13, i * 0.37 + 0.14),
+            { look: "accentFaint" },
+          ),
+        ]),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.27 }),
+  ),
 });

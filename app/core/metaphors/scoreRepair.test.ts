@@ -14,7 +14,7 @@ function load(file: string) {
   const ctx = {
     ...raw.ctx,
     language: "pt" as const,
-    metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+    metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
   };
   const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
   return { ctx, lesson, id: raw.analogy.id as string };

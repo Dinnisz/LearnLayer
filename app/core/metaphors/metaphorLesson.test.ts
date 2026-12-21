@@ -123,7 +123,7 @@ it("withholds decorative scenes when the model names a part or a number the app 
       "1. Considera a função f definida por f(x) = x².\nDetermina a equação da reta tangente ao gráfico de f no ponto de abcissa x = 1.",
     work: "f'(1) = 2\ny = 2x - 1",
     subject: "Matemática",
-    metaphors: MetaphorSelector.candidates({ question: "a equação da reta tangente", area: "math" }),
+    metaphors: MetaphorSelector.scored({ question: "a equação da reta tangente", area: "math" }),
   };
   expect(tangent.metaphors?.[0]?.id).toBe("zoom-lens-tangent");
   const analogy = { id: "zoom-lens-tangent", why: "", variant: "square", breaks: "bound-3", bindings: [] };

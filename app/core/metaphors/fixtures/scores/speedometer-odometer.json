@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Ponteiro e contador.",
+      "say": "O ponteiro mostra a velocidade.",
       "show": [],
       "scene": {
         "action": "drive",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A velocidade cresce com o tempo.",
+      "say": "Na estrada, a velocidade cresce com o tempo.",
       "show": [],
       "scene": {
         "action": "drive",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A área soma o deslocamento.",
+      "say": "O contador soma o deslocamento.",
       "show": [],
       "scene": {
         "action": "drive",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Em quatro segundos, dezasseis metros.",
+      "say": "Em quatro segundos, o contador marca dezasseis metros.",
       "show": [],
       "scene": {
         "action": "drive",

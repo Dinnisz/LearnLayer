@@ -2,6 +2,7 @@ import { MetaphorCatalog } from "./catalog";
 import { candidateBlock } from "./metaphorPrompt";
 import { concepts } from "./concepts";
 import { integrated } from "./integrated";
+import { scored } from "./score";
 import type { Emphasis } from "../memory/memory";
 export type MetaphorCandidate = { id: string; version: number };
 export type Selection = {
@@ -29,6 +30,10 @@ export const MetaphorSelector = {
   /** The scenes a lesson offers the model: only integrated ones (integrated.ts). */
   candidates(selection: Selection): MetaphorCandidate[] {
     return MetaphorSelector.rank(selection, (id) => integrated.has(id));
+  },
+  /** As candidates, over every scored scene, launched or not: for the reference lessons and their demo. */
+  scored(selection: Selection): MetaphorCandidate[] {
+    return MetaphorSelector.rank(selection, (id) => scored.includes(id));
   },
   /** The best-matching scenes of the whole catalogue, integrated or not, among those `allowed` keeps. */
   rank(

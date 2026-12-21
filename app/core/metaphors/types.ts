@@ -131,7 +131,6 @@ export type ScenePrimitive =
 
 export interface ScenePart {
   pivot?: Point;
-  detail?: boolean;
   triangles: number;
   id: string;
   primitive: ScenePrimitive;

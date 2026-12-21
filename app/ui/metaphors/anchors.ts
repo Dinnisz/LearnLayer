@@ -1,8 +1,8 @@
 import * as T from "three";
-import type { MetaphorScene, MetaphorSpec, MetaphorState, Point } from "@core/metaphors/types";
+import type { MetaphorScene, MetaphorSpec, MetaphorState, Point, ScenePart } from "@core/metaphors/types";
 import type { Translator } from "@core/i18n";
 import { Figure3DFraming } from "@core/illustrations/figure3DFraming";
-import { vector } from "./sceneObjects";
+import { vector, standing } from "./sceneObjects";
 export function project(p: Point, root: T.Object3D, camera: T.Camera, w: number, h: number) {
   const v = root.localToWorld(vector(p)).project(camera);
   return { x: ((1 + v.x) * w) / 2, y: ((1 - v.y) * h) / 2 };
@@ -16,16 +16,24 @@ export function addOutline(group: T.Object3D, points: T.Vector3[], only?: string
   group.updateMatrixWorld(true);
   const inverse = group.matrixWorld.clone().invert();
   const m = new T.Matrix4();
+  const add = ({ min, max }: T.Box3) => {
+    for (let i = 0; i < 8; i++)
+      points.push(new T.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(m));
+  };
   group.traverse((o) => {
+    if (o.userData.person && o.visible && (o.userData.presence ?? 1) >= 0.05) {
+      if (only && o.name !== only && !o.name.startsWith(only + ".")) return;
+      m.identity();
+      add(standing(o, o.userData.person as ScenePart));
+      return;
+    }
     if (!(o instanceof T.Mesh) || !o.visible || !o.geometry || o.name.includes(".cue")) return;
     if ((o.userData.presence ?? 1) < 0.05 || o.parent?.name === "effects") return;
     if (only && o.name !== only && !o.name.startsWith(only + ".")) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-    const { min, max } = o.geometry.boundingBox!;
-    if (!Number.isFinite(min.x)) return;
+    if (!Number.isFinite(o.geometry.boundingBox!.min.x)) return;
     m.multiplyMatrices(inverse, o.matrixWorld);
-    for (let i = 0; i < 8; i++)
-      points.push(new T.Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(m));
+    add(o.geometry.boundingBox!);
   });
   return points;
 }
@@ -36,18 +44,20 @@ export function extentOf(points: T.Vector3[]): Extent | undefined {
   const corners = points.filter((_, i) => i % step === 0).map((p) => p.clone().sub(center));
   return { center, corners };
 }
+/** The share of the frame the figure may fill: its height leaves room for the sentence, its width a margin. */
+export const frame = { height: 0.78, width: 0.88 };
 /**
- * The camera distance at which the figure in `extent` fills the middle of the frame (the labels keep the sides), at
- * the exercise view and up to 20° either way of it: the figure is the subject, never a small object in an empty room.
+ * The camera distance at which the figure in `extent` fills that share, at the exercise view and up to `turn` either
+ * way of it (once the student has turned it): the figure is the subject, never a small object in an empty room.
  */
-export function fitDistance(scene: MetaphorScene, aspect: number, pitch: number, extent: Extent) {
-  const tanV = Math.tan((35 * Math.PI) / 360) * 0.86,
-    tanH = Math.tan((35 * Math.PI) / 360) * aspect * 0.62;
+export function fitDistance(scene: MetaphorScene, aspect: number, pitch: number, extent: Extent, turn = 0) {
+  const tanV = Math.tan((35 * Math.PI) / 360) * frame.height,
+    tanH = Math.tan((35 * Math.PI) / 360) * aspect * frame.width;
   const cosP = Math.cos(pitch),
     sinP = Math.sin(pitch);
-  let distance = 3;
+  let distance = 2.4;
   for (let step = -2; step <= 2; step++) {
-    const yaw = scene.camera.yaw + (step * Math.PI) / 18;
+    const yaw = scene.camera.yaw + (step * turn) / 2;
     const cosY = Math.cos(yaw),
       sinY = Math.sin(yaw);
     for (const { x: x0, y: y0, z: z0 } of extent.corners) {
