@@ -269,11 +269,13 @@ export default function MetaphorCanvas({
       near.set(a.id, { center: piece.getCenter(new T.Vector3()), share });
     }
     // The previous beat's pose, faint behind the new one: what changed reads as before and after.
-    const ghost = objects(scene, contrast, null, reduced);
-    const ghostUpdate = animator(scene, ghost.group, ghost.sync, true);
+    const ghost = import.meta.env.DEV && quiet.ghost ? objects(scene, contrast, null, reduced) : null;
+    const ghostUpdate = ghost && animator(scene, ghost.group, ghost.sync, true);
     const faint = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
-    ghost.group.renderOrder = -1;
-    world.add(ghost.group);
+    if (ghost) {
+      ghost.group.renderOrder = -1;
+      world.add(ghost.group);
+    }
     let ghostOf: ViewProps["startFrame"] | null = null;
     const ring = el.querySelector<SVGEllipseElement>(".met-ring");
     const box = { x0: 0, y0: 0, x1: 0, y1: 0 };
@@ -370,38 +372,40 @@ export default function MetaphorCanvas({
       const frame = sample(at);
       const mix = startFrame && !keys ? ramp(clock.elapsed, 0, Math.min(0.25, clock.duration)) : 1;
       update(frame, startFrame, mix, entering ? enter : Infinity);
-      if (ghostOf !== (startFrame ?? null)) {
-        ghostOf = startFrame ?? null;
-        if (startFrame) ghostUpdate(startFrame);
-        // Each mesh has a single-pass material. Reserve the full scene (including
-        // hidden pieces and instanced shadows) before allocating any trails.
-        let remaining = 60;
-        group.traverse((o) => {
-          if (o instanceof T.Mesh) remaining--;
-        });
-        const maxGhosts = Math.min(12, remaining);
-        let ghosts = 0;
-        for (const o of ghost.group.children) {
-          let id = o.name;
-          while (!(id in last.parts) && !(startFrame && id in startFrame.parts) && id.includes("."))
-            id = id.slice(0, id.lastIndexOf("."));
-          const a = startFrame?.parts[id],
-            b = last.parts[id];
-          const moved =
-            !!a && (a.presence ?? 1) > 0.5 && (!b || (b.presence ?? 1) < 0.5 || far(a.position, b.position));
-          o.visible =
-            moved &&
-            ghosts < maxGhosts &&
-            o instanceof T.Mesh &&
-            !(o instanceof T.InstancedMesh) &&
-            !o.name.includes(".cue");
-          if (o.visible) ghosts++;
-          if (o.visible) (o as T.Mesh).material = faint;
+      if (import.meta.env.DEV && ghost && ghostUpdate) {
+        if (ghostOf !== (startFrame ?? null)) {
+          ghostOf = startFrame ?? null;
+          if (startFrame) ghostUpdate(startFrame);
+          // Each mesh has a single-pass material. Reserve the full scene (including
+          // hidden pieces and instanced shadows) before allocating any trails.
+          let remaining = 60;
+          group.traverse((o) => {
+            if (o instanceof T.Mesh) remaining--;
+          });
+          const maxGhosts = Math.min(12, remaining);
+          let ghosts = 0;
+          for (const o of ghost.group.children) {
+            let id = o.name;
+            while (!(id in last.parts) && !(startFrame && id in startFrame.parts) && id.includes("."))
+              id = id.slice(0, id.lastIndexOf("."));
+            const a = startFrame?.parts[id],
+              b = last.parts[id];
+            const moved =
+              !!a && (a.presence ?? 1) > 0.5 && (!b || (b.presence ?? 1) < 0.5 || far(a.position, b.position));
+            o.visible =
+              moved &&
+              ghosts < maxGhosts &&
+              o instanceof T.Mesh &&
+              !(o instanceof T.InstancedMesh) &&
+              !o.name.includes(".cue");
+            if (o.visible) ghosts++;
+            if (o.visible) (o as T.Mesh).material = faint;
+          }
         }
+        // In while the pieces move away, out once they have settled.
+        faint.opacity = startFrame && !contrast ? 0.18 * ramp(clock.u, 0.05, 0.3) * (1 - ramp(clock.u, 0.8, 1)) : 0;
+        ghost.group.visible = faint.opacity > 0;
       }
-      // In while the pieces move away, out once they have settled.
-      faint.opacity = startFrame && !contrast ? 0.18 * ramp(clock.u, 0.05, 0.3) * (1 - ramp(clock.u, 0.8, 1)) : 0;
-      ghost.group.visible = quiet.ghost && faint.opacity > 0;
       const extent = extents.get(action);
       if (extent) {
         const now = performance.now();
@@ -454,8 +458,8 @@ export default function MetaphorCanvas({
       }
       // Turn about the figure's own middle, so it sits centred in the frame at every turn.
       if (extent) group.position.copy(fit.center).applyEuler(group.rotation).negate();
-      ghost.group.position.copy(group.position);
-      ghost.group.rotation.copy(group.rotation);
+      ghost?.group.position.copy(group.position);
+      ghost?.group.rotation.copy(group.rotation);
       const shown = entering ? ramp(enter, entrance.labels[0], entrance.labels[1]) : 1;
       if (keys && overlay && surface && renderer) {
         const fading = keys.mix > 0 && keys.mix < 1;
@@ -546,81 +550,92 @@ export default function MetaphorCanvas({
         const rect = el.getBoundingClientRect();
         onSpot({ x: Math.max(46, rect.left - 62), y: rect.top + rect.height * 0.44 });
       }
-      const points = rows
-        .map(({ part, id }, i) => {
-          const mesh = group.getObjectByName(part.id);
-          const point = mesh
-            ? new T.Vector3(...part.anchor)
-                .sub(new T.Vector3(...part.position))
-                .multiply(mesh.scale)
-                .add(mesh.position)
-                .toArray()
-            : part.anchor;
-          const p = project(point, group, camera, w, h);
-          if (shot == null && (id === focus || (!focus && i === 0)) && onSpot) {
-            // Reserve the gutter outside the frame. Use its settled size even during the spring.
-            const rect = el.getBoundingClientRect();
-            const side = p.x < w / 2 ? -1 : 1;
-            const x = innerWidth / 2 + side * (w / 2 + Math.max(62, w * 0.088));
-            onSpot({
-              x: T.MathUtils.clamp(x, 46, innerWidth - 46),
-              y: T.MathUtils.clamp(rect.top + (rect.height * p.y) / h, 60, innerHeight - 90),
-            });
+      if (import.meta.env.DEV && quiet.labels) {
+        const points = rows
+          .map(({ part, id }, i) => {
+            const mesh = group.getObjectByName(part.id);
+            const point = mesh
+              ? new T.Vector3(...part.anchor)
+                  .sub(new T.Vector3(...part.position))
+                  .multiply(mesh.scale)
+                  .add(mesh.position)
+                  .toArray()
+              : part.anchor;
+            const p = project(point, group, camera, w, h);
+            if (shot == null && (id === focus || (!focus && i === 0)) && onSpot) {
+              // Reserve the gutter outside the frame. Use its settled size even during the spring.
+              const rect = el.getBoundingClientRect();
+              const side = p.x < w / 2 ? -1 : 1;
+              const x = innerWidth / 2 + side * (w / 2 + Math.max(62, w * 0.088));
+              onSpot({
+                x: T.MathUtils.clamp(x, 46, innerWidth - 46),
+                y: T.MathUtils.clamp(rect.top + (rect.height * p.y) / h, 60, innerHeight - 90),
+              });
+            }
+            return { ...p, i };
+          })
+          .sort((a, b) => a.x - b.x || Number(rows[a.i].id === focus) - Number(rows[b.i].id === focus));
+        for (const [j, p] of points.entries()) {
+          const right = j >= Math.ceil(points.length / 2);
+          const pair = points.filter((_, k) => k >= Math.ceil(points.length / 2) === right).sort((a, b) => a.y - b.y);
+          const y = onSpot
+            ? T.MathUtils.clamp(
+                p.y,
+                pair.length === 1 || pair.indexOf(p) === 0 ? h * 0.12 : h * 0.64,
+                pair.length === 1 || pair.indexOf(p) > 0 ? h * 0.88 : h * 0.36,
+              )
+            : pair.length === 1
+              ? 0.44 * h
+              : pair.indexOf(p) === 0
+                ? 0.14 * h
+                : 0.84 * h;
+          const label = el.querySelector<HTMLElement>('[data-row="' + p.i + '"]')!;
+          if (!label) continue;
+          const row = rows[p.i],
+            mesh = group.getObjectByName(row.part.id);
+          const opacity = String((mesh?.userData.presence ?? 1) * shown);
+          label.style.opacity = opacity;
+          const leader = el.querySelector<SVGGElement>('[data-path="' + p.i + '"]')?.parentElement;
+          if (leader) leader.style.opacity = opacity;
+          const reading = frame.parts[row.id]?.label;
+          const text =
+            shot != null &&
+            shot < 4 &&
+            ((row.id === "mass" && action === "heavier") ||
+              (row.id !== "lens" &&
+                !["road", "tap", "drain", "pump", "narrow1", "narrow2", "mass", "left"].includes(row.id)))
+              ? row.text.split(" · ")[0].split(" = ")[0]
+              : row.id === "angleArc" && reading
+                ? row.text.split(" · ")[0] + " · " + reading
+                : row.text;
+          if (label.textContent !== text) label.textContent = text;
+          if (
+            !flight &&
+            shot != null &&
+            shot > 0 &&
+            shot < 4 &&
+            !still &&
+            clock.u > 0.18 &&
+            clock.u < 0.8 &&
+            p.i === 0
+          ) {
+            const param = spec.mapping.find(
+              (m) => m.thingKey === spec.parts.find((part) => part.id === row.id)?.labelKey,
+            )?.param;
+            const value = param && state.readouts[param],
+              caption = el.querySelector(".met-say");
+            if (value && caption && text.includes(value)) {
+              const rect = el.getBoundingClientRect();
+              flight = transfer(value, caption.getBoundingClientRect(), rect.left + p.x, rect.top + p.y);
+            }
           }
-          return { ...p, i };
-        })
-        .sort((a, b) => a.x - b.x || Number(rows[a.i].id === focus) - Number(rows[b.i].id === focus));
-      for (const [j, p] of points.entries()) {
-        const right = j >= Math.ceil(points.length / 2);
-        const pair = points.filter((_, k) => k >= Math.ceil(points.length / 2) === right).sort((a, b) => a.y - b.y);
-        const y = onSpot
-          ? T.MathUtils.clamp(
-              p.y,
-              pair.length === 1 || pair.indexOf(p) === 0 ? h * 0.12 : h * 0.64,
-              pair.length === 1 || pair.indexOf(p) > 0 ? h * 0.88 : h * 0.36,
-            )
-          : pair.length === 1
-            ? 0.44 * h
-            : pair.indexOf(p) === 0
-              ? 0.14 * h
-              : 0.84 * h;
-        const label = el.querySelector<HTMLElement>('[data-row="' + p.i + '"]')!;
-        if (!label) continue;
-        const row = rows[p.i],
-          mesh = group.getObjectByName(row.part.id);
-        const opacity = String((mesh?.userData.presence ?? 1) * shown);
-        label.style.opacity = opacity;
-        const leader = el.querySelector<SVGGElement>('[data-path="' + p.i + '"]')?.parentElement;
-        if (leader) leader.style.opacity = opacity;
-        const reading = frame.parts[row.id]?.label;
-        const text =
-          shot != null &&
-          shot < 4 &&
-          ((row.id === "mass" && action === "heavier") ||
-            (row.id !== "lens" &&
-              !["road", "tap", "drain", "pump", "narrow1", "narrow2", "mass", "left"].includes(row.id)))
-            ? row.text.split(" · ")[0].split(" = ")[0]
-            : row.id === "angleArc" && reading
-              ? row.text.split(" · ")[0] + " · " + reading
-              : row.text;
-        if (label.textContent !== text) label.textContent = text;
-        if (!flight && shot != null && shot > 0 && shot < 4 && !still && clock.u > 0.18 && clock.u < 0.8 && p.i === 0) {
-          const param = spec.mapping.find(
-            (m) => m.thingKey === spec.parts.find((part) => part.id === row.id)?.labelKey,
-          )?.param;
-          const value = param && state.readouts[param],
-            caption = el.querySelector(".met-say");
-          if (value && caption && text.includes(value)) {
-            const rect = el.getBoundingClientRect();
-            flight = transfer(value, caption.getBoundingClientRect(), rect.left + p.x, rect.top + p.y);
-          }
+          label.style.top = y + "px";
+          const inset = shot != null ? 8 : onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
+          label.style.left = (right ? w - label.offsetWidth - inset : inset) + "px";
+          const x = right ? w - label.offsetWidth / 2 - inset : inset + label.offsetWidth / 2;
+          el.querySelector('[data-path="' + p.i + '"]')?.setAttribute("d", "M" + p.x + " " + p.y + " L" + x + " " + y);
+          el.querySelector('[data-dot="' + p.i + '"]')?.setAttribute("transform", "translate(" + p.x + " " + p.y + ")");
         }
-        label.style.top = y + "px";
-        const inset = shot != null ? 8 : onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
-        label.style.left = (right ? w - label.offsetWidth - inset : inset) + "px";
-        const x = right ? w - label.offsetWidth / 2 - inset : inset + label.offsetWidth / 2;
-        el.querySelector('[data-path="' + p.i + '"]')?.setAttribute("d", "M" + p.x + " " + p.y + " L" + x + " " + y);
-        el.querySelector('[data-dot="' + p.i + '"]')?.setAttribute("transform", "translate(" + p.x + " " + p.y + ")");
       }
       const items = el.querySelectorAll<HTMLElement>("[data-item]");
       let index = 0;
@@ -713,7 +728,7 @@ export default function MetaphorCanvas({
       surface?.removeEventListener("webglcontextlost", lost);
       overlay?.remove();
       dispose();
-      ghost.dispose();
+      ghost?.dispose();
       faint.dispose();
       if (renderer) discardPreview();
       renderer?.dispose();
@@ -727,7 +742,7 @@ export default function MetaphorCanvas({
   }, [onDraw, fallback, reduced]);
   const landing = shot === 4 && !reduced && !fallback && (progress ?? 0) >= 0.8;
   useLayoutEffect(() => {
-    if (!landing) return;
+    if (!import.meta.env.DEV || !quiet.board || !landing) return;
     const result = host.current?.querySelector(".met-result");
     const target = document.querySelector(".stage-answer:not(.waiting) .stage-answer-value")?.getBoundingClientRect();
     if (result?.textContent && target?.width)
