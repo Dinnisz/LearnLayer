@@ -57,7 +57,9 @@ export default spec({
     // flip: nine solute grains drop into the left cup, now the more concentrated side, and the water crosses back to it.
     const flip = action === "flip",
       u = flip ? 1 : raw,
-      back = flip ? ramp(raw, 0.35, 1) : 0;
+      back = flip ? ramp(raw, 0.35, 1) : 0,
+      // The grains try the mesh and bounce back while the water waits (shot 2); then the water crosses (shots 3 and 4).
+      cross = ramp(u, 0.36, 0.84);
     return [
       ...seq(9, (i) =>
         p(
@@ -79,7 +81,7 @@ export default spec({
         p(
           "water." + i,
           "sphere",
-          -1.64 + 2.12 * stagger(i % 3, 3, u, 0.48) * (1 - stagger(2 - (i % 3), 3, back, 0.48)) + (i % 3) * 0.51,
+          -1.64 + 2.12 * stagger(i % 3, 3, cross, 0.48) * (1 - stagger(2 - (i % 3), 3, back, 0.48)) + (i % 3) * 0.51,
           Math.sin(i) * 0.56,
           Math.cos(i) * 0.66,
           0.19,
@@ -89,7 +91,7 @@ export default spec({
         p(
           "solute." + i,
           "sphere",
-          0.62 - 0.29 * pulse(u, 0.11, 0.73) + (i % 3) * 0.55,
+          0.62 - 0.45 * pulse(u, 0.14, 0.4) + (i % 3) * 0.55,
           -0.77,
           Math.floor(i / 3) * 0.64 - 0.37,
           0.35,

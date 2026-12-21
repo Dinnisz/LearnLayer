@@ -18,6 +18,16 @@ it("keeps the analogy scenes quiet: no labels, leader lines, panel, ghost or orb
     blueOnlyOnFocus: true,
     thinRows: 14,
     curves: ["car-prediction-taylor", "zoom-lens-tangent", "graph-sheet-moves"],
+    tags: [
+      "restaurant-queue",
+      "train-cars-linked-list",
+      "zipper-dna",
+      "card-decks-meiosis",
+      "newspaper-pile-strata",
+      "recipe-photocopy-protein",
+      "phone-book-binary",
+      "lockers-hash",
+    ],
     limitSign: true,
   });
 });
@@ -40,7 +50,8 @@ for (const id of MetaphorCatalog.all().map((s) => s.id))
           ([part, pose]) => pose.label && (pose.presence ?? 1) > 0 && shownBadge(part, id),
         );
         // The odometer's counter is the object itself, not a label.
-        for (const [part] of badges) expect([id, part]).toEqual(["speedometer-odometer", "length"]);
+        for (const [part] of badges)
+          if (!quiet.tags.includes(id)) expect([id, part]).toEqual(["speedometer-odometer", "length"]);
       }
   });
 
@@ -77,4 +88,17 @@ it("thins only the dotted curves, never a row that counts", () => {
   expect([...dropped].every((id) => /\d$/.test(id) && !id.endsWith("0"))).toBe(true);
   const jar = MetaphorCatalog.byId("doubling-jar")!;
   expect(thinned(jar.id, jar.build(initial(jar, jar.variants[0])).parts).size).toBe(0);
+});
+
+it("keeps only the short marks that name a piece on tagged scenes, never a reading with units", () => {
+  for (const id of quiet.tags) {
+    const spec = MetaphorCatalog.byId(id)!;
+    for (const variant of spec.variants) {
+      const state = initial(spec, variant);
+      for (const action of spec.actions)
+        for (const u of [0, 0.5, 1])
+          for (const pose of Object.values(spec.simulate(state, action.id, action.seconds * u).parts))
+            if (pose.label) expect(pose.label, id).toMatch(/^[\p{L}\d]{1,3}$/u);
+    }
+  }
 });

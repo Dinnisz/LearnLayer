@@ -145,6 +145,14 @@
   box-shadow: 0 2px 6px #0005;
   border-radius: 0.35em;
 }
+/* A letter that names the piece it sits on (the queue's A, a DNA base): small and on the object, never a callout. */
+.met-view b[data-item].met-tag {
+  font-size: clamp(11px, 1.25cqw, 19px);
+  font-weight: 600;
+  min-width: 1.5em;
+  padding: 0.22em 0.3em;
+  box-shadow: none;
+}
 .met-view span {
   overflow-wrap: anywhere;
 }

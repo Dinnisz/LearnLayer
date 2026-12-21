@@ -24,6 +24,18 @@ export const quiet = {
   thinRows: 14,
   /** Scenes whose dotted rows draw a continuous curve. Rows that count something (bacteria, eggs, coins) never thin. */
   curves: ["car-prediction-taylor", "zoom-lens-tangent", "graph-sheet-moves"] as readonly string[],
+  /** Scenes whose pieces are known by a letter or number written on them (the queue's A, B and C, a DNA base, a page
+   * number): that mark is part of the object, like the odometer's counter, and stays on it. */
+  tags: [
+    "restaurant-queue",
+    "train-cars-linked-list",
+    "zipper-dna",
+    "card-decks-meiosis",
+    "newspaper-pile-strata",
+    "recipe-photocopy-protein",
+    "phone-book-binary",
+    "lockers-hash",
+  ] as readonly string[],
   /** At the sentence where the analogy stops working, the ring round the piece turns dashed. */
   limitSign: true,
 };
@@ -66,5 +78,5 @@ export function shownRows<T extends { id: string }>(rows: readonly T[]): readonl
 }
 /** Whether a pose label is drawn over a piece. */
 export function shownBadge(id: string, specId: string) {
-  return quiet.badges || (specId === "speedometer-odometer" && id === "length");
+  return quiet.badges || (specId === "speedometer-odometer" && id === "length") || quiet.tags.includes(specId);
 }

@@ -59,7 +59,8 @@ export default spec({
   ...compose((state, action, u) => {
     const blocking = action === "inhibitor",
       mode = blocking ? "blocked" : state.variant,
-      drop = ramp(u, 0, 0.32);
+      drop = ramp(u, 0, 0.32),
+      hug = mode === "fit" ? pulse(u, 0.6, 0.95) : 0;
     return [
       p(
         "lock.cueInhibitor",
@@ -71,7 +72,9 @@ export default spec({
         [0, 0, 0],
         blocking ? ramp(u, 0, 0.08) : 0,
       ),
-      p("lock", "lock", 0.82, 0.31, 0, 1.71),
+      // Induced fit: with the substrate inside, the active site closes round it (the lock narrows and grows a little
+      // taller), then lets go once the product leaves.
+      p("lock", "lock", 0.82, 0.31, 0, [1.71 * (1 - 0.1 * hug), 1.71 * (1 + 0.06 * hug), 1.71]),
       p(
         "key",
         "key",

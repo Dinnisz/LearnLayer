@@ -657,9 +657,11 @@ export default function MetaphorCanvas({
         node.style.opacity = String((f.presence ?? 1) * shown);
         const radius = node.offsetWidth * 0.5 + 4;
         const x = T.MathUtils.clamp(p.x, radius, w - radius);
-        const counter = id === "length" && spec.id === "speedometer-odometer";
+        const counter = id === "length" && spec.id === "speedometer-odometer",
+          tag = !quiet.badges && quiet.tags.includes(spec.id);
         node.classList.toggle("met-counter", counter);
-        let y = counter ? p.y : p.y - h * 0.184;
+        node.classList.toggle("met-tag", tag);
+        let y = counter || tag ? p.y : p.y - h * 0.184;
         for (let n = 0; n < 8; n++) {
           const rect = new DOMRect(x - radius, y - node.offsetHeight / 2 - 3, 2 * radius, node.offsetHeight + 6);
           if (
@@ -828,7 +830,7 @@ export default function MetaphorCanvas({
           {r.text}
         </span>
       ))}
-      {Array.from({ length: 8 }, (_, i) => (
+      {Array.from({ length: 16 }, (_, i) => (
         <b key={i} data-item={i} />
       ))}
       {said && !fallback ? (
