@@ -36,8 +36,11 @@ export const quiet = {
     "phone-book-binary",
     "lockers-hash",
   ] as readonly string[],
-  /** At the sentence where the analogy stops working, the ring round the piece turns dashed. */
-  limitSign: true,
+  /** A ring round the piece being talked about. Off: the piece turning blue is the only pointer (Dinis, 2026-12-21:
+   * «é sempre melhor evidenciar trocando a cor para azul», never both). */
+  ring: false,
+  /** At the sentence where the analogy stops working, the ring round the piece turns dashed (only with `ring`). */
+  limitSign: false,
 };
 /** The beads a dense dotted curve drops: every odd one, always keeping the first and the last. Rows whose count
  * means something (a dozen eggs, coins, lockers) are spaced out and stay whole. */

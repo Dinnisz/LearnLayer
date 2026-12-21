@@ -812,7 +812,13 @@ export default function MetaphorCanvas({
         <div ref={canvas} />
       )}
       <svg className="met-leaders">
-        <ellipse key={focus ?? ""} className={"met-ring" + (limit && quiet.limitSign ? " limit" : "")} pathLength={1} />
+        {quiet.ring && (
+          <ellipse
+            key={focus ?? ""}
+            className={"met-ring" + (limit && quiet.limitSign ? " limit" : "")}
+            pathLength={1}
+          />
+        )}
         {import.meta.env.DEV && quiet.thread && <path className="met-thread" />}
         {shownRows(rows).map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>

@@ -28,7 +28,8 @@ it("keeps the analogy scenes quiet: no labels, leader lines, panel, ghost or orb
       "phone-book-binary",
       "lockers-hash",
     ],
-    limitSign: true,
+    ring: false,
+    limitSign: false,
   });
 });
 const integrated = Object.values(
