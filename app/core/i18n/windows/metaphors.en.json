@@ -199,7 +199,8 @@
   "dance-floor-heat": {
     "crowd.thing": "Group",
     "floor.thing": "Floor",
-    "title": "Thermal agitation"
+    "title": "Thermal agitation",
+    "result": "Thermal expansion"
   },
   "particle-box-gas": {
     "piston.thing": "Piston",

@@ -70,6 +70,10 @@ const scripts: Record<string, string> = {
     "bound-1 brake/bus/0/.19 brake/bus/.19/.4 brake/rider/.4/.59 brake/bus/.59/.71 brake/rider/.71/1",
   "piston-ac":
     "bound-1 oscillate/piston/0/.16 oscillate/pipe/.16/.35 oscillate/neck/.35/.67 oscillate/pipe/.67/.84 oscillate/piston/.84/1",
+  "flywheel-inductor":
+    "bound-1 spinUp/rotor/0/.16 spinUp/torque/.16/.35 spinUp/rotor/.35/.67 spinUp/axis/.67/.84 spinUp/rotor/.84/1",
+  "dance-floor-heat":
+    "bound-2 heat/crowd/0/.16 heat/crowd/.16/.35 heat/floor/.35/.67 heat/crowd/.67/.84 heat/floor/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

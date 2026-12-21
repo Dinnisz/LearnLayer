@@ -76,6 +76,12 @@ export function LessonBoard(props: BoardProps) {
     case "piston-ac":
       result = r.rms ? "Uef ≈ " + r.rms : "";
       break;
+    case "flywheel-inductor":
+      result = r.energy ? "E = " + r.energy : "";
+      break;
+    case "dance-floor-heat":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

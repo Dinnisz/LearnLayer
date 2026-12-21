@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como se relacionam agitação térmica e dilatação térmica?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "dance-floor-heat",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Cada pessoa representa uma partícula.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "crowd",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A agitação aumenta com a temperatura.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "crowd",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A pista alarga-se.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "floor",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As partículas não decidem como se mover.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "crowd",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O material dilata-se.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "floor",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

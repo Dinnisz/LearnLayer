@@ -316,7 +316,8 @@
     "breaks.bound-1.card": "A temperatura só é exatamente a energia cinética média num gás ideal.",
     "breaks.bound-2.card": "As pessoas escolhem mexer-se; as partículas não.",
     "breaks.bound-3.card": "O calor não é uma substância que passa.",
-    "title": "Pista de dança"
+    "title": "Pista de dança",
+    "result": "Dilatação térmica"
   },
   "particle-box-gas": {
     "piston.thing": "Êmbolo",
