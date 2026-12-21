@@ -78,3 +78,23 @@ it("selects the absorption score only for an upward jump", () => {
   });
   expect(validate(ctx, lesson).review?.playable).toBe(true);
 });
+it("finishes a score whose last shot the model left out after the limit beat", () => {
+  const raw = JSON.parse(readFileSync(dir + "car-prediction-taylor.json", "utf8"));
+  const ctx = {
+    ...raw.ctx,
+    language: "pt",
+    metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+  };
+  const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
+  const shots = lesson.beats.map((b) => b.scene);
+  const at = lesson.beats.findIndex((b) => b.scene) + 4;
+  // As in the live reply: four exact shots, then a spoken sentence with no scene.
+  lesson.beats[at] = { ...lesson.beats[at]!, kind: "explain", scene: null };
+  const out = validate(ctx, lesson);
+  expect(out.review?.playable, JSON.stringify(out.review)).toBe(true);
+  expect(out.beats[at]!.scene).toMatchObject({ ...shots[at], shot: 4 });
+  // A wrong shot among the first four still drops the whole analogy.
+  const wrong = structuredClone(lesson);
+  wrong.beats[at - 2]!.scene!.part = "car";
+  expect(validate(ctx, wrong).review?.playable).toBe(false);
+});

@@ -233,6 +233,17 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
   const plan = score(info.declaration.id ?? "", info.declaration.variant, values && values.from < values.to);
   if (plan && info.playable) {
     const start = beats.findIndex((b) => b.scene);
+    // The model often stops at the limit beat: when the first four shots are exactly the score's, the closing
+    // shot (the result) goes on the sentence that follows it, so the analogy still ends where it should.
+    const last = start + plan.shots.length - 1;
+    if (
+      beats.filter((b) => b.scene).length === plan.shots.length - 1 &&
+      beats[last] &&
+      !beats[last].scene &&
+      beats[last].kind !== "limit" &&
+      beats[last].say.trim()
+    )
+      beats[last] = { ...beats[last], scene: { ...plan.shots[plan.shots.length - 1], set: [] } };
     const complete =
       plan.boundary === info.declaration.breaks &&
       plan.shots.every((shot, i) => {
