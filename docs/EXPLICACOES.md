@@ -472,3 +472,5 @@ Lote 9 · one-oven-bakery e rubber-band-elasticity passam a ter cinco planos, li
 Lote 9 · bridge-argument e courtroom passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 5 cenas sem guião.
 
 Lote 9 · nested-boxes-classes e drumbeat-meter passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 3 cenas sem guião.
+
+Lote 9 · house-argumentative-text e river-causes-history passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 1 cenas sem guião.

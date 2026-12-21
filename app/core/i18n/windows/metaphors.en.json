@@ -632,13 +632,15 @@
     "base.thing": "Foundation",
     "walls.thing": "Walls",
     "window.thing": "Window",
-    "title": "Argumentative text structure"
+    "title": "Argumentative text structure",
+    "result": "Argumentative text"
   },
   "river-causes-history": {
     "tributary.thing": "Tributaries",
     "river.thing": "River",
     "delta.thing": "Delta",
-    "title": "Multiple historical causes"
+    "title": "Multiple historical causes",
+    "result": "Multiple causes"
   },
   "drumbeat-meter": {
     "drum.thing": "Drum",

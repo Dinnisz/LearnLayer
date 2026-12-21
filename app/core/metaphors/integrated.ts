@@ -89,4 +89,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "courtroom",
   "nested-boxes-classes",
   "drumbeat-meter",
+  "house-argumentative-text",
+  "river-causes-history",
 ]);

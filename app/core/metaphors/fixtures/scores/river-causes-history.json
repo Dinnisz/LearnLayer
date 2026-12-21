@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Dá um exemplo de multicausalidade na Revolução Francesa.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "river-causes-history",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Um afluente representa a crise financeira.",
+      "show": [],
+      "scene": {
+        "action": "merge",
+        "part": "tributary",
+        "set": [],
+        "from": 0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A desigualdade social junta-se à crise.",
+      "show": [],
+      "scene": {
+        "action": "merge",
+        "part": "tributary",
+        "set": [],
+        "from": 0.15,
+        "to": 0.33
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ambas contribuíram para a Revolução Francesa.",
+      "show": [],
+      "scene": {
+        "action": "merge",
+        "part": "river",
+        "set": [],
+        "from": 0.33,
+        "to": 0.57
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As pessoas também fazem escolhas.",
+      "show": [],
+      "scene": {
+        "action": "merge",
+        "part": "river",
+        "set": [],
+        "from": 0.57,
+        "to": 0.72
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O delta mostra várias consequências.",
+      "show": [],
+      "scene": {
+        "action": "merge",
+        "part": "delta",
+        "set": [],
+        "from": 0.72,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -229,6 +229,12 @@ export function LessonBoard(props: BoardProps) {
     case "drumbeat-meter":
       result = fmt(v.beats);
       break;
+    case "house-argumentative-text":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "river-causes-history":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

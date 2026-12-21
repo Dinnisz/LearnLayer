@@ -165,6 +165,10 @@ const scripts: Record<string, string> = {
   "nested-boxes-classes":
     "bound-1 nest/outer/0/.12 nest/middle/.12/.41 nest/inner/.41/.69 nest/middle/.69/.81 nest/inner/.81/1",
   "drumbeat-meter": "bound-1 beat/drum/0/.1 beat/stick/.1/.3 beat/stick/.3/.6 beat/drum/.6/.8 beat/stick/.8/1",
+  "house-argumentative-text":
+    "bound-1 build/base/0/.23 build/walls/.23/.45 build/window/.45/.68 build/walls/.68/.78 build/roof/.78/1",
+  "river-causes-history":
+    "bound-1 merge/tributary/0/.15 merge/tributary/.15/.33 merge/river/.33/.57 merge/river/.57/.72 merge/delta/.72/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

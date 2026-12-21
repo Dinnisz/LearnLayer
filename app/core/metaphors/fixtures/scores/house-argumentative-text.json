@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como organizar um texto argumentativo?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "house-argumentative-text",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A tese serve de alicerce.",
+      "show": [],
+      "scene": {
+        "action": "build",
+        "part": "base",
+        "set": [],
+        "from": 0,
+        "to": 0.23
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As paredes representam os argumentos.",
+      "show": [],
+      "scene": {
+        "action": "build",
+        "part": "walls",
+        "set": [],
+        "from": 0.23,
+        "to": 0.45
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A janela ilustra um exemplo.",
+      "show": [],
+      "scene": {
+        "action": "build",
+        "part": "window",
+        "set": [],
+        "from": 0.45,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Outras estruturas também podem funcionar.",
+      "show": [],
+      "scene": {
+        "action": "build",
+        "part": "walls",
+        "set": [],
+        "from": 0.68,
+        "to": 0.78
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A conclusão remata o texto.",
+      "show": [],
+      "scene": {
+        "action": "build",
+        "part": "roof",
+        "set": [],
+        "from": 0.78,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

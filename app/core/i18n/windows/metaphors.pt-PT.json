@@ -1103,7 +1103,8 @@
     "window.concept": "Exemplo",
     "breaks.bound-1.card": "Há textos bons com outra ordem.",
     "breaks.bound-2.card": "A persuasão também usa emoção, não só estrutura.",
-    "title": "Casa do argumento"
+    "title": "Casa do argumento",
+    "result": "Texto argumentativo"
   },
   "river-causes-history": {
     "tributary.thing": "Afluentes",
@@ -1114,7 +1115,8 @@
     "delta.concept": "Consequências",
     "breaks.bound-1.card": "A história não é determinista: há escolhas humanas.",
     "breaks.bound-2.card": "Consequências também alimentam causas (não há só um sentido).",
-    "title": "Afluentes da História"
+    "title": "Afluentes da História",
+    "result": "Multicausalidade"
   },
   "drumbeat-meter": {
     "drum.thing": "Tambor",
