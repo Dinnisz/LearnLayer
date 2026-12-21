@@ -20,7 +20,46 @@ export const quiet = {
   orbit: false,
   /** Blue only on the piece being talked about: with no piece in focus, every blue part rests in its pale tint. */
   blueOnlyOnFocus: true,
+  /** A dotted curve of at least this many beads, packed closer than ~2.6 radii, draws every other bead. */
+  thinRows: 14,
+  /** Scenes whose dotted rows draw a continuous curve. Rows that count something (bacteria, eggs, coins) never thin. */
+  curves: ["car-prediction-taylor", "zoom-lens-tangent", "graph-sheet-moves"] as readonly string[],
+  /** At the sentence where the analogy stops working, the ring round the piece turns dashed. */
+  limitSign: true,
 };
+/** The beads a dense dotted curve drops: every odd one, always keeping the first and the last. Rows whose count
+ * means something (a dozen eggs, coins, lockers) are spaced out and stay whole. */
+export function thinned(
+  specId: string,
+  parts: readonly {
+    id: string;
+    position: readonly number[];
+    primitive: { kind: string; radius?: number };
+    look?: string;
+  }[],
+): Set<string> {
+  const out = new Set<string>();
+  if (!quiet.thinRows || !quiet.curves.includes(specId)) return out;
+  const rows = new Map<string, { id: string; n: number; at: readonly number[]; r: number }[]>();
+  for (const p of parts) {
+    const m = /^(.*?)(\d+)$/.exec(p.id);
+    if (!m || p.primitive.kind !== "sphere" || p.look !== "detail") continue;
+    rows.set(m[1], [
+      ...(rows.get(m[1]) ?? []),
+      { id: p.id, n: Number(m[2]), at: p.position, r: p.primitive.radius ?? 0 },
+    ]);
+  }
+  for (const row of rows.values()) {
+    if (row.length < quiet.thinRows) continue;
+    row.sort((a, b) => a.n - b.n);
+    const gaps = row.slice(1).map((b, i) => Math.hypot(...b.at.map((v, k) => v - row[i].at[k])));
+    const gap = [...gaps].sort((a, b) => a - b)[gaps.length >> 1];
+    if (!(gap < 2.6 * row[0].r)) continue;
+    const last = row[row.length - 1].n;
+    for (const r of row) if (r.n % 2 === 1 && r.n !== last) out.add(r.id);
+  }
+  return out;
+}
 /** The in-scene label rows the canvas draws for a scene's mapping. */
 export function shownRows<T extends { id: string }>(rows: readonly T[]): readonly T[] {
   return quiet.labels ? rows : [];

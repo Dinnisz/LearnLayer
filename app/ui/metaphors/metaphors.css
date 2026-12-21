@@ -378,3 +378,12 @@
   display: inline;
   background: none;
 }
+/* Where the analogy stops working, the ring round the piece is dashed: the same piece, a broken outline. */
+.met-leaders .met-ring.limit {
+  stroke-dasharray: 0.028 0.022;
+  stroke-dashoffset: 0;
+  transition: opacity 0.4s;
+}
+.met-leaders .met-ring.limit.on {
+  opacity: 0.75;
+}

@@ -1,4 +1,4 @@
-import { quiet } from "./quiet";
+import { quiet, thinned } from "./quiet";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { personGeometry } from "./person";
 import { contact } from "./studio";
@@ -113,7 +113,7 @@ const opacity = {
   line: 0.7,
   accentLine: 1,
 };
-export function objects(scene: MetaphorScene, contrast = false, focus?: string | null, reduced = false) {
+export function objects(scene: MetaphorScene, contrast = false, focus?: string | null, reduced = false, specId = "") {
   const materials = new Map<string, T.Material>();
   const group = new T.Group();
   const blue = new T.Color(SYSTEM_BLUE_DARK).multiplyScalar(contrast ? 1.6 : 1);
@@ -189,8 +189,9 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
     within(id) &&
     (positions.get(id)?.detail ?? true) &&
     (marking ? !!positions.get(id)?.look.startsWith("accent") : !newest || member(id) == null || member(id) === newest);
+  const dropped = thinned(specId, scene.parts);
   for (const { primitive: p, position, rotation, id, look } of scene.parts) {
-    if (p.kind === "label") continue;
+    if (p.kind === "label" || dropped.has(id)) continue;
     let obj: T.Object3D;
     if (p.kind === "person") {
       obj = new T.Object3D();

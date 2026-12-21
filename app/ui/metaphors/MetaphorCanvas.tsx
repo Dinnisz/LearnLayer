@@ -156,6 +156,14 @@ export default function MetaphorCanvas({
   const spoken = say ? Math.floor((progress ?? 1) * say.length) : 0;
   // A limit beat has its own card under the figure; the sentence would only repeat it.
   const said = say && (shot != null || !limit) ? sentenceAt(say, progress ?? 1) : null;
+  // Where the analogy stops working the ring turns dashed, round the piece last talked about if the sentence names none.
+  const lastFocus = useRef<string | null>(null);
+  if (focus) lastFocus.current = focus;
+  const ringTarget = useRef<string | null | undefined>(focus);
+  ringTarget.current = focus ?? (limit && quiet.limitSign ? lastFocus.current : focus);
+  // A dashed ring may circle a whole piece (the pipe, the track): it marks where the comparison breaks.
+  const ringWide = useRef(false);
+  ringWide.current = !!limit && quiet.limitSign;
   const captioned = !!said;
   const marks: Mention[] = said ? mentions(said.text, names, letters) : [];
   const named = new Set(marks.filter((m) => said!.start + m.from <= spoken).map((m) => m.key));
@@ -227,7 +235,7 @@ export default function MetaphorCanvas({
         return;
       }
     } else world = lit();
-    const { group, dispose, sync } = objects(scene, contrast, focus, reduced);
+    const { group, dispose, sync } = objects(scene, contrast, focus, reduced, spec.id);
     world.add(group);
     const update = animator(scene, group, sync, reduced);
     // Frame what each action draws (its start, middle and end), so nothing leaves the frame and the figure fills it;
@@ -475,11 +483,14 @@ export default function MetaphorCanvas({
       // already fills most of the frame (the whole balance) needs no ring.
       if (ring) {
         const highlighted =
-          shot === 0 ? (el.querySelector<HTMLElement>(".met-cast [data-lit]")?.dataset.lit ?? focus) : focus;
+          shot === 0
+            ? (el.querySelector<HTMLElement>(".met-cast [data-lit]")?.dataset.lit ?? ringTarget.current)
+            : ringTarget.current;
         const seen = !!highlighted && !entering && screenBox(group, highlighted, camera, w, h, box);
         const rx = (box.x1 - box.x0) / 2 + Math.max(10, w * 0.014),
           ry = (box.y1 - box.y0) / 2 + Math.max(10, w * 0.014);
-        const on = seen && rx < w * 0.2 && ry < h * 0.3;
+        const wide = ringWide.current;
+        const on = seen && rx < w * (wide ? 0.4 : 0.2) && ry < h * (wide ? 0.42 : 0.3);
         const k = halo.on && on ? 0.25 : 1;
         if (on) {
           halo.x += ((box.x0 + box.x1) / 2 - halo.x) * k;
@@ -491,7 +502,7 @@ export default function MetaphorCanvas({
           ring.setAttribute("rx", halo.rx.toFixed(1));
           ring.setAttribute("ry", halo.ry.toFixed(1));
         }
-        if (on !== halo.on) ring.classList.toggle("on", on);
+        ring.classList.toggle("on", on);
         halo.on = on;
         // A thin line from the word being said to the ring round its piece.
         const word = el.querySelector<HTMLElement>(".met-say .lit[data-focus]");
@@ -773,7 +784,7 @@ export default function MetaphorCanvas({
         <div ref={canvas} />
       )}
       <svg className="met-leaders">
-        <ellipse key={focus ?? ""} className="met-ring" pathLength={1} />
+        <ellipse key={focus ?? ""} className={"met-ring" + (limit && quiet.limitSign ? " limit" : "")} pathLength={1} />
         {quiet.thread && <path className="met-thread" />}
         {shownRows(rows).map((r, i) => (
           <g key={r.id} className={r.id === focus ? "focus" : ""}>

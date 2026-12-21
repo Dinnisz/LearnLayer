@@ -4,7 +4,7 @@ import { initial } from "@core/metaphors/spec";
 import { Color, Mesh, InstancedMesh, MeshBasicMaterial, MeshPhysicalMaterial } from "three";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
 import { objects } from "./sceneObjects";
-import { quiet, shownRows, shownBadge } from "./quiet";
+import { quiet, shownRows, shownBadge, thinned } from "./quiet";
 
 it("keeps the analogy scenes quiet: no labels, leader lines, panel, ghost or orbit", () => {
   expect(quiet).toEqual({
@@ -15,6 +15,9 @@ it("keeps the analogy scenes quiet: no labels, leader lines, panel, ghost or orb
     ghost: false,
     orbit: false,
     blueOnlyOnFocus: true,
+    thinRows: 14,
+    curves: ["car-prediction-taylor", "zoom-lens-tangent", "graph-sheet-moves"],
+    limitSign: true,
   });
 });
 const integrated = Object.values(
@@ -64,3 +67,13 @@ for (const spec of MetaphorCatalog.all())
       }
     }
   });
+
+it("thins only the dotted curves, never a row that counts", () => {
+  const spec = MetaphorCatalog.byId("car-prediction-taylor")!;
+  const parts = spec.build(initial(spec, spec.variants[0])).parts;
+  const dropped = thinned(spec.id, parts);
+  expect(dropped.size).toBeGreaterThan(0);
+  expect([...dropped].every((id) => /\d$/.test(id) && !id.endsWith("0"))).toBe(true);
+  const jar = MetaphorCatalog.byId("doubling-jar")!;
+  expect(thinned(jar.id, jar.build(initial(jar, jar.variants[0])).parts).size).toBe(0);
+});
