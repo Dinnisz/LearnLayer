@@ -365,3 +365,5 @@ A mascote deixa o painel desimpedido. A transferência depende de uma legenda ou
 ### Rever as gravações e registar o custo dos 95 planos
 
 O índice em docs/analogias/README.md reúne as 19 lições locais, 38 vídeos, 19 registos e listas de clareza. Os picos foram 33 526 triângulos, 60 chamadas de desenho e um acréscimo estimado de 116 265 bytes gzip. Passaram 3427 testes da app, lint, build e os 26 testes Rust. Custo de 0 USD. Ainda há cenas que precisam do painel para a leitura em três segundos e falta validar o percurso completo na instalação.
+
+- Bolo às fatias: a soma parcial na etiqueta usa a vírgula decimal da língua (0,875 em vez de 0.875).

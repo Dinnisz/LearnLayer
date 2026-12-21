@@ -61,7 +61,13 @@ export default spec({
     const v = state.values;
     return [
       p("plate", "disc", 0, -0.62, 0, [3.32, 0.49, 1.91], 0, 1, {
-        label: u < 1 ? (v.sum * (1 - v.r ** Math.floor(u * Math.min(v.n, 6)))).toFixed(3) : undefined,
+        label:
+          u < 1
+            ? (v.sum * (1 - v.r ** Math.floor(u * Math.min(v.n, 6)))).toLocaleString(state.locale ?? "pt-PT", {
+                minimumFractionDigits: 3,
+                maximumFractionDigits: 3,
+              })
+            : undefined,
       }),
       ...seq(6, (i) => {
         const width = v.r ** i * (1 - v.r);
