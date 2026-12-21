@@ -35,6 +35,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     return t(spec.mapping.find((m) => m.thingKey === key)!.conceptKey);
   };
   switch (spec.id) {
+    case "rope-wave":
+      result = r.speed ? "v = " + r.speed : "";
+      break;
+    case "particle-box-gas":
+      result = r.P ? "p ≈ " + r.P : "";
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

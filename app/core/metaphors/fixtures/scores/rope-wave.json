@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Em que direção se propaga a onda transversal? Calcula a velocidade. λ = 2 m, f = 5 Hz.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "rope-wave",
+    "variant": "rope",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "wavelength",
+        "value": 2,
+        "unit": "m",
+        "symbol": "λ"
+      },
+      {
+        "param": "f",
+        "value": 5,
+        "unit": "Hz",
+        "symbol": "f"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A corda vibra.",
+      "show": [],
+      "scene": {
+        "action": "travel",
+        "part": "rope",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O ponto central sobe e desce.",
+      "show": [],
+      "scene": {
+        "action": "travel",
+        "part": "crest",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A onda avança para a direita.",
+      "show": [],
+      "scene": {
+        "action": "travel",
+        "part": "travel",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A luz dispensa uma corda.",
+      "show": [],
+      "scene": {
+        "action": "travel",
+        "part": "rope",
+        "set": [],
+        "from": 0.67,
+        "to": 1
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Entre cristas mede-se o comprimento de onda.",
+      "show": [],
+      "scene": {
+        "action": "toGraph",
+        "part": "crest",
+        "set": [],
+        "from": 0,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

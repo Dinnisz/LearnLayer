@@ -20,4 +20,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "marching-band-refraction",
   "half-cake-series",
   "turntable-zoom-complex",
+  "rope-wave",
+  "particle-box-gas",
 ]);

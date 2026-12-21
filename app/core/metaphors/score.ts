@@ -38,6 +38,10 @@ const scripts: Record<string, string> = {
     "bound-2 halve/slice/0/.15 halve/cake/.15/.34 halve/plate/.34/.68 halve/slice/.68/.84 halve/plate/.84/1",
   "turntable-zoom-complex":
     "bound-1 raisePower/arm/0/.15 raisePower/turntable/.15/.34 raisePower/arm/.34/.68 raisePower/turntable/.68/.84 raisePower/arm/.84/1",
+  "rope-wave":
+    "bound-2 travel/rope/0/.16 travel/crest/.16/.35 travel/travel/.35/.67 travel/rope/.67/1 toGraph/crest/0/1",
+  "particle-box-gas":
+    "bound-2 compress/box/0/.16 compress/gas/.16/.35 compress/piston/.35/.67 compress/gas/.67/1 toGraph/piston/0/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

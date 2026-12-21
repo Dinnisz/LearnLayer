@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Calcula a pressão final do gás ideal. V = 0,024 m³, n = 1 mol, T = 290 K.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "particle-box-gas",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "V",
+        "value": 0.024,
+        "unit": "m³",
+        "symbol": "V"
+      },
+      {
+        "param": "n",
+        "value": 1,
+        "unit": "mol",
+        "symbol": "n"
+      },
+      {
+        "param": "T",
+        "value": 290,
+        "unit": "K",
+        "symbol": "T"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O gás ocupa a caixa.",
+      "show": [],
+      "scene": {
+        "action": "compress",
+        "part": "box",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As partículas chocam com as paredes.",
+      "show": [],
+      "scene": {
+        "action": "compress",
+        "part": "gas",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O êmbolo desce, a pressão aumenta.",
+      "show": [],
+      "scene": {
+        "action": "compress",
+        "part": "piston",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Há muito mais partículas num gás real.",
+      "show": [],
+      "scene": {
+        "action": "compress",
+        "part": "gas",
+        "set": [],
+        "from": 0.67,
+        "to": 1
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Menor volume, maior pressão, à mesma temperatura.",
+      "show": [],
+      "scene": {
+        "action": "toGraph",
+        "part": "piston",
+        "set": [],
+        "from": 0,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
