@@ -555,7 +555,8 @@
   "lock-key-enzyme": {
     "key.thing": "Key",
     "lock.thing": "Lock",
-    "title": "Enzyme specificity"
+    "title": "Enzyme specificity",
+    "result": "Enzyme catalysis"
   },
   "relay-neuron": {
     "baton.thing": "Baton",

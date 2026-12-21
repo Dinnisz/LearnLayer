@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como atua uma enzima?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "lock-key-enzyme",
+    "variant": "fit",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A chave representa o substrato.",
+      "show": [],
+      "scene": {
+        "action": "fit",
+        "part": "key",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A fechadura representa o centro ativo.",
+      "show": [],
+      "scene": {
+        "action": "fit",
+        "part": "lock",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A chave encaixa.",
+      "show": [],
+      "scene": {
+        "action": "fit",
+        "part": "key",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O centro ativo também muda de forma.",
+      "show": [],
+      "scene": {
+        "action": "fit",
+        "part": "lock",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A enzima facilita a reação.",
+      "show": [],
+      "scene": {
+        "action": "fit",
+        "part": "lock",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -148,6 +148,12 @@ export function LessonBoard(props: BoardProps) {
     case "rain-net":
       result = r.flux ? "Φ ≈ " + r.flux : "";
       break;
+    case "lock-key-enzyme":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "zipper-dna":
+      result = state.ops?.join("") ?? "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

@@ -971,7 +971,8 @@
     "lock.concept": "Enzima",
     "breaks.bound-1.card": "A enzima muda de forma ao encaixar (encaixe induzido).",
     "breaks.bound-2.card": "A temperatura e o pH deformam a fechadura.",
-    "title": "Chave na fechadura"
+    "title": "Chave na fechadura",
+    "result": "Catálise enzimática"
   },
   "relay-neuron": {
     "baton.thing": "Testemunho",

@@ -114,6 +114,9 @@ const scripts: Record<string, string> = {
   "paddle-wheel":
     "finite-wheel drop/river/0/.16 drop/wheel/.16/.35 drop/wheel/.35/.67 drop/probePoint/.67/.84 drop/axisArrow/.84/1",
   "rain-net": "nothing-moves tilt/ring/0/.16 tilt/rain/.16/.35 tilt/normal/.35/.67 tilt/rain/.67/.84 tilt/ring/.84/1",
+  "lock-key-enzyme": "bound-1 fit/key/0/.16 fit/lock/.16/.35 fit/key/.35/.67 fit/lock/.67/.84 fit/lock/.84/1",
+  "zipper-dna":
+    "bound-1 openStrands/runner/0/.16 openStrands/teeth/.16/.35 openStrands/copy/.35/.67 openStrands/teeth/.67/.84 openStrands/copy/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];
