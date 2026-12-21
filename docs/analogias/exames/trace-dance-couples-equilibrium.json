@@ -1,6 +1,6 @@
 [
   {
-    "key": "47c75e94-f5a0-48aa-8016-7331b8a4db5f",
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
     "question": "Equilíbrio químico A + B ⇌ AB. Concentrações iniciais A = 1 mol/L, B = 1 mol/L, sem produto. Kc = 4 L/mol. Determina a concentração final de AB.",
     "candidates": [
       {
@@ -117,7 +117,8 @@
           "B": "1 mol/L",
           "K": "4 L/mol",
           "product": "0,60961 mol/L"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -166,7 +167,7 @@
     ]
   },
   {
-    "key": "47c75e94-f5a0-48aa-8016-7331b8a4db5f",
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
     "beat": 0,
     "drawn": {
       "action": "exchange",
@@ -179,7 +180,7 @@
     "mode": "webgl"
   },
   {
-    "key": "47c75e94-f5a0-48aa-8016-7331b8a4db5f",
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
     "beat": 1,
     "drawn": {
       "action": "exchange",
@@ -192,7 +193,7 @@
     "mode": "webgl"
   },
   {
-    "key": "47c75e94-f5a0-48aa-8016-7331b8a4db5f",
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
     "beat": 2,
     "drawn": {
       "action": "exchange",
@@ -205,7 +206,7 @@
     "mode": "webgl"
   },
   {
-    "key": "47c75e94-f5a0-48aa-8016-7331b8a4db5f",
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
     "beat": 3,
     "drawn": {
       "action": "exchange",
@@ -218,7 +219,7 @@
     "mode": "webgl"
   },
   {
-    "key": "47c75e94-f5a0-48aa-8016-7331b8a4db5f",
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
     "beat": 4,
     "drawn": {
       "action": "exchange",

@@ -1,6 +1,6 @@
 [
   {
-    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "key": "c130ac48-050a-4fdb-ad99-dbb079fb9b65",
     "question": "Dois patinadores, de massas 60 kg e 40 kg, estão parados sobre o gelo e\nempurram-se mutuamente. O patinador de 60 kg afasta-se com velocidade de\nmódulo 2,0 m/s. Determine o módulo da velocidade do outro patinador.",
     "candidates": [
       {
@@ -98,7 +98,8 @@
           "m2": "40 kg",
           "v": "2 m/s",
           "v2": "-3 m/s"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -147,7 +148,7 @@
     ]
   },
   {
-    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "key": "c130ac48-050a-4fdb-ad99-dbb079fb9b65",
     "beat": 0,
     "drawn": {
       "action": "push",
@@ -160,7 +161,7 @@
     "mode": "webgl"
   },
   {
-    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "key": "c130ac48-050a-4fdb-ad99-dbb079fb9b65",
     "beat": 1,
     "drawn": {
       "action": "push",
@@ -173,7 +174,7 @@
     "mode": "webgl"
   },
   {
-    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "key": "c130ac48-050a-4fdb-ad99-dbb079fb9b65",
     "beat": 2,
     "drawn": {
       "action": "push",
@@ -186,7 +187,7 @@
     "mode": "webgl"
   },
   {
-    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "key": "c130ac48-050a-4fdb-ad99-dbb079fb9b65",
     "beat": 3,
     "drawn": {
       "action": "push",
@@ -199,7 +200,7 @@
     "mode": "webgl"
   },
   {
-    "key": "ab13bb92-c1a5-4f4b-8109-f8260061080d",
+    "key": "c130ac48-050a-4fdb-ad99-dbb079fb9b65",
     "beat": 4,
     "drawn": {
       "action": "push",

@@ -361,3 +361,7 @@ A lição distingue circuitos em série e em paralelo, condensadores, moléculas
 ### Ligar a legenda, as peças e a resposta e limitar os rastos 3D
 
 A mascote deixa o painel desimpedido. A transferência depende de uma legenda ou caixa de resposta disponível e respeita a redução de movimento. A mola e o gráfico partilham a oscilação, com perda só no limite. Em R0, a mola pesada termina na fase calculada para a massa dupla, a separação dos patinadores respeita as massas, o nível do balde tem escala legível em litros e o bolo e a cadeia respeitam as contagens. Estas diferenças intencionais preservam as referências de pré-visualização em endpoints.json. A balança identifica a incógnita antes de retirar pesos. Os rastos só usam as chamadas de desenho que sobram. Falta comprovar a transição até à resposta no executável instalado.
+
+### Rever as gravações e registar o custo dos 95 planos
+
+O índice em docs/analogias/README.md reúne as 19 lições locais, 38 vídeos, 19 registos e listas de clareza. Os picos foram 33 526 triângulos, 60 chamadas de desenho e um acréscimo estimado de 116 265 bytes gzip. Passaram 3427 testes da app, lint, build e os 26 testes Rust. Custo de 0 USD. Ainda há cenas que precisam do painel para a leitura em três segundos e falta validar o percurso completo na instalação.

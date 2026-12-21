@@ -1,6 +1,6 @@
 [
   {
-    "key": "8ff351cc-ee2f-4ef0-a335-6194f447d4f1",
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
     "question": "Seja g(x) = e\nx.\nDetermina o polinómio de Taylor de grau 2 de g em torno de x = 0 (polinómio de Maclaurin)\ne usa-o para obter um valor aproximado de e\n0,1.",
     "candidates": [
       {
@@ -90,7 +90,8 @@
           "n": "2",
           "x": "0,1",
           "value": "1,105"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -139,7 +140,7 @@
     ]
   },
   {
-    "key": "8ff351cc-ee2f-4ef0-a335-6194f447d4f1",
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
     "beat": 0,
     "drawn": {
       "action": "predict",
@@ -152,7 +153,7 @@
     "mode": "webgl"
   },
   {
-    "key": "8ff351cc-ee2f-4ef0-a335-6194f447d4f1",
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
     "beat": 1,
     "drawn": {
       "action": "predict",
@@ -165,7 +166,7 @@
     "mode": "webgl"
   },
   {
-    "key": "8ff351cc-ee2f-4ef0-a335-6194f447d4f1",
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
     "beat": 2,
     "drawn": {
       "action": "predict",
@@ -178,7 +179,7 @@
     "mode": "webgl"
   },
   {
-    "key": "8ff351cc-ee2f-4ef0-a335-6194f447d4f1",
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
     "beat": 3,
     "drawn": {
       "action": "predict",
@@ -191,7 +192,7 @@
     "mode": "webgl"
   },
   {
-    "key": "8ff351cc-ee2f-4ef0-a335-6194f447d4f1",
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
     "beat": 4,
     "drawn": {
       "action": "predict",

@@ -1,6 +1,6 @@
 [
   {
-    "key": "7cfbdbad-02a7-4d3d-8183-d215e0759882",
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
     "question": "Duas resistências, R\n1 = 6 Ω e R\n2 = 3 Ω, estão ligadas em paralelo a uma pilha\nde 12 V. Determine a corrente fornecida pela pilha.",
     "candidates": [
       {
@@ -116,7 +116,8 @@
           "flow2": "4 A",
           "drop2": "12 V",
           "power2": "48 W"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -165,7 +166,7 @@
     ]
   },
   {
-    "key": "7cfbdbad-02a7-4d3d-8183-d215e0759882",
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
     "beat": 0,
     "drawn": {
       "action": "open",
@@ -178,7 +179,7 @@
     "mode": "webgl"
   },
   {
-    "key": "7cfbdbad-02a7-4d3d-8183-d215e0759882",
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
     "beat": 1,
     "drawn": {
       "action": "open",
@@ -191,7 +192,7 @@
     "mode": "webgl"
   },
   {
-    "key": "7cfbdbad-02a7-4d3d-8183-d215e0759882",
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
     "beat": 2,
     "drawn": {
       "action": "addParallel",
@@ -204,7 +205,7 @@
     "mode": "webgl"
   },
   {
-    "key": "7cfbdbad-02a7-4d3d-8183-d215e0759882",
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
     "beat": 3,
     "drawn": {
       "action": "cutPipe",
@@ -217,7 +218,7 @@
     "mode": "webgl"
   },
   {
-    "key": "7cfbdbad-02a7-4d3d-8183-d215e0759882",
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
     "beat": 4,
     "drawn": {
       "action": "toCircuit",

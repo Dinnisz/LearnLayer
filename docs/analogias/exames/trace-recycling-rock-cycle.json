@@ -1,6 +1,6 @@
 [
   {
-    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "key": "d06f651e-31cb-46b7-98b0-d6f47714c6f2",
     "question": "No ciclo das rochas, é obrigatório seguir uma única sequência de transformações?",
     "candidates": [
       {
@@ -69,7 +69,8 @@
       "state": {
         "values": {},
         "variant": "standard",
-        "readouts": {}
+        "readouts": {},
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -118,7 +119,7 @@
     ]
   },
   {
-    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "key": "d06f651e-31cb-46b7-98b0-d6f47714c6f2",
     "beat": 0,
     "drawn": {
       "action": "cycle",
@@ -131,7 +132,7 @@
     "mode": "webgl"
   },
   {
-    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "key": "d06f651e-31cb-46b7-98b0-d6f47714c6f2",
     "beat": 1,
     "drawn": {
       "action": "cycle",
@@ -144,7 +145,7 @@
     "mode": "webgl"
   },
   {
-    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "key": "d06f651e-31cb-46b7-98b0-d6f47714c6f2",
     "beat": 2,
     "drawn": {
       "action": "cycle",
@@ -157,7 +158,7 @@
     "mode": "webgl"
   },
   {
-    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "key": "d06f651e-31cb-46b7-98b0-d6f47714c6f2",
     "beat": 3,
     "drawn": {
       "action": "cycle",
@@ -170,7 +171,7 @@
     "mode": "webgl"
   },
   {
-    "key": "5c342bde-418a-47d8-95e1-9249a3d2cd10",
+    "key": "d06f651e-31cb-46b7-98b0-d6f47714c6f2",
     "beat": 4,
     "drawn": {
       "action": "cycle",

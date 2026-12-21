@@ -1,6 +1,6 @@
 [
   {
-    "key": "2928cac2-f1f3-4481-a3e0-9a7d03ed0433",
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
     "question": "No átomo de hidrogénio, um eletrão transita do nível n = 3 para o nível n = 2.\nDetermine o comprimento de onda da radiação emitida, sabendo que E\nn =\n−13,6/n\n2 eV. (h·c = 1240 eV·nm)",
     "candidates": [
       {
@@ -97,7 +97,8 @@
           "to": "2",
           "delta": "1,8889 eV",
           "wavelength": "656,47 nm"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -146,7 +147,7 @@
     ]
   },
   {
-    "key": "2928cac2-f1f3-4481-a3e0-9a7d03ed0433",
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
     "beat": 0,
     "drawn": {
       "action": "emit",
@@ -159,7 +160,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2928cac2-f1f3-4481-a3e0-9a7d03ed0433",
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
     "beat": 1,
     "drawn": {
       "action": "emit",
@@ -172,7 +173,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2928cac2-f1f3-4481-a3e0-9a7d03ed0433",
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
     "beat": 2,
     "drawn": {
       "action": "emit",
@@ -185,7 +186,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2928cac2-f1f3-4481-a3e0-9a7d03ed0433",
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
     "beat": 3,
     "drawn": {
       "action": "emit",
@@ -198,7 +199,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2928cac2-f1f3-4481-a3e0-9a7d03ed0433",
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
     "beat": 4,
     "drawn": {
       "action": "emit",

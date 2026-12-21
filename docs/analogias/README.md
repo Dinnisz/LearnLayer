@@ -1,0 +1,49 @@
+# Analogias 3D na explicação da mascote
+
+Cada ligação abre a lista de clareza com os vídeos antes e depois e o registo de cada lição.
+
+| Etapa | Vídeos | Registos | Custo acumulado |
+|---|---:|---:|---:|
+| [Base e Cálculo](calculo/README.md) | 6 | 3 | 0 USD |
+| [Cenas-modelo](modelos/README.md) | 16 | 8 | 0 USD |
+| [Primeiro lote de exames](exames/README.md) | 16 | 8 | 0 USD |
+
+As [19 lições de referência](../../app/core/metaphors/fixtures/scores) foram escritas para reprodução local. Apenas os dois primeiros «antes» de Cálculo vêm das lições guardadas. Os outros 17 reconstituem a experiência anterior com o código de 799ed795. Os 38 MP4 têm som e imagem e duram entre 10 e 15 segundos. A voz de sistema dá a duração de cada frase. Os excertos mostram a vista React e WebGL. A avaliação foi feita pelo autor, sem estudo com alunos ou [chamadas externas](../ANALOGIAS-TESTES-AO-VIVO.md).
+
+## Verificação
+
+- O texto extraído pelo PDF.js chegou a R0 nas três questões de Cálculo e nas doze questões aplicáveis da ficha geral. Nas duas questões de fila e pilha foi também usada a resolução. A simplificação algébrica e a pergunta de gramática ficam fora deste conjunto. R0 confirma os dados. Para abrir a figura ainda são necessários os intervalos narrados e, nas cenas trabalhadas, os cinco planos previstos.
+- Na janela completa em modo de demonstração verifiquei o amoníaco e o circuito em paralelo. Neste último ativei alto contraste e movimento reduzido. O valor pode viajar da legenda para a peça e do painel para a resposta se o destino estiver disponível. A transferência final e a escrita do diagnóstico não foram verificadas num executável instalado.
+- Para registar localmente, iniciar com `LEARNLAYER_ANALOGY_DEBUG=1`. O ficheiro `analogies.jsonl` na pasta de dados contém os enunciados. Em cache não existe resposta crua. Nos ficheiros desta pasta, `fixture` identifica uma reprodução, com uma entrada de revisão e cinco registos de desenho pela mesma chave.
+- A cópia limpa da app, sem o teste local não versionado `zzprobe.test.ts`, passou `npm test` (3 427 passaram e 12 foram ignorados), `npm run lint` e `npm run build`. O Vite avisou sobre ficheiros acima de 500 kB. Passaram `cargo fmt --check`, `cargo clippy` e os 26 testes de Rust.
+- A soma dos tamanhos gzip dos JS e CSS de produção passou de 1 388 827 bytes em 33e0301 para 1 505 092. O acréscimo estimado das analogias é de 116 265 bytes, dos quais 3 437 nesta integração. A medição compara compilações completas.
+
+## Limites da avaliação
+
+A lupa e Taylor ainda precisam da evolução do gráfico para se entenderem sem texto. Nos balões, no mercado, nos degraus e em cinco cenas de exames, o objeto sozinho não identifica o conceito em três segundos. Há limites explicados sobretudo por símbolos no painel. Os cartões de erro só riscam confusões reconhecidas, como distância e deslocamento ou a soma em série no circuito paralelo. Não se reproduz no cartão um valor arbitrário vindo da fala. A verificação do guião controla a sequência e os dados, sem garantir o significado de toda a narração livre.
+
+## Medição durante os vídeos finais
+
+Picos de `renderer.info.render` nos fotogramas das referências, em Chrome com WebGL, a 960 × 540 e 20 imagens por segundo. Os máximos foram 33 526 triângulos e 60 chamadas de desenho. Esta amostra cobre os 95 planos das referências. Outras variantes de exercícios podem ter custos diferentes.
+
+| Cena | Triângulos | Chamadas |
+|---|---:|---:|
+| zoom-lens-tangent | 31842 | 47 |
+| speedometer-odometer | 4086 | 12 |
+| car-prediction-taylor | 30200 | 49 |
+| bucket-rate | 10586 | 22 |
+| water-circuit | 28758 | 58 |
+| balloons-vsepr | 18382 | 29 |
+| balance-scale | 15570 | 28 |
+| spring-mass | 8418 | 12 |
+| market-stalls | 13110 | 15 |
+| ice-skaters-push | 5474 | 11 |
+| energy-stairs | 5336 | 14 |
+| recycling-rock-cycle | 11198 | 22 |
+| recipe-photocopy-protein | 5952 | 14 |
+| two-pumps-circulation | 33526 | 60 |
+| ball-landscape | 3260 | 8 |
+| dance-couples-equilibrium | 13738 | 4 |
+| marching-band-refraction | 8500 | 4 |
+| half-cake-series | 1654 | 6 |
+| turntable-zoom-complex | 1604 | 6 |

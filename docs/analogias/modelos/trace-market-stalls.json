@@ -1,6 +1,6 @@
 [
   {
-    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "key": "c5589d21-f060-4a02-9fd8-1e0633cc8a60",
     "question": "Num mercado, a procura de um bem é dada por Q\nd = 100 − 2P e a oferta por\nQ\ns = 20 + 2P. Determine o preço e a quantidade de equilíbrio.",
     "candidates": [
       {
@@ -108,7 +108,8 @@
           "d": "2",
           "price": "20",
           "quantity": "60"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -157,7 +158,7 @@
     ]
   },
   {
-    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "key": "c5589d21-f060-4a02-9fd8-1e0633cc8a60",
     "beat": 0,
     "drawn": {
       "action": "adjust",
@@ -170,7 +171,7 @@
     "mode": "webgl"
   },
   {
-    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "key": "c5589d21-f060-4a02-9fd8-1e0633cc8a60",
     "beat": 1,
     "drawn": {
       "action": "adjust",
@@ -183,7 +184,7 @@
     "mode": "webgl"
   },
   {
-    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "key": "c5589d21-f060-4a02-9fd8-1e0633cc8a60",
     "beat": 2,
     "drawn": {
       "action": "adjust",
@@ -196,7 +197,7 @@
     "mode": "webgl"
   },
   {
-    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "key": "c5589d21-f060-4a02-9fd8-1e0633cc8a60",
     "beat": 3,
     "drawn": {
       "action": "demand",
@@ -209,7 +210,7 @@
     "mode": "webgl"
   },
   {
-    "key": "747414bb-62b1-4cd4-bfb0-f2771b7f947c",
+    "key": "c5589d21-f060-4a02-9fd8-1e0633cc8a60",
     "beat": 4,
     "drawn": {
       "action": "adjust",

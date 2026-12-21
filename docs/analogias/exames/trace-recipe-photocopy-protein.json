@@ -1,6 +1,6 @@
 [
   {
-    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "key": "07356124-beb5-404d-82c1-9396e164d234",
     "question": "Na síntese proteica, qual o resultado da tradução do segmento de RNA mensageiro AUG GCU UUU?",
     "candidates": [
       {
@@ -110,6 +110,7 @@
         },
         "variant": "standard",
         "readouts": {},
+        "locale": "pt-PT",
         "items": [
           "M",
           "A",
@@ -163,7 +164,7 @@
     ]
   },
   {
-    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "key": "07356124-beb5-404d-82c1-9396e164d234",
     "beat": 0,
     "drawn": {
       "action": "read",
@@ -176,7 +177,7 @@
     "mode": "webgl"
   },
   {
-    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "key": "07356124-beb5-404d-82c1-9396e164d234",
     "beat": 1,
     "drawn": {
       "action": "read",
@@ -189,7 +190,7 @@
     "mode": "webgl"
   },
   {
-    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "key": "07356124-beb5-404d-82c1-9396e164d234",
     "beat": 2,
     "drawn": {
       "action": "read",
@@ -202,7 +203,7 @@
     "mode": "webgl"
   },
   {
-    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "key": "07356124-beb5-404d-82c1-9396e164d234",
     "beat": 3,
     "drawn": {
       "action": "read",
@@ -215,7 +216,7 @@
     "mode": "webgl"
   },
   {
-    "key": "17a91710-2c17-4418-82f4-3ab7ed7dd4b6",
+    "key": "07356124-beb5-404d-82c1-9396e164d234",
     "beat": 4,
     "drawn": {
       "action": "read",

@@ -1,6 +1,6 @@
 [
   {
-    "key": "f1f023dc-d1df-442f-8328-a6791885bd39",
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
     "question": "Números complexos. Para r = 1,2, θ = 0,8 rad, n = 2, calcula o módulo e um argumento da potência de expoente n.",
     "candidates": [
       {
@@ -119,7 +119,8 @@
           "n": "2",
           "radius": "1,44",
           "phase": "1,6 rad"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -168,7 +169,7 @@
     ]
   },
   {
-    "key": "f1f023dc-d1df-442f-8328-a6791885bd39",
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
     "beat": 0,
     "drawn": {
       "action": "raisePower",
@@ -181,7 +182,7 @@
     "mode": "webgl"
   },
   {
-    "key": "f1f023dc-d1df-442f-8328-a6791885bd39",
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
     "beat": 1,
     "drawn": {
       "action": "raisePower",
@@ -194,7 +195,7 @@
     "mode": "webgl"
   },
   {
-    "key": "f1f023dc-d1df-442f-8328-a6791885bd39",
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
     "beat": 2,
     "drawn": {
       "action": "raisePower",
@@ -207,7 +208,7 @@
     "mode": "webgl"
   },
   {
-    "key": "f1f023dc-d1df-442f-8328-a6791885bd39",
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
     "beat": 3,
     "drawn": {
       "action": "raisePower",
@@ -220,7 +221,7 @@
     "mode": "webgl"
   },
   {
-    "key": "f1f023dc-d1df-442f-8328-a6791885bd39",
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
     "beat": 4,
     "drawn": {
       "action": "raisePower",

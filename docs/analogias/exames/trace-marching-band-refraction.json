@@ -1,6 +1,6 @@
 [
   {
-    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "key": "be6732ca-9fe4-417b-be11-13f5571aa917",
     "question": "Lei de Snell da refração. n1 = 1, n2 = 1,5, θ1 = 55°. Qual é o ângulo de refração?",
     "candidates": [
       {
@@ -117,7 +117,8 @@
           "n2": "1,5",
           "angle": "55 °",
           "refracted": "33,1 °"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -166,7 +167,7 @@
     ]
   },
   {
-    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "key": "be6732ca-9fe4-417b-be11-13f5571aa917",
     "beat": 0,
     "drawn": {
       "action": "cross",
@@ -179,7 +180,7 @@
     "mode": "webgl"
   },
   {
-    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "key": "be6732ca-9fe4-417b-be11-13f5571aa917",
     "beat": 1,
     "drawn": {
       "action": "cross",
@@ -192,7 +193,7 @@
     "mode": "webgl"
   },
   {
-    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "key": "be6732ca-9fe4-417b-be11-13f5571aa917",
     "beat": 2,
     "drawn": {
       "action": "cross",
@@ -205,7 +206,7 @@
     "mode": "webgl"
   },
   {
-    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "key": "be6732ca-9fe4-417b-be11-13f5571aa917",
     "beat": 3,
     "drawn": {
       "action": "cross",
@@ -218,7 +219,7 @@
     "mode": "webgl"
   },
   {
-    "key": "64bd1478-efd4-4dc3-821b-b40456af681c",
+    "key": "be6732ca-9fe4-417b-be11-13f5571aa917",
     "beat": 4,
     "drawn": {
       "action": "cross",

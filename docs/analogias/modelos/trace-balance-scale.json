@@ -1,6 +1,6 @@
 [
   {
-    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "key": "6fa325b3-1783-49ac-9310-61dede612835",
     "question": "Resolve a equação linear 2x + 1 = x + 3.",
     "candidates": [
       {
@@ -110,7 +110,8 @@
           "x": "2",
           "left": "5",
           "right": "5"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -159,7 +160,7 @@
     ]
   },
   {
-    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "key": "6fa325b3-1783-49ac-9310-61dede612835",
     "beat": 0,
     "drawn": {
       "action": "balance",
@@ -172,7 +173,7 @@
     "mode": "webgl"
   },
   {
-    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "key": "6fa325b3-1783-49ac-9310-61dede612835",
     "beat": 1,
     "drawn": {
       "action": "balance",
@@ -185,7 +186,7 @@
     "mode": "webgl"
   },
   {
-    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "key": "6fa325b3-1783-49ac-9310-61dede612835",
     "beat": 2,
     "drawn": {
       "action": "subtract",
@@ -198,7 +199,7 @@
     "mode": "webgl"
   },
   {
-    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "key": "6fa325b3-1783-49ac-9310-61dede612835",
     "beat": 3,
     "drawn": {
       "action": "subtract",
@@ -211,7 +212,7 @@
     "mode": "webgl"
   },
   {
-    "key": "aeb74080-f5db-4fcc-a89d-484ce98cfaeb",
+    "key": "6fa325b3-1783-49ac-9310-61dede612835",
     "beat": 4,
     "drawn": {
       "action": "toEquation",

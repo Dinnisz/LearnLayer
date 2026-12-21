@@ -1,6 +1,6 @@
 [
   {
-    "key": "14ee5b78-1af6-403c-8c8a-8b041701546f",
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
     "question": "Uma mola com k = 10 N/m, m = 1 kg e A = 0,5 m oscila sem atrito. Determina o período.",
     "candidates": [
       {
@@ -127,7 +127,8 @@
           "omega": "3,1623 rad/s",
           "energy": "1,25 J",
           "force": "-5 N"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -176,7 +177,7 @@
     ]
   },
   {
-    "key": "14ee5b78-1af6-403c-8c8a-8b041701546f",
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
     "beat": 0,
     "drawn": {
       "action": "release",
@@ -189,7 +190,7 @@
     "mode": "webgl"
   },
   {
-    "key": "14ee5b78-1af6-403c-8c8a-8b041701546f",
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
     "beat": 1,
     "drawn": {
       "action": "release",
@@ -202,7 +203,7 @@
     "mode": "webgl"
   },
   {
-    "key": "14ee5b78-1af6-403c-8c8a-8b041701546f",
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
     "beat": 2,
     "drawn": {
       "action": "heavier",
@@ -215,7 +216,7 @@
     "mode": "webgl"
   },
   {
-    "key": "14ee5b78-1af6-403c-8c8a-8b041701546f",
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
     "beat": 3,
     "drawn": {
       "action": "release",
@@ -228,7 +229,7 @@
     "mode": "webgl"
   },
   {
-    "key": "14ee5b78-1af6-403c-8c8a-8b041701546f",
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
     "beat": 4,
     "drawn": {
       "action": "release",

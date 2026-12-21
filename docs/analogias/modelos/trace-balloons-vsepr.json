@@ -1,6 +1,6 @@
 [
   {
-    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "key": "bf0a93f9-034a-4252-ae85-1286ff326293",
     "question": "Indique a geometria da molécula de amoníaco, NH\n3, e justifique, com base no\nmodelo da repulsão dos pares eletrónicos de valência, o valor aproximado do\nângulo de ligação.",
     "candidates": [
       {
@@ -76,6 +76,7 @@
         "readouts": {
           "angle": "107°"
         },
+        "locale": "pt-PT",
         "ideal": false
       },
       "playable": true,
@@ -125,7 +126,7 @@
     ]
   },
   {
-    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "key": "bf0a93f9-034a-4252-ae85-1286ff326293",
     "beat": 0,
     "drawn": {
       "action": "inflate",
@@ -138,7 +139,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "key": "bf0a93f9-034a-4252-ae85-1286ff326293",
     "beat": 1,
     "drawn": {
       "action": "inflate",
@@ -151,7 +152,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "key": "bf0a93f9-034a-4252-ae85-1286ff326293",
     "beat": 2,
     "drawn": {
       "action": "addLonePair",
@@ -164,7 +165,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "key": "bf0a93f9-034a-4252-ae85-1286ff326293",
     "beat": 3,
     "drawn": {
       "action": "showAngle",
@@ -177,7 +178,7 @@
     "mode": "webgl"
   },
   {
-    "key": "2d5847d0-b58c-4842-b995-d18b57e1930c",
+    "key": "bf0a93f9-034a-4252-ae85-1286ff326293",
     "beat": 4,
     "drawn": {
       "action": "morphToMolecule",

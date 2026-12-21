@@ -1,6 +1,6 @@
 [
   {
-    "key": "91bb000e-3c5d-483d-b8df-8da75fa33877",
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
     "question": "Um depósito contém inicialmente 10 L de água. Entra água à taxa de 3 L/min e\nsai à taxa de 1 L/min. Determine o volume de água no depósito ao fim de 15\nminutos.",
     "candidates": [
       {
@@ -113,7 +113,8 @@
           "tEnd": "15 min",
           "rate": "2 L/min",
           "level": "40 L"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -162,7 +163,7 @@
     ]
   },
   {
-    "key": "91bb000e-3c5d-483d-b8df-8da75fa33877",
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
     "beat": 0,
     "drawn": {
       "action": "fill",
@@ -175,7 +176,7 @@
     "mode": "webgl"
   },
   {
-    "key": "91bb000e-3c5d-483d-b8df-8da75fa33877",
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
     "beat": 1,
     "drawn": {
       "action": "fill",
@@ -188,7 +189,7 @@
     "mode": "webgl"
   },
   {
-    "key": "91bb000e-3c5d-483d-b8df-8da75fa33877",
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
     "beat": 2,
     "drawn": {
       "action": "fill",
@@ -201,7 +202,7 @@
     "mode": "webgl"
   },
   {
-    "key": "91bb000e-3c5d-483d-b8df-8da75fa33877",
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
     "beat": 3,
     "drawn": {
       "action": "fill",
@@ -214,7 +215,7 @@
     "mode": "webgl"
   },
   {
-    "key": "91bb000e-3c5d-483d-b8df-8da75fa33877",
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
     "beat": 4,
     "drawn": {
       "action": "fill",

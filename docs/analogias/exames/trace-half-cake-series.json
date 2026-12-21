@@ -1,6 +1,6 @@
 [
   {
-    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "key": "3bb3f8c0-c1d1-4e99-848d-7e011e9ab128",
     "question": "Progressão geométrica com a = 0,5, r = 0,5, n = 4. Compara a soma parcial com a soma infinita.",
     "candidates": [
       {
@@ -119,7 +119,8 @@
           "n": "4",
           "sum": "1",
           "partial": "0,9375"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -168,7 +169,7 @@
     ]
   },
   {
-    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "key": "3bb3f8c0-c1d1-4e99-848d-7e011e9ab128",
     "beat": 0,
     "drawn": {
       "action": "halve",
@@ -181,7 +182,7 @@
     "mode": "webgl"
   },
   {
-    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "key": "3bb3f8c0-c1d1-4e99-848d-7e011e9ab128",
     "beat": 1,
     "drawn": {
       "action": "halve",
@@ -194,7 +195,7 @@
     "mode": "webgl"
   },
   {
-    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "key": "3bb3f8c0-c1d1-4e99-848d-7e011e9ab128",
     "beat": 2,
     "drawn": {
       "action": "halve",
@@ -207,7 +208,7 @@
     "mode": "webgl"
   },
   {
-    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "key": "3bb3f8c0-c1d1-4e99-848d-7e011e9ab128",
     "beat": 3,
     "drawn": {
       "action": "halve",
@@ -220,7 +221,7 @@
     "mode": "webgl"
   },
   {
-    "key": "518a1c7e-8504-4e23-a29c-7f2327cdaf3d",
+    "key": "3bb3f8c0-c1d1-4e99-848d-7e011e9ab128",
     "beat": 4,
     "drawn": {
       "action": "halve",

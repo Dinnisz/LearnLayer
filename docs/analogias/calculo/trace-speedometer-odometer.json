@@ -1,6 +1,6 @@
 [
   {
-    "key": "456229e7-c2e1-465b-85e9-97d445472fab",
+    "key": "bebad2eb-8136-4f65-bed8-3bef64a7c56c",
     "question": "Um carro desloca-se numa estrada retilínea. A sua velocidade instantânea, em metros por\nsegundo, é dada por v(t) = 2t, com t em segundos.\nUsando o teorema fundamental do cálculo, determina o deslocamento total do carro entre t\n= 0 s e t = 4 s.",
     "candidates": [
       {
@@ -92,7 +92,8 @@
           "b": "4 s",
           "speed": "8 m/s",
           "distance": "16 m"
-        }
+        },
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": "Confundir distância e deslocamento."
@@ -141,7 +142,7 @@
     ]
   },
   {
-    "key": "456229e7-c2e1-465b-85e9-97d445472fab",
+    "key": "bebad2eb-8136-4f65-bed8-3bef64a7c56c",
     "beat": 0,
     "drawn": {
       "action": "drive",
@@ -154,7 +155,7 @@
     "mode": "webgl"
   },
   {
-    "key": "456229e7-c2e1-465b-85e9-97d445472fab",
+    "key": "bebad2eb-8136-4f65-bed8-3bef64a7c56c",
     "beat": 1,
     "drawn": {
       "action": "drive",
@@ -167,7 +168,7 @@
     "mode": "webgl"
   },
   {
-    "key": "456229e7-c2e1-465b-85e9-97d445472fab",
+    "key": "bebad2eb-8136-4f65-bed8-3bef64a7c56c",
     "beat": 2,
     "drawn": {
       "action": "drive",
@@ -180,7 +181,7 @@
     "mode": "webgl"
   },
   {
-    "key": "456229e7-c2e1-465b-85e9-97d445472fab",
+    "key": "bebad2eb-8136-4f65-bed8-3bef64a7c56c",
     "beat": 3,
     "drawn": {
       "action": "drive",
@@ -193,7 +194,7 @@
     "mode": "webgl"
   },
   {
-    "key": "456229e7-c2e1-465b-85e9-97d445472fab",
+    "key": "bebad2eb-8136-4f65-bed8-3bef64a7c56c",
     "beat": 4,
     "drawn": {
       "action": "drive",

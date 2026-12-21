@@ -1,6 +1,6 @@
 [
   {
-    "key": "6085231d-e601-4b70-84d4-d2eaf516a714",
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
     "question": "Identifica os dois percursos do sangue na dupla circulação humana.",
     "candidates": [
       {
@@ -69,7 +69,8 @@
       "state": {
         "values": {},
         "variant": "standard",
-        "readouts": {}
+        "readouts": {},
+        "locale": "pt-PT"
       },
       "playable": true,
       "mistake": null
@@ -118,7 +119,7 @@
     ]
   },
   {
-    "key": "6085231d-e601-4b70-84d4-d2eaf516a714",
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
     "beat": 0,
     "drawn": {
       "action": "circulate",
@@ -131,7 +132,7 @@
     "mode": "webgl"
   },
   {
-    "key": "6085231d-e601-4b70-84d4-d2eaf516a714",
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
     "beat": 1,
     "drawn": {
       "action": "circulate",
@@ -144,7 +145,7 @@
     "mode": "webgl"
   },
   {
-    "key": "6085231d-e601-4b70-84d4-d2eaf516a714",
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
     "beat": 2,
     "drawn": {
       "action": "circulate",
@@ -157,7 +158,7 @@
     "mode": "webgl"
   },
   {
-    "key": "6085231d-e601-4b70-84d4-d2eaf516a714",
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
     "beat": 3,
     "drawn": {
       "action": "circulate",
@@ -170,7 +171,7 @@
     "mode": "webgl"
   },
   {
-    "key": "6085231d-e601-4b70-84d4-d2eaf516a714",
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
     "beat": 4,
     "drawn": {
       "action": "circulate",
