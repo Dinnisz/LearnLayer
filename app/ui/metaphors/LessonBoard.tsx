@@ -227,7 +227,7 @@ export function LessonBoard(props: BoardProps) {
       result = t(`metaphor.${spec.id}.result`);
       break;
     case "drumbeat-meter":
-      result = t("metaphor.drumbeat-meter.result").replace("{n}", fmt(v.beats));
+      result = t(`metaphor.${spec.id}.result`).replace("{n}", fmt(v.beats));
       break;
     case "house-argumentative-text":
       result = t(`metaphor.${spec.id}.result`);
