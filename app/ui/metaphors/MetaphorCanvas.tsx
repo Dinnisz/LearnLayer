@@ -1,3 +1,4 @@
+import { transfer } from "./transfer";
 import { LessonBoard } from "./LessonBoard";
 import * as T from "three";
 import { useLayoutEffect, useRef, useMemo, useState } from "react";
@@ -267,6 +268,8 @@ export default function MetaphorCanvas({
     let lastKey = -1;
     let lastStart: ViewProps["startFrame"];
     let manual = false;
+    let flight: (() => void) | undefined;
+
     let token = 0,
       start = performance.now(),
       previous = "",
@@ -351,8 +354,13 @@ export default function MetaphorCanvas({
       if (ghostOf !== (startFrame ?? null)) {
         ghostOf = startFrame ?? null;
         if (startFrame) ghostUpdate(startFrame);
-        // Only what moves or leaves keeps a ghost; what stays put would only blur its own edges. At most 12 ghosts,
-        // so the draw-call budget (60) holds during the move.
+        // Each mesh has a single-pass material. Reserve the full scene (including
+        // hidden pieces and instanced shadows) before allocating any trails.
+        let remaining = 60;
+        group.traverse((o) => {
+          if (o instanceof T.Mesh) remaining--;
+        });
+        const maxGhosts = Math.min(12, remaining);
         let ghosts = 0;
         for (const o of ghost.group.children) {
           let id = o.name;
@@ -363,7 +371,11 @@ export default function MetaphorCanvas({
           const moved =
             !!a && (a.presence ?? 1) > 0.5 && (!b || (b.presence ?? 1) < 0.5 || far(a.position, b.position));
           o.visible =
-            moved && ghosts < 12 && o instanceof T.Mesh && !(o instanceof T.InstancedMesh) && !o.name.includes(".cue");
+            moved &&
+            ghosts < maxGhosts &&
+            o instanceof T.Mesh &&
+            !(o instanceof T.InstancedMesh) &&
+            !o.name.includes(".cue");
           if (o.visible) ghosts++;
           if (o.visible) (o as T.Mesh).material = faint;
         }
@@ -457,7 +469,9 @@ export default function MetaphorCanvas({
       // A thin blue ring drawn round the part being talked about, as the mascot would circle it on paper. A part that
       // already fills most of the frame (the whole balance) needs no ring.
       if (ring) {
-        const seen = !!focus && !entering && screenBox(group, focus, camera, w, h, box);
+        const highlighted =
+          shot === 0 ? (el.querySelector<HTMLElement>(".met-cast [data-lit]")?.dataset.lit ?? focus) : focus;
+        const seen = !!highlighted && !entering && screenBox(group, highlighted, camera, w, h, box);
         const rx = (box.x1 - box.x0) / 2 + Math.max(10, w * 0.014),
           ry = (box.y1 - box.y0) / 2 + Math.max(10, w * 0.014);
         const on = seen && rx < w * 0.2 && ry < h * 0.3;
@@ -502,6 +516,10 @@ export default function MetaphorCanvas({
         el.dataset.triangles = String(renderer?.info.render.triangles ?? 0);
       }
       el.dataset.ready = "1";
+      if (shot != null && onSpot) {
+        const rect = el.getBoundingClientRect();
+        onSpot({ x: Math.max(46, rect.left - 62), y: rect.top + rect.height * 0.44 });
+      }
       const points = rows
         .map(({ part, id }, i) => {
           const mesh = group.getObjectByName(part.id);
@@ -513,7 +531,7 @@ export default function MetaphorCanvas({
                 .toArray()
             : part.anchor;
           const p = project(point, group, camera, w, h);
-          if ((id === focus || (!focus && i === 0)) && onSpot) {
+          if (shot == null && (id === focus || (!focus && i === 0)) && onSpot) {
             // Reserve the gutter outside the frame. Use its settled size even during the spring.
             const rect = el.getBoundingClientRect();
             const side = p.x < w / 2 ? -1 : 1;
@@ -560,6 +578,17 @@ export default function MetaphorCanvas({
               ? row.text.split(" · ")[0] + " · " + reading
               : row.text;
         if (label.textContent !== text) label.textContent = text;
+        if (!flight && shot != null && shot > 0 && shot < 4 && !still && clock.u > 0.18 && clock.u < 0.8 && p.i === 0) {
+          const param = spec.mapping.find(
+            (m) => m.thingKey === spec.parts.find((part) => part.id === row.id)?.labelKey,
+          )?.param;
+          const value = param && state.readouts[param],
+            caption = el.querySelector(".met-say");
+          if (value && caption && text.includes(value)) {
+            const rect = el.getBoundingClientRect();
+            flight = transfer(value, caption.getBoundingClientRect(), rect.left + p.x, rect.top + p.y);
+          }
+        }
         label.style.top = y + "px";
         const inset = shot != null ? 8 : onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
         label.style.left = (right ? w - label.offsetWidth - inset : inset) + "px";
@@ -647,6 +676,7 @@ export default function MetaphorCanvas({
     draw();
     return () => {
       cancelAnimationFrame(token);
+      flight?.();
       resize.disconnect();
       document.removeEventListener("visibilitychange", draw);
       refresh.current = () => {};
@@ -668,6 +698,19 @@ export default function MetaphorCanvas({
   useLayoutEffect(() => {
     if (fallback || host.current?.dataset.ready) onDraw?.(fallback ? "poster" : reduced ? "reduced" : "webgl");
   }, [onDraw, fallback, reduced]);
+  const landing = shot === 4 && !reduced && !fallback && (progress ?? 0) >= 0.8;
+  useLayoutEffect(() => {
+    if (!landing) return;
+    const result = host.current?.querySelector(".met-result");
+    const target = document.querySelector(".stage-answer:not(.waiting) .stage-answer-value")?.getBoundingClientRect();
+    if (result?.textContent && target?.width)
+      return transfer(
+        result.textContent,
+        result.getBoundingClientRect(),
+        target.left + target.width / 2,
+        target.top + target.height / 2,
+      );
+  }, [landing]);
   const pageClock = speechClock(progress ?? 1, duration ?? seconds);
   const pageProgress =
     reduced || fallback
@@ -708,7 +751,7 @@ export default function MetaphorCanvas({
           mistake={mistake}
           progress={pageProgress}
           u={easeInOut(from + (to - from) * pageProgress)}
-          cast={map.slice(0, 3).map((row) => row.text.split(" · ")[0].split(" = ")[0])}
+          cast={map.slice(0, 3).map((row) => ({ id: row.id, text: row.text.split(" · ")[0].split(" = ")[0] }))}
         />
       )}
       {fallback ? (

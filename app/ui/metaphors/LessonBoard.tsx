@@ -1,7 +1,7 @@
 import { moleculeOf } from "@core/illustrations/molecule";
 import type { Translator } from "@core/i18n";
 import type { MetaphorState, MetaphorSpec } from "@core/metaphors/types";
-import { ramp } from "@core/metaphors/motion";
+import { oscillation, springTime, ramp } from "@core/metaphors/motion";
 
 interface BoardProps {
   spec: MetaphorSpec;
@@ -10,18 +10,19 @@ interface BoardProps {
   progress: number;
   u: number;
   mistake?: string | null;
-  cast: string[];
+  cast: { id: string; text: string }[];
   t: Translator;
   linear: number;
 }
 export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, t, linear }: BoardProps) {
   const { values: v, readouts: r } = state;
-  const fmt = (n: number) => n.toLocaleString("pt-PT", { maximumSignificantDigits: 5 });
+  const fmt = (n: number) => n.toLocaleString(state.locale ?? "pt-PT", { maximumSignificantDigits: 5 });
   const limit = shot === 3,
     final = shot === 4;
   let rows: string[] = [],
     result = "",
-    warning = "";
+    warning = "",
+    misconception = "";
   let f: ((x: number) => number) | undefined, g: typeof f;
   let lo = 0,
     hi = 1,
@@ -112,6 +113,20 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
         "R = " + r.req,
         parallel ? [r.flow1, r.flow2, r.flow3].filter(Boolean).join(" + ") : "I = U / R",
       ];
+      if (parallel && /série|series/i.test(mistake ?? ""))
+        misconception =
+          "R = " +
+          [r.r1, r.r2, r.r3]
+            .filter(Boolean)
+            .map((_, i) => ["R₁", "R₂", "R₃"][i])
+            .join(" + ");
+      if (state.variant.startsWith("series"))
+        rows.push(
+          [r.drop1, r.drop2, r.drop3]
+            .filter(Boolean)
+            .map((drop, i) => ["U₁", "U₂", "U₃"][i] + " = " + drop)
+            .join(" · "),
+        );
       result = "I = " + r.flow;
       warning = "⎯○  ○⎯   I = 0";
       break;
@@ -124,7 +139,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
       break;
     }
     case "balance-scale": {
-      rows = [v.a + "x + (" + v.b + ")", "= " + v.c + "x + (" + v.d + ")", fmt(v.a - v.c) + "x = " + fmt(v.d - v.b)];
+      const left = fmt(v.a - v.c) + "x";
+      rows = [
+        fmt(v.a) + "x + (" + fmt(v.b) + ") = " + fmt(v.c) + "x + (" + fmt(v.d) + ")",
+        left + " + (" + fmt(v.b) + ") = " + fmt(v.d),
+        left + " = " + fmt(v.d - v.b),
+      ];
       result = (Number.isInteger(v.x) ? "x = " : "x ≈ ") + r.x;
       warning = "÷ 0   ✕";
       break;
@@ -135,8 +155,8 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
       rows = [r.k!, "m = " + fmt(v.m * factor) + " kg", "T ≈ " + fmt(period) + " s"];
       result = "T ≈ " + r.period;
       warning = "E ↓";
-      f = (x) => v.amplitude * Math.cos((2 * Math.PI * x) / period) * (limit ? Math.exp(-x / v.period) : 1);
-      hi = v.period * 2;
+      f = (x) => v.amplitude * oscillation(x, shot === 2, limit);
+      u = springTime(linear, shot === 2);
       plot = true;
       break;
     }
@@ -187,6 +207,7 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
       f = (x) => 2 * x;
       rows = ["v(t) = 2t", r.a + " → " + r.b, "Δx = ∫ v(t) dt"];
       result = "Δx = " + r.distance;
+      if (/dist[aâ]ncia|distance|deslocamento|displacement/i.test(mistake ?? "")) misconception = "↶   d = Δx";
       warning = "↶   d ↑    Δx ↓";
       break;
     }
@@ -223,8 +244,8 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
       {show && (
         <div className="met-cast">
           {cast.map((item, i) => (
-            <div key={item} style={{ color: i === Math.floor(p * cast.length) ? "var(--accent-dark)" : undefined }}>
-              {item}
+            <div key={item.id} data-lit={i === Math.floor(Math.min(0.999, p) * cast.length) ? item.id : undefined}>
+              {item.text}
             </div>
           ))}
         </div>
@@ -268,7 +289,7 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
           ))}
           {limit && (
             <div className="met-bound">
-              {mistake && <del>{mistake}</del>}
+              {mistake && misconception && <del>{misconception}</del>}
               {warning}
             </div>
           )}

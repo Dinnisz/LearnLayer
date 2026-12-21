@@ -65,7 +65,7 @@ export default spec({
         label:
           u < 1
             ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toLocaleString(
-                "pt-PT",
+                state.locale ?? "pt-PT",
                 { maximumFractionDigits: 2 },
               ) + " m"
             : undefined,

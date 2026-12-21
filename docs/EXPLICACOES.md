@@ -357,3 +357,7 @@ Seleção local de oito temas de FQA, Matemática A e BG. Critério, vídeos, re
 ### Validar as variantes e os intervalos antes da reprodução
 
 A lição distingue circuitos em série e em paralelo, condensadores, moléculas com pares livres e saltos de absorção ou emissão. Frases silenciosas, intervalos ausentes e entradas antigas sem aprovação ficam sem movimento. Os testes cobrem o diagnóstico por frase e a identificação de moléculas inteiras. A validação verifica os dados e as ações, mas não compreende toda a fala livre.
+
+### Ligar a legenda, as peças e a resposta e limitar os rastos 3D
+
+A mascote deixa o painel desimpedido. A transferência depende de uma legenda ou caixa de resposta disponível e respeita a redução de movimento. A mola e o gráfico partilham a oscilação, com perda só no limite. Em R0, a mola pesada termina na fase calculada para a massa dupla, a separação dos patinadores respeita as massas, o nível do balde tem escala legível em litros e o bolo e a cadeia respeitam as contagens. Estas diferenças intencionais preservam as referências de pré-visualização em endpoints.json. A balança identifica a incógnita antes de retirar pesos. Os rastos só usam as chamadas de desenho que sobram. Falta comprovar a transição até à resposta no executável instalado.

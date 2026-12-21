@@ -1,5 +1,5 @@
 // OpenStax UP1 §15
-import { ramp } from "../../motion";
+import { oscillation, springTime, ramp } from "../../motion";
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
 import { pi } from "../../sceneKit";
@@ -61,7 +61,9 @@ export default spec({
     const heavier = action === "heavier",
       u = heavier ? ramp(linear, 0.22, 1) : linear,
       rate = heavier ? Math.sqrt(v.m / (2 * v.m)) : 1;
-    const x = 1 - amplitude + 2 * amplitude * Math.exp(-2.2 * u) * Math.cos(3 * pi * rate * u) * (1 - u * u);
+    const x = state.readouts.period
+      ? 1 + amplitude * oscillation(springTime(linear, heavier), heavier, !!state.damped)
+      : 1 - amplitude + 2 * amplitude * Math.exp(-2.2 * u) * Math.cos(3 * pi * rate * u) * (1 - u * u);
     const land = ramp(linear, 0, 0.18);
     return [
       p("mass.cueExtra", "block", x, 0.72 + 1.6 * (1 - land), 0, 0.62, 0, heavier ? ramp(linear, 0, 0.06) : 0, {

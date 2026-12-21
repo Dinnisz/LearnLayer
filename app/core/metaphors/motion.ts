@@ -51,3 +51,12 @@ export function entranceAt(seconds: number, rank: number, count: number) {
 export function afterEntrance(u: number, duration: number) {
   return phase(u, Math.min(0.4, (entrance.seconds * 0.6) / Math.max(duration, 0.01)), 1);
 }
+
+// Dimensionless displacement over 1.5 periods of the original oscillator.
+// The second mass lands before time starts. Only the loss example decays.
+export function springTime(linear: number, heavy: boolean) {
+  return heavy ? phase(linear, 0.22, 1) : linear;
+}
+export function oscillation(t: number, heavy: boolean, damped: boolean) {
+  return Math.cos((3 * Math.PI * t) / (heavy ? Math.SQRT2 : 1)) * (damped ? Math.exp(-1.5 * t) : 1);
+}

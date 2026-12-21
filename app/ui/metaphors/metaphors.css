@@ -320,3 +320,31 @@
   color: white;
   box-shadow: none;
 }
+.met-transfer {
+  position: fixed;
+  translate: -50% -50%;
+  pointer-events: none;
+  z-index: 2147483646;
+  background: #11151b;
+  color: var(--accent-dark);
+  border: 1px solid currentColor;
+  border-radius: 0.5em;
+  padding: 0.35em 0.6em;
+  font: 600 17px system-ui;
+}
+.met-view.contrast .met-result,
+.met-view.contrast .met-bound {
+  background: black;
+  color: white;
+}
+.met-board {
+  overflow-wrap: anywhere;
+}
+
+.met-cast [data-lit] {
+  color: var(--accent-dark);
+}
+.met-view.contrast .met-cast [data-lit] {
+  color: white;
+  text-decoration: underline;
+}
