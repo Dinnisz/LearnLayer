@@ -12,7 +12,7 @@ export default spec({
   areas: ["physics", "physicsChemistry", "biologyGeology", "geology"],
   concepts: ["coin-flip-decay"],
   triggers: {
-    pt: ["decaimento radioativo", "meia vida", "semivida", "datação absoluta"],
+    pt: ["decaimento radioativo", "meia vida", "semidesintegração", "semivida", "datação absoluta"],
     en: ["half life", "radioactive decay", "radiometric dating"],
   },
   antiTriggers: { pt: ["reações induzidas"], en: ["induced reactions"] },

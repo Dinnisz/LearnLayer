@@ -12,7 +12,7 @@ export default spec({
   areas: ["other", "economics"],
   concepts: ["market-stalls"],
   triggers: {
-    pt: ["oferta e procura", "preço de equilíbrio", "procura e oferta"],
+    pt: ["quantidade de equilíbrio", "oferta e procura", "preço de equilíbrio", "procura e oferta"],
     en: ["supply and demand", "equilibrium price"],
   },
   antiTriggers: { pt: ["macroeconomia"], en: ["macroeconomics"] },

@@ -57,6 +57,7 @@ export default spec({
       "défice orçamental",
       "nascimentos",
       "saldo natural",
+      "volume de água",
       "caudal",
       "taxa de variação",
       "condensador",

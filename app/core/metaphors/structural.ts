@@ -4,6 +4,7 @@ import { classroom } from "./classroom";
 import { binarySearchTrace, linkedListAfter } from "../illustrations/animated/algorithms";
 import { assignments } from "./specs/computing/labeled-boxes-variables";
 import { replay } from "./specs/computing/restaurant-queue";
+import { formulaText } from "./evidence";
 import { plain, within } from "./binding";
 import type { AnalogyDeclaration, MetaphorSpec, MetaphorState } from "./types";
 // Structural bindings name elements in the exercise. Treat them only as data.
@@ -43,7 +44,7 @@ export function structure(
     return true;
   }
   if (s.id === "balloons-vsepr") {
-    if (!plain(question + " " + work).includes(state.variant)) return false;
+    if (!formulaText(question + " " + work).includes(state.variant)) return false;
     if (citedAngleAgrees(normalized, state.values.angle) === false) return false;
     state.readouts = {
       angle: (state.variant.startsWith("AX") ? "≈ " : "") + Number(state.values.angle.toFixed(1)) + "°",

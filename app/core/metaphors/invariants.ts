@@ -1,5 +1,6 @@
 import type { MetaphorSpec } from "./types";
 import type { Values } from "./spec";
+import { law } from "./evidence";
 import { plain } from "./binding";
 export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, work: string) {
   if (s.tier === "Q" && !["water-circuit", "bucket-rate"].includes(s.id)) {
@@ -8,7 +9,7 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
     if (
       derived.some(([k, p]) => {
         const n = outputs[k];
-        return n == null || n < p.domain[0] || n > p.domain[1];
+        return n == null || !Number.isFinite(n) || n < p.domain[0] || n > p.domain[1];
       })
     )
       return "Incomplete or undefined relation";
@@ -33,7 +34,7 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
   if (checked && !checked.ok) return checked.detail;
   if (s.id === "water-circuit") {
     const expected = s.derive(v, variant);
-    if (expected.flow === undefined) return "Incomplete circuit";
+    if (!Number.isFinite(expected.flow)) return "Incomplete circuit";
     for (const m of plain(work).matchAll(
       /(?:^|[^\p{L}\d])(I[123]?|Req)\s*[=≈]\s*(?:[\d.]+\s*\/\s*[\d.]+\s*=\s*)?([\d.]+)\s*(mA|A|kΩ|Ω)/gu,
     )) {
@@ -48,6 +49,7 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
 // These scenes use a particular function or field. A grounded point alone
 // cannot establish which function the student is looking at.
 export function presetMatches(id: string, variant: string, page: string) {
+  const model = law(page);
   const lines = page.split(/[\n;]/).map((line) =>
     plain(line)
       .toLowerCase()
@@ -56,9 +58,9 @@ export function presetMatches(id: string, variant: string, page: string) {
   const has = (pattern: RegExp) => lines.some((line) => pattern.test(line));
   switch (id) {
     case "zoom-lens-tangent":
-      return variant === "sine" ? has(/=(sin|sen)\(x\)(?:$|[.,])/) : has(/=x2(?:$|[.,])/);
+      return model === (variant === "sine" ? "sin" : "square");
     case "speedometer-odometer":
-      return has(/v\(([tx])\)=2\1(?:$|[.,])/);
+      return model === "linearSpeed";
     case "bread-slices-volume":
       return has(/=1\+x-x2(?:$|[.,])/);
     case "hiking-map":
@@ -66,10 +68,7 @@ export function presetMatches(id: string, variant: string, page: string) {
     case "trail-on-hill":
       return has(/f\(x,y\)=x(?:$|[.,])/) && has(/x2\+y2=/);
     case "car-prediction-taylor":
-      return (
-        (variant === "sin" ? has(/(?:sin|sen)\(x\)(?:$|[.,])/) : has(/(?:exp\(x\)|ex)(?:$|[.,])/)) &&
-        has(/maclaurin|(?:x0|centro|center|a)=0(?:$|[.,])/)
-      );
+      return model === variant && has(/maclaurin|(?:x0|centro|center|a)=0(?:$|[.,])/);
     case "paddle-wheel":
       return variant === "rotation" ? has(/=\(-y,x,0\)/) : has(/=\(x,y,z\)/);
     case "energy-stairs":

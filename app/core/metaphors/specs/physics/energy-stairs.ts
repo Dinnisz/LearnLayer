@@ -12,7 +12,7 @@ export default spec({
   areas: ["physicsChemistry", "physics"],
   concepts: ["quantized-levels", "emission", "absorption", "photon-energy", "ionization", "hydrogen-series"],
   triggers: {
-    pt: ["balmer", "lyman", "níveis de energia", "espetro de emissão", "transição eletrónica"],
+    pt: ["transita do nível", "balmer", "lyman", "níveis de energia", "espetro de emissão", "transição eletrónica"],
     en: ["balmer", "lyman", "energy levels", "hydrogen spectrum"],
   },
   antiTriggers: { pt: ["orbital", "ligações químicas"], en: ["orbital", "chemical bonds"] },
@@ -102,7 +102,7 @@ export default spec({
   },
   calculate: (v, _mode) => {
     const delta = 13.6 * Math.abs(1 / v.from ** 2 - 1 / v.to ** 2);
-    return { delta, wavelength: 1239.841984 / delta };
+    return { delta, wavelength: (v.hc ?? 1239.841984) / delta };
   },
   ...compose((state, a, u) => {
     const v = state.values;

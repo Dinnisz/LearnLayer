@@ -1,0 +1,5 @@
+[
+  "Considera a função f definida por f(x) = x\n2.\nDetermina a equação da reta tangente ao gráfico de f no ponto de abcissa x = 1, usando a\nderivada num ponto. Explica porque é que, ao fazer zoom perto desse ponto, o gráfico\nparece uma reta (linearização).",
+  "Um carro desloca-se numa estrada retilínea. A sua velocidade instantânea, em metros por\nsegundo, é dada por v(t) = 2t, com t em segundos.\nUsando o teorema fundamental do cálculo, determina o deslocamento total do carro entre t\n= 0 s e t = 4 s.",
+  "Seja g(x) = e\nx.\nDetermina o polinómio de Taylor de grau 2 de g em torno de x = 0 (polinómio de Maclaurin)\ne usa-o para obter um valor aproximado de e\n0,1."
+]

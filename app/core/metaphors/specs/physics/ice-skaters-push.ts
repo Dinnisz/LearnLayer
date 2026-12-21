@@ -12,7 +12,7 @@ export default spec({
   areas: ["physicsChemistry", "physics"],
   concepts: ["ice-skaters-push"],
   triggers: {
-    pt: ["momento linear", "quantidade de movimento", "terceira lei de newton", "colisão inelástica"],
+    pt: ["patinadores", "momento linear", "quantidade de movimento", "terceira lei de newton", "colisão inelástica"],
     en: ["linear momentum", "newton third law", "inelastic collision"],
   },
   antiTriggers: { pt: ["foguetão"], en: ["rocket"] },

@@ -1,6 +1,7 @@
 import { translatorFor } from "../i18n";
 import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
+import { evidence, formulaText } from "./evidence";
 import { grounded, within, plain } from "./binding";
 import { registry } from "./registry";
 import { invariantFailure, presetMatches } from "./invariants";
@@ -64,7 +65,7 @@ export function review(ctx: Context, raw: unknown): Review {
           : s.variants[0];
   // A solution may compare the target with other molecules in the catalogue.
   const formulaIn = (text: string) => {
-    const normalized = plain(text);
+    const normalized = formulaText(text);
     const matches = s.variants.filter((x) => normalized.includes(x));
     return matches.find((x) => x === a.variant) ?? (matches.length === 1 ? matches[0] : undefined);
   };
@@ -90,6 +91,15 @@ export function review(ctx: Context, raw: unknown): Review {
     .filter((b) => !a.bindings.includes(b))
     .map((b) => b.param + ": unknown parameter, unit, domain or page mismatch");
   const v: Values = Object.fromEntries(a.bindings.filter((b) => b.value !== null).map((b) => [b.param, b.value!]));
+  const found = evidence(s, variant, ctx.questionText, ctx.work ?? "");
+  if (found.ops.length) a.bindings = found.ops;
+  for (const [param, value] of Object.entries(found.v)) {
+    if (v[param] !== undefined && v[param] !== value) removed.push(param + ": replaced by statement value");
+    v[param] = value;
+    if (!s.params[param]) continue;
+    a.bindings = a.bindings.filter((b) => b.param !== param);
+    a.bindings.push({ param, value, symbol: s.params[param].symbols[0], unit: s.params[param].unit });
+  }
   let reason = invariantFailure(s, v, variant, ctx.work ?? "");
   if (!presetMatches(s.id, variant, page)) reason = "Unconfirmed model";
   if (s.id === "bucket-rate") {
@@ -99,10 +109,11 @@ export function review(ctx: Context, raw: unknown): Review {
         : ["inflow", "outflow", "level0", "tEnd"];
     if (!inputs.every((k) => v[k] != null)) reason = "Incomplete rate model";
   }
+  if (s.id === "speedometer-odometer" && !(v.b > v.a)) reason = "Invalid interval";
   if (s.id === "water-circuit" && inferred !== "single" && variant !== inferred) reason = "Topology mismatch";
   const derived = s.derive(v, variant);
   const readouts: Record<string, string> = {};
-  for (const [k, n] of Object.entries({ ...derived, ...v })) {
+  for (const [k, n] of Object.entries({ ...v, ...derived })) {
     const p = s.params[k];
     if (s.tier === "E" && variant !== "rates") continue;
     if (s.id === "bucket-rate" && variant === "exponential" && ["inflow", "outflow", "rate"].includes(k)) continue;
@@ -113,9 +124,10 @@ export function review(ctx: Context, raw: unknown): Review {
         : s.id === "bucket-rate" && variant === "exponential" && p.unit === "m³"
           ? "V"
           : p.unit;
+    const [scale, shownUnit] = found.units[k] ?? [1, unit];
     readouts[k] =
-      n.toLocaleString(ctx.language === "en" ? "en" : "pt-PT", { maximumSignificantDigits: 5 }) +
-      (unit ? " " + unit : "");
+      (n * scale).toLocaleString(ctx.language === "en" ? "en" : "pt-PT", { maximumSignificantDigits: 5 }) +
+      (shownUnit ? " " + shownUnit : "");
   }
   const state = initial(s, variant, v, readouts);
   if (s.id === "balloons-vsepr") state.ideal = /109[.,]5/.test(page);

@@ -333,3 +333,7 @@ Nas lições de Cálculo do Dinis (reta tangente, conta-quilómetros) o modelo e
 ### Registar localmente a revisão e a apresentação das analogias
 
 Com LEARNLAYER_ANALOGY_DEBUG=1 no arranque, a app escreve analogies.jsonl na pasta de dados local. A chave liga pergunta, candidatas, versão, modelo, campos originais da resposta, revisão e cenas montadas. Em cache identifica a origem e não inventa uma resposta crua. O ficheiro contém enunciados, não roda automaticamente e pode ser apagado após o diagnóstico. Os dois excertos de docs/analogias/calculo reproduzem as lições locais em R1 com voz de sistema. Falta ligar os dados e os movimentos.
+
+### Reconhecer os dados das duas fichas no texto extraído pelo PDF.js
+
+Os testes guardam as quebras do PDF, incluindo índices e expoentes. As três questões de Cálculo e as doze aplicáveis da ficha geral chegam a R0, com resolução para as duas sequências de operações. O depósito converte litros por minuto para SI e restitui a unidade pedida. O hidrogénio usa hc da ficha quando indicado. A leitura é restrita às leis reconhecidas, não é um interpretador geral. Faltam os guiões e a reprodução sincronizada.

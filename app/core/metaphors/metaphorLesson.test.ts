@@ -60,7 +60,7 @@ it("validates R0, R1, R2 and supplies a missing spoken limit", () => {
   broken.analogy!.bindings[1].value = 3;
   broken.beats = broken.beats.filter((b) => b.kind !== "limit");
   const corrected = validate(ctx, broken);
-  expect(corrected.analogy?.bindings.map((b) => b.param)).not.toContain("r1");
+  expect(corrected.analogy?.bindings.find((b) => b.param === "r1")?.value).toBe(lesson.analogy!.bindings[1].value);
   expect(corrected.beats.at(-1)?.kind).toBe("limit");
   expect(corrected.beats.at(-1)?.say).toContain("cano");
   expect(MetaphorCatalog.byId("restaurant-queue")!.check({ size: 7, arrivalRate: 3, wait: 2 })?.ok).toBe(false);
