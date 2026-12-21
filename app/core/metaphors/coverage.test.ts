@@ -15,7 +15,7 @@ for (const [discipline, question, first] of topics)
           text: "reading",
         } as Record<string, string>
       )[discipline] ?? "other";
-    const candidates = MetaphorSelector.candidates({
+    const candidates = MetaphorSelector.rank({
       question,
       area,
       doubt: discipline === "text" && first ? "Dá-me uma analogia" : null,

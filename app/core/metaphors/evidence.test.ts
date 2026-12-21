@@ -26,7 +26,7 @@ const ids = [
 for (const [i, questionText] of [...calculus, ...general.slice(0, 12)].entries())
   it("grounds PDF " + i + " " + ids[i], () => {
     const id = ids[i],
-      metaphors = MetaphorSelector.candidates({ question: questionText });
+      metaphors = MetaphorSelector.rank({ question: questionText });
     expect(metaphors.map((c) => c.id)).toContain(id);
     const work = i === 5 ? "Saem A e B. Fica C." : i === 6 ? "Saem 7, 5 e 3." : "";
     const info = review({ questionText, work, language: "pt", metaphors }, { id });

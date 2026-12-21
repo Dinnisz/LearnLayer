@@ -4,25 +4,19 @@ Trabalhas no repositório LearnLayer (`/Users/dinissantos/Documents/Projetos/lea
 
 Trabalha sozinho até ao fim. Quando tiveres uma dúvida, escolhe a opção mais razoável e regista-a em `docs/DECISOES.md`. Não paras para perguntar.
 
-## 0. Primeiro passo: só as cenas integradas chegam ao aluno
+## 0. Só as cenas integradas chegam ao aluno (já feito)
 
-Antes de integrar qualquer cena, garante que uma cena sem guião nunca é oferecida ao modelo:
+A marca já existe: `app/core/metaphors/integrated.ts` lista as 19 cenas integradas, e `MetaphorSelector.candidates` só oferece essas ao modelo. `MetaphorSelector.rank` continua a ordenar o catálogo inteiro, e os testes de cobertura e de evidência usam-no. `integrated.test.ts` confirma duas coisas: cada cena marcada tem linha em `score.ts` e lição de referência, e nenhuma cena por marcar é oferecida.
 
-- Acrescenta uma marca `integrated` a cada cena do catálogo. Fica `true` só nas 19 que hoje têm uma linha em `score.ts`.
-- `MetaphorSelector.candidates` (`app/core/metaphors/selection.ts`) devolve só cenas integradas. Assim, também só essas chegam ao prompt da lição.
-- Acrescenta um teste que percorra as 91 cenas e confirme que uma cena não integrada nunca é candidata, para nenhuma pergunta de `coverage.fixtures.ts`.
-- Os testes de cobertura que esperam uma cena não integrada passam a esperar nenhuma. Regista cada um destes casos no relatório. Não apagues os testes.
-- Daí para a frente, só pões `integrated: true` numa cena quando ela passar em tudo o que se pede nas secções 1 a 4. É o último commit de cada cena.
-
-Faz commit deste passo sozinho, antes do primeiro lote.
+O último commit de cada cena acrescenta o seu `id` a `integrated.ts`, e só depois de ela passar em tudo o que se pede nas secções 1 a 4.
 
 ## 1. O que existe
 
 Quando a mascote explica um exercício («Explica-me»), pode mostrar uma analogia 3D. Por exemplo, a corrente elétrica como água num cano. O catálogo tem 91 cenas, em `app/core/metaphors/specs/<área>/<id>.ts`.
 
-Dezanove cenas estão **integradas**: a lição conta-as em cinco planos sincronizados com a fala. As outras 72 aparecem, mas só com a ação inteira, sem guião. O objetivo é integrar mais cenas, da mesma forma que as 19.
+Dezanove cenas estão **integradas** (marcadas em `app/core/metaphors/integrated.ts`): a lição conta-as em cinco planos sincronizados com a fala. As outras 72 estão no catálogo, mas a app ainda não as oferece aos alunos. O objetivo é integrar mais cenas, da mesma forma que as 19.
 
-Para uma cena contar como integrada, precisa de quatro coisas. Usa como modelo `two-pumps-circulation`, `water-circuit` e `zoom-lens-tangent`.
+Para uma cena contar como integrada, precisa de quatro coisas e, no fim, da marca em `integrated.ts`. Usa como modelo `two-pumps-circulation`, `water-circuit` e `zoom-lens-tangent`.
 
 1. **Uma linha de pontuação** em `app/core/metaphors/score.ts` (`scripts`). Formato: `<id do limite> ação/peça/de/até ×5`, pela ordem em que se fala.
    - O primeiro campo é o `id` de um dos `breaks` da cena.

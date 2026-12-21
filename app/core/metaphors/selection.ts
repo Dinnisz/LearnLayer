@@ -1,6 +1,7 @@
 import { MetaphorCatalog } from "./catalog";
 import { candidateBlock } from "./metaphorPrompt";
 import { concepts } from "./concepts";
+import { integrated } from "./integrated";
 import type { Emphasis } from "../memory/memory";
 export type MetaphorCandidate = { id: string; version: number };
 export type Selection = {
@@ -25,7 +26,15 @@ for (const ids of concepts.values())
   }
 const longest = Math.max(1, ...Array.from(index.keys(), (s) => s.split(" ").length));
 export const MetaphorSelector = {
-  candidates({ question, work, area, subject, doubt, emphasis }: Selection): MetaphorCandidate[] {
+  /** The scenes a lesson offers the model: only integrated ones (integrated.ts). */
+  candidates(selection: Selection): MetaphorCandidate[] {
+    return MetaphorSelector.rank(selection, (id) => integrated.has(id));
+  },
+  /** The best-matching scenes of the whole catalogue, integrated or not, among those `allowed` keeps. */
+  rank(
+    { question, work, area, subject, doubt, emphasis }: Selection,
+    allowed: (id: string) => boolean = () => true,
+  ): MetaphorCandidate[] {
     const asked = requested(doubt);
     const reading = area === "reading" || /portugues|historia|ingles|lingua|english|history/.test(fold(subject ?? ""));
     if (!asked && (reading || emphasis === "less")) return [];
@@ -44,6 +53,7 @@ export const MetaphorSelector = {
     const has = (word: string) => (" " + text + " ").includes(" " + fold(word) + " ");
     const choices = Array.from(matches).flatMap(([id, terms]) => {
       const s = MetaphorCatalog.byId(id)!;
+      if (!allowed(id)) return [];
       if (
         (reading && !s.areas.includes("reading")) ||
         (!reading && area && area !== "other" && !s.areas.includes(area))
