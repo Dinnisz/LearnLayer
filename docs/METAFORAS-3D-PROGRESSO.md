@@ -350,3 +350,5 @@ Lote 1 · coin-flip-decay e vending-machine-photoelectric passam a ter cinco pla
 Lote 1 · two-balls-drop e ball-on-string passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 66 cenas sem guião.
 
 Lote 1 · gears-transformer e dodgem-collisions passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 64 cenas sem guião.
+
+Lote 2 · egg-carton-mole e sandwich-limiting passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 62 cenas sem guião.

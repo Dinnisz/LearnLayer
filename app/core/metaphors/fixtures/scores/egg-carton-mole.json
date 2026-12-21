@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Calcula a quantidade de matéria a partir da massa molar m = 36 g, M = 18 g/mol.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "egg-carton-mole",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "m",
+        "value": 36,
+        "unit": "g",
+        "symbol": "m"
+      },
+      {
+        "param": "M",
+        "value": 18,
+        "unit": "g/mol",
+        "symbol": "M"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A caixa agrupa ovos.",
+      "show": [],
+      "scene": {
+        "action": "pack",
+        "part": "pack",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os ovos representam partículas.",
+      "show": [],
+      "scene": {
+        "action": "pack",
+        "part": "eggs",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada fila acrescenta mais partículas.",
+      "show": [],
+      "scene": {
+        "action": "pack",
+        "part": "eggs",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Uma mole contém muitíssimas mais partículas.",
+      "show": [],
+      "scene": {
+        "action": "pack",
+        "part": "pack",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Dividimos a massa pela massa molar.",
+      "show": [],
+      "scene": {
+        "action": "pack",
+        "part": "scale",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -235,7 +235,17 @@ export default function MetaphorCanvas({
         return;
       }
     } else world = lit();
-    const { group, dispose, sync } = objects(scene, contrast, focus, reduced, spec.id);
+    // Choose a member already visible during the sentence, even when the last
+    // slot in the model is empty (for example a partly filled subshell).
+    const middle = spec.simulate(state, action, 0.5 * (from + to) * seconds).parts;
+    const { group, dispose, sync } = objects(
+      scene,
+      contrast,
+      focus,
+      reduced,
+      spec.id,
+      (id) => (middle[id]?.presence ?? 1) > 0.05,
+    );
     world.add(group);
     const update = animator(scene, group, sync, reduced);
     // Frame what each action draws (its start, middle and end), so nothing leaves the frame and the figure fills it;

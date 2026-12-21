@@ -28,4 +28,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "ball-on-string",
   "gears-transformer",
   "dodgem-collisions",
+  "egg-carton-mole",
+  "sandwich-limiting",
 ]);

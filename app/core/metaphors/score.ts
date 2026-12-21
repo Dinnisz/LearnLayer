@@ -52,6 +52,9 @@ const scripts: Record<string, string> = {
     "bound-2 turn/drive/0/.16 turn/driven/.16/.35 turn/driven/.35/.67 turn/drive/.67/.84 turn/driven/.84/1",
   "dodgem-collisions":
     "bound-1 collide/cart/0/.13 collide/cart/.13/.3 collide/arena/.3/.49 collide/cart/.49/.69 collide/cart/.69/1",
+  "egg-carton-mole": "bound-1 pack/pack/0/.16 pack/eggs/.16/.35 pack/eggs/.35/.67 pack/pack/.67/.84 pack/scale/.84/1",
+  "sandwich-limiting":
+    "bound-1 assemble/bread/0/.16 assemble/filling/.16/.35 assemble/bench/.35/.67 assemble/bread/.67/1 leftover/bread/0/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

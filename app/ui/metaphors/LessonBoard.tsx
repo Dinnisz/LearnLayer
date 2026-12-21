@@ -59,6 +59,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "dodgem-collisions":
       result = t(`metaphor.${spec.id}.result`);
       break;
+    case "egg-carton-mole":
+      result = r.n ? "n = " + r.n : "";
+      break;
+    case "sandwich-limiting":
+      result = r.product ? "n = " + r.product : "";
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

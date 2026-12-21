@@ -113,7 +113,14 @@ const opacity = {
   line: 0.7,
   accentLine: 1,
 };
-export function objects(scene: MetaphorScene, contrast = false, focus?: string | null, reduced = false, specId = "") {
+export function objects(
+  scene: MetaphorScene,
+  contrast = false,
+  focus?: string | null,
+  reduced = false,
+  specId = "",
+  present?: (id: string) => boolean,
+) {
   const materials = new Map<string, T.Material>();
   const group = new T.Group();
   const blue = new T.Color(SYSTEM_BLUE_DARK).multiplyScalar(contrast ? 1.6 : 1);
@@ -182,7 +189,12 @@ export function objects(scene: MetaphorScene, contrast = false, focus?: string |
   // is blue; when the focused piece carries its own blue detail, only that detail is.
   const member = (id: string) => (focus ? /^\.[a-z]*(\d+)(\.|$)/i.exec(id.slice(focus.length))?.[1] : undefined);
   const numbers = scene.parts.map((p) => (within(p.id) ? member(p.id) : undefined)).filter((n) => n != null);
-  const newest = new Set(numbers).size >= 3 ? String(Math.max(...numbers.map(Number))) : undefined;
+  const visible = scene.parts
+    .filter((p) => within(p.id) && (!present || present(p.id)))
+    .map((p) => member(p.id))
+    .filter((n) => n != null);
+  const newest =
+    new Set(numbers).size >= 3 ? String(Math.max(...(visible.length ? visible : numbers).map(Number))) : undefined;
   const marked = scene.parts.some(
     (p) => within(p.id) && !p.id.includes(".cue") && p.id !== focus && p.look.startsWith("accent"),
   );
