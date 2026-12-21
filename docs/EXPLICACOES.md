@@ -446,3 +446,5 @@ Lote 6 · lock-key-enzyme e zipper-dna passam a ter cinco planos, limite e respo
 Lote 6 · card-decks-meiosis e sieve-osmosis passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 26 cenas sem guião.
 
 Lote 6 · relay-neuron e trophic-relay-energy passam a ter cinco planos, limite e resposta na frase final. A seleção inclui as referências verificadas. Ficam 24 cenas sem guião.
+
+O teste do fecho renderiza as respostas em português e inglês. Recusa resultados vazios, chaves por traduzir, valores indefinidos e pontos decimais em quantidades portuguesas. Faltam os três últimos lotes.
