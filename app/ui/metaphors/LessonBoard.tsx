@@ -16,24 +16,11 @@ interface BoardProps {
   /** Only the result, inline at the end of the spoken line. */
   answer?: boolean;
 }
-export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, t, linear, answer }: BoardProps) {
+export function LessonBoard(props: BoardProps) {
+  const { spec, state, t } = props;
   const { values: v, readouts: r } = state;
   const fmt = (n: number) => n.toLocaleString(state.locale ?? "pt-PT", { maximumSignificantDigits: 5 });
-  const limit = shot === 3,
-    final = shot === 4;
-  let rows: string[] = [],
-    result = "",
-    warning = "",
-    misconception = "";
-  let f: ((x: number) => number) | undefined, g: typeof f;
-  let lo = 0,
-    hi = 1,
-    area = false;
-  let plot = false;
-  const concept = (id: string) => {
-    const key = spec.parts.find((part) => part.id === id)!.labelKey;
-    return t(spec.mapping.find((m) => m.thingKey === key)!.conceptKey);
-  };
+  let result = "";
   switch (spec.id) {
     case "rope-wave":
       result = r.speed ? "v = " + r.speed : "";
@@ -83,15 +70,129 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "spinning-skater":
       result = r.omega2 ? "ω₂ = " + r.omega2 : "";
       break;
+    case "recycling-rock-cycle": {
+      result = t("metaphor.rockRoutes");
+      break;
+    }
+    case "two-pumps-circulation": {
+      result = t("metaphor.doubleCircuit");
+      break;
+    }
+    case "recipe-photocopy-protein": {
+      result = state.items?.join("–") ?? "";
+      break;
+    }
+    case "ball-landscape": {
+      result = "Eₖ ≈ " + r.kinetic;
+      break;
+    }
+    case "dance-couples-equilibrium": {
+      result = "[AB] ≈ " + r.product;
+      break;
+    }
+    case "marching-band-refraction": {
+      result = "θ₂ ≈ " + r.refracted;
+      break;
+    }
+    case "half-cake-series": {
+      result = "S∞ ≈ " + r.sum;
+      break;
+    }
+    case "turntable-zoom-complex": {
+      result = "rⁿ ≈ " + r.radius + " · arg ≈ " + r.phase + " (mod 2π)";
+      break;
+    }
+    case "bucket-rate": {
+      result = (state.variant === "exponential" ? "U ≈ " : "V = ") + r.level;
+      break;
+    }
+    case "water-circuit": {
+      result = "I = " + r.flow;
+      break;
+    }
+    case "balloons-vsepr": {
+      const mol = moleculeOf({ premade: { type: "molecule3d", params: { formula: state.variant } } });
+      result = mol ? t(mol.geometry) : "θ ≈ " + r.angle;
+      break;
+    }
+    case "balance-scale": {
+      result = (Number.isInteger(v.x) ? "x = " : "x ≈ ") + r.x;
+      break;
+    }
+    case "spring-mass": {
+      result = "T ≈ " + r.period;
+      break;
+    }
+    case "market-stalls": {
+      result = "P = " + r.price + " · Q = " + r.quantity;
+      break;
+    }
+    case "ice-skaters-push": {
+      result = "|v₂| ≈ " + r.v2?.replace(/^-/, "");
+      break;
+    }
+    case "energy-stairs": {
+      result = "λ ≈ " + r.wavelength;
+      break;
+    }
+    case "zoom-lens-tangent": {
+      const square = state.variant === "square";
+      const c = (square ? v.x * v.x : Math.sin(v.x)) - v.slope * v.x;
+      result =
+        "y " + (square ? "= " : "≈ ") + fmt(v.slope) + "x" + (c ? (c < 0 ? " − " : " + ") + fmt(Math.abs(c)) : "");
+      break;
+    }
+    case "speedometer-odometer": {
+      result = "Δx = " + r.distance;
+      break;
+    }
+    case "car-prediction-taylor": {
+      result = "g(" + r.x + ") ≈ " + r.value;
+      break;
+    }
+  }
+  if (!result) return null;
+  if (props.answer) return <mark className="met-answer">{result}</mark>;
+  return import.meta.env.DEV ? <PreviewBoard {...props} result={result} /> : null;
+}
+
+// Only the local comparison page can enable the old side panel.
+function PreviewBoard({
+  spec,
+  state,
+  shot,
+  progress: p,
+  u,
+  mistake,
+  cast,
+  t,
+  linear,
+  result,
+}: BoardProps & { result: string }) {
+  const { values: v, readouts: r } = state;
+  const fmt = (n: number) => n.toLocaleString(state.locale ?? "pt-PT", { maximumSignificantDigits: 5 });
+  const limit = shot === 3,
+    final = shot === 4;
+  let rows: string[] = [],
+    warning = "",
+    misconception = "";
+  let f: ((x: number) => number) | undefined, g: typeof f;
+  let lo = 0,
+    hi = 1,
+    area = false;
+  let plot = false;
+  const concept = (id: string) => {
+    const key = spec.parts.find((part) => part.id === id)!.labelKey;
+    return t(spec.mapping.find((m) => m.thingKey === key)!.conceptKey);
+  };
+  switch (spec.id) {
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";
-      result = t("metaphor.rockRoutes");
       break;
     case "two-pumps-circulation": {
       rows = ["♥ → " + concept("lungs") + " → ♥", "♥ → " + concept("body") + " → ♥"];
       warning = "O₂ ⇄ CO₂";
-      result = t("metaphor.doubleCircuit");
       break;
     }
     case "recipe-photocopy-protein":
@@ -99,12 +200,10 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
         "RNA → " + concept("cook"),
         (state.items ?? []).slice(0, Math.ceil(u * (state.items?.length ?? 0))).join(" · "),
       ];
-      result = state.items?.join("–") ?? "";
       warning = "RNA → AA";
       break;
     case "ball-landscape":
       rows = ["Eₚ = mgh", "Eₚ ↓   Eₖ ↑", "Eₖ = ½mv²"];
-      result = "Eₖ ≈ " + r.kinetic;
       warning = "↻   + ½Iω²";
       f = (x) => v.mass * v.g * (v.h0 - x * (v.h0 - v.h));
       g = (x) => v.kinetic * x;
@@ -114,30 +213,25 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "dance-couples-equilibrium":
       rows = ["A + B ⇌ AB", "Kc = " + r.K, "v(→) = v(←)"];
       warning = "T ↕    K(T)";
-      result = "[AB] ≈ " + r.product;
       break;
     case "marching-band-refraction":
       rows = ["n₁ = " + r.n1 + " · n₂ = " + r.n2, "θ₁ = " + r.angle, "n₁ sin θ₁ = n₂ sin θ₂"];
       warning = "f₁ = f₂";
-      result = "θ₂ ≈ " + r.refracted;
       break;
     case "half-cake-series":
       rows = ["a = " + r.a + " · r = " + r.r, "S(" + r.n + ") ≈ " + r.partial, "S∞ = a / (1 − r)"];
       hi = Math.min(6, v.n);
       f = (x) => v.sum * (1 - v.r ** Math.floor(x));
       warning = "n → ∞";
-      result = "S∞ ≈ " + r.sum;
       plot = true;
       break;
     case "turntable-zoom-complex":
       rows = ["r = " + r.r, "θ = " + r.theta, "rⁿ · exp(i nθ)"];
-      result = "rⁿ ≈ " + r.radius + " · arg ≈ " + r.phase + " (mod 2π)";
       warning = "z + w  →";
       break;
     case "bucket-rate": {
       if (state.variant === "exponential") {
         rows = [r.sourceLevel!, "τ = RC = " + r.tau, "t = " + r.tEnd];
-        result = "U ≈ " + r.level;
         warning = "Q⁺ + Q⁻ = 0";
       } else {
         const minutes = r.tEnd?.endsWith(" min");
@@ -147,7 +241,6 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
           "ΔV/Δt = " + r.rate,
           "t = " + fmt((v.tEnd * linear) / (minutes ? 60 : 1)) + (minutes ? " min" : " s"),
         ];
-        result = "V = " + r.level;
         warning = "V ≥ 0";
       }
       hi = v.tEnd;
@@ -177,14 +270,11 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
             .map((drop, i) => ["U₁", "U₂", "U₃"][i] + " = " + drop)
             .join(" · "),
         );
-      result = "I = " + r.flow;
       warning = "⎯○  ○⎯   I = 0";
       break;
     }
     case "balloons-vsepr": {
-      const mol = moleculeOf({ premade: { type: "molecule3d", params: { formula: state.variant } } });
       rows = [state.variant, "AX" + v.bonding + (v.lone ? "E" + (v.lone === 1 ? "" : v.lone) : ""), "θ ≈ " + r.angle];
-      result = mol ? t(mol.geometry) : "θ ≈ " + r.angle;
       warning = "← e⁻   e⁻ →";
       break;
     }
@@ -195,7 +285,6 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
         left + " + (" + fmt(v.b) + ") = " + fmt(v.d),
         left + " = " + fmt(v.d - v.b),
       ];
-      result = (Number.isInteger(v.x) ? "x = " : "x ≈ ") + r.x;
       warning = "÷ 0   ✕";
       break;
     }
@@ -203,7 +292,6 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
       const factor = shot === 2 ? 2 : 1;
       const period = spec.derive({ ...v, m: v.m * factor }).period!;
       rows = [r.k!, "m = " + fmt(v.m * factor) + " kg", "T ≈ " + fmt(period) + " s"];
-      result = "T ≈ " + r.period;
       warning = "E ↓";
       f = (x) => v.amplitude * oscillation(x, shot === 2, limit);
       u = springTime(linear, shot === 2);
@@ -213,7 +301,6 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "market-stalls": {
       const a = limit ? v.a * (1 + 0.25 * ramp(u, 0.3, 0.9)) : v.a;
       rows = ["Qᴅ = " + fmt(a) + " − " + v.b + "P", "Qₛ = " + v.c + " + " + v.d + "P", "Qᴅ = Qₛ"];
-      result = "P = " + r.price + " · Q = " + r.quantity;
       f = (x) => a - v.b * x;
       g = (x) => v.c + v.d * x;
       hi = Math.max(1, 1.8 * v.price);
@@ -222,13 +309,11 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     }
     case "ice-skaters-push": {
       rows = [r.m1 + " · " + r.m2, "v₁ = " + r.v, state.variant === "push" ? "Σp = 0" : "Σp = m₁v₁"];
-      result = "|v₂| ≈ " + r.v2?.replace(/^-/, "");
       warning = "← F →";
       break;
     }
     case "energy-stairs": {
       rows = ["n = " + v.from + " → " + v.to, "|ΔE| ≈ " + r.delta, "λ = hc / |ΔE|"];
-      result = "λ ≈ " + r.wavelength;
       warning = "n ∈ ℕ⁺";
       break;
     }
@@ -245,8 +330,6 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
         "x = " + r.x,
         "f′(" + r.x + ") " + (square ? "= " : "≈ ") + r.slope,
       ];
-      result =
-        "y " + (square ? "= " : "≈ ") + fmt(v.slope) + "x" + (c ? (c < 0 ? " − " : " + ") + fmt(Math.abs(c)) : "");
       warning = "x ≠ " + r.x + "   ⋯";
       break;
     }
@@ -256,7 +339,6 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
       area = true;
       f = (x) => 2 * x;
       rows = ["v(t) = 2t", r.a + " → " + r.b, "Δx = ∫ v(t) dt"];
-      result = "Δx = " + r.distance;
       if (/dist[aâ]ncia|distance|deslocamento|displacement/i.test(mistake ?? "")) misconception = "↶   d = Δx";
       warning = "↶   d ↑    Δx ↓";
       break;
@@ -272,13 +354,10 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
         "x = " + r.x,
         exp && v.n === 2 ? "P₂ = 1 + x + x²/2" : "P(" + r.x + ")",
       ];
-      result = "g(" + r.x + ") ≈ " + r.value;
       warning = "|P(x) − g(x)|";
       break;
     }
   }
-  if (!result) return null;
-  if (answer) return <mark className="met-answer">{result}</mark>;
   const graph = !!f;
   f ??= () => 0;
   const entries = Array.from({ length: 41 }, (_, i) => lo + (i * (hi - lo)) / 40);

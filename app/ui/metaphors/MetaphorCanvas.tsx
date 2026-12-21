@@ -721,7 +721,7 @@ export default function MetaphorCanvas({
       active = false;
       surface?.remove();
     };
-  }, [spec, scene, state, reduced, contrast, fallback, focus, from, to, shot]);
+  }, [spec, scene, state, reduced, contrast, fallback, focus, from, to, shot, action, seconds]);
   useLayoutEffect(() => {
     if (fallback || host.current?.dataset.ready) onDraw?.(fallback ? "poster" : reduced ? "reduced" : "webgl");
   }, [onDraw, fallback, reduced]);
