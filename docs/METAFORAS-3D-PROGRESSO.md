@@ -428,3 +428,5 @@ Lote 9 · house-argumentative-text e river-causes-history passam a ter cinco pla
 O tabuleiro de Galton, a montagem das sandes e o frasco recusam dados incompatíveis com as peças disponíveis. Os testes cobrem os três casos. Falta o contador binário.
 
 As variantes de fluxo, de fila e de inibição ganharam planos próprios. O fecho distingue operações lógicas, extremos, decaimento em massa e frequência abaixo do limiar. Fica por representar o transporte binário.
+
+Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referências e 71 vídeos novos. Faltam o contador binário e a avaliação com voz real.

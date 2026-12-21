@@ -745,3 +745,7 @@ O corte fica no regresso comum. Abrir só um ramo paralelo deixa os restantes a 
 ### 2026-12-21 · Lições de cinco planos
 
 Uso as perguntas de cobertura, completadas com dados explícitos do catálogo quando o texto é apenas um tópico. Para o decaimento e o efeito fotoelétrico uso a ficha geral. São exemplos de treino adaptados, sem atribuir a exames oficiais os dados que acrescentei. Testo numa cópia da app sem o ficheiro pessoal zzprobe.test.ts. A comparação de tamanhos usa a mesma base 33e0301 e gzip de nível 9 dos lotes anteriores. A coautoria identifica o assistente que fez estes commits.
+
+O contador binário fica fora da seleção. Rodar quatro discos simétricos sem mostrar algarismos não permite reconhecer a mudança de estado de cada bit. Uma futura ação pode usar patilhas com duas posições e mostrar a passagem para a casa seguinte. Mantive as poses existentes e o estilo calmo comum.
+
+As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue a divisão confirmada na resolução. Quando a geometria fixa não comporta o exemplo, como um tabuleiro de Galton com outro número de filas, a lição dispensa a figura. O CSS do painel de comparação acompanha a reprodução de desenvolvimento para preservar o orçamento da versão distribuída.

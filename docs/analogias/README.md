@@ -119,3 +119,7 @@ Entraram as oito cenas abaixo. As caixas mostram apenas a inclusão total da pri
 4856 testes passaram, com 12 ignorados. Passaram typecheck, lint, build, cargo fmt --check, clippy em todos os alvos com avisos tratados como erros e os testes Rust. Vitest excluiu core/problems/zzprobe.test.ts. Acréscimo gzip face a 33e0301 de 118999 para 119059 bytes. Vídeos sem áudio da reprodução local com frases em português. Custo de 0 USD.
 
 [one-oven-bakery](lotes/9/one-oven-bakery.mp4) · [rubber-band-elasticity](lotes/9/rubber-band-elasticity.mp4) · [bridge-argument](lotes/9/bridge-argument.mp4) · [courtroom](lotes/9/courtroom.mp4) · [nested-boxes-classes](lotes/9/nested-boxes-classes.mp4) · [drumbeat-meter](lotes/9/drumbeat-meter.mp4) · [house-argumentative-text](lotes/9/house-argumentative-text.mp4) · [river-causes-history](lotes/9/river-causes-history.mp4)
+
+## Verificação final das variantes
+
+Depois do lote 9, a revisão das variantes e da geometria fixa fez passar o acréscimo gzip de 119 059 para 119 436 bytes face a 33e0301. Passaram 4 865 testes Vitest, com 12 ignorados, e 26 testes Rust. Passaram também typecheck, lint, build, cargo fmt e clippy. O [relatório final](../RELATORIO-CODEX-ANALOGIAS-CENAS.md) descreve os limites e a validação ao vivo que falta.
