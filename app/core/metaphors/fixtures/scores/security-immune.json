@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como ajudam os linfócitos de memória na resposta imunitária?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "security-immune",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os guardas representam linfócitos.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "guards",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O cartão representa a memória imunitária.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "badge",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O reconhecimento mobiliza defesas.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "entry",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Estas também podem atacar o próprio organismo.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "guards",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A memória permite uma resposta mais rápida.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "guards",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

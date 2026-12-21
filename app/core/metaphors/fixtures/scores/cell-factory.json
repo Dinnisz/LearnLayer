@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Qual é a função dos organelos?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "cell-factory",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O núcleo guarda instruções.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "office",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os ribossomas produzem proteínas.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "belt",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O Golgi prepara produtos para transporte.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "pack",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A célula organiza-se sem direção central.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "power",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A membrana regula as trocas.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "gate",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -537,7 +537,8 @@
     "power.thing": "Plant",
     "gate.thing": "Gate",
     "pack.thing": "Packing",
-    "title": "Cell organelles"
+    "title": "Cell organelles",
+    "result": "Division of labour"
   },
   "zipper-dna": {
     "teeth.thing": "Teeth",
@@ -569,7 +570,8 @@
     "guards.thing": "Guards",
     "entry.thing": "Door",
     "badge.thing": "Badge",
-    "title": "Immune memory"
+    "title": "Immune memory",
+    "result": "Memory lymphocytes"
   },
   "two-pumps-circulation": {
     "heart.thing": "Pumps",

@@ -166,6 +166,12 @@ export function LessonBoard(props: BoardProps) {
     case "trophic-relay-energy":
       result = r.second ? "E = " + r.second : "";
       break;
+    case "cell-factory":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "security-immune":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

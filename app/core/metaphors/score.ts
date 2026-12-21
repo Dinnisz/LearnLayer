@@ -125,6 +125,10 @@ const scripts: Record<string, string> = {
     "bound-1 relay/runners/0/.16 relay/baton/.16/.35 relay/gap/.35/.67 relay/baton/.67/.84 relay/runners/.84/1",
   "trophic-relay-energy":
     "bound-1 transfer/producer/0/.16 transfer/primary/.16/.35 transfer/primary/.35/.67 transfer/producer/.67/.84 transfer/secondary/.84/1",
+  "cell-factory":
+    "bound-1 transport/office/0/.16 transport/belt/.16/.35 transport/pack/.35/.67 transport/power/.67/.84 transport/gate/.84/1",
+  "security-immune":
+    "bound-2 recognize/guards/0/.16 recognize/badge/.16/.35 recognize/entry/.35/.67 recognize/guards/.67/.84 recognize/guards/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

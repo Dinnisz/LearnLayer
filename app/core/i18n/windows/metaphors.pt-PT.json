@@ -937,7 +937,8 @@
     "pack.concept": "Golgi",
     "breaks.bound-1.card": "Não há gerente: a célula auto-organiza-se.",
     "breaks.bound-2.card": "Muitos «departamentos» não têm paredes.",
-    "title": "A célula como fábrica"
+    "title": "A célula como fábrica",
+    "result": "Divisão de funções"
   },
   "zipper-dna": {
     "teeth.thing": "Dentes",
@@ -995,7 +996,8 @@
     "badge.concept": "Memória",
     "breaks.bound-1.card": "Os linfócitos não têm uma lista dada à partida: são selecionados.",
     "breaks.bound-2.card": "Há doenças em que os seguranças atacam a casa (autoimunidade).",
-    "title": "Seguranças à porta"
+    "title": "Seguranças à porta",
+    "result": "Linfócitos de memória"
   },
   "two-pumps-circulation": {
     "heart.thing": "Bombas",
