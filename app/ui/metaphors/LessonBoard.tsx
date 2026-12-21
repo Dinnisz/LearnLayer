@@ -202,6 +202,12 @@ export function LessonBoard(props: BoardProps) {
     case "road-map-graph":
       result = "d = " + fmt(v.distance);
       break;
+    case "russian-dolls-recursion":
+      result = fmt(v.n) + "! = " + fmt(v.result);
+      break;
+    case "train-cars-linked-list":
+      result = state.outcome ?? "";
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

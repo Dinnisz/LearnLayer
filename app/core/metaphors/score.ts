@@ -148,6 +148,10 @@ const scripts: Record<string, string> = {
     "people-cut-in replayOps/door/0/.29 replayOps/queue/.29/.43 replayOps/counter/.43/.57 replayOps/queue/.57/.67 replayOps/queue/.67/1",
   "road-map-graph":
     "bound-1 route/roads/0/.16 route/marker/.16/.35 route/marker/.35/.67 route/roads/.67/.84 route/marker/.84/1",
+  "russian-dolls-recursion":
+    "bound-2 unpack/dolls/0/.15 unpack/dolls/.15/.36 unpack/core/.36/.53 unpack/core/.53/.73 unpack/dolls/.73/1",
+  "train-cars-linked-list":
+    "bound-1 insert/car/0/.12 insert/link/.12/.29 insert/car/.29/.68 insert/link/.68/.85 insert/car/.85/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

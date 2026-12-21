@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Indica o caso base de uma função recursiva para o fatorial e calcula 4!",
+    "work": "O caso base é zero. O resultado é 24. A profundidade é 5."
+  },
+  "analogy": {
+    "id": "russian-dolls-recursion",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "n",
+        "symbol": "4",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Cada boneca representa uma chamada.",
+      "show": [],
+      "scene": {
+        "action": "unpack",
+        "part": "dolls",
+        "set": [],
+        "from": 0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada chamada reduz o problema.",
+      "show": [],
+      "scene": {
+        "action": "unpack",
+        "part": "dolls",
+        "set": [],
+        "from": 0.15,
+        "to": 0.36
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A menor representa o caso base.",
+      "show": [],
+      "scene": {
+        "action": "unpack",
+        "part": "core",
+        "set": [],
+        "from": 0.36,
+        "to": 0.53
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Sem paragem, as chamadas poderiam continuar.",
+      "show": [],
+      "scene": {
+        "action": "unpack",
+        "part": "core",
+        "set": [],
+        "from": 0.53,
+        "to": 0.73
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os resultados regressam pela ordem inversa.",
+      "show": [],
+      "scene": {
+        "action": "unpack",
+        "part": "dolls",
+        "set": [],
+        "from": 0.73,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

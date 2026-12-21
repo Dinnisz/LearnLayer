@@ -80,4 +80,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "recipe-algorithm",
   "restaurant-queue",
   "road-map-graph",
+  "russian-dolls-recursion",
+  "train-cars-linked-list",
 ]);

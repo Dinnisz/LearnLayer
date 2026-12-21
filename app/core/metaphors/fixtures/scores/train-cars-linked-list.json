@@ -1,0 +1,107 @@
+{
+  "ctx": {
+    "questionText": "Insere um nó D na lista ligada A,B,C no índice 1, contando de zero.",
+    "work": "A,D,B,C"
+  },
+  "analogy": {
+    "id": "train-cars-linked-list",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "A",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "B",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "C",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "ops",
+        "symbol": "D",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "index",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Cada vagão representa um nó.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "car",
+        "set": [],
+        "from": 0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Abrimos espaço entre dois nós.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "link",
+        "set": [],
+        "from": 0.12,
+        "to": 0.29
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O novo vagão desce.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "car",
+        "set": [],
+        "from": 0.29,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na memória, os nós podem ficar distantes.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "link",
+        "set": [],
+        "from": 0.68,
+        "to": 0.85
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A ligação inclui o novo nó.",
+      "show": [],
+      "scene": {
+        "action": "insert",
+        "part": "car",
+        "set": [],
+        "from": 0.85,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
