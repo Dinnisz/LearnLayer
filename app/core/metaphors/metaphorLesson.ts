@@ -7,7 +7,7 @@ import { score } from "./score";
 import { registry } from "./registry";
 import { invariantFailure, presetMatches } from "./invariants";
 import { initial, type Values } from "./spec";
-import type { BeatScene, AnalogyDeclaration, MetaphorState } from "./types";
+import type { BeatScene, AnalogyDeclaration, MetaphorState, MetaphorSpec } from "./types";
 
 export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
 export type Review = {
