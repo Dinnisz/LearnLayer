@@ -98,3 +98,23 @@ it("finishes a score whose last shot the model left out after the limit beat", (
   wrong.beats[at - 2]!.scene!.part = "car";
   expect(validate(ctx, wrong).review?.playable).toBe(false);
 });
+it("accepts the limit sentence on the last shot, as in the live Taylor reply", () => {
+  const raw = JSON.parse(readFileSync(dir + "car-prediction-taylor.json", "utf8"));
+  const ctx = {
+    ...raw.ctx,
+    language: "pt",
+    metaphors: MetaphorSelector.candidates({ question: raw.ctx.questionText, work: raw.ctx.work }),
+  };
+  const lesson = MascotLessons.decode(JSON.stringify({ ...raw, summary: null }));
+  const start = lesson.beats.findIndex((b) => b.scene);
+  lesson.beats[start + 3]!.kind = "analogy";
+  lesson.beats[start + 4]!.kind = "limit";
+  expect(validate(ctx, structuredClone(lesson)).review?.playable).toBe(true);
+  // With no limit sentence among the shots, or with two, it does not play.
+  const none = structuredClone(lesson);
+  none.beats[start + 4]!.kind = "analogy";
+  expect(validate(ctx, none).review?.playable).toBe(false);
+  const two = structuredClone(lesson);
+  two.beats[start + 3]!.kind = "limit";
+  expect(validate(ctx, two).review?.playable).toBe(false);
+});

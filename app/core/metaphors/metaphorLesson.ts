@@ -255,13 +255,15 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
           scene.from !== shot.from ||
           scene.to !== shot.to ||
           scene.part !== shot.part ||
-          (b.kind === "limit") !== (i === 3)
+          (b.kind === "limit" && i < 3)
         )
           return false;
         scene.shot = i;
         return true;
       });
-    info.playable = complete && beats.filter((b) => b.scene).length === 5;
+    // The limit sentence holds the fourth shot or, as models often order it, the last one: exactly one of them.
+    const limits = plan.shots.filter((_, i) => beats[start + i]?.kind === "limit").length;
+    info.playable = complete && limits === 1 && beats.filter((b) => b.scene).length === 5;
     if (!info.playable) info.reason = "Incomplete or mismatched score";
     info.mistake = lesson.mistake;
     if (info.playable)

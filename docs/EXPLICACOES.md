@@ -369,3 +369,5 @@ O índice em docs/analogias/README.md reúne as 19 lições locais, 38 vídeos, 
 - Bolo às fatias: a soma parcial na etiqueta usa a vírgula decimal da língua (0,875 em vez de 0.875).
 
 - Pontuação de cinco planos: quando o modelo acerta os quatro primeiros e pára na frase de limite, o quinto (o resultado) passa para a frase seguinte, em vez de a cena desaparecer toda (Taylor na ficha de Cálculo, 2026-12-21).
+
+- A frase de limite pode estar no quarto plano ou no último (como o modelo a pôs na lição ao vivo de Taylor); tem de haver exatamente uma entre os cinco (2026-12-21).
