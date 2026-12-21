@@ -217,6 +217,12 @@ export function LessonBoard(props: BoardProps) {
     case "rubber-band-elasticity":
       result = r.elasticity ? "E = " + r.elasticity : "";
       break;
+    case "bridge-argument":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "courtroom":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
     case "recycling-rock-cycle": {
       result = t("metaphor.rockRoutes");
       break;

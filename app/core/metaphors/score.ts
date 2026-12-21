@@ -158,6 +158,10 @@ const scripts: Record<string, string> = {
     "bound-1 choose/oven/0/.16 choose/loaf/.16/.35 choose/cake/.35/.67 choose/oven/.67/.84 choose/cake/.84/1",
   "rubber-band-elasticity":
     "bound-2 stretch/band/0/.16 stretch/ends/.16/.35 stretch/band/.35/.67 stretch/ends/.67/.84 stretch/band/.84/1",
+  "bridge-argument":
+    "bound-1 support/support/0/.18 support/support/.18/.38 support/deck/.38/.52 support/support/.52/.83 support/deck/.83/1",
+  courtroom:
+    "bound-1 weigh/judge/0/.16 weigh/case/.16/.35 weigh/balance/.35/.67 weigh/judge/.67/.84 weigh/balance/.84/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

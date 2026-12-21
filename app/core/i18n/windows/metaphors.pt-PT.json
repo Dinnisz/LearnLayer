@@ -861,7 +861,8 @@
     "support.concept": "Premissas",
     "breaks.bound-1.card": "Um argumento com premissas falsas pode ter conclusão verdadeira por acaso; uma ponte sem pilares cai sempre.",
     "breaks.bound-2.card": "Na indução o apoio tem graus.",
-    "title": "Ponte do argumento"
+    "title": "Ponte do argumento",
+    "result": "Validade dedutiva"
   },
   "nested-boxes-classes": {
     "inner.thing": "Caixa pequena",
@@ -883,7 +884,8 @@
     "case.concept": "Tese",
     "breaks.bound-1.card": "«não culpado» no tribunal não quer dizer inocente.",
     "breaks.bound-2.card": "O direito tem regras próprias que a lógica não tem.",
-    "title": "Tribunal"
+    "title": "Tribunal",
+    "result": "Ónus da prova"
   },
   "market-stalls": {
     "stall.thing": "Bancas",

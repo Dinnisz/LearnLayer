@@ -496,7 +496,8 @@
     "deck.thing": "Bridge",
     "support.thing": "Pillars",
     "support.concept": "Premises",
-    "title": "Premises and conclusion"
+    "title": "Premises and conclusion",
+    "result": "Deductive validity"
   },
   "nested-boxes-classes": {
     "inner.thing": "Small box",
@@ -508,7 +509,8 @@
     "balance.thing": "Scales",
     "judge.thing": "Judge",
     "case.thing": "Bench",
-    "title": "Burden of proof"
+    "title": "Burden of proof",
+    "result": "Burden of proof"
   },
   "market-stalls": {
     "stall.thing": "Stalls",

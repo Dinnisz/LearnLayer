@@ -85,4 +85,6 @@ export const integrated: ReadonlySet<string> = new Set([
   "circular-flow-pipes",
   "one-oven-bakery",
   "rubber-band-elasticity",
+  "bridge-argument",
+  "courtroom",
 ]);
