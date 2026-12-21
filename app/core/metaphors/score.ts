@@ -55,6 +55,10 @@ const scripts: Record<string, string> = {
   "egg-carton-mole": "bound-1 pack/pack/0/.16 pack/eggs/.16/.35 pack/eggs/.35/.67 pack/pack/.67/.84 pack/scale/.84/1",
   "sandwich-limiting":
     "bound-1 assemble/bread/0/.16 assemble/filling/.16/.35 assemble/bench/.35/.67 assemble/bread/.67/1 leftover/bread/0/1",
+  "sponge-buffer":
+    "bound-2 absorb/acid/0/.16 absorb/sponge/.16/.35 absorb/sponge/.35/.67 absorb/acid/.67/.84 absorb/sponge/.84/1",
+  "mountain-pass-activation":
+    "bound-1 catalyse/runner/0/.18 catalyse/ridge/.18/.4 catalyse/tunnel/.4/.61 catalyse/runner/.61/.8 catalyse/end/.8/1",
 };
 export function score(id: string, variant?: string | null, absorption = false) {
   let row = scripts[id];

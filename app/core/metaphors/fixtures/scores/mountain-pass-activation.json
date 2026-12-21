@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Um catalisador diminui a energia de ativação. Como varia a entalpia da reação? Ea = 60 kJ/mol, ΔH = -15 kJ/mol.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "mountain-pass-activation",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "Ea",
+        "value": 60,
+        "unit": "kJ/mol",
+        "symbol": "Ea"
+      },
+      {
+        "param": "delta",
+        "value": -15,
+        "unit": "kJ/mol",
+        "symbol": "ΔH"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A bola representa os reagentes.",
+      "show": [],
+      "scene": {
+        "action": "catalyse",
+        "part": "runner",
+        "set": [],
+        "from": 0,
+        "to": 0.18
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A barreira impede a passagem.",
+      "show": [],
+      "scene": {
+        "action": "catalyse",
+        "part": "ridge",
+        "set": [],
+        "from": 0.18,
+        "to": 0.4
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O catalisador abre um percurso mais baixo.",
+      "show": [],
+      "scene": {
+        "action": "catalyse",
+        "part": "tunnel",
+        "set": [],
+        "from": 0.4,
+        "to": 0.61
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A diferença de energia mantém-se.",
+      "show": [],
+      "scene": {
+        "action": "catalyse",
+        "part": "runner",
+        "set": [],
+        "from": 0.61,
+        "to": 0.8
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O destino energético é o mesmo.",
+      "show": [],
+      "scene": {
+        "action": "catalyse",
+        "part": "end",
+        "set": [],
+        "from": 0.8,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

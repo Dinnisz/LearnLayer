@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Por que varia pouco o pH da solução tampão?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "sponge-buffer",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "As gotas representam ácido.",
+      "show": [],
+      "scene": {
+        "action": "absorb",
+        "part": "acid",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A esponja recebe as gotas.",
+      "show": [],
+      "scene": {
+        "action": "absorb",
+        "part": "sponge",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O tampão atenua a variação.",
+      "show": [],
+      "scene": {
+        "action": "absorb",
+        "part": "sponge",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Mesmo assim, o pH varia ligeiramente.",
+      "show": [],
+      "scene": {
+        "action": "absorb",
+        "part": "acid",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A capacidade do tampão é limitada.",
+      "show": [],
+      "scene": {
+        "action": "absorb",
+        "part": "sponge",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

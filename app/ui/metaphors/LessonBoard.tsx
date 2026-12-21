@@ -65,6 +65,12 @@ export function LessonBoard({ spec, state, shot, progress: p, u, mistake, cast, 
     case "sandwich-limiting":
       result = r.product ? "n = " + r.product : "";
       break;
+    case "sponge-buffer":
+      result = t(`metaphor.${spec.id}.result`);
+      break;
+    case "mountain-pass-activation":
+      result = r.delta ? "ΔH = " + r.delta : "";
+      break;
     case "recycling-rock-cycle":
       rows = ["● → ◇", "◇ → ▲", "▲ → ●"];
       warning = "● ⇄ ▲ ⇄ ◇";

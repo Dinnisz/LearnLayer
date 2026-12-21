@@ -273,7 +273,8 @@
   "sponge-buffer": {
     "sponge.thing": "Sponge",
     "acid.thing": "Drops",
-    "title": "Buffer capacity"
+    "title": "Buffer capacity",
+    "result": "Buffering"
   },
   "hand-off-redox": {
     "electron.thing": "Ball",

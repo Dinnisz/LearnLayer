@@ -455,7 +455,8 @@
     "acid.concept": "Ácido",
     "breaks.bound-1.card": "O tampão não «absorve»: um ácido fraco e a sua base conjugada reagem com o que entra e o equilíbrio desloca-se.",
     "breaks.bound-2.card": "O pH ainda muda um pouco.",
-    "title": "Esponja"
+    "title": "Esponja",
+    "result": "Efeito tampão"
   },
   "hand-off-redox": {
     "electron.thing": "Bola",
