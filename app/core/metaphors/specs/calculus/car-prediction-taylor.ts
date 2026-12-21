@@ -82,9 +82,7 @@ export default spec({
         ),
       ),
       p("car", "cart", -2 + 2 * u, -0.77, 0, 0.89),
-      p("arrow", "arrow", 1.18, -0.42 + 0.41 * Math.tanh(sum(v.x) - v.value) * (1 - u), 0, 0.93, 0.34, 1, {
-        label: u < 1 ? sum(v.x).toFixed(3) : undefined,
-      }),
+      p("arrow", "arrow", 1.18, -0.42 + 0.41 * Math.tanh(sum(v.x) - v.value) * (1 - u), 0, 0.93, 0.34, 1),
       ...seq(19, (i) => p("track." + i, "sphere", i / 4 - 2.25, -1.24 + 0.023 * Math.max(0, i - 8) ** 2, 0, 0.12)),
     ];
   }),

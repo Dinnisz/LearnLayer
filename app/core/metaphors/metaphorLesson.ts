@@ -3,6 +3,7 @@ import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { evidence, formulaText } from "./evidence";
 import { grounded, within, plain } from "./binding";
+import { score } from "./score";
 import { registry } from "./registry";
 import { invariantFailure, presetMatches } from "./invariants";
 import { initial, type Values } from "./spec";
@@ -15,6 +16,7 @@ export type Review = {
   state?: MetaphorState;
   reason?: string;
   playable?: boolean;
+  mistake?: string | null;
   inserted?: boolean;
   removed?: string[];
 };
@@ -206,8 +208,43 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
     ),
   );
   info.playable = info.level === "R0" && intervals.size >= 3;
+  const plan = score(info.declaration.id ?? "");
+  if (plan && info.playable) {
+    const start = beats.findIndex((b) => b.scene);
+    const complete =
+      plan.boundary === info.declaration.breaks &&
+      plan.shots.every((shot, i) => {
+        const b = beats[start + i],
+          scene = b?.scene;
+        if (
+          !scene ||
+          scene.action !== shot.action ||
+          scene.from !== shot.from ||
+          scene.to !== shot.to ||
+          scene.part !== shot.part ||
+          (b.kind === "limit") !== (i === 3)
+        )
+          return false;
+        scene.shot = i;
+        return true;
+      });
+    info.playable = complete && beats.filter((b) => b.scene).length === 5;
+    if (!info.playable) info.reason = "Incomplete or mismatched score";
+    info.mistake = lesson.mistake;
+    if (info.playable)
+      for (const b of beats) {
+        const part = b.scene?.part,
+          s = registry.byId(info.declaration.id!);
+        const key = s?.parts.find((p) => p.id === part)?.labelKey;
+        const param = s?.mapping.find((m) => m.thingKey === key)?.param;
+        const symbol = info.declaration.bindings.find((v) => v.param === param)?.symbol;
+        if (!symbol || !/^[a-zA-Z0-9Ω]+$/.test(symbol) || b.show.some((mark) => mark.quote)) continue;
+        const quote = new RegExp("\\b" + symbol + "\\b").exec(ctx.questionText)?.[0];
+        if (quote) b.show = [...b.show, { op: "highlight", quote, on: "statement" }];
+      }
+  }
   if (!info.playable) {
-    if (info.level === "R0") info.reason = "Fewer than three narrated intervals";
+    if (info.level === "R0") info.reason ??= "Fewer than three narrated intervals";
     for (const b of beats) if (b.scene) b.scene = null;
   }
   return { ...lesson, beats, analogy: info.declaration, review: info };

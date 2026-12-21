@@ -5,6 +5,12 @@ import { initial } from "./spec";
 // the preview's numeric labels, so the model cannot confuse them with exercise data.
 const guides = new WeakMap<ActionSpec, string>();
 export function guide(s: MetaphorSpec, a: ActionSpec) {
+  if (a.id === "zoom" && s.id === "zoom-lens-tangent")
+    return "0–40% enlarge near x, 40–87% tangent appears, 87–100% tangent equation";
+  if (a.id === "drive")
+    return "0–36% dial rises, 36–84% area and distance grow, 84–92% reverse inset (distance up, displacement down), 92–100% integral";
+  if (a.id === "predict")
+    return "0–34% car + direction, 34–72% terms bend prediction, 72–90% far error, 90–100% local estimate";
   const cached = guides.get(a);
   if (cached) return cached;
   const state = initial(s);

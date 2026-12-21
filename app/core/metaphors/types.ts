@@ -173,6 +173,7 @@ export interface AnalogyDeclaration {
 }
 
 export interface BeatScene {
+  shot?: number;
   from?: number;
   to?: number;
   action: string;

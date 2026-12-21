@@ -64,15 +64,12 @@ export default spec({
       p("length", "count", 1.24, 0.15, 0, 1.17, 0, true, {
         label:
           u < 1
-            ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toFixed(2) + " m"
+            ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toLocaleString(
+                "pt-PT",
+                { maximumFractionDigits: 2 },
+              ) + " m"
             : undefined,
-        display:
-          state.readouts.distance &&
-          Number.isInteger(state.values.distance) &&
-          state.values.distance >= 0 &&
-          state.values.distance < 1000
-            ? String(state.values.distance)
-            : "",
+        display: "",
       }),
       p("road", "road", 0, -1.18, -0.21, 1.83),
     ];

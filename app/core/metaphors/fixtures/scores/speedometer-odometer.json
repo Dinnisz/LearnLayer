@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Um carro desloca-se numa estrada retilínea. A sua velocidade instantânea, em metros por\nsegundo, é dada por v(t) = 2t, com t em segundos.\nUsando o teorema fundamental do cálculo, determina o deslocamento total do carro entre t\n= 0 s e t = 4 s.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "speedometer-odometer",
+    "variant": "linearSpeed",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Ponteiro e contador.",
+      "show": [],
+      "scene": {
+        "action": "drive",
+        "part": "dial",
+        "set": [],
+        "from": 0.0,
+        "to": 0.1
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A velocidade cresce com o tempo.",
+      "show": [],
+      "scene": {
+        "action": "drive",
+        "part": "road",
+        "set": [],
+        "from": 0.1,
+        "to": 0.36
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A área soma o deslocamento.",
+      "show": [],
+      "scene": {
+        "action": "drive",
+        "part": "length",
+        "set": [],
+        "from": 0.36,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Em marcha atrás, o contador continuaria a subir.",
+      "show": [],
+      "scene": {
+        "action": "drive",
+        "part": "dial",
+        "set": [],
+        "from": 0.84,
+        "to": 0.92
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Em quatro segundos, dezasseis metros.",
+      "show": [],
+      "scene": {
+        "action": "drive",
+        "part": "length",
+        "set": [],
+        "from": 0.92,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": "Confundir distância e deslocamento."
+}

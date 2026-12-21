@@ -15,6 +15,7 @@ export interface Moment {
   symbols: Record<string, string>;
   /** The line being said with this scene: its words light the pieces they name. */
   say?: string;
+  mistake?: string | null;
 }
 export function moment(
   review: Review | undefined,
@@ -56,6 +57,7 @@ export function moment(
     limit,
     symbols,
     say: beat.say,
+    mistake: review.mistake,
     start:
       continuous && previous && previous.id === id
         ? spec.simulate(

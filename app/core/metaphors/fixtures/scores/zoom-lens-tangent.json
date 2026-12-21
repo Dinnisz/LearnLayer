@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Considera a função f definida por f(x) = x\n2.\nDetermina a equação da reta tangente ao gráfico de f no ponto de abcissa x = 1, usando a\nderivada num ponto. Explica porque é que, ao fazer zoom perto desse ponto, o gráfico\nparece uma reta (linearização).",
+    "work": ""
+  },
+  "analogy": {
+    "id": "zoom-lens-tangent",
+    "variant": "square",
+    "breaks": "bound-3",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Lupa sobre o ponto.",
+      "show": [],
+      "scene": {
+        "action": "zoom",
+        "part": "lens",
+        "set": [],
+        "from": 0.0,
+        "to": 0.13
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Em um, ampliamos a parábola.",
+      "show": [],
+      "scene": {
+        "action": "zoom",
+        "part": "curve",
+        "set": [],
+        "from": 0.13,
+        "to": 0.4
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A tangente tem declive dois.",
+      "show": [],
+      "scene": {
+        "action": "zoom",
+        "part": "line",
+        "set": [],
+        "from": 0.4,
+        "to": 0.87
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Longe do ponto, as curvas separam-se.",
+      "show": [],
+      "scene": {
+        "action": "secant",
+        "part": "curve",
+        "set": [],
+        "from": 0.0,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A reta é dois xis menos um.",
+      "show": [],
+      "scene": {
+        "action": "zoom",
+        "part": "line",
+        "set": [],
+        "from": 0.87,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

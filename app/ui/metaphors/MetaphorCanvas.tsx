@@ -1,3 +1,4 @@
+import { LessonBoard } from "./LessonBoard";
 import * as T from "three";
 import { useLayoutEffect, useRef, useMemo, useState } from "react";
 import type { Translator } from "@core/i18n";
@@ -6,7 +7,7 @@ import { draggedView } from "@core/illustrations/figureTurn";
 import { beginTurn, continueTurn } from "../figures/turnDrag";
 import { objects, lit } from "./sceneObjects";
 import { cameraFor, project, labels, addOutline, extentOf, fitDistance, screenBox, type Extent } from "./anchors";
-import { keyframes, speechClock, ramp, easeOut, entrance, afterEntrance } from "@core/metaphors/motion";
+import { easeInOut, keyframes, speechClock, ramp, easeOut, entrance, afterEntrance } from "@core/metaphors/motion";
 import { animator, framing } from "./animators";
 import { MetaphorPoster } from "./MetaphorPoster";
 import { sentenceAt, mentions, held, holdPoint, type Mention } from "@core/metaphors/narration";
@@ -57,6 +58,8 @@ export interface ViewProps {
   focus?: string | null;
   t: Translator;
   progress?: number;
+  shot?: number;
+  mistake?: string | null;
   from?: number;
   to?: number;
   startFrame?: ReturnType<MetaphorSpec["simulate"]>;
@@ -81,6 +84,8 @@ export default function MetaphorCanvas({
   focus,
   t,
   progress: narrationProgress,
+  shot,
+  mistake,
   from = 0,
   to = 1,
   startFrame,
@@ -101,7 +106,20 @@ export default function MetaphorCanvas({
   const [failed, fail] = useState(false);
   const fallback = failed || poster;
   // Voice ticks continue in a static view. Only pose or size changes should redraw it.
-  const progress = fallback ? 1 : narrationProgress;
+  const [silent, setSilent] = useState(0);
+  useLayoutEffect(() => {
+    if (shot == null || narrationProgress != null || fallback) return;
+    const start = performance.now();
+    let token = 0;
+    function tick(now: number) {
+      const u = Math.min(1, (now - start) / ((duration ?? 3) * 1000));
+      setSilent(u);
+      if (u < 1) token = requestAnimationFrame(tick);
+    }
+    token = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(token);
+  }, [shot, narrationProgress, fallback, duration]);
+  const progress = fallback ? 1 : (narrationProgress ?? (shot != null ? silent : undefined));
   const scene = useMemo(() => sceneFor(spec, state), [spec, state]);
   const map = useMemo(() => labels(spec, state, scene, t, focus, symbols), [spec, state, scene, t, focus, symbols]);
   const seconds = spec.actions.find((a) => a.id === action)?.seconds ?? 3;
@@ -110,13 +128,14 @@ export default function MetaphorCanvas({
     () =>
       map
         .filter(({ part }) => {
+          if (shot != null && (shot === 0 || part.id.split(".")[0] !== focus)) return false;
           const frame = last.parts;
           let id = part.id;
           while (!(id in frame) && id.includes(".")) id = id.slice(0, id.lastIndexOf("."));
           return frame[id]?.presence !== 0;
         })
         .slice(0, onSpot ? 3 : 4),
-    [map, onSpot, last],
+    [map, onSpot, last, shot, focus],
   );
   // The words that name a piece: the focused part by its label, and every bound piece by the exercise's letter.
   const names = useMemo(() => {
@@ -134,7 +153,7 @@ export default function MetaphorCanvas({
   );
   const spoken = say ? Math.floor((progress ?? 1) * say.length) : 0;
   // A limit beat has its own card under the figure; the sentence would only repeat it.
-  const said = say && !limit ? sentenceAt(say, progress ?? 1) : null;
+  const said = say && (shot != null || !limit) ? sentenceAt(say, progress ?? 1) : null;
   const captioned = !!said;
   const marks: Mention[] = said ? mentions(said.text, names, letters) : [];
   const named = new Set(marks.filter((m) => said!.start + m.from <= spoken).map((m) => m.key));
@@ -315,11 +334,16 @@ export default function MetaphorCanvas({
               length: 0.55 / clock.duration,
             }
           : null;
-      const u = opening
-        ? afterEntrance(clock.u, clock.duration)
-        : pause
-          ? held(clock.u, pause.at, Math.min(0.25, pause.length))
-          : clock.u;
+      const u =
+        shot === 2 && !still
+          ? held(clock.u, pause?.at ?? 0.45, Math.min(0.2, 0.35 / clock.duration))
+          : shot != null
+            ? clock.u
+            : opening
+              ? afterEntrance(clock.u, clock.duration)
+              : pause
+                ? held(clock.u, pause.at, Math.min(0.25, pause.length))
+                : clock.u;
       const at = keys ? (keys.mix === 0 ? keys.from : keys.to) : u;
       const frame = sample(at);
       const mix = startFrame && !keys ? ramp(clock.elapsed, 0, Math.min(0.25, clock.duration)) : 1;
@@ -378,7 +402,10 @@ export default function MetaphorCanvas({
         scene,
         group,
         camera,
-        manual || reduced || fallback || yaw != null ? undefined : config?.camera,
+        manual || reduced || fallback || yaw != null
+          ? undefined
+          : (config?.camera ??
+              (shot != null ? { dolly: shot === 2 ? 0.11 : 0.045, orbit: shot === 4 ? -4 : 4 } : undefined)),
         clock.u,
         yaw != null ? T.MathUtils.degToRad(yaw) : (view.current ?? scene.camera.yaw),
         tilt.current ?? scene.camera.pitch,
@@ -522,10 +549,15 @@ export default function MetaphorCanvas({
         const leader = el.querySelector<SVGGElement>('[data-path="' + p.i + '"]')?.parentElement;
         if (leader) leader.style.opacity = opacity;
         const reading = frame.parts[row.id]?.label;
-        const text = row.id === "angleArc" && reading ? row.text.split(" · ")[0] + " · " + reading : row.text;
+        const text =
+          shot != null && shot < 4 && row.id !== "lens" && row.id !== "road"
+            ? row.text.split(" · ")[0].split(" = ")[0]
+            : row.id === "angleArc" && reading
+              ? row.text.split(" · ")[0] + " · " + reading
+              : row.text;
         if (label.textContent !== text) label.textContent = text;
         label.style.top = y + "px";
-        const inset = onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
+        const inset = shot != null ? 8 : onSpot ? -Math.max(0, Math.min(w * 0.046, (innerWidth - w) / 2 - 96)) : 12;
         label.style.left = (right ? w - label.offsetWidth - inset : inset) + "px";
         const x = right ? w - label.offsetWidth / 2 - inset : inset + label.offsetWidth / 2;
         el.querySelector('[data-path="' + p.i + '"]')?.setAttribute("d", "M" + p.x + " " + p.y + " L" + x + " " + y);
@@ -534,7 +566,11 @@ export default function MetaphorCanvas({
       const items = el.querySelectorAll<HTMLElement>("[data-item]");
       let index = 0;
       const badges: DOMRect[] = [];
-      for (const [id, f] of Object.entries(frame.parts)) {
+      for (const [id, pose] of Object.entries(frame.parts)) {
+        const f =
+          id === "length" && spec.id === "speedometer-odometer" && !pose.label
+            ? { ...pose, label: state.readouts.distance }
+            : pose;
         if (f.presence === 0 || !f.label || (id === "angleArc" && rows.some((r) => r.id === id))) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
@@ -544,7 +580,9 @@ export default function MetaphorCanvas({
         node.style.opacity = String((f.presence ?? 1) * shown);
         const radius = node.offsetWidth * 0.5 + 4;
         const x = T.MathUtils.clamp(p.x, radius, w - radius);
-        let y = p.y - h * 0.184;
+        const counter = id === "length" && spec.id === "speedometer-odometer";
+        node.classList.toggle("met-counter", counter);
+        let y = counter ? p.y : p.y - h * 0.184;
         for (let n = 0; n < 8; n++) {
           const rect = new DOMRect(x - radius, y - node.offsetHeight / 2 - 3, 2 * radius, node.offsetHeight + 6);
           if (
@@ -621,10 +659,26 @@ export default function MetaphorCanvas({
       active = false;
       surface?.remove();
     };
-  }, [spec, scene, state, reduced, contrast, fallback, focus, from, to]);
+  }, [spec, scene, state, reduced, contrast, fallback, focus, from, to, shot]);
   useLayoutEffect(() => {
     if (fallback || host.current?.dataset.ready) onDraw?.(fallback ? "poster" : reduced ? "reduced" : "webgl");
   }, [onDraw, fallback, reduced]);
+  const pageClock = speechClock(progress ?? 1, duration ?? seconds);
+  const pageProgress =
+    reduced || fallback
+      ? 1
+      : shot === 2
+        ? held(
+            pageClock.u,
+            keyWord == null
+              ? 0.45
+              : holdPoint(
+                  speechClock(keyWord, duration ?? seconds).u,
+                  spec.actions.find((a) => a.id === action)?.phases,
+                ),
+            Math.min(0.2, 0.35 / pageClock.duration),
+          )
+        : pageClock.u;
   return (
     <div
       ref={host}
@@ -639,6 +693,17 @@ export default function MetaphorCanvas({
         (focus && rows.some((r) => r.id === focus) ? " focused" : "")
       }
     >
+      {shot != null && (
+        <LessonBoard
+          spec={spec}
+          state={state}
+          shot={shot}
+          mistake={mistake}
+          progress={pageProgress}
+          u={easeInOut(from + (to - from) * pageProgress)}
+          cast={map.slice(0, 3).map((row) => row.text.split(" · ")[0].split(" = ")[0])}
+        />
+      )}
       {fallback ? (
         <MetaphorPoster
           aspect={aspect}

@@ -1,0 +1,198 @@
+[
+  {
+    "key": "fb30ada8-9d5f-444a-9617-ce1176c0ba90",
+    "question": "Considera a função f definida por f(x) = x\n2.\nDetermina a equação da reta tangente ao gráfico de f no ponto de abcissa x = 1, usando a\nderivada num ponto. Explica porque é que, ao fazer zoom perto desse ponto, o gráfico\nparece uma reta (linearização).",
+    "candidates": [
+      {
+        "id": "zoom-lens-tangent",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "zoom-lens-tangent",
+        "variant": "square",
+        "breaks": "bound-3",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "zoom",
+          "part": "lens",
+          "set": [],
+          "from": 0,
+          "to": 0.13
+        },
+        {
+          "action": "zoom",
+          "part": "curve",
+          "set": [],
+          "from": 0.13,
+          "to": 0.4
+        },
+        {
+          "action": "zoom",
+          "part": "line",
+          "set": [],
+          "from": 0.4,
+          "to": 0.87
+        },
+        {
+          "action": "secant",
+          "part": "curve",
+          "set": [],
+          "from": 0,
+          "to": 0.35
+        },
+        {
+          "action": "zoom",
+          "part": "line",
+          "set": [],
+          "from": 0.87,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "zoom-lens-tangent",
+        "why": "Referência local",
+        "variant": "square",
+        "breaks": "bound-3",
+        "bindings": [
+          {
+            "param": "x",
+            "value": 1,
+            "symbol": "x",
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "x": 1,
+          "slope": 2
+        },
+        "variant": "square",
+        "readouts": {
+          "x": "1",
+          "slope": "2"
+        }
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "zoom",
+        "part": "lens",
+        "set": [],
+        "from": 0,
+        "to": 0.13,
+        "shot": 0
+      },
+      {
+        "action": "zoom",
+        "part": "curve",
+        "set": [],
+        "from": 0.13,
+        "to": 0.4,
+        "shot": 1
+      },
+      {
+        "action": "zoom",
+        "part": "line",
+        "set": [],
+        "from": 0.4,
+        "to": 0.87,
+        "shot": 2
+      },
+      {
+        "action": "secant",
+        "part": "curve",
+        "set": [],
+        "from": 0,
+        "to": 0.35,
+        "shot": 3
+      },
+      {
+        "action": "zoom",
+        "part": "line",
+        "set": [],
+        "from": 0.87,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "fb30ada8-9d5f-444a-9617-ce1176c0ba90",
+    "beat": 0,
+    "drawn": {
+      "action": "zoom",
+      "part": "lens",
+      "set": [],
+      "from": 0,
+      "to": 0.13,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "fb30ada8-9d5f-444a-9617-ce1176c0ba90",
+    "beat": 1,
+    "drawn": {
+      "action": "zoom",
+      "part": "curve",
+      "set": [],
+      "from": 0.13,
+      "to": 0.4,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "fb30ada8-9d5f-444a-9617-ce1176c0ba90",
+    "beat": 2,
+    "drawn": {
+      "action": "zoom",
+      "part": "line",
+      "set": [],
+      "from": 0.4,
+      "to": 0.87,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "fb30ada8-9d5f-444a-9617-ce1176c0ba90",
+    "beat": 3,
+    "drawn": {
+      "action": "secant",
+      "part": "curve",
+      "set": [],
+      "from": 0,
+      "to": 0.35,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "fb30ada8-9d5f-444a-9617-ce1176c0ba90",
+    "beat": 4,
+    "drawn": {
+      "action": "zoom",
+      "part": "line",
+      "set": [],
+      "from": 0.87,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

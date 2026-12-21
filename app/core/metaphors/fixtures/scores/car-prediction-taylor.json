@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Seja g(x) = e\nx.\nDetermina o polinómio de Taylor de grau 2 de g em torno de x = 0 (polinómio de Maclaurin)\ne usa-o para obter um valor aproximado de e\n0,1.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "car-prediction-taylor",
+    "variant": "exp",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O carro prevê.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "car",
+        "set": [],
+        "from": 0.0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Em zero, parte da tangente.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "arrow",
+        "set": [],
+        "from": 0.12,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O termo quadrático corrige a curva.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "track",
+        "set": [],
+        "from": 0.34,
+        "to": 0.72
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Longe, a previsão falha.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "track",
+        "set": [],
+        "from": 0.72,
+        "to": 0.9
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Em um décimo, dá um vírgula cento e cinco.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "arrow",
+        "set": [],
+        "from": 0.9,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}
