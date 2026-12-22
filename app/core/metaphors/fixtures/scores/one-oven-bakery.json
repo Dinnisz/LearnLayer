@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Só temos um forno.",
+      "say": "O forno é o recurso: só há um.",
       "show": [],
       "scene": {
         "action": "choose",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O pão sai do forno.",
+      "say": "Se faz pão, não faz mais nada.",
       "show": [],
       "scene": {
         "action": "choose",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O bolo ocupa o espaço disponível.",
+      "say": "O bolo ocupa o lugar que era do pão.",
       "show": [],
       "scene": {
         "action": "choose",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "Mudar a produção também pode custar dinheiro.",
+      "say": "Trocar de produto também pode custar dinheiro.",
       "show": [],
       "scene": {
         "action": "choose",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Quantos pães sacrificamos por bolo?",
+      "say": "Cada bolo custa os pães que deixámos de fazer.",
       "show": [],
       "scene": {
         "action": "choose",

@@ -11,7 +11,16 @@ export default spec({
 
   areas: ["biologyGeology", "geology"],
   concepts: ["car-greenhouse"],
-  triggers: { pt: ["efeito de estufa", "aquecimento global"], en: ["greenhouse effect", "global warming"] },
+  triggers: {
+    pt: [
+      "efeito de estufa",
+      "aquecimento global",
+      "gases com efeito de estufa",
+      "alterações climáticas",
+      "dióxido de carbono na atmosfera",
+    ],
+    en: ["greenhouse effect", "global warming", "greenhouse", "climate change"],
+  },
   antiTriggers: { pt: ["balanço energético", "absorção molecular"], en: ["energy balance", "molecular absorption"] },
   holds: ["Greenhouse warming"],
   neverFor: ["energy balance,molecular absorption"],

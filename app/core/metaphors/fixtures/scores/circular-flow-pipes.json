@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Bens e pagamentos seguem sentidos opostos.",
+      "say": "Pelos canos, bens e dinheiro andam em sentidos opostos.",
       "show": [],
       "scene": {
         "action": "circulate",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "A economia não funciona mecanicamente.",
+      "say": "O crédito cria dinheiro: a economia não é uma máquina.",
       "show": [],
       "scene": {
         "action": "circulate",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os fluxos ligam famílias e empresas.",
+      "say": "Os canos ligam sempre famílias e empresas.",
       "show": [],
       "scene": {
         "action": "circulate",

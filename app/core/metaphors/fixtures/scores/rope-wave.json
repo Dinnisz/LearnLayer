@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A corda vibra.",
+      "say": "A corda vibra: quantas vezes por segundo é a frequência.",
       "show": [],
       "scene": {
         "action": "travel",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O ponto central sobe e desce.",
+      "say": "A crista marcada só sobe e desce.",
       "show": [],
       "scene": {
         "action": "travel",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A onda avança para a direita.",
+      "say": "A seta mostra a onda a avançar à sua velocidade.",
       "show": [],
       "scene": {
         "action": "travel",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "A luz dispensa uma corda.",
+      "say": "A luz não precisa de uma corda para viajar.",
       "show": [],
       "scene": {
         "action": "travel",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A velocidade é comprimento de onda vezes frequência.",
+      "say": "De crista a crista vai um comprimento de onda.",
       "show": [],
       "scene": {
         "action": "toGraph",

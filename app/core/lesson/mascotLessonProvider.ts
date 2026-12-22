@@ -21,6 +21,7 @@ import {
   type LessonSummary,
   type MascotLesson,
 } from "./mascotLesson";
+import { LessonIdea } from "./lessonIdea";
 import { MascotLessonPrompt } from "./mascotLessonPrompt";
 import { figureUseV15 } from "./mascotLessonPromptV15";
 
@@ -29,6 +30,11 @@ export interface LessonRequest {
   metaphors?: MetaphorCandidate[];
   analogyEmphasis?: "more" | "less" | "default";
   doubt: string | null;
+  /**
+   * An analogy asked aloud before the written solution is on screen: only the 3D idea is told, never the exercise's
+   * steps, results or answer (`LessonIdea`).
+   */
+  ideaOnly?: boolean;
   questionText: string;
   optionLines: Readonly<Record<string, string>>;
   optionLetters: readonly string[];
@@ -68,6 +74,7 @@ export const LessonRequests = {
       ...(request.metaphors?.length
         ? ["metaphors:" + request.metaphors.map((c) => c.id).join(",") + "@" + request.metaphors[0].version]
         : []),
+      ...(request.ideaOnly ? ["idea"] : []),
       ...(request.graph ? [`graph:${request.graph}`] : []),
     );
   },
@@ -75,7 +82,7 @@ export const LessonRequests = {
   /** A solved question is taught by the lesson model, with Sonnet behind it; an unsolved one follows its route. */
   modelID(request: LessonRequest): string {
     if (request.modelOverride) return request.modelOverride;
-    if ((request.work ?? "") !== "") return AISettings.lessonModel;
+    if ((request.work ?? "") !== "" || request.ideaOnly) return AISettings.lessonModel;
     return VoiceTutorRouting.modelID(request.needsStrongModel);
   },
 
@@ -120,7 +127,8 @@ export const LessonRequests = {
       }) +
         (request.figure3D ? "" : (request.figure2D ?? "")) +
         (request.graph ?? "") +
-        catalogMessage(request),
+        catalogMessage(request) +
+        (request.ideaOnly ? LessonIdea.instruction : ""),
     );
   },
 
@@ -129,7 +137,7 @@ export const LessonRequests = {
   },
 
   sanitize(request: LessonRequest, lesson: MascotLesson): MascotLesson {
-    return validate(
+    return LessonRequests.checked(
       request,
       MascotLessons.sanitized(lesson, {
         solutionTexts: request.solutionTexts,
@@ -137,6 +145,12 @@ export const LessonRequests = {
         hasOptions: request.optionLetters.length > 0,
       }),
     );
+  },
+
+  /** The analogy checked against the page and, when only the idea was asked for, nothing else kept. */
+  checked(request: LessonRequest, lesson: MascotLesson): MascotLesson {
+    const whole = validate(request, lesson);
+    return request.ideaOnly ? LessonIdea.kept(whole) : whole;
   },
 };
 
@@ -333,6 +347,11 @@ export class MascotLessonProvider {
     // scene, even if the stream fails before the third movement arrives.
     const pending: LessonBeat[] = [];
     const append = (beat: LessonBeat) => {
+      if (request.ideaOnly) {
+        // Told only once its scenes are checked: without them the voice answers instead.
+        pending.push(beat);
+        return;
+      }
       if (pending.length || beat.scene || (beat.kind === "analogy" && feed.review?.declaration.id)) pending.push(beat);
       else feed.append(beat);
     };
@@ -375,7 +394,7 @@ export class MascotLessonProvider {
         feed.finish(
           this.traced(
             request,
-            validate(request, MascotLessons.finished(whole, [...feed.beats, ...pending])),
+            LessonRequests.checked(request, MascotLessons.finished(whole, [...feed.beats, ...pending])),
             completion.content,
           ),
         );

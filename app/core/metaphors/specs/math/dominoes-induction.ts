@@ -12,8 +12,16 @@ export default spec({
   areas: ["math"],
   concepts: ["dominoes-induction"],
   triggers: {
-    pt: ["indução matemática", "passo indutivo", "princípio de indução", "recorrência"],
-    en: ["mathematical induction", "inductive step", "recurrence"],
+    pt: [
+      "indução matemática",
+      "passo indutivo",
+      "princípio de indução",
+      "recorrência",
+      "por indução",
+      "hipótese de indução",
+      "método de indução",
+    ],
+    en: ["mathematical induction", "inductive step", "recurrence", "by induction", "induction hypothesis"],
   },
   antiTriggers: { pt: ["prova direta"], en: ["direct proof"] },
   holds: ["Mathematical induction"],

@@ -13,7 +13,15 @@ export default spec({
   areas: ["math", "physicsChemistry", "calculus"],
   concepts: ["curl", "circulation", "irrotational", "stokes-intuition"],
   triggers: {
-    pt: ["rotacional", "circulação do campo", "stokes", "irrotacional"],
+    pt: [
+      "rotacional",
+      "circulação do campo",
+      "stokes",
+      "irrotacional",
+      "rotacional do campo",
+      "campo conservativo",
+      "rot f",
+    ],
     en: ["curl", "stokes", "irrotational"],
   },
   antiTriggers: { pt: ["divergência", "campo escalar"], en: ["divergence", "scalar field"] },

@@ -20,7 +20,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O cursor separa as cadeias.",
+      "say": "O cursor desce e faz a separação das cadeias.",
       "show": [],
       "scene": {
         "action": "openStrands",
@@ -32,7 +32,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os dentes representam bases.",
+      "say": "Os dentes são as bases, em pares certos.",
       "show": [],
       "scene": {
         "action": "openStrands",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Aparecem as bases complementares.",
+      "say": "Novos dentes completam cada cadeia.",
       "show": [],
       "scene": {
         "action": "openStrands",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "limit",
-      "say": "As cadeias têm sentidos opostos.",
+      "say": "No DNA, as cadeias têm sentidos opostos.",
       "show": [],
       "scene": {
         "action": "openStrands",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Lemos a cópia no sentido oposto.",
+      "say": "O complemento lê-se base a base.",
       "show": [],
       "scene": {
         "action": "openStrands",

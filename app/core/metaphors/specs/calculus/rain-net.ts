@@ -18,8 +18,16 @@ export default spec({
   areas: ["math", "physicsChemistry", "calculus"],
   concepts: ["flux", "flux-angle", "gauss-law", "closed-surface"],
   triggers: {
-    pt: ["fluxo elétrico", "fluxo de um campo", "lei de gauss", "superfície fechada", "fluxo magnético"],
-    en: ["electric flux", "gauss law", "closed surface", "magnetic flux"],
+    pt: [
+      "fluxo elétrico",
+      "fluxo de um campo",
+      "lei de gauss",
+      "superfície fechada",
+      "fluxo magnético",
+      "fluxo do campo",
+      "normal à superfície",
+    ],
+    en: ["electric flux", "gauss law", "closed surface", "magnetic flux", "flux through"],
   },
   antiTriggers: { pt: ["rotacional", "circuito"], en: ["curl", "circuit"] },
   holds: ["Flux through a surface"],

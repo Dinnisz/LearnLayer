@@ -10,7 +10,10 @@ export default spec({
 
   areas: ["other", "logic"],
   concepts: ["nested-boxes-classes"],
-  triggers: { pt: ["silogismo", "inclusão de classes"], en: ["syllogism", "class inclusion"] },
+  triggers: {
+    pt: ["silogismo", "inclusão de classes", "silogismos", "termo médio", "todos os homens"],
+    en: ["syllogism", "class inclusion", "middle term"],
+  },
   antiTriggers: { pt: ["modal", "alguns"], en: ["modal", "some"] },
   holds: ["Categorical syllogisms"],
   neverFor: ["modal,some"],

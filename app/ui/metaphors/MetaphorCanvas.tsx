@@ -869,10 +869,10 @@ export default function MetaphorCanvas({
                 }
                 data-focus={piece.key === focus ? "" : undefined}
               >
-                {piece.text}
+                {unbroken(piece.text)}
               </em>
             ) : (
-              piece.text
+              unbroken(piece.text)
             ),
           )}
           {shot === 4 && !quiet.board && (
@@ -895,6 +895,8 @@ export default function MetaphorCanvas({
   );
 }
 
+/** «aproxima-se» stays on one line: a hyphen the browser does not break at. */
+const unbroken = (text: string) => text.replace(/(?<=\p{L})-(?=\p{L})/gu, "\u2011");
 function pieces(text: string, marks: Mention[]) {
   const out: { text: string; key?: string; from: number }[] = [];
   let at = 0;

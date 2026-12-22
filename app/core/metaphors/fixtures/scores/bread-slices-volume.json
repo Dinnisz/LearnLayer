@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O pão representa o sólido.",
+      "say": "O pão inteiro é o volume que queremos.",
       "show": [],
       "scene": {
         "action": "slice",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Dividimos o pão em fatias.",
+      "say": "Cortamos o pão em fatias finas.",
       "show": [],
       "scene": {
         "action": "slice",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada fatia aproxima um pequeno volume.",
+      "say": "Cada fatia é quase um cilindro, fácil de medir.",
       "show": [],
       "scene": {
         "action": "slice",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "Só o limite dá o volume exato.",
+      "say": "Só com fatias infinitamente finas a conta é exata.",
       "show": [],
       "scene": {
         "action": "slice",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Somamos os volumes aproximados.",
+      "say": "A soma das fatias dá aproximadamente o volume.",
       "show": [],
       "scene": {
         "action": "slice",

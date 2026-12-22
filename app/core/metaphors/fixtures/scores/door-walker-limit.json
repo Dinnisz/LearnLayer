@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A porta marca o limite.",
+      "say": "A porta é o limite.",
       "show": [],
       "scene": {
         "action": "approach",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O caminhante parte da posição inicial.",
+      "say": "A pessoa avança: cada passo é um termo.",
       "show": [],
       "scene": {
         "action": "approach",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada passo reduz a distância para metade.",
+      "say": "A cada passo, a pessoa fica a metade da distância.",
       "show": [],
       "scene": {
         "action": "approach",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "O limite não mede tempo de marcha.",
+      "say": "O limite não mede o tempo da caminhada.",
       "show": [],
       "scene": {
         "action": "approach",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As posições aproximam-se da porta.",
+      "say": "A pessoa fica tão perto da porta quanto quisermos.",
       "show": [],
       "scene": {
         "action": "approach",

@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Cada baralho representa um progenitor.",
+      "say": "Os dois baralhos são os progenitores.",
       "show": [],
       "scene": {
         "action": "deal",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As cartas representam combinações possíveis.",
+      "say": "De cada baralho saem cartas com os alelos.",
       "show": [],
       "scene": {
         "action": "deal",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Juntamos os contributos dos progenitores.",
+      "say": "As cartas juntam-se, uma de cada progenitor.",
       "show": [],
       "scene": {
         "action": "deal",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "Genes ligados podem ser herdados juntos.",
+      "say": "Genes ligados não se separam como cartas soltas.",
       "show": [],
       "scene": {
         "action": "deal",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O quadro reúne as combinações.",
+      "say": "As quatro cartas mostram todas as combinações.",
       "show": [],
       "scene": {
         "action": "deal",

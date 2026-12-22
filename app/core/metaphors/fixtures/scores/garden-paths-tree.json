@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A esfera percorre a árvore.",
+      "say": "O caminhante está no início, antes da primeira escolha.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A primeira bifurcação separa os casos.",
+      "say": "O primeiro cruzamento separa os caminhos possíveis.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada ramo volta a dividir-se.",
+      "say": "Cada caminho volta a dividir-se em dois.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "As probabilidades podem depender do percurso anterior.",
+      "say": "A segunda escolha pode depender da primeira.",
       "show": [],
       "scene": {
         "action": "follow",

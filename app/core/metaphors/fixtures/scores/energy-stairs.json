@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Degraus de energia.",
+      "say": "O eixo mostra a energia: o eletrão está num degrau alto.",
       "show": [],
       "scene": {
         "action": "emit",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Do nível três para o dois.",
+      "say": "O eletrão cai do nível três para o nível dois.",
       "show": [],
       "scene": {
         "action": "emit",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A diferença sai num fotão.",
+      "say": "A energia perdida sai numa onda: o fotão.",
       "show": [],
       "scene": {
         "action": "emit",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Não há degraus intermédios.",
+      "say": "Não há paragens entre dois níveis.",
       "show": [],
       "scene": {
         "action": "emit",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Aproximadamente seiscentos e cinquenta e seis nanómetros.",
+      "say": "O comprimento de onda corresponde a essa diferença.",
       "show": [],
       "scene": {
         "action": "emit",

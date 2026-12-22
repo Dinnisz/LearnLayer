@@ -20,7 +20,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "As estradas representam arestas.",
+      "say": "As estradas são as arestas do grafo.",
       "show": [],
       "scene": {
         "action": "route",
@@ -32,7 +32,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O marcador parte da origem.",
+      "say": "O GPS sai do vértice de origem.",
       "show": [],
       "scene": {
         "action": "route",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Seguimos o percurso de menor custo.",
+      "say": "O GPS segue o caminho de menor custo.",
       "show": [],
       "scene": {
         "action": "route",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "limit",
-      "say": "Dijkstra exige pesos não negativos.",
+      "say": "Com custos negativos, o método falha.",
       "show": [],
       "scene": {
         "action": "route",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Somamos os custos das arestas percorridas.",
+      "say": "No vértice final, somamos os custos: três.",
       "show": [],
       "scene": {
         "action": "route",

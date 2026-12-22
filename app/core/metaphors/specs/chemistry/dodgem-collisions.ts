@@ -12,8 +12,16 @@ export default spec({
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["dodgem-collisions"],
   triggers: {
-    pt: ["teoria das colisões", "colisões eficazes", "superfície de contacto"],
-    en: ["collision theory", "effective collisions"],
+    pt: [
+      "teoria das colisões",
+      "colisões eficazes",
+      "superfície de contacto",
+      "rapidez de uma reação",
+      "velocidade de reação",
+      "colisão eficaz",
+      "rapidez da reação",
+    ],
+    en: ["collision theory", "effective collisions", "rate of reaction"],
   },
   antiTriggers: { pt: ["lei de velocidade"], en: ["rate law"] },
   holds: ["Collision theory"],

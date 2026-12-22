@@ -11,8 +11,15 @@ export default spec({
   areas: ["other", "economics"],
   concepts: ["one-oven-bakery"],
   triggers: {
-    pt: ["custo de oportunidade", "fronteira de possibilidades de produção"],
-    en: ["opportunity cost", "production possibility frontier"],
+    pt: [
+      "custo de oportunidade",
+      "fronteira de possibilidades de produção",
+      "custos de oportunidade",
+      "fronteira de possibilidades",
+      "recursos escassos",
+      "fpp",
+    ],
+    en: ["opportunity cost", "production possibility frontier", "production possibilities"],
   },
   antiTriggers: { pt: ["comércio internacional"], en: ["international trade"] },
   holds: ["Opportunity cost"],

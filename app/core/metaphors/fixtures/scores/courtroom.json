@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O juiz ouve uma alegação.",
+      "say": "O juiz ouve a tese e ainda não decide.",
       "show": [],
       "scene": {
         "action": "weigh",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Na bancada, apresenta-se a prova.",
+      "say": "Na tribuna, quem afirma apresenta a prova.",
       "show": [],
       "scene": {
         "action": "weigh",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Quem afirma deve justificar a afirmação.",
+      "say": "A balança só se inclina para quem justifica.",
       "show": [],
       "scene": {
         "action": "weigh",

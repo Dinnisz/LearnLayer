@@ -1,4 +1,4 @@
-import { stagger } from "../../motion";
+import { ramp } from "../../motion";
 // OpenStax Precalculus 2e, Introductory Statistics
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
@@ -12,8 +12,17 @@ export default spec({
   areas: ["math"],
   concepts: ["half-cake-series"],
   triggers: {
-    pt: ["série geométrica", "soma infinita", "progressão geométrica convergente", "progressão geométrica"],
-    en: ["geometric series", "infinite sum"],
+    pt: [
+      "série geométrica",
+      "soma infinita",
+      "progressão geométrica convergente",
+      "progressão geométrica",
+      "soma de todos os termos",
+      "razão 1/2",
+      "progressão geométrica de razão",
+      "soma dos termos",
+    ],
+    en: ["geometric series", "infinite sum", "geometric progression"],
   },
   antiTriggers: { pt: ["alternada", "teste de convergência"], en: ["alternating", "convergence test"] },
   holds: ["Convergent geometric series"],
@@ -79,7 +88,9 @@ export default spec({
           i === 0 ? u * 0.91 : 0,
           [3.22 * width, 0.79, 1.3],
           0,
-          state.readouts.partial && i >= v.n ? 0 : stagger(i, state.readouts.partial ? Math.min(6, v.n) : 6, u, 0.8),
+          state.readouts.partial && i >= v.n
+            ? 0 // The first half, then a second piece, then the ever smaller ones, each as its sentence is said.
+            : ramp(u, [0, 0.16, 0.35, 0.43, 0.51, 0.59][i]!, [0.06, 0.26, 0.45, 0.53, 0.61, 0.68][i]!),
         );
       }),
     ];

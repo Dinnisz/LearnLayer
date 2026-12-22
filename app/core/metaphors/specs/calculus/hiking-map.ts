@@ -13,8 +13,26 @@ export default spec({
   areas: ["math", "calculus", "physicsChemistry"],
   concepts: ["hiking-map"],
   triggers: {
-    pt: ["curvas de nível", "derivada direcional", "gradiente", "equipotenciais", "potencial elétrico"],
-    en: ["contour lines", "directional derivative", "gradient", "equipotential", "electric potential"],
+    pt: [
+      "curvas de nível",
+      "derivada direcional",
+      "gradiente",
+      "equipotenciais",
+      "potencial elétrico",
+      "gradiente de f",
+      "direção de maior crescimento",
+      "vetor gradiente",
+      "superfícies de nível",
+    ],
+    en: [
+      "contour lines",
+      "directional derivative",
+      "gradient",
+      "equipotential",
+      "electric potential",
+      "steepest ascent",
+      "level curves",
+    ],
   },
   antiTriggers: { pt: ["integral de superfície"], en: ["surface integral"] },
   holds: ["Gradient and directional derivatives"],
@@ -88,7 +106,7 @@ export default spec({
         pose: "walk",
       }),
       p("map", "contours", 0, -1.13, 0, [1.87, 0.13, 1.87]),
-      p("direction", "arrow", -0.91, -0.97, 0.28, 0.84, 0, ramp(u, 0, 0.21)),
+      p("direction", "arrow", -0.91, -0.97, 0.28, 0.84, 0, ramp(u, 0, 0.1)),
     ];
   }),
 });

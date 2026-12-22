@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O circuito representa uma conjunção.",
+      "say": "A placa liga dois interruptores e uma lâmpada: é um «e».",
       "show": [],
       "scene": {
         "action": "toggle",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Fechamos ambos os interruptores.",
+      "say": "Os dois interruptores fecham: ambas as entradas são verdadeiras.",
       "show": [],
       "scene": {
         "action": "toggle",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A lâmpada acende-se.",
+      "say": "Só então a lâmpada acende: o resultado é verdadeiro.",
       "show": [],
       "scene": {
         "action": "toggle",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "Os sinais reais demoram a propagar-se.",
+      "say": "Num circuito a sério, o sinal demora um pouco.",
       "show": [],
       "scene": {
         "action": "toggle",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Ambas as entradas são verdadeiras.",
+      "say": "Com um interruptor aberto, a lâmpada ficava apagada.",
       "show": [],
       "scene": {
         "action": "toggle",

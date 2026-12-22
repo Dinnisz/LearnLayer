@@ -12,8 +12,8 @@ export default spec({
   areas: ["physicsChemistry", "physics"],
   concepts: ["ball-on-string"],
   triggers: {
-    pt: ["força centrípeta", "aceleração centrípeta", "movimento circular"],
-    en: ["centripetal force", "centripetal acceleration", "circular motion"],
+    pt: ["força centrípeta", "aceleração centrípeta", "movimento circular", "circular uniforme", "presa a um fio"],
+    en: ["centripetal force", "centripetal acceleration", "circular motion", "centripetal", "uniform circular motion"],
   },
   antiTriggers: { pt: ["órbita elíptica"], en: ["elliptical orbit"] },
   holds: ["Centripetal force"],

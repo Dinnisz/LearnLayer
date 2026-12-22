@@ -11,7 +11,18 @@ export default spec({
 
   areas: ["other", "computing"],
   concepts: ["train-cars-linked-list"],
-  triggers: { pt: ["lista ligada", "lista encadeada", "apontador seguinte"], en: ["linked list", "next pointer"] },
+  triggers: {
+    pt: [
+      "lista ligada",
+      "lista encadeada",
+      "apontador seguinte",
+      "listas ligadas",
+      "insere um nó",
+      "insere o nó",
+      "inserir um nó",
+    ],
+    en: ["linked list", "next pointer"],
+  },
   antiTriggers: { pt: ["vetores"], en: ["vectors"] },
   holds: ["Linked list insertion"],
   neverFor: ["vectors"],

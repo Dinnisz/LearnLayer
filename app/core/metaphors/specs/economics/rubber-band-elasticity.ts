@@ -12,7 +12,18 @@ export default spec({
 
   areas: ["other", "economics"],
   concepts: ["rubber-band-elasticity"],
-  triggers: { pt: ["elasticidade preço", "elasticidade da procura"], en: ["price elasticity", "elasticity of demand"] },
+  triggers: {
+    pt: [
+      "elasticidade preço",
+      "elasticidade da procura",
+      "elasticidade",
+      "quantidade procurada",
+      "procura elástica",
+      "procura rígida",
+      "procura inelástica",
+    ],
+    en: ["price elasticity", "elasticity of demand", "elasticity", "quantity demanded", "inelastic"],
+  },
   antiTriggers: { pt: ["cruzada"], en: ["cross elasticity"] },
   holds: ["Midpoint price elasticity"],
   neverFor: ["cross elasticity"],

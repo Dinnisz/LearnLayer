@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O êmbolo põe a água em movimento.",
+      "say": "O êmbolo vai e vem: é a tensão alternada.",
       "show": [],
       "scene": {
         "action": "oscillate",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "No tubo, o fluxo inverte-se.",
+      "say": "No cano, a água anda para um lado e para o outro.",
       "show": [],
       "scene": {
         "action": "oscillate",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O estreitamento representa uma resistência.",
+      "say": "O gargalo trava a água, como uma resistência.",
       "show": [],
       "scene": {
         "action": "oscillate",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "O tubo não mostra desfasamentos elétricos.",
+      "say": "O cano não mostra os atrasos entre tensão e corrente.",
       "show": [],
       "scene": {
         "action": "oscillate",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Calculamos a tensão eficaz da onda sinusoidal.",
+      "say": "O êmbolo faz o mesmo efeito que uma tensão eficaz constante.",
       "show": [],
       "scene": {
         "action": "oscillate",

@@ -11,7 +11,10 @@ export default spec({
 
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["sponge-buffer"],
-  triggers: { pt: ["solução tampão", "capacidade tampão"], en: ["buffer solution", "buffer capacity"] },
+  triggers: {
+    pt: ["solução tampão", "capacidade tampão", "tampão", "soluções tampão", "tamponada", "efeito tampão"],
+    en: ["buffer solution", "buffer capacity", "buffer"],
+  },
   antiTriggers: { pt: ["calcula o ph", "titulação"], en: ["calculate ph", "titration"] },
   holds: ["Buffer capacity"],
   neverFor: ["calculate ph,titration"],

@@ -11,7 +11,10 @@ export default spec({
 
   areas: ["other", "computing"],
   concepts: ["phone-book-binary"],
-  triggers: { pt: ["pesquisa binária", "busca binária"], en: ["binary search"] },
+  triggers: {
+    pt: ["pesquisa binária", "busca binária", "lista ordenada", "pesquisa dicotómica", "busca dicotómica"],
+    en: ["binary search", "sorted list"],
+  },
   antiTriggers: { pt: ["ordenação"], en: ["sorting"] },
   holds: ["Binary search"],
   neverFor: ["sorting"],

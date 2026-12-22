@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O cozinheiro executa o algoritmo.",
+      "say": "A cozinheira faz de processador.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada cartão representa uma instrução.",
+      "say": "Cada cartão da receita é uma instrução.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Seguimos os cartões por ordem.",
+      "say": "As instruções seguem-se por ordem, uma a uma.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Um computador exige instruções sem ambiguidades.",
+      "say": "O computador não adivinha o que falta.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O prato representa o resultado.",
+      "say": "O prato pronto é o resultado.",
       "show": [],
       "scene": {
         "action": "follow",

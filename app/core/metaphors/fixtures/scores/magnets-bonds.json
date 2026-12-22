@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A rede mantém-se unida.",
+      "say": "A rede de esferas mantém-se bem unida.",
       "show": [],
       "scene": {
         "action": "separate",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os blocos representam partículas menos ligadas.",
+      "say": "Os ímanes ao lado estão presos por uma atração fraca.",
       "show": [],
       "scene": {
         "action": "separate",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os blocos afastam-se.",
+      "say": "Com energia, os ímanes separam-se primeiro.",
       "show": [],
       "scene": {
         "action": "separate",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Estas forças são de origem elétrica.",
+      "say": "Estas forças são elétricas, não são ímanes.",
       "show": [],
       "scene": {
         "action": "separate",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Separar partículas exige energia.",
+      "say": "Separar os ímanes custou pouca energia.",
       "show": [],
       "scene": {
         "action": "separate",

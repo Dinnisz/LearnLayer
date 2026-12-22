@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Dois patinadores.",
+      "say": "O patinador da esquerda tem sessenta quilos.",
       "show": [],
       "scene": {
         "action": "push",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Sessenta e quarenta quilos.",
+      "say": "O parceiro, mais leve, tem quarenta.",
       "show": [],
       "scene": {
         "action": "push",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Impulsos iguais, sentidos opostos.",
+      "say": "O patinador empurra e recua: os impulsos são iguais.",
       "show": [],
       "scene": {
         "action": "push",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "O gelo real trava o movimento.",
+      "say": "O gelo a sério tem algum atrito.",
       "show": [],
       "scene": {
         "action": "push",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O mais leve faz três metros por segundo.",
+      "say": "O parceiro, mais leve, sai mais depressa.",
       "show": [],
       "scene": {
         "action": "push",

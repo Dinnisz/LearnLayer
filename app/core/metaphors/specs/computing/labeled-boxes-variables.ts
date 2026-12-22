@@ -21,7 +21,19 @@ export default spec({
 
   areas: ["other", "computing"],
   concepts: ["labeled-boxes-variables"],
-  triggers: { pt: ["atribuição", "variáveis", "passagem por referência"], en: ["assignment", "variables", "aliasing"] },
+  triggers: {
+    pt: [
+      "atribuição",
+      "variáveis",
+      "passagem por referência",
+      "valores finais",
+      "valor da variável",
+      "valor de a e de b",
+      "valor final de",
+      "troca os valores",
+    ],
+    en: ["assignment", "aliasing", "final values"],
+  },
   antiTriggers: { pt: ["memória de baixo nível"], en: ["low level memory"] },
   holds: ["Assignments and aliasing"],
   neverFor: ["low level memory"],

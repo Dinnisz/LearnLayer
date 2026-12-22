@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O redutor cede um eletrão.",
+      "say": "O dador tem o eletrão: é o redutor.",
       "show": [],
       "scene": {
         "action": "transfer",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O eletrão afasta-se do dador.",
+      "say": "O eletrão sai da mão do dador.",
       "show": [],
       "scene": {
         "action": "transfer",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Na solução, a corrente envolve iões.",
+      "say": "Na solução, os iões também se movem.",
       "show": [],
       "scene": {
         "action": "transfer",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Quem recebe o eletrão é o oxidante.",
+      "say": "O recetor fica com o eletrão: é o oxidante.",
       "show": [],
       "scene": {
         "action": "transfer",

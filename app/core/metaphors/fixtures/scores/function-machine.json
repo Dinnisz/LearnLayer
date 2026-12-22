@@ -20,7 +20,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Entra o número três.",
+      "say": "À entrada, pomos o número três.",
       "show": [],
       "scene": {
         "action": "compose",
@@ -32,7 +32,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A máquina eleva-o ao quadrado.",
+      "say": "A máquina aplica a primeira função: três ao quadrado.",
       "show": [],
       "scene": {
         "action": "compose",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O resultado é duplicado e acrescido de um.",
+      "say": "O que sai entra na segunda função.",
       "show": [],
       "scene": {
         "action": "compose",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "limit",
-      "say": "Nem toda a máquina admite inversa.",
+      "say": "Nem toda a máquina pode trabalhar ao contrário.",
       "show": [],
       "scene": {
         "action": "compose",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "À saída temos a imagem de três.",
+      "say": "À saída temos a imagem final: dezanove.",
       "show": [],
       "scene": {
         "action": "compose",

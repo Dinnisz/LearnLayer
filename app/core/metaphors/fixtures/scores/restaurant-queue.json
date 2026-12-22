@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A entra pela porta.",
+      "say": "O cliente A entra pela porta.",
       "show": [],
       "scene": {
         "action": "replayOps",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "B junta-se à fila.",
+      "say": "O cliente B vai para o fim da fila.",
       "show": [],
       "scene": {
         "action": "replayOps",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O balcão atende A primeiro.",
+      "say": "Ao balcão, o primeiro a chegar é o primeiro a sair.",
       "show": [],
       "scene": {
         "action": "replayOps",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Nesta fila, C nunca ultrapassa B.",
+      "say": "Nesta estrutura, ninguém passa à frente.",
       "show": [],
       "scene": {
         "action": "replayOps",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Sai B e fica C.",
+      "say": "Sai B, e na fila fica só C.",
       "show": [],
       "scene": {
         "action": "replayOps",

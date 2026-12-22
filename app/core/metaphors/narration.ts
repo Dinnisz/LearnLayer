@@ -43,9 +43,17 @@ export function mentions(
   for (const { key, label, whole: strict } of names) {
     const whole = plain(label).trim();
     if (!whole) continue;
-    let i = flat.indexOf(whole);
-    if (i >= 0) {
-      found.push({ key, from: i, to: i + whole.length });
+    // Whole words: «nó» is not in «novo», and the plural «fatias» is marked to its end.
+    const exact = new RegExp(
+      "(^|[^\\p{L}])(" + whole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:e?s)?)(?!\\p{L})",
+      "u",
+    ).exec(flat);
+    // In a word this short the accent is the difference: «nó» is a piece, «no» is not.
+    const said =
+      exact && text.slice(exact.index + exact[1]!.length, exact.index + exact[1]!.length + label.trim().length);
+    if (exact && (whole.length > 3 || said!.toLowerCase() === label.trim().toLowerCase())) {
+      const from = exact.index + exact[1]!.length;
+      found.push({ key, from, to: from + exact[2]!.length });
       continue;
     }
     // A concept is matched whole («caso base», «premissas»), never by one of its words: «entram» is not «Entrada».
@@ -59,13 +67,15 @@ export function mentions(
       const stem = word.slice(0, Math.max(3, word.length - 2));
       const m = new RegExp("(^|[^\\p{L}])(" + stem + "\\p{L}*)", "u").exec(flat);
       if (m) {
-        i = m.index + m[1].length;
+        const i = m.index + m[1].length;
         found.push({ key, from: i, to: i + m[2].length });
         break;
       }
     }
   }
   for (const { key, symbol } of letters) {
+    // «a», «e» and «o» are Portuguese words long before they are symbols.
+    if (/^[aeo]$/i.test(symbol)) continue;
     const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const m = new RegExp("(^|[^\\p{L}\\p{N}])(" + escaped + ")(?![\\p{L}\\p{N}])", "u").exec(text);
     if (m) found.push({ key, from: m.index + m[1].length, to: m.index + m[1].length + symbol.length });

@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O autocarro avança.",
+      "say": "O autocarro avança e leva o passageiro consigo.",
       "show": [],
       "scene": {
         "action": "brake",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O passageiro continua em movimento.",
+      "say": "O passageiro continua para a frente.",
       "show": [],
       "scene": {
         "action": "brake",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Só o autocarro para de imediato.",
+      "say": "A travagem atua no autocarro, não no corpo dele.",
       "show": [],
       "scene": {
         "action": "brake",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O passageiro inclina-se por inércia.",
+      "say": "O passageiro inclina-se por inércia, sem ninguém o empurrar.",
       "show": [],
       "scene": {
         "action": "brake",

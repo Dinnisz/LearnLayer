@@ -10,7 +10,18 @@ export default spec({
 
   areas: ["other", "computing"],
   concepts: ["lockers-hash"],
-  triggers: { pt: ["tabela de dispersão", "tabela hash", "colisão de chaves"], en: ["hash table", "hash collision"] },
+  triggers: {
+    pt: [
+      "tabela de dispersão",
+      "tabela hash",
+      "colisão de chaves",
+      "tabela de hash",
+      "hash",
+      "função de dispersão",
+      "k mod",
+    ],
+    en: ["hash table", "hash collision", "hash function"],
+  },
   antiTriggers: { pt: ["árvore"], en: ["tree"] },
   holds: ["Hash table buckets"],
   neverFor: ["tree"],

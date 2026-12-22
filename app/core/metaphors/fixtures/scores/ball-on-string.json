@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A bola descreve uma circunferência.",
+      "say": "A bola dá voltas à mesma distância do centro.",
       "show": [],
       "scene": {
         "action": "cut",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O fio esticado curva a trajetória.",
+      "say": "O fio puxa-a para dentro e curva o caminho.",
       "show": [],
       "scene": {
         "action": "cut",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A aceleração aponta para o centro.",
+      "say": "A aceleração aponta sempre para o centro.",
       "show": [],
       "scene": {
         "action": "cut",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "Não há força a empurrá-la para fora.",
+      "say": "Se o fio se parte, a bola segue em linha reta.",
       "show": [],
       "scene": {
         "action": "cut",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Antes do corte, a aceleração é centrípeta.",
+      "say": "Nenhuma força empurrava a bola para fora.",
       "show": [],
       "scene": {
         "action": "cut",

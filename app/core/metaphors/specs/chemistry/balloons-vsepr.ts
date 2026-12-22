@@ -15,8 +15,17 @@ export default spec({
   areas: ["physicsChemistry", "chemistry"],
   concepts: ["vsepr", "bond-angle", "lone-pair", "molecular-geometry"],
   triggers: {
-    pt: ["vsepr", "ângulo de ligação", "geometria molecular", "pares não ligantes"],
-    en: ["vsepr", "bond angle", "molecular geometry", "lone pairs"],
+    pt: [
+      "vsepr",
+      "ângulo de ligação",
+      "geometria molecular",
+      "pares não ligantes",
+      "geometria da molécula",
+      "repulsão dos pares",
+      "pares eletrónicos de valência",
+      "geometria tetraédrica",
+    ],
+    en: ["vsepr", "bond angle", "molecular geometry", "lone pairs", "electron pair repulsion"],
   },
   antiTriggers: {
     pt: ["hibridização", "polaridade", "orbitais moleculares"],

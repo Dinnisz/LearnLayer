@@ -12,8 +12,15 @@ export default spec({
   areas: ["math", "calculus"],
   concepts: ["car-prediction-taylor"],
   triggers: {
-    pt: ["polinómio de taylor", "maclaurin", "série de taylor"],
-    en: ["taylor polynomial", "maclaurin", "taylor series"],
+    pt: [
+      "polinómio de taylor",
+      "maclaurin",
+      "série de taylor",
+      "taylor",
+      "polinómio de maclaurin",
+      "desenvolvimento em série",
+    ],
+    en: ["taylor polynomial", "maclaurin", "taylor series", "taylor"],
   },
   antiTriggers: { pt: ["fourier"], en: ["fourier"] },
   holds: ["Taylor approximation"],

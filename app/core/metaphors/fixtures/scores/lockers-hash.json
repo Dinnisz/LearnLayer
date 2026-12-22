@@ -20,7 +20,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Os cacifos representam a tabela.",
+      "say": "Os cacifos são as posições da tabela.",
       "show": [],
       "scene": {
         "action": "store",
@@ -32,7 +32,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A chave determina o destino.",
+      "say": "A chave passa pela conta: o resto da divisão.",
       "show": [],
       "scene": {
         "action": "store",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A chave aproxima-se do cacifo.",
+      "say": "O resto diz a que cacifo vai a chave.",
       "show": [],
       "scene": {
         "action": "store",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "limit",
-      "say": "Chaves diferentes podem partilhar um cacifo.",
+      "say": "Duas chaves podem calhar no mesmo sítio.",
       "show": [],
       "scene": {
         "action": "store",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O resto da divisão indica a posição.",
+      "say": "A chave fica guardada no cacifo quatro.",
       "show": [],
       "scene": {
         "action": "store",

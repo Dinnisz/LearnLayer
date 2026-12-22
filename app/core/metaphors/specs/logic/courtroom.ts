@@ -10,7 +10,17 @@ export default spec({
 
   areas: ["other", "logic"],
   concepts: ["courtroom"],
-  triggers: { pt: ["ónus da prova", "apelo à ignorância"], en: ["burden of proof", "appeal to ignorance"] },
+  triggers: {
+    pt: [
+      "ónus da prova",
+      "apelo à ignorância",
+      "ónus",
+      "obrigação de provar",
+      "falácia do apelo à ignorância",
+      "quem afirma",
+    ],
+    en: ["burden of proof", "appeal to ignorance"],
+  },
   antiTriggers: { pt: ["ética normativa"], en: ["normative ethics"] },
   holds: ["Burden of proof"],
   neverFor: ["normative ethics"],

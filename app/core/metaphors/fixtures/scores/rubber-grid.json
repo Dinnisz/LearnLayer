@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A grelha representa o plano.",
+      "say": "A grelha é o plano antes da transformação.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Destacamos uma pequena região.",
+      "say": "A célula marcada é uma pequena área.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A transformação estica a grelha.",
+      "say": "A grelha estica, e a célula estica com ela.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "limit",
-      "say": "Em geral, o jacobiano atua localmente.",
+      "say": "Se não for linear, cada zona estica de forma diferente.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A área multiplica-se pelo módulo do determinante.",
+      "say": "Na grelha final, cada área ficou três vezes maior.",
       "show": [],
       "scene": {
         "action": "stretch",

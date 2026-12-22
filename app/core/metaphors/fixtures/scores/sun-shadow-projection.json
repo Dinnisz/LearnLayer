@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A haste representa um vetor.",
+      "say": "A vara é um dos vetores.",
       "show": [],
       "scene": {
         "action": "project",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A luz projeta a haste.",
+      "say": "Os raios de sol caem sobre ela.",
       "show": [],
       "scene": {
         "action": "project",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A sombra encurta quando a haste sobe.",
+      "say": "A sombra no chão é a projeção.",
       "show": [],
       "scene": {
         "action": "project",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "Uma projeção escalar pode ser negativa.",
+      "say": "Uma projeção também pode ser negativa.",
       "show": [],
       "scene": {
         "action": "project",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Multiplicamos a projeção pelo outro comprimento.",
+      "say": "A vara inclinada dá uma sombra mais curta do que ela.",
       "show": [],
       "scene": {
         "action": "project",

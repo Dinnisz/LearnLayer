@@ -16,8 +16,19 @@ export function structure(
   work: string,
 ) {
   const named = (param: string) => bindings.filter((b) => b.param === param).map((b) => b.symbol);
-  const items = named("items"),
-    ops = named("ops");
+  // The model may name the elements one by one or all in one: «[2, 5, 8]», «enqueue(5), dequeue()».
+  const apart = (list: string[], separator: RegExp) =>
+    list.length === 1
+      ? list[0]
+          .replace(/^[[({]\s*(.*?)\s*[\])}]$/, "$1")
+          .split(separator)
+          .map((x) => x.trim())
+          .filter(Boolean)
+      : list;
+  const items = apart(named("items"), /\s*(?:[,;]|→|->)\s*/),
+    ops = apart(named("ops"), /\s*[,;]\s*(?![^(]*\))/).map((op) =>
+      op.replace(/^(\w+)\(\s*([^()]*?)\s*\)$/, (_all, name: string, value: string) => (name + " " + value).trim()),
+    );
   const normalized = plain(work);
   const resultText = normalized.replace(/\s/g, "");
   const matches = (s: string) => resultText.includes(plain(s).replace(/\s/g, ""));

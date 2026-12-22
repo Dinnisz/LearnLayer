@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Pedra em viagem.",
+      "say": "O material é uma rocha que vai mudar.",
       "show": [],
       "scene": {
         "action": "cycle",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada recipiente representa um tipo de rocha.",
+      "say": "Os contentores são os três tipos de rocha.",
       "show": [],
       "scene": {
         "action": "cycle",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A pedra muda de grupo.",
+      "say": "A rocha passa de um tipo para outro.",
       "show": [],
       "scene": {
         "action": "cycle",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Há vários percursos possíveis.",
+      "say": "Não há uma ordem obrigatória no ciclo.",
       "show": [],
       "scene": {
         "action": "cycle",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Não existe uma sequência obrigatória.",
+      "say": "Qualquer dos tipos pode dar outro.",
       "show": [],
       "scene": {
         "action": "cycle",

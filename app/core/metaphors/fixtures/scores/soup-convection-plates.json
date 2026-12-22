@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A panela representa o manto.",
+      "say": "A panela é o manto, aquecido por baixo.",
       "show": [],
       "scene": {
         "action": "spread",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Surgem correntes de convecção.",
+      "say": "O calor põe tudo em convecção.",
       "show": [],
       "scene": {
         "action": "spread",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As placas começam a afastar-se.",
+      "say": "A convecção arrasta as placas em sentidos opostos.",
       "show": [],
       "scene": {
         "action": "spread",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "O manto sólido deforma-se muito lentamente.",
+      "say": "O manto é rocha sólida que se deforma devagar.",
       "show": [],
       "scene": {
         "action": "spread",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As placas divergem.",
+      "say": "As placas afastam-se: é um limite divergente.",
       "show": [],
       "scene": {
         "action": "spread",

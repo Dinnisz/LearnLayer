@@ -132,7 +132,13 @@ export function evidence(s: MetaphorSpec, variant: string, question: string, wor
       }
       break;
     }
-    case "market-stalls":
+    case "market-stalls": {
+      // The same supply with its terms the other way round: «5P + 10», «2P − 10».
+      const turned = /\bQs\s*=\s*([\d.]*)P\s*([+-])\s*([\d.]+)(?![\d.]*P)/.exec(text);
+      if (turned) {
+        bind("d", +(turned[1] || 1));
+        bind("c", +(turned[2] + turned[3]));
+      }
       for (const [re, a, b] of [
         [/\bQd\s*=\s*([\d.]+)\s*-\s*([\d.]+)P\b/, "a", "b"],
         [/\bQs\s*=\s*([\d.]+)\s*\+\s*([\d.]+)P\b/, "c", "d"],
@@ -145,6 +151,7 @@ export function evidence(s: MetaphorSpec, variant: string, question: string, wor
       }
       if (!/€|euros/.test(text)) units.price = [1, ""];
       break;
+    }
     case "restaurant-queue":
       if (/inicialmente vazia/.test(text)) {
         const list = /((?:enqueue|push)\(.*?\))\./.exec(text)?.[1];

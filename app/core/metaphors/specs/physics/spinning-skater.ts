@@ -10,7 +10,21 @@ export default spec({
 
   areas: ["physicsChemistry", "physics"],
   concepts: ["spinning-skater"],
-  triggers: { pt: ["momento angular", "momento de inércia"], en: ["angular momentum", "moment of inertia"] },
+  triggers: {
+    pt: [
+      "momento angular",
+      "momento de inércia",
+      "patinadora roda",
+      "fechar os braços",
+      "velocidade angular",
+      "conservação do momento angular",
+      "bailarina",
+      "roda mais depressa",
+      "encolhe os braços",
+      "abre os braços",
+    ],
+    en: ["angular momentum", "moment of inertia", "angular velocity", "spins faster", "pulls in"],
+  },
   antiTriggers: { pt: ["precessão"], en: ["precession"] },
   holds: ["Angular momentum"],
   neverFor: ["precession"],

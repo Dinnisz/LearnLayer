@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A roda começa a girar.",
+      "say": "O volante pesado é a bobina: custa a arrancar.",
       "show": [],
       "scene": {
         "action": "spinUp",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A seta representa o binário aplicado.",
+      "say": "A seta é o esforço que o faz rodar: a tensão.",
       "show": [],
       "scene": {
         "action": "spinUp",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A roda ganha velocidade gradualmente.",
+      "say": "O volante ganha velocidade aos poucos, como a corrente.",
       "show": [],
       "scene": {
         "action": "spinUp",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "limit",
-      "say": "A bobina armazena energia no campo magnético.",
+      "say": "Na bobina, a energia está no campo magnético.",
       "show": [],
       "scene": {
         "action": "spinUp",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Calculamos a energia armazenada na bobina.",
+      "say": "O volante a rodar guarda energia, tal como a bobina.",
       "show": [],
       "scene": {
         "action": "spinUp",

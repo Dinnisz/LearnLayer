@@ -174,6 +174,17 @@ describe("MascotLessonProvider", () => {
     expect(lesson.beats).toHaveLength(3);
   });
 
+  it("keeps an analogy asked before the solution apart, with the lesson model and nothing of the solution", async () => {
+    const whole = request({ doubt: "dá-me uma analogia" });
+    const idea = { ...whole, work: null, solutionTexts: [], ideaOnly: true };
+    expect(await LessonRequests.key(idea)).not.toBe(await LessonRequests.key({ ...idea, ideaOnly: false }));
+    const { provider, calls } = scripted({ [AISettings.lessonModel]: good });
+    const lesson = await provider.feed(idea).whole();
+    expect(calls[0]).toBe(AISettings.lessonModel);
+    // No scene to play: nothing is said here, and the voice answers.
+    expect(lesson.beats).toEqual([]);
+  });
+
   it("buys a lesson asked twice at once only once", async () => {
     const { provider, calls } = scripted({ [AISettings.lessonModel]: good });
     const [first, second] = await Promise.all([provider.feed(request()).whole(), provider.feed(request()).whole()]);

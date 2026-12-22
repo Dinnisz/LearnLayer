@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Receita e cópia.",
+      "say": "A biblioteca é o núcleo: guarda a receita original.",
       "show": [],
       "scene": {
         "action": "read",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A cópia leva a mensagem.",
+      "say": "A cópia sai de lá: é o RNA mensageiro.",
       "show": [],
       "scene": {
         "action": "read",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O ribossoma lê cada codão.",
+      "say": "O cozinheiro lê a cópia: é o ribossoma.",
       "show": [],
       "scene": {
         "action": "read",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "Não escolhe os ingredientes.",
+      "say": "O ribossoma não escolhe ingredientes.",
       "show": [],
       "scene": {
         "action": "read",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A cadeia começa com metionina, alanina e fenilalanina.",
+      "say": "As contas unidas são o início da proteína.",
       "show": [],
       "scene": {
         "action": "read",

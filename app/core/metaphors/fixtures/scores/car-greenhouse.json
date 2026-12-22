@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O carro fechado aquece.",
+      "say": "O carro fechado é como a superfície da Terra.",
       "show": [],
       "scene": {
         "action": "warm",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A radiação solar entra.",
+      "say": "Os raios de sol entram pelos vidros.",
       "show": [],
       "scene": {
         "action": "warm",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O termómetro indica uma subida.",
+      "say": "O calor sai em ondas de infravermelho, que ficam retidas.",
       "show": [],
       "scene": {
         "action": "warm",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "O carro limita a circulação do ar.",
+      "say": "No carro, é o vidro que trava o ar quente.",
       "show": [],
       "scene": {
         "action": "warm",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os gases atmosféricos absorvem e reemitem infravermelhos.",
+      "say": "Na atmosfera, os gases absorvem o infravermelho.",
       "show": [],
       "scene": {
         "action": "warm",

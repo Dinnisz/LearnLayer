@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O núcleo guarda instruções.",
+      "say": "O gabinete é o núcleo: guarda as instruções.",
       "show": [],
       "scene": {
         "action": "transport",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os ribossomas produzem proteínas.",
+      "say": "Na linha de montagem, os ribossomas fazem proteínas.",
       "show": [],
       "scene": {
         "action": "transport",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O Golgi prepara produtos para transporte.",
+      "say": "A embalagem é o Golgi: prepara a encomenda.",
       "show": [],
       "scene": {
         "action": "transport",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "A célula organiza-se sem direção central.",
+      "say": "Uma fábrica tem chefe; a célula não tem.",
       "show": [],
       "scene": {
         "action": "transport",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada organelo tem a sua função.",
+      "say": "A portaria é a membrana: controla o que entra e sai.",
       "show": [],
       "scene": {
         "action": "transport",

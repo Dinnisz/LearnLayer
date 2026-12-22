@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O pão representa o primeiro reagente.",
+      "say": "O pão é o primeiro reagente.",
       "show": [],
       "scene": {
         "action": "assemble",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O recheio representa o segundo.",
+      "say": "O recheio é o segundo reagente.",
       "show": [],
       "scene": {
         "action": "assemble",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O recheio esgota-se ao fazer sandes.",
+      "say": "Na bancada, juntamos os dois até faltar um.",
       "show": [],
       "scene": {
         "action": "assemble",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "limit",
-      "say": "Na prática, o rendimento pode ser inferior.",
+      "say": "Na prática, o rendimento pode ser menor.",
       "show": [],
       "scene": {
         "action": "assemble",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Sobra pão, o segundo reagente limita.",
+      "say": "Sobra pão: o recheio é que limita.",
       "show": [],
       "scene": {
         "action": "leftover",

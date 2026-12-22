@@ -1,3 +1,4 @@
+import { requested } from "@core/metaphors/intent";
 import { metaphorSample, sampleNarration } from "../metaphors/sample";
 import { prepareMetaphor } from "../metaphors/MetaphorStage";
 
@@ -183,7 +184,7 @@ function figurePicker(session: QuestionSession) {
  * What the lesson is told about the question and what the student already read (`lessonRequest`); `doubt` is what
  * they asked aloud, null for «Explica-me».
  */
-function lessonRequest(session: QuestionSession, doubt: string | null = null): LessonRequest {
+function lessonRequest(session: QuestionSession, doubt: string | null = null, ideaOnly = false): LessonRequest {
   const part = session.part;
   const question = session.question;
   const work = workContext({
@@ -195,6 +196,23 @@ function lessonRequest(session: QuestionSession, doubt: string | null = null): L
   });
   const letters = part ? [...ChoiceCheck.options(part.label, question.groupText, session.partLabels)].sort() : [];
   const analogyEmphasis = questionPlan(session)?.emphasisAnalogy ?? "default";
+  // The student is still solving: nothing of the solution leaves with the request, even when it is already made.
+  if (ideaOnly)
+    return {
+      analogyEmphasis,
+      doubt,
+      ideaOnly,
+      questionText: session.statementText,
+      optionLines: {},
+      optionLetters: [],
+      subject: session.routeSubject,
+      work: null,
+      solutionTexts: [],
+      picture: session.images[0] ?? null,
+      language: tutorLanguage(session.statementText),
+      needsStrongModel: false,
+      correctOption: null,
+    };
   return {
     analogyEmphasis,
     doubt,
@@ -264,20 +282,20 @@ export function useLessonControl(session: QuestionSession | null) {
    * walks the steps on screen; a spoken question calls `noLesson` (the voice answers it instead).
    */
   const start = useCallback(
-    (doubt: string | null = null, noLesson?: () => void) => {
-      if (!session?.part) return;
+    (doubt: string | null = null, noLesson?: () => void, ideaOnly = false) => {
+      if (!session || (!session.part && !ideaOnly)) return;
       stop();
       // On the click itself: the voice may play when the lesson's first line comes, seconds later.
       unlockAudio();
-      const request = lessonRequest(session, doubt);
+      const request = lessonRequest(session, doubt, ideaOnly);
       // Kokoro loads while the lesson is asked for, so its first English sentence does not wait (KokoroSpeech.warm).
       if (request.language === "en") warmEnglishVoice();
       const next = new LessonPlayer();
-      const cards = session.part.cards ?? [];
+      const cards = ideaOnly ? [] : (session.part?.cards ?? []);
       next.morphStages = (from, to) => EquationMorph.stages(cards[from]?.latex ?? "", cards[to]?.latex ?? "");
       next.answerStep = cards.length > 0 ? cards.length - 1 : null;
       next.voiceIsOn = voiceEnabled();
-      next.figureForBeat = figurePicker(session);
+      if (!ideaOnly) next.figureForBeat = figurePicker(session);
       if (!metaphorSample()) next.prepare = (text) => void prepareSpeech(text, request.language);
       current.current = next;
       setPlayer(next);
@@ -297,6 +315,13 @@ export function useLessonControl(session: QuestionSession | null) {
           request.metaphors = [];
         }
         if (next.stopped || current.current !== next) return;
+        // No 3D analogy fits: the voice answers, with one of its own.
+        if (ideaOnly && !request.metaphors?.length) {
+          current.current = null;
+          setPlayer(null);
+          noLesson?.();
+          return;
+        }
         const feed = lessonProvider().feed(request);
         if (request.metaphors?.length) {
           void prepareMetaphor();
@@ -333,11 +358,18 @@ export function useLessonControl(session: QuestionSession | null) {
   /**
    * A question asked aloud while the written solution is on screen: answered as a lesson, with the solution's lines,
    * the question's words and the figure to point at (`VoiceDoubt`). False when there is no solution on screen to teach
-   * from: the voice answers it as before. `noLesson` runs when no lesson could be made.
+   * from: the voice answers it as before, unless an analogy was asked for (`LessonIdea`). `noLesson` runs when no lesson could be made.
    */
   const explainDoubt = useCallback(
     (transcript: string, noLesson: () => void): boolean => {
-      if (!session?.part || session.mode !== "solution" || session.state.kind !== "ready") return false;
+      if (!session) return false;
+      if (!session.part || session.mode !== "solution" || session.state.kind !== "ready") {
+        // Still solving: an analogy asked for is shown in 3D as an idea; any other question is the voice's. A similar
+        // question on screen is not the one the lesson would read.
+        if (session.mode === "variant" || !requested(transcript)) return false;
+        start(transcript.trim(), noLesson, true);
+        return true;
+      }
       const cards = session.part.cards ?? [];
       const steps = cards.length > 0 ? cards.map((card) => card.title) : (session.part.steps ?? []);
       start(VoiceDoubt.doubt(transcript, steps), noLesson);

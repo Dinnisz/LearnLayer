@@ -11,8 +11,17 @@ export default spec({
   areas: ["physicsChemistry", "physics"],
   concepts: ["vending-machine-photoelectric"],
   triggers: {
-    pt: ["efeito fotoelétrico", "energia de remoção", "função trabalho"],
-    en: ["photoelectric", "work function"],
+    pt: [
+      "efeito fotoelétrico",
+      "energia de remoção",
+      "função trabalho",
+      "fotoelétrico",
+      "eletrões ejetados",
+      "eletrões emitidos",
+      "por fotão",
+      "metal com energia",
+    ],
+    en: ["photoelectric", "work function", "ejected electrons"],
   },
   antiTriggers: { pt: ["compton"], en: ["compton"] },
   holds: ["Photoelectric threshold"],
@@ -69,7 +78,9 @@ export default spec({
       u = low ? 0 : raw,
       v = state.values,
       ok = v.f >= v.threshold,
-      entry = ramp(u, 0.04, 0.49);
+      entry = ramp(u, ok ? 0.2 : 0.04, ok ? 0.42 : 0.49),
+      // Taken whole: the coin goes into the slot and is gone.
+      taken = ok ? ramp(u, 0.51, 0.58) : 0;
     return [
       ...[0, 1, 2].map((i) => {
         const w = (raw - i * 0.27) / 0.46,
@@ -89,10 +100,12 @@ export default spec({
       p(
         "token",
         "coin",
-        -2.1 + 1.57 * entry - (ok ? 0 : 1.35 * pulse(u, 0.47, 1)),
-        0.58 - (ok ? 0 : 1.16 * pulse(u, 0.47, 1)),
-        0.78,
+        -2.1 + (ok ? 2.55 : 1.57) * entry - (ok ? 0 : 1.35 * pulse(u, 0.47, 1)),
+        0.58 + (ok ? 0.07 * entry : -1.16 * pulse(u, 0.47, 1)),
+        0.86 - 0.4 * taken,
         0.56,
+        0,
+        1 - taken,
       ),
       p("machine", "block", 0.47, 0, 0, [1.41, 2.49, 1.1]),
       p("machine.slot", "block", 0.45, 0.65, 0.67, [0.76, 0.08, 0.04], 0, true, { look: "shade" }),

@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Cada pessoa representa uma partícula.",
+      "say": "O grupo na pista são as partículas do material.",
       "show": [],
       "scene": {
         "action": "heat",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A agitação aumenta com a temperatura.",
+      "say": "Com mais calor, o grupo mexe-se mais.",
       "show": [],
       "scene": {
         "action": "heat",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A pista alarga-se.",
+      "say": "A pista alarga: o volume aumenta.",
       "show": [],
       "scene": {
         "action": "heat",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O material dilata-se.",
+      "say": "Com a pista maior, o material dilatou.",
       "show": [],
       "scene": {
         "action": "heat",

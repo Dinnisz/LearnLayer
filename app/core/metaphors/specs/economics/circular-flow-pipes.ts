@@ -12,8 +12,16 @@ export default spec({
   areas: ["other", "economics"],
   concepts: ["circular-flow-pipes"],
   triggers: {
-    pt: ["fluxo circular do rendimento", "circuito económico", "óticas do pib"],
-    en: ["circular flow of income", "economic circuit"],
+    pt: [
+      "fluxo circular do rendimento",
+      "circuito económico",
+      "óticas do pib",
+      "fluxos reais",
+      "fluxos monetários",
+      "famílias e empresas",
+      "agentes económicos",
+    ],
+    en: ["circular flow of income", "economic circuit", "circular flow", "households and firms", "real flows"],
   },
   antiTriggers: { pt: ["multiplicador"], en: ["multiplier"] },
   holds: ["Circular flow of income"],

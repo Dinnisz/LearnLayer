@@ -50,7 +50,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A folha transporta o gráfico.",
+      "say": "O acetato tem o gráfico desenhado.",
       "show": [],
       "scene": {
         "action": "translate",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A grelha fica fixa.",
+      "say": "A grelha dos eixos fica parada.",
       "show": [],
       "scene": {
         "action": "translate",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A curva desloca-se para cima e direita.",
+      "say": "A curva desliza com ele para a direita e para cima.",
       "show": [],
       "scene": {
         "action": "translate",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "limit",
-      "say": "Rodar poderia destruir a representação funcional.",
+      "say": "Se o rodássemos, podia deixar de ser uma função.",
       "show": [],
       "scene": {
         "action": "translate",
@@ -98,7 +98,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O ponto acompanha a curva.",
+      "say": "Cada ponto da curva andou o mesmo.",
       "show": [],
       "scene": {
         "action": "translate",

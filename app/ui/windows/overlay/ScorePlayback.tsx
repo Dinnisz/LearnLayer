@@ -47,10 +47,41 @@ export function ScorePlayback({ id, loud, seconds }: { id: string; loud: boolean
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [i, moments.length, seconds]);
+  const t = translatorFor("pt-PT", "windows");
+  // &stills: the five shots side by side, each as its sentence ends, to look a whole scene over at once.
+  if (new URLSearchParams(location.search).has("stills"))
+    return (
+      <main style={{ background: "#14161c", color: "white", display: "grid", gridTemplateColumns: "repeat(5, 1fr)" }}>
+        {moments.map((one, n) => (
+          <figure key={n} style={{ margin: 0 }}>
+            <div style={{ height: 270 }}>
+              <MetaphorCanvas
+                spec={MetaphorCatalog.byId(one.id)!}
+                state={one.state}
+                shot={one.scene.shot}
+                from={one.scene.from}
+                to={one.scene.to}
+                action={one.scene.action}
+                focus={one.scene.part}
+                progress={0.98}
+                startFrame={one.start}
+                symbols={one.symbols}
+                say={one.say}
+                limit={!!one.limit}
+                reduced
+                t={t}
+              />
+            </div>
+            <figcaption style={{ font: "13px sans-serif", padding: "2px 6px", height: 34 }}>
+              {n + 1} [{one.scene.part}] {one.say}
+            </figcaption>
+          </figure>
+        ))}
+      </main>
+    );
   const m = moments[i];
   const spec = m && MetaphorCatalog.byId(m.id);
   if (!m || !spec) return <p>no score {id}</p>;
-  const t = translatorFor("pt-PT", "windows");
   return (
     <main style={{ background: "#14161c", color: "white", height: "100vh", display: "grid", placeItems: "center" }}>
       <div style={{ width: "78vw", height: "78vh" }}>

@@ -44,7 +44,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Cada vagão representa um nó.",
+      "say": "Cada carruagem é um nó da lista.",
       "show": [],
       "scene": {
         "action": "insert",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Abrimos espaço entre dois nós.",
+      "say": "Soltamos o engate para abrir espaço.",
       "show": [],
       "scene": {
         "action": "insert",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O novo vagão desce.",
+      "say": "A nova carruagem entra no meio.",
       "show": [],
       "scene": {
         "action": "insert",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "limit",
-      "say": "Na memória, os nós podem ficar distantes.",
+      "say": "Na memória, os nós podem estar longe uns dos outros.",
       "show": [],
       "scene": {
         "action": "insert",
@@ -92,7 +92,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A ligação inclui o novo nó.",
+      "say": "A carruagem nova já faz parte da lista.",
       "show": [],
       "scene": {
         "action": "insert",

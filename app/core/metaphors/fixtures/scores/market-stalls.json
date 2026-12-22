@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Banca e compradores.",
+      "say": "Na banca, o cartaz mostra o preço.",
       "show": [],
       "scene": {
         "action": "adjust",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O preço ajusta as quantidades.",
+      "say": "Os clientes respondem: com outro preço, muda a quantidade.",
       "show": [],
       "scene": {
         "action": "adjust",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Oferta e procura coincidem.",
+      "say": "A banca acerta o preço até vender tudo o que oferece.",
       "show": [],
       "scene": {
         "action": "adjust",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "E com mais procura? O preço sobe.",
+      "say": "Com mais clientes, o preço sobe.",
       "show": [],
       "scene": {
         "action": "demand",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Aqui, preço vinte, quantidade sessenta.",
+      "say": "A banca fica no preço de equilíbrio: vinte.",
       "show": [],
       "scene": {
         "action": "adjust",

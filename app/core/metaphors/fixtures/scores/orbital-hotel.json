@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Cada quarto representa uma orbital.",
+      "say": "Cada um dos quartos é uma orbital.",
       "show": [],
       "scene": {
         "action": "fill",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Entra o primeiro eletrão.",
+      "say": "Entra o primeiro hóspede: um eletrão.",
       "show": [],
       "scene": {
         "action": "fill",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os eletrões ocupam orbitais diferentes.",
+      "say": "Os hóspedes seguintes escolhem quartos vazios.",
       "show": [],
       "scene": {
         "action": "fill",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "As orbitais são estados, não quartos.",
+      "say": "As orbitais são estados, não lugares.",
       "show": [],
       "scene": {
         "action": "fill",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As setas indicam spins paralelos.",
+      "say": "Três eletrões, um por quarto, com as setas para o mesmo lado.",
       "show": [],
       "scene": {
         "action": "fill",

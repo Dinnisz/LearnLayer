@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O barco atravessa o rio.",
+      "say": "O barco aponta para a outra margem.",
       "show": [],
       "scene": {
         "action": "cross",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O rio arrasta o barco.",
+      "say": "O rio empurra-o para o lado.",
       "show": [],
       "scene": {
         "action": "cross",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Somamos a velocidade do motor à corrente.",
+      "say": "O motor e a corrente atuam ao mesmo tempo.",
       "show": [],
       "scene": {
         "action": "cross",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "Velocidade e trajetória são conceitos diferentes.",
+      "say": "O barco aponta para um lado e segue por outro.",
       "show": [],
       "scene": {
         "action": "cross",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O barco segue na direção resultante.",
+      "say": "O barco segue pela resultante das duas velocidades.",
       "show": [],
       "scene": {
         "action": "cross",

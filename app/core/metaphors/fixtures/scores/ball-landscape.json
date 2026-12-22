@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Disco e barras.",
+      "say": "O disco está no alto da encosta, parado.",
       "show": [],
       "scene": {
         "action": "release",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Ao descer, perde energia potencial.",
+      "say": "Ao descer, perde altura: a energia potencial diminui.",
       "show": [],
       "scene": {
         "action": "release",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A energia cinética aumenta.",
+      "say": "O movimento aumenta: a energia cinética cresce.",
       "show": [],
       "scene": {
         "action": "release",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "limit",
-      "say": "Rolar também exigiria energia de rotação.",
+      "say": "Se rolasse, parte da energia iria para a rotação.",
       "show": [],
       "scene": {
         "action": "release",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Aqui, dezanove vírgula sessenta e dois joules.",
+      "say": "Em baixo, a energia cinética é de quase vinte joules.",
       "show": [],
       "scene": {
         "action": "release",

@@ -10,9 +10,15 @@ export default spec({
 
   areas: ["physicsChemistry", "physics"],
   concepts: ["gears-transformer"],
-  triggers: { pt: ["transformador", "espiras do secundário"], en: ["transformer", "secondary turns"] },
+  triggers: {
+    pt: ["transformador", "espiras do secundário", "espiras", "primário e secundário", "tensão no secundário"],
+    en: ["transformer", "secondary turns", "turns", "secondary voltage"],
+  },
   antiTriggers: { pt: ["motor"], en: ["motor"] },
-  holds: ["Ideal transformer"],
+  holds: [
+    "Ideal transformer",
+    "speed is the current: the wheel with more teeth turns slower and has less current but MORE voltage",
+  ],
   neverFor: ["motor"],
   parts: [
     { id: "drive", standsFor: "Primary" },

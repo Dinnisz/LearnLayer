@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Seta no disco.",
+      "say": "A seta é o número complexo; a direção é o argumento.",
       "show": [],
       "scene": {
         "action": "raisePower",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O comprimento é o módulo.",
+      "say": "O comprimento da seta no prato é o módulo.",
       "show": [],
       "scene": {
         "action": "raisePower",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Ao quadrado, duplicamos o ângulo.",
+      "say": "Ao quadrado, a seta roda para o dobro do ângulo.",
       "show": [],
       "scene": {
         "action": "raisePower",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "Somar seria deslocar.",
+      "say": "Somar já não seria rodar, seria deslocar.",
       "show": [],
       "scene": {
         "action": "raisePower",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Módulo um vírgula quarenta e quatro. Argumento um vírgula seis.",
+      "say": "A seta fica com o dobro do argumento.",
       "show": [],
       "scene": {
         "action": "raisePower",

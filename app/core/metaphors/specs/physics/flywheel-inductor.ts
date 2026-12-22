@@ -11,7 +11,18 @@ export default spec({
 
   areas: ["physicsChemistry", "physics"],
   concepts: ["flywheel-inductor"],
-  triggers: { pt: ["indutância", "circuito rl", "autoindução"], en: ["inductance", "rl circuit"] },
+  triggers: {
+    pt: [
+      "indutância",
+      "circuito rl",
+      "autoindução",
+      "bobina",
+      "indutor",
+      "energia armazenada no campo magnético",
+      "circuitos rl",
+    ],
+    en: ["inductance", "rl circuit", "inductor", "coil"],
+  },
   antiTriggers: { pt: ["condensador"], en: ["capacitor"] },
   holds: ["Inductance and RL circuits"],
   neverFor: ["capacitor"],

@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "As gotas representam ácido.",
+      "say": "As gotas são o ácido que juntamos.",
       "show": [],
       "scene": {
         "action": "absorb",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A esponja recebe as gotas.",
+      "say": "A esponja é o tampão: recebe as gotas.",
       "show": [],
       "scene": {
         "action": "absorb",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O tampão atenua a variação.",
+      "say": "A esponja absorve o ácido e o pH quase não muda.",
       "show": [],
       "scene": {
         "action": "absorb",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Mesmo assim, o pH varia ligeiramente.",
+      "say": "Mesmo assim, o pH varia um pouco.",
       "show": [],
       "scene": {
         "action": "absorb",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A capacidade do tampão é limitada.",
+      "say": "Quando a esponja enche, o tampão deixa de funcionar.",
       "show": [],
       "scene": {
         "action": "absorb",

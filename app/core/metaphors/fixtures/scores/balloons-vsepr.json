@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Balões são ligações.",
+      "say": "O nó é o átomo central, com os balões atados.",
       "show": [],
       "scene": {
         "action": "inflate",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Três ligações no azoto.",
+      "say": "Cada balão é uma ligação e afasta-se dos outros.",
       "show": [],
       "scene": {
         "action": "inflate",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O par livre aperta o ângulo.",
+      "say": "O balão maior é o par livre: ocupa mais espaço.",
       "show": [],
       "scene": {
         "action": "addLonePair",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Os eletrões repelem-se sem contacto.",
+      "say": "Os eletrões repelem-se sem se tocarem.",
       "show": [],
       "scene": {
         "action": "showAngle",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Pirâmide trigonal, cerca de cento e sete graus.",
+      "say": "Sem o balão do par livre, vê-se a molécula: uma pirâmide.",
       "show": [],
       "scene": {
         "action": "morphToMolecule",

@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A bailarina roda sobre si própria.",
+      "say": "A patinadora roda com os braços abertos.",
       "show": [],
       "scene": {
         "action": "pullIn",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os braços aproximam-se do eixo.",
+      "say": "Os braços aproximam-se do corpo.",
       "show": [],
       "scene": {
         "action": "pullIn",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Diminui o momento de inércia.",
+      "say": "Com os braços junto ao eixo, a inércia diminui.",
       "show": [],
       "scene": {
         "action": "pullIn",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "Recolher os braços exige trabalho.",
+      "say": "Puxá-los para dentro exige trabalho.",
       "show": [],
       "scene": {
         "action": "pullIn",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Sem binário exterior, roda mais depressa.",
+      "say": "A patinadora roda mais depressa.",
       "show": [],
       "scene": {
         "action": "pullIn",

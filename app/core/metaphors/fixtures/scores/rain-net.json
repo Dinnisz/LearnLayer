@@ -44,7 +44,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O aro delimita o disco.",
+      "say": "O aro marca a área que a chuva atravessa.",
       "show": [],
       "scene": {
         "action": "tilt",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A chuva representa o campo elétrico.",
+      "say": "A chuva é o campo, sempre na mesma direção.",
       "show": [],
       "scene": {
         "action": "tilt",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A normal inclina-se com o disco.",
+      "say": "A normal inclina-se com o aro.",
       "show": [],
       "scene": {
         "action": "tilt",
@@ -92,7 +92,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Conta a área perpendicular ao campo.",
+      "say": "Com o aro inclinado, passa menos chuva.",
       "show": [],
       "scene": {
         "action": "tilt",

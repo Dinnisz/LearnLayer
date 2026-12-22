@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O elástico representa a procura.",
+      "say": "O elástico é a reação da procura.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Puxar as pontas representa aumentar o preço.",
+      "say": "Puxar as pontas é aumentar o preço.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O alongamento mostra a intensidade da resposta.",
+      "say": "Quanto mais o elástico estica, maior é a elasticidade.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "limit",
-      "say": "Por vezes usamos o valor absoluto.",
+      "say": "A procura não volta ao sítio como um elástico.",
       "show": [],
       "scene": {
         "action": "stretch",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Aqui conservamos o sinal.",
+      "say": "Aqui, a elasticidade tem sinal negativo: o preço sobe, a procura desce.",
       "show": [],
       "scene": {
         "action": "stretch",

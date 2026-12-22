@@ -62,7 +62,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Os livros estão ordenados.",
+      "say": "A lista está por ordem crescente.",
       "show": [],
       "scene": {
         "action": "search",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A seta aponta para o meio.",
+      "say": "Abrimos a página do meio: sete.",
       "show": [],
       "scene": {
         "action": "search",
@@ -86,7 +86,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Procuramos na metade superior.",
+      "say": "É pouco: passamos à página do meio da metade de cima.",
       "show": [],
       "scene": {
         "action": "search",
@@ -98,7 +98,7 @@
     },
     {
       "kind": "limit",
-      "say": "Sem ordenação, não podemos eliminar metade.",
+      "say": "Sem ordem, não podíamos pôr metade de lado.",
       "show": [],
       "scene": {
         "action": "search",
@@ -110,7 +110,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A seta indica o elemento procurado.",
+      "say": "A página doze é a que procurávamos.",
       "show": [],
       "scene": {
         "action": "search",

@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A altura representa o valor da função.",
+      "say": "A encosta mostra o valor da função em cada ponto.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O trilho impõe a restrição.",
+      "say": "O trilho é a restrição: só podemos andar nele.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O marcador sobe pelo trilho.",
+      "say": "O marco percorre o trilho e vai subindo.",
       "show": [],
       "scene": {
         "action": "follow",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Aqui atingimos a maior altura permitida.",
+      "say": "O marco para no ponto mais alto do trilho.",
       "show": [],
       "scene": {
         "action": "follow",

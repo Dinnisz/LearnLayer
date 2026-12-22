@@ -12,8 +12,16 @@ export default spec({
   areas: ["physicsChemistry", "physics"],
   concepts: ["marching-band-refraction"],
   triggers: {
-    pt: ["refração", "lei de snell", "reflexão total"],
-    en: ["refraction", "snell", "total internal reflection"],
+    pt: [
+      "refração",
+      "lei de snell",
+      "reflexão total",
+      "ângulo de refração",
+      "índice de refração",
+      "raio de luz passa",
+      "lei de snell-descartes",
+    ],
+    en: ["refraction", "snell", "total internal reflection", "refractive index"],
   },
   antiTriggers: { pt: ["lente", "lentes"], en: ["lens", "lenses"] },
   holds: ["Snell law"],

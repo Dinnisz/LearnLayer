@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Explica, com base na osmose, o que acontece à água quando duas soluções de concentrações diferentes estão separadas por uma membrana semipermeável.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "sieve-osmosis",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O crivo é a membrana entre os dois lados.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "mesh",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As bolas são o soluto: não passam pelo crivo.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "solute",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As gotas de água passam para o lado com mais soluto.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "water",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As membranas a sério escolhem por mais do que o tamanho.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "mesh",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A água acumulou-se do lado mais concentrado.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "water",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

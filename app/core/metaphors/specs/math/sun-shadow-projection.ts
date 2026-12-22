@@ -11,8 +11,16 @@ export default spec({
   areas: ["math"],
   concepts: ["sun-shadow-projection"],
   triggers: {
-    pt: ["produto escalar", "projeção ortogonal", "projeção escalar"],
-    en: ["dot product", "orthogonal projection", "scalar product"],
+    pt: [
+      "produto escalar",
+      "projeção ortogonal",
+      "projeção escalar",
+      "produto interno",
+      "u·v",
+      "ângulo entre os vetores",
+      "formam um ângulo",
+    ],
+    en: ["dot product", "orthogonal projection", "scalar product", "projection"],
   },
   antiTriggers: { pt: ["produto vetorial"], en: ["cross product"] },
   holds: ["Scalar product and projection"],

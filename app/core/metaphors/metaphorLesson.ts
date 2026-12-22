@@ -2,20 +2,36 @@ import { translatorFor } from "../i18n";
 import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { evidence, formulaText } from "./evidence";
-import { grounded, within } from "./binding";
+import { ground, within } from "./binding";
 import { score } from "./score";
 import { registry } from "./registry";
-import { invariantFailure, presetMatches } from "./invariants";
+import {
+  assumed,
+  confirmedBySolution,
+  contradicts,
+  firstSpeed,
+  example,
+  renamed,
+  invariantFailure,
+  presetMatches,
+} from "./invariants";
 import { initial, type Values } from "./spec";
+import type { Binding } from "./binding";
 import type { BeatScene, AnalogyDeclaration, MetaphorState, MetaphorSpec } from "./types";
 
-export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors">;
+export type Context = Pick<LessonRequest, "questionText" | "work" | "language" | "metaphors" | "ideaOnly">;
 export type Review = {
+  /**
+   * R0: the exercise's own numbers or structure, checked. R1: not confirmed; with `playable` the scene still shows the
+   * idea, on its own example and with no number or symbol of the exercise. R2: no scene.
+   */
   level: "R0" | "R1" | "R2";
   declaration: AnalogyDeclaration;
   state?: MetaphorState;
   reason?: string;
   playable?: boolean;
+  /** R1 only: nothing on the page contradicts the scene, so it may show the idea without the exercise's numbers. */
+  idea?: boolean;
   mistake?: string | null;
   inserted?: boolean;
   removed?: string[];
@@ -28,7 +44,8 @@ const string = (v: unknown) => (typeof v === "string" ? v : null);
 export function declaration(raw: unknown): AnalogyDeclaration {
   const o = record(raw);
   return {
-    id: string(o.id),
+    // «spring-mass quantitative»: the model sometimes copies the entry's level with its id.
+    id: string(o.id)?.trim().split(/\s/)[0] || null,
     why: string(o.why) ?? "",
     variant: string(o.variant),
     breaks: string(o.breaks),
@@ -67,6 +84,13 @@ export function decodeScene(value: unknown): BeatScene | null {
       }
     : null;
 }
+/** The scene's own name for what the model bound: «T(s)», «T (s)» and the symbol «T» are all the parameter T. */
+function parameter(s: MetaphorSpec, name: string): string {
+  if (Object.hasOwn(s.params, name)) return name;
+  const bare = name.replace(/\s*\(.*$/, "").trim();
+  if (Object.hasOwn(s.params, bare)) return bare;
+  return Object.keys(s.params).find((key) => s.params[key].symbols.includes(bare)) ?? name;
+}
 export function review(ctx: Context, raw: unknown): Review {
   const a = declaration(raw),
     s = a.id && registry.byId(a.id);
@@ -96,21 +120,29 @@ export function review(ctx: Context, raw: unknown): Review {
   const variant = detected ?? (a.variant && s.variants.includes(a.variant) ? a.variant : inferred);
   a.variant = variant;
   a.breaks = s.breaks.find((b) => b.id === a.breaks)?.id ?? s.breaks[0].id;
-  const offered = a.bindings;
-  a.bindings = a.bindings.filter(
-    (b) =>
-      Object.hasOwn(s.params, b.param) &&
-      s.tier !== "I" &&
-      (s.tier === "E" && variant !== "rates"
-        ? b.value === null && !!b.symbol && page.includes(b.symbol)
-        : grounded(b, s.params[b.param], page)),
-  );
-  const removed = offered
-    .filter((b) => !a.bindings.includes(b))
-    .map((b) => b.param + ": unknown parameter, unit, domain or page mismatch");
+  const removed: string[] = [];
+  const shown: Record<string, [number, string]> = {};
+  const symbolic = s.tier === "E" && variant !== "rates";
+  a.bindings = a.bindings.flatMap((offered): Binding[] => {
+    const b = { ...offered, param: parameter(s, offered.param) };
+    const p = Object.hasOwn(s.params, b.param) && s.tier !== "I" ? s.params[b.param] : null;
+    if (p && symbolic) {
+      const symbol = b.value === null || /\d/.test(b.symbol) ? b.symbol : String(b.value);
+      if (symbol && page.includes(symbol)) return [{ ...b, symbol, value: null }];
+    } else if (p) {
+      const found = ground(b, p, page);
+      if (found) {
+        if (found.shown) shown[b.param] = found.shown;
+        return [{ ...b, value: found.value, unit: p.unit }];
+      }
+    }
+    removed.push(offered.param + ": unknown parameter, unit, domain or page mismatch");
+    return [];
+  });
   const v: Values = Object.fromEntries(a.bindings.filter((b) => b.value !== null).map((b) => [b.param, b.value!]));
   const found = evidence(s, variant, ctx.questionText, ctx.work ?? "");
   if (found.ops.length) a.bindings = found.ops;
+  found.units = { ...shown, ...found.units };
   for (const [param, value] of Object.entries(found.v)) {
     if (v[param] !== undefined && v[param] !== value) removed.push(param + ": replaced by statement value");
     v[param] = value;
@@ -118,6 +150,22 @@ export function review(ctx: Context, raw: unknown): Review {
     a.bindings = a.bindings.filter((b) => b.param !== param);
     a.bindings.push({ param, value, symbol: s.params[param].symbols[0], unit: s.params[param].unit });
   }
+  for (const [param, value] of Object.entries(assumed(s.id, page))) v[param] ??= value;
+  const first = firstSpeed(s, variant, v, ctx.work ?? "");
+  if (first !== null) {
+    v.v = first;
+    delete v.v2;
+    a.bindings = a.bindings.map((b) => (b.param === "v" ? { ...b, value: first } : b)).filter((b) => b.param !== "v2");
+  }
+  // A result the model bound to the wrong name (the energy at the top as the energy at the foot) is left to the scene.
+  const results = s.tier === "Q" ? s.derive(v, variant) : {};
+  for (const [key, own] of Object.entries(results))
+    if (own !== undefined && v[key] !== undefined && s.params[key]?.role === "derived") {
+      // The size alone («2,0 m/s, em sentido oposto») is the same result as its signed value.
+      const off = Math.min(Math.abs(v[key] - own), Math.abs(v[key] + own));
+      if (off <= 0.02 * Math.abs(own) || renamed({ ...v, [key]: undefined as never, ...results }, v[key]))
+        delete v[key];
+    }
   // A structure scene (queue, graph, recursion) reads its structure later, from the statement; its invariants and
   // formula still run, on its own defaults wherever the statement gave no number.
   const structure = s.tier === "E" && variant !== "rates";
@@ -163,8 +211,18 @@ export function review(ctx: Context, raw: unknown): Review {
     !registry.checkStructure?.(s, state, a.bindings, ctx.questionText, ctx.work ?? "")
   )
     reason = "Unconfirmed structure";
-  if (reason || (s.tier === "Q" && !Object.keys(v).length))
-    return { level: "R1", reason: reason ?? "Missing values", declaration: a, removed, state: initial(s, variant) };
+  // The figure ends on its own result: with none of its results in the solution, it is worked out another way there
+  // (another formula, another question), and the scene keeps to the idea.
+  const written = first !== null || confirmedBySolution(derived, ctx.work ?? "", Object.values(v));
+  if (s.tier === "Q" && (ctx.work ?? "").trim() && !written) reason ??= "Other result";
+  // The student has not seen the solution: the scene's results would give the answer away.
+  if (ctx.ideaOnly) reason ??= "Idea only";
+  if (reason || (s.tier === "Q" && !Object.keys(v).length)) {
+    reason ??= "Missing values";
+    const plain = initial(s, variant, example(s, page, v) as Values);
+    plain.locale = state.locale;
+    return { level: "R1", reason, idea: !contradicts(s, reason, page), declaration: a, removed, state: plain };
+  }
   return { level: "R0", declaration: a, removed, state };
 }
 export function validBeat(info: Review, beat: LessonBeat, index: number): LessonBeat {
@@ -234,14 +292,17 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
         : [],
     ),
   );
-  info.playable = info.level === "R0" && intervals.size >= 3;
+  const shows = info.level === "R0" || (info.level === "R1" && info.idea === true);
+  info.playable = shows && intervals.size >= 3;
   const values = info.state?.values;
   const plan = score(info.declaration.id ?? "", info.declaration.variant, values && values.from < values.to);
-  if (plan && info.level === "R0") {
+  if (plan && shows) {
     const repairs = stage(plan, beats, registry.byId(info.declaration.id!)!);
     info.repairs = repairs.done;
     info.playable = repairs.ok;
     if (!info.playable) info.reason = "Incomplete or mismatched score";
+    // The scene's own example would name symbols and numbers that are not the exercise's.
+    if (info.level === "R1") info.declaration.bindings = [];
     info.mistake = lesson.mistake;
     if (info.playable)
       for (const b of beats) {
@@ -256,7 +317,7 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
       }
   }
   if (!info.playable) {
-    if (info.level === "R0") info.reason ??= "Fewer than three narrated intervals";
+    if (shows) info.reason ??= "Fewer than three narrated intervals";
     for (const b of beats)
       if (b.scene) {
         info.removed?.push(b.scene.action + ": " + info.reason);

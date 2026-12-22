@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "As etiquetas representam nomes.",
+      "say": "Cada etiqueta é o nome de uma variável.",
       "show": [],
       "scene": {
         "action": "assign",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A primeira caixa recebe um valor.",
+      "say": "Na primeira caixa entra o valor.",
       "show": [],
       "scene": {
         "action": "assign",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A segunda recebe uma cópia.",
+      "say": "A segunda etiqueta recebe uma cópia desse valor.",
       "show": [],
       "scene": {
         "action": "assign",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "As caixas omitem tipos e dimensões.",
+      "say": "A imagem não mostra o tipo do valor.",
       "show": [],
       "scene": {
         "action": "assign",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Ambas guardam o mesmo valor.",
+      "say": "As duas caixas guardam o mesmo número.",
       "show": [],
       "scene": {
         "action": "assign",

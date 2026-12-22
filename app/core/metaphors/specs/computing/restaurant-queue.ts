@@ -27,7 +27,21 @@ export default spec({
   areas: ["other", "math", "computing"],
   concepts: ["fifo", "lifo", "bfs-queue", "arrival-service-rate", "utilization", "little-law"],
   triggers: {
-    pt: ["fila", "pilha", "clientes", "taxa de chegada", "lei de Little", "FIFO", "LIFO"],
+    pt: [
+      "fila",
+      "pilha",
+      "clientes",
+      "taxa de chegada",
+      "lei de Little",
+      "FIFO",
+      "LIFO",
+      "enqueue",
+      "dequeue",
+      "push",
+      "pop",
+      "fila fifo",
+      "pilha lifo",
+    ],
     en: ["queue", "stack", "push", "pop", "enqueue", "dequeue", "BFS", "Little’s law"],
   },
   antiTriggers: {

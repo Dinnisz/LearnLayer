@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada toque corresponde a uma sílaba métrica.",
+      "say": "Cada batida da baqueta é uma sílaba métrica.",
       "show": [],
       "scene": {
         "action": "beat",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os pontos registam os toques.",
+      "say": "A baqueta bate e cada ponto regista uma sílaba.",
       "show": [],
       "scene": {
         "action": "beat",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "A elisão pode alterar a contagem.",
+      "say": "Duas vogais seguidas podem contar como uma só.",
       "show": [],
       "scene": {
         "action": "beat",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Paramos na última sílaba tónica.",
+      "say": "A baqueta para na última sílaba tónica: são dez.",
       "show": [],
       "scene": {
         "action": "beat",

@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Os carrinhos representam moléculas.",
+      "say": "Os carros de choque são os reagentes.",
       "show": [],
       "scene": {
         "action": "collide",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Colidem e afastam-se.",
+      "say": "Os carros chocam e afastam-se.",
       "show": [],
       "scene": {
         "action": "collide",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "No recinto há novos encontros.",
+      "say": "Na pista, há sempre novos encontros.",
       "show": [],
       "scene": {
         "action": "collide",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "As moléculas não escolhem a direção.",
+      "say": "As moléculas não têm quem as conduza.",
       "show": [],
       "scene": {
         "action": "collide",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Só algumas colisões provocam reação.",
+      "say": "Só alguns choques entre carros dão reação.",
       "show": [],
       "scene": {
         "action": "collide",

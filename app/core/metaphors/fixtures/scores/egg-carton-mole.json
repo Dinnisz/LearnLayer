@@ -26,7 +26,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "A caixa agrupa ovos.",
+      "say": "A caixa junta ovos em grupos do mesmo tamanho.",
       "show": [],
       "scene": {
         "action": "pack",
@@ -38,7 +38,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Os ovos representam partículas.",
+      "say": "Os ovos são as partículas.",
       "show": [],
       "scene": {
         "action": "pack",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada fila acrescenta mais partículas.",
+      "say": "Cada fila acrescenta mais ovos ao grupo.",
       "show": [],
       "scene": {
         "action": "pack",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "limit",
-      "say": "Uma mole contém muitíssimas mais partículas.",
+      "say": "Uma mole tem muitíssimas mais partículas do que a caixa.",
       "show": [],
       "scene": {
         "action": "pack",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Dividimos a massa pela massa molar.",
+      "say": "Em vez de contar, pesamos na balança: massa a dividir pela massa molar.",
       "show": [],
       "scene": {
         "action": "pack",

@@ -735,7 +735,7 @@
   },
   "trail-on-hill": {
     "peak.thing": "Marco",
-    "peak.concept": "Multiplicador",
+    "peak.concept": "Ponto candidato",
     "trail.thing": "Trilho",
     "trail.concept": "Restrição",
     "mountain.thing": "Encosta",

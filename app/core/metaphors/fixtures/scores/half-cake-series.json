@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Fatias sucessivas.",
+      "say": "A primeira fatia é metade do bolo.",
       "show": [],
       "scene": {
         "action": "halve",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Começamos por metade.",
+      "say": "Do bolo, a fatia seguinte é metade da primeira.",
       "show": [],
       "scene": {
         "action": "halve",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada fatia vale metade da anterior.",
+      "say": "O prato junta fatias cada vez mais pequenas.",
       "show": [],
       "scene": {
         "action": "halve",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "O bolo real tem limites.",
+      "say": "Um bolo a sério não se corta para sempre.",
       "show": [],
       "scene": {
         "action": "halve",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A soma aproxima-se de um.",
+      "say": "No prato, a soma aproxima-se de um bolo inteiro.",
       "show": [],
       "scene": {
         "action": "halve",

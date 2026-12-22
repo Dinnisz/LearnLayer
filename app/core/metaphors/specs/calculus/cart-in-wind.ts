@@ -10,11 +10,20 @@ export default spec({
   version: 1,
   tier: "Q",
 
-  areas: ["math", "calculus"],
+  areas: ["math", "calculus", "physicsChemistry", "physics"],
   concepts: ["cart-in-wind"],
   triggers: {
-    pt: ["integral de linha", "campo conservativo", "trabalho de um campo"],
-    en: ["line integral", "conservative field", "work integral"],
+    pt: [
+      "integral de linha",
+      "campo conservativo",
+      "trabalho de um campo",
+      "trabalho realizado",
+      "trabalho da força",
+      "trabalho de uma força",
+      "trabalho do peso",
+      "força constante",
+    ],
+    en: ["line integral", "conservative field", "work integral", "work done", "work of a force"],
   },
   antiTriggers: { pt: ["fluxo"], en: ["flux"] },
   holds: ["Work and line integrals"],

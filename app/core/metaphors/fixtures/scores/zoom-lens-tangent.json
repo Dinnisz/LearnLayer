@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Lupa sobre o ponto.",
+      "say": "A lupa está sobre o ponto escolhido.",
       "show": [],
       "scene": {
         "action": "zoom",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Em um, ampliamos a parábola.",
+      "say": "Ampliada, a curva parece cada vez mais direita.",
       "show": [],
       "scene": {
         "action": "zoom",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A tangente tem declive dois.",
+      "say": "A reta que se vê na lupa é a tangente.",
       "show": [],
       "scene": {
         "action": "zoom",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Longe do ponto, as curvas separam-se.",
+      "say": "Longe do ponto, curva e reta separam-se.",
       "show": [],
       "scene": {
         "action": "secant",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A reta é dois xis menos um.",
+      "say": "O declive da reta é a derivada: dois.",
       "show": [],
       "scene": {
         "action": "zoom",

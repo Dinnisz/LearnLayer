@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Os guardas representam linfócitos.",
+      "say": "Os seguranças são os linfócitos.",
       "show": [],
       "scene": {
         "action": "recognize",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O cartão representa a memória imunitária.",
+      "say": "O cartão é a memória de um invasor antigo.",
       "show": [],
       "scene": {
         "action": "recognize",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O reconhecimento mobiliza defesas.",
+      "say": "À porta, o invasor é reconhecido.",
       "show": [],
       "scene": {
         "action": "recognize",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Estas também podem atacar o próprio organismo.",
+      "say": "Por vezes, a defesa ataca o próprio corpo.",
       "show": [],
       "scene": {
         "action": "recognize",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A memória permite uma resposta mais rápida.",
+      "say": "Os seguranças respondem mais depressa da segunda vez.",
       "show": [],
       "scene": {
         "action": "recognize",

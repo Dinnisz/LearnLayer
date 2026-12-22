@@ -158,3 +158,17 @@ it.each([
   const values = Object.fromEntries(Object.entries(spec.params).map(([k, p]) => [k, p.default]));
   expect(invariantFailure(spec, { ...values, [key]: n }, "standard", "")).toBe("Geometry mismatch");
 });
+
+import { shots } from "./shots";
+it("tells the model what each shot shows in the words of the reference lesson", () => {
+  const files = readdirSync(dir).map((f) => f.replace(/\.json$/, ""));
+  expect(Object.keys(shots).sort()).toEqual(files.sort());
+  for (const id of files) {
+    const raw = JSON.parse(readFileSync(dir + id + ".json", "utf8"));
+    const said: string[] = raw.beats.filter((b: { scene: unknown }) => b.scene).map((b: { say: string }) => b.say);
+    said.forEach((say, i) => {
+      const pattern = shots[id]![i]!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\bN\b/g, ".+");
+      expect(say, id + " shot " + (i + 1)).toMatch(new RegExp("^" + pattern + "$"));
+    });
+  }
+});

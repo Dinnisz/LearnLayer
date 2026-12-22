@@ -10,7 +10,18 @@ export default spec({
 
   areas: ["physicsChemistry", "physics"],
   concepts: ["piston-ac"],
-  triggers: { pt: ["corrente alternada", "valor eficaz", "tensão eficaz"], en: ["alternating current", "rms voltage"] },
+  triggers: {
+    pt: [
+      "corrente alternada",
+      "valor eficaz",
+      "tensão eficaz",
+      "varia sinusoidalmente",
+      "valor máximo da tensão",
+      "tensão alternada",
+      "tensão sinusoidal",
+    ],
+    en: ["alternating current", "rms voltage", "rms", "alternating voltage"],
+  },
   antiTriggers: { pt: ["trifásico"], en: ["three phase"] },
   holds: ["Alternating current"],
   neverFor: ["three phase"],

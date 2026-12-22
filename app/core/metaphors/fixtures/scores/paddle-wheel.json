@@ -38,7 +38,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "As setas representam o campo.",
+      "say": "As setas são o rio: o campo à volta.",
       "show": [],
       "scene": {
         "action": "drop",
@@ -50,7 +50,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A roda entra no campo.",
+      "say": "Pomos uma roda nesse rio.",
       "show": [],
       "scene": {
         "action": "drop",
@@ -62,7 +62,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A roda começa a girar.",
+      "say": "A roda gira, porque a água a empurra em volta.",
       "show": [],
       "scene": {
         "action": "drop",
@@ -74,7 +74,7 @@
     },
     {
       "kind": "limit",
-      "say": "Uma roda finita abrange pontos vizinhos.",
+      "say": "Uma roda tem tamanho; o rotacional é num só ponto.",
       "show": [],
       "scene": {
         "action": "drop",

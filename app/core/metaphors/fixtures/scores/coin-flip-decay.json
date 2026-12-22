@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O tabuleiro representa a amostra.",
+      "say": "O tabuleiro cheio de moedas é a amostra.",
       "show": [],
       "scene": {
         "action": "toss",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Cada moeda representa muitos núcleos.",
+      "say": "Lançamos as moedas: cada uma representa muitos núcleos.",
       "show": [],
       "scene": {
         "action": "toss",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A cada meia-vida resta metade, em média.",
+      "say": "A cada lançamento saem metade das moedas, em média.",
       "show": [],
       "scene": {
         "action": "toss",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Os núcleos desintegram-se continuamente, sem lançamentos.",
+      "say": "Os núcleos decaem continuamente, sem lançamentos.",
       "show": [],
       "scene": {
         "action": "toss",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Calculamos a massa restante.",
+      "say": "No tabuleiro resta a parte que ainda não decaiu.",
       "show": [],
       "scene": {
         "action": "toss",

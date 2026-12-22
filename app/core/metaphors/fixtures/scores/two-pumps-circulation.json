@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Coração, duas bombas.",
+      "say": "O coração são duas bombas lado a lado.",
       "show": [],
       "scene": {
         "action": "circulate",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Um circuito passa pelos pulmões.",
+      "say": "O circuito curto vai aos pulmões.",
       "show": [],
       "scene": {
         "action": "circulate",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O outro percorre o corpo.",
+      "say": "O circuito longo vai ao resto do corpo.",
       "show": [],
       "scene": {
         "action": "circulate",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Nos tecidos há trocas.",
+      "say": "A imagem não mostra a pressão nem os vasos a esticar.",
       "show": [],
       "scene": {
         "action": "circulate",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Circulação pulmonar e circulação sistémica.",
+      "say": "As duas bombas trabalham ao mesmo tempo.",
       "show": [],
       "scene": {
         "action": "circulate",

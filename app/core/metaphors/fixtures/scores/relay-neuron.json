@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "Os corredores representam neurónios.",
+      "say": "Os atletas são os neurónios.",
       "show": [],
       "scene": {
         "action": "relay",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O testemunho representa a mensagem.",
+      "say": "O testemunho é o sinal que passa.",
       "show": [],
       "scene": {
         "action": "relay",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "A mensagem passa entre neurónios.",
+      "say": "No intervalo entre dois atletas fica a sinapse.",
       "show": [],
       "scene": {
         "action": "relay",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Na sinapse química intervêm neurotransmissores.",
+      "say": "Na sinapse, o sinal passa por moléculas.",
       "show": [],
       "scene": {
         "action": "relay",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O próximo neurónio recebe o sinal.",
+      "say": "O neurónio seguinte recebe o sinal e continua.",
       "show": [],
       "scene": {
         "action": "relay",

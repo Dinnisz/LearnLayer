@@ -13,7 +13,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O carro prevê.",
+      "say": "O carro está no ponto onde conhecemos a função.",
       "show": [],
       "scene": {
         "action": "predict",
@@ -25,7 +25,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Em zero, parte da tangente.",
+      "say": "A seta é a tangente: a primeira previsão.",
       "show": [],
       "scene": {
         "action": "predict",
@@ -37,7 +37,7 @@
     },
     {
       "kind": "analogy",
-      "say": "O termo quadrático corrige a curva.",
+      "say": "O percurso curva-se com o termo de segunda ordem.",
       "show": [],
       "scene": {
         "action": "predict",
@@ -49,7 +49,7 @@
     },
     {
       "kind": "limit",
-      "say": "Longe, a previsão falha.",
+      "say": "Longe do ponto, a previsão falha.",
       "show": [],
       "scene": {
         "action": "predict",
@@ -61,7 +61,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Em um décimo, dá um vírgula cento e cinco.",
+      "say": "Perto do ponto, a seta quase acerta no valor.",
       "show": [],
       "scene": {
         "action": "predict",

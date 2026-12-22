@@ -30,7 +30,7 @@ export function moment(
   const limit =
     beat.kind === "limit" ? (spec.breaks.find((b) => b.id === review.declaration.breaks)?.cardKey ?? null) : null;
   const scene = beat.scene;
-  if (review.playable === false || review.level !== "R0") return null;
+  if (review.playable === false || (review.level !== "R0" && !review.playable)) return null;
   if (!scene) return null;
   let state = previous?.state ?? review.state;
   // A structural set confirms the existing pose. Rebuilding it from numeric

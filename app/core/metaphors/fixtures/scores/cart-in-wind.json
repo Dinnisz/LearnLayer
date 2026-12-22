@@ -32,7 +32,7 @@
   "beats": [
     {
       "kind": "analogy",
-      "say": "O carro recebe uma força.",
+      "say": "O carrinho está pronto a andar pela estrada.",
       "show": [],
       "scene": {
         "action": "push",
@@ -44,7 +44,7 @@
     },
     {
       "kind": "analogy",
-      "say": "As setas mostram a direção da força.",
+      "say": "As setas são o vento: a força, sempre inclinada.",
       "show": [],
       "scene": {
         "action": "push",
@@ -56,7 +56,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Só a componente longitudinal realiza trabalho.",
+      "say": "O carrinho avança: só conta a força ao longo da estrada.",
       "show": [],
       "scene": {
         "action": "push",
@@ -68,7 +68,7 @@
     },
     {
       "kind": "limit",
-      "say": "O vento real depende da velocidade relativa.",
+      "say": "O vento a sério mudaria com a velocidade.",
       "show": [],
       "scene": {
         "action": "push",
@@ -80,7 +80,7 @@
     },
     {
       "kind": "analogy",
-      "say": "Somamos o trabalho ao longo do percurso.",
+      "say": "O trabalho soma-se ao longo do caminho.",
       "show": [],
       "scene": {
         "action": "push",
