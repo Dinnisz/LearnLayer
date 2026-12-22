@@ -106,9 +106,17 @@ describe("an analogy asked aloud before the solution is on screen", () => {
     expect(lesson.beats.every((beat) => !beat.calc)).toBe(true);
     expect(lesson.summary).toBeNull();
   });
+  it("still moves the queue, whose operations are not confirmed", () => {
+    const state = play("restaurant-queue", "O que é uma fila?", null, [], true).review!.state!;
+    const slot = (u: number) => JSON.stringify(spec("restaurant-queue").simulate(state, "replayOps", 3 * u).parts);
+    expect(state.idea).toBe(true);
+    expect(new Set([0, 0.1, 0.3, 0.5, 0.9].map(slot)).size).toBe(5);
+  });
   it("leaves the voice to answer when the picture would be the answer", () => {
     const lesson = LessonIdea.kept(play("balloons-vsepr", "Qual é a geometria do NH3?", null, [], true));
     expect(lesson.beats).toEqual([]);
+    const sandwich = play("sandwich-limiting", "Qual é o reagente limitante?", null, [], true);
+    expect(LessonIdea.kept(sandwich).beats).toEqual([]);
   });
 });
 

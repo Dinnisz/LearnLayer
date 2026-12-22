@@ -81,7 +81,7 @@ export default spec({
       p(
         "left",
         "skater",
-        -0.48 - 1.6 * d * (state.readouts.v2 && !hit ? Math.min(1, v.m2 / v.m1) : 1) + shift,
+        -0.48 - 1.6 * d * (hit ? 1 : Math.min(1, v.m2 / v.m1)) + shift,
         0,
         0,
         1,

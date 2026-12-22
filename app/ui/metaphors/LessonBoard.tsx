@@ -20,6 +20,7 @@ export function LessonBoard(props: BoardProps) {
   const { spec, state, t } = props;
   const { values: v, readouts: r } = state;
   const fmt = (n: number) => n.toLocaleString(state.locale ?? "pt-PT", { maximumSignificantDigits: 5 });
+  if (state.idea) return null;
   let result = "";
   switch (spec.id) {
     case "rope-wave":

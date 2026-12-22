@@ -67,3 +67,15 @@ it("names competitive inhibition in both locales for the blocked enzyme", () => 
   expect(translatorFor("pt-PT", "windows")(key)).toBe("Inibição competitiva");
   expect(translatorFor("en", "windows")(key)).toBe("Competitive inhibition");
 });
+
+it("writes no result when the scene only tells the idea", () => {
+  for (const { ctx, analogy } of Object.values(samples)) {
+    const spec = MetaphorCatalog.byId(analogy.id)!;
+    const metaphors = [{ id: analogy.id, version: MetaphorCatalog.version }];
+    const state = review({ ...ctx, language: "pt", metaphors, ideaOnly: true }, analogy).state!;
+    expect(state.idea, analogy.id).toBe(true);
+    const t = translatorFor("pt-PT", "windows");
+    const board = <LessonBoard {...{ spec, state, t }} shot={4} progress={1} linear={1} u={1} cast={[]} answer />;
+    expect(renderToStaticMarkup(board), analogy.id).toBe("");
+  }
+});

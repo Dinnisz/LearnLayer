@@ -103,6 +103,8 @@ export interface MetaphorState<P extends string = string> {
   values: Readonly<Record<P, number>>;
   variant: string;
   readouts: Readonly<Partial<Record<P, string>>>;
+  /** The scene plays its own example: no result, number or name of it is written, for none is the exercise's. */
+  idea?: boolean;
 }
 
 export interface InvariantResult {

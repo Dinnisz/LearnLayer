@@ -20,6 +20,8 @@ export function ScorePlayback({ id, loud, seconds }: { id: string; loud: boolean
     const ctx = {
       ...raw.ctx,
       language: "pt" as const,
+      // &idea: as told before the solution is on screen, with none of the exercise's numbers.
+      ideaOnly: new URLSearchParams(location.search).has("idea"),
       metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
     };
     const lesson = validate(ctx, MascotLessons.decode(JSON.stringify({ ...raw, summary: null })));

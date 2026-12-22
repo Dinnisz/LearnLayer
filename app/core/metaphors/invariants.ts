@@ -31,6 +31,8 @@ export function assumed(id: string, page: string): Values {
 
 /** Scenes whose drawing is itself the answer (a molecule, an occupancy): another example would be a wrong answer. */
 const exact = new Set(["balloons-vsepr", "orbital-hotel", "water-circuit"]);
+/** Scenes that end on which of the exercise's things runs out: the question itself, while the student is solving it. */
+export const tellsAnswer = new Set(["sandwich-limiting"]);
 /** Scenes drawn on one curve or field that still tell the truth about others of the same kind. */
 const alike: Record<string, RegExp> = {
   "zoom-lens-tangent": /x\s*(?:²|\^\{?2|2\b)/,
@@ -50,6 +52,12 @@ export function example(s: MetaphorSpec, page: string, v: Values): Partial<Value
     /abaixador|baixar|reduz\w* a tensao|step-?down|lower the voltage/i.test(plain(page)) ||
     (volts.length > 1 && volts[0]! > volts[1]!);
   return lowers ? { Np: s.params.Ns!.default, Ns: s.params.Np!.default } : {};
+}
+/** The queue only moves with operations: when the exercise's are not confirmed, three unnamed people come and two go. */
+export function exampleOps(s: MetaphorSpec, variant: string): { items: string[]; ops: string[] } | null {
+  if (s.id !== "restaurant-queue" || variant === "rates") return null;
+  const [enter, leave] = variant === "lifo" ? ["push", "pop"] : ["enqueue", "dequeue"];
+  return { items: [], ops: [`${enter} A`, `${enter} B`, leave!, `${enter} C`, leave!] };
 }
 /** Whether the scene's own example would tell the student something false about this exercise. */
 export function contradicts(s: MetaphorSpec, reason: string, page: string): boolean {

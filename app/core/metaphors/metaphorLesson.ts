@@ -11,7 +11,9 @@ import {
   contradicts,
   firstSpeed,
   example,
+  exampleOps,
   renamed,
+  tellsAnswer,
   invariantFailure,
   presetMatches,
 } from "./invariants";
@@ -221,7 +223,10 @@ export function review(ctx: Context, raw: unknown): Review {
     reason ??= "Missing values";
     const plain = initial(s, variant, example(s, page, v) as Values);
     plain.locale = state.locale;
-    return { level: "R1", reason, idea: !contradicts(s, reason, page), declaration: a, removed, state: plain };
+    plain.idea = true;
+    Object.assign(plain, exampleOps(s, variant));
+    const idea = !contradicts(s, reason, page) && !(ctx.ideaOnly && tellsAnswer.has(s.id));
+    return { level: "R1", reason, idea, declaration: a, removed, state: plain };
   }
   return { level: "R0", declaration: a, removed, state };
 }

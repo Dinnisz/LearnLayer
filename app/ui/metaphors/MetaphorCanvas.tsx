@@ -665,7 +665,7 @@ export default function MetaphorCanvas({
             : pose;
         if (shot != null && shot < 2 && id === "stall.sign") continue;
         if (f.presence === 0 || !f.label || (id === "angleArc" && rows.some((r) => r.id === id))) continue;
-        if (!shownBadge(id, spec.id)) continue;
+        if (!shownBadge(id, spec.id) || state.idea) continue;
         const node = items[index++],
           obj = group.children.find((c) => c.name === id);
         if (!node || !obj) continue;

@@ -447,7 +447,7 @@ Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referên
 - `launched` passa a ser `scored`: 90 cenas. `sieve-osmosis` volta, com lição de referência nova.
 - Aulas pedidas ao modelo da app (deepseek-v4.1-flash): 90 perguntas, uma por cena. Tocam 89. `car-prediction-taylor` recusa o cosseno, que a cena não sabe desenhar.
 - Perguntas novas, que não serviram para afinar nada: 40, tocam 39. A que não toca é uma velocidade que sobe e depois desce (`speedometer-odometer` só sobe).
-- Pedido por voz sem resolução: todas as cenas tocam só com a ideia, menos as três cuja imagem seria a resposta ou outra função (`balloons-vsepr`, `orbital-hotel`, `car-prediction-taylor`), que ficam para a voz.
+- Pedido por voz sem resolução: todas as cenas tocam só com a ideia, menos as quatro cuja imagem seria a resposta ou outra função (`balloons-vsepr`, `orbital-hotel`, `sandwich-limiting`, `car-prediction-taylor`), que ficam para a voz.
 - Voz da app (Gemini Flash TTS, Achernar), 54 frases de 11 aulas: mediana de 7,7 s por frase e 30 a 47 s por aula de cinco frases. O avanço da imagem segue a voz pela posição no texto. Medido nas pausas de pontuação, o desvio é de 0,18 s na mediana e 0,7 s no pior caso. A naturalidade da voz não foi avaliada.
 - `liveLessons.test.ts` guarda os casos que falharam ao vivo.
 - `endpoints.json`: mudaram só as duas poses de `vending-machine-photoelectric` (a moeda entra na ranhura).
