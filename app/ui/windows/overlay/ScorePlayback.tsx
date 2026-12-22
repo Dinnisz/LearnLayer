@@ -4,6 +4,7 @@ import { MetaphorSelector } from "@core/metaphors/selection";
 import { MetaphorCatalog } from "@core/metaphors/catalog";
 import { validate } from "@core/metaphors/metaphorLesson";
 import { moment, type Moment } from "@core/metaphors/metaphorScript";
+import { illustration } from "@core/metaphors/illustration";
 import { MascotLessons } from "@core/lesson/mascotLesson";
 import { translatorFor } from "@core/i18n";
 import MetaphorCanvas from "../../metaphors/MetaphorCanvas";
@@ -34,6 +35,14 @@ export function ScorePlayback({
       metaphors: MetaphorSelector.scored({ question: raw.ctx.questionText, work: raw.ctx.work }),
     };
     const lesson = validate(ctx, MascotLessons.decode(JSON.stringify({ ...raw, summary: null })));
+    // &picture=<statement>: the same shots as the number-free picture of another exercise.
+    const picture = new URLSearchParams(location.search).get("picture");
+    const scene = MetaphorCatalog.byId(id);
+    if (picture && scene && lesson.review) {
+      const state = illustration(scene, lesson.review.state?.variant ?? scene.variants[0]!, {}, picture, "");
+      if (!state) return [];
+      Object.assign(lesson.review, { level: "R1", illustration: true, state });
+    }
     const out: Moment[] = [];
     let prev: Moment | null = null;
     for (const b of lesson.beats) {

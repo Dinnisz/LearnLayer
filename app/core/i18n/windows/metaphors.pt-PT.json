@@ -374,9 +374,9 @@
     "title": "Tabuleiro de moedas"
   },
   "gears-transformer": {
-    "drive.thing": "Roda pequena",
+    "drive.thing": "Roda do primário",
     "drive.concept": "Primário",
-    "driven.thing": "Roda maior",
+    "driven.thing": "Roda do secundário",
     "driven.concept": "Secundário",
     "breaks.bound-1.card": "As engrenagens funcionam a rodar sempre no mesmo sentido; o transformador só funciona com corrente alternada.",
     "breaks.bound-2.card": "Um transformador real perde energia.",

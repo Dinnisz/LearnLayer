@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import questions from "./fixtures/examWording.json";
 import { MetaphorCatalog } from "./catalog";
+import { agrees, invariantFailure } from "./invariants";
 import { contradicted, illustration, isBarbara, turns } from "./illustration";
+import { initial } from "./spec";
 import { requested } from "./intent";
 import { launched } from "./integrated";
 import { MetaphorSelector } from "./selection";
@@ -86,12 +88,25 @@ describe("a scene as a picture, with no numbers", () => {
       values: { total: 8 },
     });
   });
+  it("carries no result of its own, and points at the column asked for", () => {
+    const thrown = draw("galton-board", "Lança-se uma moeda 8 vezes. Probabilidade de sair face exatamente 5 vezes?");
+    expect(thrown).toMatchObject({ pictured: true, values: { n: 8, k: 5 } });
+    expect(draw("galton-board", "Lança-se uma moeda 8 vezes.")?.values.k).toBe(4);
+  });
   it("knows a step-up transformer from a step-down one", () => {
     const text = "Um transformador tem 1000 espiras no primário e 50 espiras no secundário.";
     expect(turns(text)).toEqual([1000, 50]);
     expect(draw("gears-transformer", text)?.values).toMatchObject({ Np: 100, Ns: 50 });
     expect(draw("gears-transformer", text.replace("1000", "20"))?.values).toMatchObject({ Np: 50, Ns: 100 });
     expect(draw("gears-transformer", "Um transformador ideal.")).toBeNull();
+    const wheels = (Np: number, Ns: number) => {
+      const spec = MetaphorCatalog.byId("gears-transformer")!;
+      const { parts } = spec.simulate(initial(spec, "standard", { Np, Ns }), "turn", 1.5);
+      return [parts.drive!.scale![0], parts.driven!.scale![0]] as const;
+    };
+    // The side with more turns is the larger wheel.
+    expect(wheels(1000, 50)[0]).toBeGreaterThan(wheels(1000, 50)[1]);
+    expect(wheels(50, 1000)[0]).toBeLessThan(wheels(50, 1000)[1]);
   });
   it("shows nested sets only for a syllogism that chains", () => {
     expect(
@@ -119,5 +134,23 @@ describe("a scene as a picture, with no numbers", () => {
     expect(contradicted("Incomplete rate model")).toBe(false);
     const other = MetaphorCatalog.all().find((s) => !launched.includes(s.id))!;
     expect(illustration(other, other.variants[0]!, {}, "", "")).toBeNull();
+  });
+});
+
+describe("comparing with the written solution", () => {
+  const spring = MetaphorCatalog.byId("spring-mass")!;
+  const failure = (work: string) => invariantFailure(spring, { m: 0.5, k: 200, amplitude: 0.1 }, "standard", work);
+  it("reads the result of a line, not the first number of its formula", () => {
+    expect(failure("T = 2π √(m/k)\nT = 2π √(0,50/200) = 0,31 s")).toBeNull();
+    expect(failure("T = 2π √(0,50/200) = 0,62 s")).toBe("Solution mismatch: period");
+    expect(failure("T = 2π √(m/k)\nω = 20 rad/s")).toBeNull();
+    expect(failure("T = 0,62 s")).toBe("Solution mismatch: period");
+  });
+  it("accepts a rounded value and still refuses a wrong one", () => {
+    expect(agrees("0.31", 0.31416)).toBe(true);
+    expect(agrees("0.32", 0.31416)).toBe(false);
+    expect(agrees("0.3", 0.36)).toBe(false);
+    expect(agrees("2", 2.4)).toBe(false);
+    expect(agrees("1.2e5", 124650)).toBe(true);
   });
 });

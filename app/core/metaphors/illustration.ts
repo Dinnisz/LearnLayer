@@ -152,7 +152,11 @@ const rules: Record<string, (x: Exercise) => Drawn> = {
   "galton-board": ({ v, question }) => {
     const said = /(\d+)\s*(?:vezes|times|lan[cç]amentos|tosses|provas|trials)/i.exec(formulaText(question));
     const n = between(v.n ?? (said ? Number(said[1]) : undefined), 3, 8);
-    return n ? { values: { n, p: v.p ?? 0.5, k: Math.min(n, v.k ?? 3) } } : null;
+    if (!n) return null;
+    // «exatamente 5 caras» in 8 throws: the column of 5. Not said, the middle one.
+    const p = v.p ?? 0.5,
+      asked = /(?:exa[ct]*tamente|exactly|sair|obter|get)\D{0,24}(\d+)/i.exec(formulaText(question));
+    return { values: { n, p, k: between(v.k ?? (asked ? Number(asked[1]) : undefined), 0, n) ?? Math.round(n * p) } };
   },
   "marble-bag": ({ text, question }) => {
     const total = balls(question);
@@ -176,7 +180,7 @@ export function illustration(
 ): MetaphorState | null {
   if (!launched.includes(s.id)) return null;
   const drawn = rules[s.id]?.({ text: fold(question + "\n" + work), question, work, variant, v });
-  return drawn ? initial(s, drawn.variant ?? variant, drawn.values) : null;
+  return drawn ? { ...initial(s, drawn.variant ?? variant, drawn.values), pictured: true } : null;
 }
 
 /** The app found the exercise saying otherwise, rather than not finding it: no picture then. */

@@ -2,7 +2,28 @@ import type { MetaphorSpec } from "./types";
 import type { Values } from "./spec";
 import { law } from "./evidence";
 import { plain } from "./binding";
+/** A printed result agrees when it is within 1 %, or is the value rounded to the digits it is written with. */
+export function agrees(printed: string, value: number): boolean {
+  const [digits = "", power = "0"] = printed.toLowerCase().split("e");
+  const decimals = digits.split(".")[1]?.length ?? 0;
+  // Only digits after the point are taken as rounding: a bare «2» is not «2.4 rounded».
+  const rounding = decimals > 0 ? 0.5 * 10 ** (Number(power) - decimals) : 0;
+  return Math.abs(Number(printed) - value) <= Math.max(1e-9, 0.01 * Math.abs(value), rounding * (1 + 1e-9));
+}
+/** The number a line ends on after «name =»: «T = 2π√(0.5/200) = 0.31 s» says 0.31, and «T = 2π√(m/k)» says none. */
+function results(text: string, name: string): string[] {
+  const found = text.matchAll(new RegExp("(?:^|[^\\p{L}\\d])" + name + "\\s*[=≈]([^\\n;]*)", "gu"));
+  return Array.from(found).flatMap((m) => {
+    for (const side of m[1]!.split(/[=≈]/)) {
+      const n = /^\s*([-+]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?![\d.])(?!\s*[π√×*/^(+·⋅∙-])/iu.exec(side);
+      if (n) return [n[1]!];
+    }
+    return [];
+  });
+}
 export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, work: string) {
+  // Line by line, so a formula is never read together with the next line's result.
+  const lines = work.split("\n").map(plain).join("\n");
   if (s.tier === "Q" && !["water-circuit", "bucket-rate"].includes(s.id)) {
     const outputs = s.derive(v, variant);
     const derived = Object.entries(s.params).filter(([, p]) => p.role === "derived");
@@ -27,14 +48,7 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
       for (const symbol of p.symbols) {
         const name = plain(symbol);
         if (!/^[\p{L}\d]+$/u.test(name)) continue;
-        const pattern = new RegExp(
-          "(?:^|[^\\p{L}\\d])" + name + "\\s*[=≈]\\s*([-+]?\\d+(?:\\.\\d+)?(?:e[+-]?\\d+)?)",
-          "gu",
-        );
-        for (const m of plain(work).matchAll(pattern)) {
-          if (Math.abs(Number(m[1]) - expected) > Math.max(1e-9, 0.01 * Math.abs(expected)))
-            return "Solution mismatch: " + key;
-        }
+        if (results(lines, name).some((n) => !agrees(n, expected))) return "Solution mismatch: " + key;
       }
     }
   }
@@ -46,9 +60,9 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
     for (const m of plain(work).matchAll(
       /(?:^|[^\p{L}\d])(I[123]?|Req)\s*[=≈]\s*(?:[\d.]+\s*\/\s*[\d.]+\s*=\s*)?([\d.]+)\s*(mA|A|kΩ|Ω)/gu,
     )) {
-      const actual = Number(m[2]) * (m[3] === "mA" ? 0.001 : m[3] === "kΩ" ? 1000 : 1);
+      const scale = m[3] === "mA" ? 0.001 : m[3] === "kΩ" ? 1000 : 1;
       const target = expected[m[1] === "Req" ? "req" : "flow" + m[1].slice(1)];
-      if (target != null && Math.abs(actual - target) > 0.01 * Math.abs(target)) return "Solution mismatch";
+      if (target != null && !agrees(m[2]!, target / scale)) return "Solution mismatch";
     }
   }
   return null;

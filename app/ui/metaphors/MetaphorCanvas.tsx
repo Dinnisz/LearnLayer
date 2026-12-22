@@ -875,7 +875,7 @@ export default function MetaphorCanvas({
               piece.text
             ),
           )}
-          {shot === 4 && !quiet.board && (
+          {shot === 4 && !quiet.board && !state.pictured && (
             <LessonBoard
               t={t}
               linear={to}

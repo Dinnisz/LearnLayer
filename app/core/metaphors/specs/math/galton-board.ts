@@ -60,7 +60,15 @@ export default spec({
       const rows = Math.min(8, Math.max(3, Math.round(v.n))),
         tight = Math.min(1.15, 6 / rows);
       return [
-        p("bead", "sphere", 0.33 * Math.sin(rows * pi * u), 1.81 - 2.37 * u + 0.14 * pulse((u * rows) % 1), 0, 0.21),
+        // It zigzags down to the column the question asks about.
+        p(
+          "bead",
+          "sphere",
+          0.33 * Math.sin(rows * pi * u) + (Math.min(rows, v.k) - rows / 2) * 0.69 * tight * u,
+          1.81 - 2.37 * u + 0.14 * pulse((u * rows) % 1),
+          0,
+          0.21,
+        ),
         ...seq(rows, (i) =>
           seq(i + 1, (j) =>
             p("pegs." + i + "." + j, "sphere", (j - i * 0.5) * 0.69 * tight, 1.39 - i * 0.38 * tight, 0, 0.125 * tight),

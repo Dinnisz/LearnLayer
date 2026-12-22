@@ -174,8 +174,8 @@
     "token.thing": "Coin"
   },
   "gears-transformer": {
-    "drive.thing": "Small gear",
-    "driven.thing": "Large gear"
+    "drive.thing": "Primary gear",
+    "driven.thing": "Secondary gear"
   },
   "dance-couples-equilibrium": {
     "solo.thing": "Dancers"

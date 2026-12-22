@@ -347,6 +347,7 @@ export class MascotLessonProvider {
     );
     const fallback = LessonRequests.fallback(request);
     let tooWeak = false;
+    let spare: MascotLesson | null = null;
     try {
       const completion = await this.services
         .client({ model: LessonRequests.modelID(request), continuesExplanation: true })
@@ -379,8 +380,11 @@ export class MascotLessonProvider {
         const heard = feed.beats.length;
         const played = structuredClone([...feed.beats, ...pending, ...last]);
         const lesson = validate(request, MascotLessons.finished(whole, played));
-        if (heard === 0 && fallback && LessonRequests.missesScene(request, lesson)) tooWeak = true;
-        else {
+        if (heard === 0 && fallback && LessonRequests.missesScene(request, lesson)) {
+          tooWeak = true;
+          // A sound lesson without its scene is still better than none.
+          spare = this.traced(request, lesson, completion.content);
+        } else {
           feed.review = lesson.review;
           feed.finish(this.traced(request, lesson, completion.content));
         }
@@ -394,7 +398,15 @@ export class MascotLessonProvider {
       pending.forEach((b) => feed.append({ ...b, scene: null }));
       feed.end(error);
     }
-    if (tooWeak && fallback) feed.finish(await this.lesson(fallback));
+    if (tooWeak && fallback) {
+      const kept = spare;
+      feed.finish(
+        await this.lesson(fallback).catch((error: unknown) => {
+          if (kept && !signal?.aborted) return kept;
+          throw error;
+        }),
+      );
+    }
   }
 
   /** One call, not streamed. On the lesson model, a failure or a reply that is short or skips a step is asked of
@@ -402,14 +414,22 @@ export class MascotLessonProvider {
   async lesson(request: LessonRequest): Promise<MascotLesson> {
     const fallback = LessonRequests.fallback(request);
     if (!fallback) return this.ask(request, 2);
+    let spare: MascotLesson | null = null;
     try {
       const lesson = await this.ask(request, 1);
-      if (LessonRequests.isGoodEnough(request, lesson.beats) && !LessonRequests.missesScene(request, lesson))
-        return lesson;
+      if (LessonRequests.isGoodEnough(request, lesson.beats)) {
+        if (!LessonRequests.missesScene(request, lesson)) return lesson;
+        spare = lesson;
+      }
     } catch {
       // Sonnet answers instead.
     }
-    return this.ask(fallback, 2);
+    try {
+      return await this.ask(fallback, 2);
+    } catch (error) {
+      if (spare) return spare;
+      throw error;
+    }
   }
 
   private async ask(request: LessonRequest, attempts: number): Promise<MascotLesson> {

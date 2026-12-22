@@ -92,6 +92,8 @@ export interface MetaphorSpec<P extends string = string> {
 }
 
 export interface MetaphorState<P extends string = string> {
+  /** A picture of the idea, its values not confirmed: no number may be written from it (illustration.ts). */
+  pictured?: boolean;
   locale?: "pt-PT" | "en";
   ideal?: boolean;
   damped?: boolean;
