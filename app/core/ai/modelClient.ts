@@ -514,13 +514,16 @@ export class ModelClient {
           continue;
         }
         if (
-          failure?.kind === "http" &&
-          failure.status === 400 &&
+          isBadRequest &&
           (includesFolded(message, "grammar is too large") ||
-            (includesFolded(message, "schema") && includesFolded(message, "too")))
+            (includesFolded(message, "schema") && includesFolded(message, "too")) ||
+            // Through the backend the provider's own reason is replaced by these words.
+            includesFolded(message, "provider returned error"))
         ) {
-          if (looseSchemas.has(request.schemaName)) throw error;
-          looseSchemas.add(request.schemaName);
+          // Only for the model that refused it: the others keep enforcing the schema.
+          const refused = model + " " + request.schemaName;
+          if (looseSchemas.has(request.schemaName) || looseSchemas.has(refused)) throw error;
+          looseSchemas.add(refused);
           continue;
         }
         throw error;
@@ -541,7 +544,7 @@ export class ModelClient {
       // Room for the whole JSON; a cut-off reply can't be read at all.
       max_tokens: maxTokens,
     };
-    if (looseSchemas.has(request.schemaName)) {
+    if (looseSchemas.has(request.schemaName) || looseSchemas.has(model + " " + request.schemaName)) {
       // Too big to enforce: describe it instead, and ask for JSON.
       const described = foundationJSON(request.schema);
       body.response_format = { type: "json_object" };

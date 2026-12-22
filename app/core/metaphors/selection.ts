@@ -13,6 +13,7 @@ export type Selection = {
   doubt?: string | null;
   emphasis?: Emphasis;
 };
+import { aside, cues, foldedForCues, without } from "./cues";
 import { fold, requested, terms } from "./intent";
 const index = new Map<string, Set<string>>();
 for (const ids of concepts.values())
@@ -56,14 +57,14 @@ export const MetaphorSelector = {
     const area = /econom/.test(named) ? "economics" : /filosof|philos|logic/.test(named) ? "logic" : routed;
     const reading = area === "reading" || /portugues|historia|ingles|lingua|english|history/.test(fold(subject ?? ""));
     if (!asked && (reading || emphasis === "less")) return [];
-    const text = fold([question, work, doubt].join(" "));
+    const text = without(fold([question, work, doubt].join(" ")));
     // What the student was asked, or asks, says more about the topic than a word of the written solution.
     const matches = new Map<string, Map<string, number>>();
     for (const [source, weight] of [
       [question + " " + (doubt ?? ""), 10],
       [work ?? "", 4],
     ] as const) {
-      const tokens = terms(source);
+      const tokens = terms(without(fold(source)));
       for (let i = 0; i < tokens.length; i++)
         for (let n = 1; n <= longest && i + n <= tokens.length; n++) {
           const phrase = tokens.slice(i, i + n).join(" ");
@@ -78,8 +79,11 @@ export const MetaphorSelector = {
     for (const [id, shape] of shapes)
       if (!matches.has(id) && shape.test(question) && !(id === "balance-scale" && /x\s*(?:[²³]|\^)/.test(question)))
         matches.set(id, new Map([["shape", 10]]));
+    // The exam's own wording counts as one trigger, and only for a scene its triggers missed.
+    for (const id of cues(question, foldedForCues(question)))
+      if (!matches.has(id)) matches.set(id, new Map([["cue", 10]]));
     const has = (word: string) => (" " + text + " ").includes(" " + fold(word) + " ");
-    const asks = " " + fold(question + " " + (doubt ?? "")) + " ";
+    const asks = " " + aside(fold(question + " " + (doubt ?? ""))) + " ";
     const excluded = (word: string) => asks.includes(" " + fold(word) + " ");
     const choices = Array.from(matches).flatMap(([id, hits]) => {
       const s = MetaphorCatalog.byId(id)!;
@@ -108,7 +112,7 @@ export const MetaphorSelector = {
     });
     // An illustrative scene gives way to one that shows the exercise's own numbers or structure, unless it fits better.
     const strong = Math.max(0, ...choices.filter((c) => c.tier !== "I").map((c) => c.score));
-    let remaining = 4200;
+    let remaining = 4500;
     return choices
       .filter((c) => c.tier !== "I" || c.score > strong)
       .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))

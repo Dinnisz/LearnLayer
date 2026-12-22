@@ -82,7 +82,8 @@ export default spec({
         p("dial", "gauge", -1.26, 0.11, 0, 1.3, -1.7 * u),
         p("length", "count", 1.24, 0.15, 0, 1.17, 0, true, {
           label:
-            u < 1
+            // Counted only for the exercise's own law; as an illustration the counter carries no digits.
+            u < 1 && state.readouts.distance
               ? ((state.values.a + u * (state.values.b - state.values.a)) ** 2 - state.values.a ** 2).toLocaleString(
                   state.locale ?? "pt-PT",
                   { maximumFractionDigits: 2 },

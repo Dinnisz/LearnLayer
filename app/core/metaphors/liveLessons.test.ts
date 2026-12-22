@@ -6,7 +6,8 @@ import { LessonIdea } from "../lesson/lessonIdea";
 import { validate } from "./metaphorLesson";
 import { MetaphorCatalog } from "./catalog";
 import { MetaphorSelector } from "./selection";
-import { confirmedBySolution, contradicts, example, firstSpeed } from "./invariants";
+import { illustration } from "./illustration";
+import { confirmedBySolution, contradicts, firstSpeed } from "./invariants";
 import { mentions } from "./narration";
 import { score } from "./score";
 import { initial } from "./spec";
@@ -92,11 +93,13 @@ describe("a scene whose own example must not mislead", () => {
   });
   it("draws the big wheel first for a transformer that lowers the voltage", () => {
     const gears = spec("gears-transformer");
-    const own = { Np: gears.params.Np!.default, Ns: gears.params.Ns!.default };
-    expect(example(gears, "A tensão passa de 230 V para 12 V.", {})).toEqual({ Np: own.Ns, Ns: own.Np });
-    expect(example(gears, "A tensão passa de 12 V para 230 V.", {})).toEqual({});
-    expect(example(gears, "Tem Np = 100 e Ns = 50.", {})).toEqual({ Np: own.Ns, Ns: own.Np });
-    expect(example(gears, "", { Np: 2000, Ns: 100 })).toEqual({ Np: 2000, Ns: 100 });
+    const coils = (question: string) => {
+      const drawn = illustration(gears, "standard", {}, question, "");
+      return drawn && drawn.values.Np! > drawn.values.Ns!;
+    };
+    expect(coils("A tensão passa de 230 V para 12 V.")).toBe(true);
+    expect(coils("A tensão passa de 12 V para 230 V.")).toBe(false);
+    expect(coils("Tem Np = 100 e Ns = 50.")).toBe(true);
     const sizes = (Np: number, Ns: number) => {
       const { parts } = gears.simulate(initial(gears, "standard", { Np, Ns }), "turn", 1);
       return JSON.stringify([parts.drive!.scale, parts.driven!.scale]);

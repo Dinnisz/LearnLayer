@@ -327,6 +327,26 @@ describe("the request", () => {
     ]);
   });
 
+  it("a schema the provider refuses through the backend is described next time, for that model only", async () => {
+    const refusal = '{"error":{"code":"upstream_rejected","message":"Provider returned error"}}';
+    const named = { ...request, schemaName: "refused-by-one" };
+    const types = (api: ReturnType<typeof scriptedAPI>) =>
+      api.requests.map((sent) => (sent.body.response_format as { type: string }).type);
+    const one = scriptedAPI([
+      { status: 400, body: refusal },
+      { status: 200, body: completion("{}") },
+    ]);
+    await new ModelClient(one.environment, { model: "picky" }).complete(named);
+    expect(types(one)).toEqual(["json_schema", "json_object"]);
+    const other = scriptedAPI([{ status: 200, body: completion("{}") }]);
+    await new ModelClient(other.environment, { model: "easy" }).complete(named);
+    expect(types(other)).toEqual(["json_schema"]);
+    // Refused again without the schema: that is the answer.
+    const again = scriptedAPI([{ status: 400, body: refusal }]);
+    await expect(new ModelClient(again.environment, { model: "picky" }).complete(named)).rejects.toThrow();
+    expect(again.requests).toHaveLength(1);
+  });
+
   it("a cut-off reply is reported with what came, and still counted", async () => {
     const api = scriptedAPI([{ status: 200, body: completion('{"a":', "length") }]);
     const failure = await new ModelClient(api.environment, { model: "m" })

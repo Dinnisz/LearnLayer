@@ -1,6 +1,7 @@
 // MascotLessonTests.swift, the provider's cases: which model teaches, Sonnet behind the lesson model, every step lit,
 // one call per lesson, and the first beat said before the reply has finished arriving. Scripted: nothing is spent.
 
+import { MetaphorCatalog } from "../metaphors/catalog";
 import { describe, expect, it } from "vitest";
 import ammonia from "../metaphors/fixtures/ammonia.lesson.json";
 import sample from "../metaphors/fixtures/ammonia.sample.json";
@@ -179,6 +180,26 @@ describe("MascotLessonProvider", () => {
     const lesson = await provider.lesson(request());
     expect(lesson.beats[0]!.say).toBe("Só o primeiro passo.");
     expect(calls.length).toBeGreaterThan(1);
+  });
+
+  it("asks Sonnet for the scene the student asked for, and keeps the first lesson when Sonnet has nothing", async () => {
+    const wanted = () => request({ doubt: "Dá-me uma analogia", metaphors: [MetaphorCatalog.byId("water-circuit")!] });
+    const analogy = reply([
+      { ...beat("Imagina dois canos, a água divide-se pelos dois.", 1), kind: "analogy" },
+      beat("Mais caminhos, menos oposição.", 2),
+      beat("Por isso a corrente total sobe.", null),
+    ]);
+    for (const ask of ["lesson", "feed"] as const) {
+      const none = scripted({ [AISettings.lessonModel]: analogy, [AISettings.strongModel]: "nothing" });
+      const lesson =
+        ask === "lesson" ? await none.provider.lesson(wanted()) : await none.provider.feed(wanted()).whole();
+      expect(lesson.beats[0]!.say).toBe("Imagina dois canos, a água divide-se pelos dois.");
+      if (ask === "lesson") expect(none.calls).toContain(AISettings.strongModel);
+    }
+    // Not asked for: nobody is asked twice.
+    const plain = scripted({ [AISettings.lessonModel]: good, [AISettings.strongModel]: good });
+    await plain.provider.lesson(request({ metaphors: [MetaphorCatalog.byId("water-circuit")!] }));
+    expect(plain.calls).toEqual([AISettings.lessonModel]);
   });
 
   it("keeps an analogy asked before the solution apart, with the lesson model and nothing of the solution", async () => {

@@ -47,7 +47,7 @@ export default spec({
     {
       id: "stepDown",
       phases: [0, 0.3, 1],
-      shows: "swap the coils (step-down): the small gear spins faster, less voltage and more current",
+      shows: "swap the coils: the smaller wheel is the side with fewer turns, less voltage and more current",
       sets: [],
       seconds: 3.5,
     },
@@ -66,17 +66,19 @@ export default spec({
       const v = state.values;
       // stepDown: the turns swap (Np ↔ Ns). The gears trade sizes first, then the driven one turns Np/Ns times as fast,
       // as Is = Ip Np / Ns does with the turns swapped.
-      // The coil with more turns is the bigger gear.
       const down = action === "stepDown",
-        traded = down ? ramp(raw, 0, 0.3) : 0,
-        swap = v.Np > v.Ns ? 1 - traded : traded,
+        swap = down ? ramp(raw, 0, 0.3) : 0,
         u = down ? ramp(raw, 0.3, 1) : raw,
-        ratio = down ? v.Ns / v.Np : v.Np / v.Ns,
         big = 1.79,
-        gap = -1.21 + 0.31 * swap;
+        // The side with more turns is the larger wheel, so a step-down transformer starts with the large one driving.
+        start = v.Np > v.Ns ? 1 : v.Np === v.Ns ? 0.5 : 0,
+        large = start + (1 - 2 * start) * swap,
+        // Two meshed wheels cannot differ in speed by more than their sizes say, whatever the number of turns.
+        ratio = Math.min(2, Math.max(0.5, down ? v.Ns / v.Np : v.Np / v.Ns)),
+        gap = -1.21 + 0.31 * large;
       return [
-        p("drive", "gear", gap, 0, 0, 1 + (big - 1) * swap, 6 * u),
-        p("driven", "gear", 0.9 + 0.31 * swap, 0, 0, big - (big - 1) * swap, -6 * u * ratio + 0.26),
+        p("drive", "gear", gap, 0, 0, 1 + (big - 1) * large, 6 * u),
+        p("driven", "gear", 0.9 + 0.31 * large, 0, 0, big - (big - 1) * large, -6 * u * ratio + 0.26),
       ];
     },
     () => ({ yaw: -0.12, pitch: 0.27 }),

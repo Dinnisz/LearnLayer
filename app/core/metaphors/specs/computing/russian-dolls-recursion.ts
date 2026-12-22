@@ -62,18 +62,26 @@ export default spec({
   ...compose(
     (state, _a, u) => {
       const v = state.values;
+      // Side by side without touching, all standing on the same floor: the whole row fits the picture.
+      const whole = seq(v.depth, (i) => 1.09 - 0.13 * i),
+        row = whole.reduce((sum, s) => sum + 1.36 * s + 0.1, -0.1),
+        fit = Math.min(1, 5.5 / row);
       return seq(v.depth, (i) => {
-        const s = 1.09 - 0.13 * i,
-          x = (i - (v.depth - 1) * 0.5) * Math.min(1.3, 5 / v.depth) * ramp(u, 0.04, 0.62);
+        const s = fit * whole[i]!,
+          before = whole.slice(0, i).reduce((sum, w) => sum + 1.36 * w + 0.1, 0),
+          x = fit * (before + 0.68 * whole[i]! - row / 2) * ramp(u, 0.04, 0.62),
+          y = -1.35 + 0.94 * s;
         return [
-          p("dolls." + i, "sphere", x, -0.33, 0, [s, 1.38 * s, s]),
+          p("dolls." + i, "sphere", x, y, 0, [s, 1.38 * s, s]),
           p(
             i === v.depth - 1 ? "core" : "dolls.head" + i,
             "sphere",
             x,
-            -0.33 +
+            y +
               1.01 * s +
-              0.57 * (stagger(i, v.depth, ramp(u, 0, 0.52)) - stagger(v.depth - i - 1, v.depth, ramp(u, 0.52, 1))),
+              0.57 *
+                fit *
+                (stagger(i, v.depth, ramp(u, 0, 0.52)) - stagger(v.depth - i - 1, v.depth, ramp(u, 0.52, 1))),
             0,
             0.68 * s,
           ),

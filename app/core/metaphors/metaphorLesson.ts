@@ -3,6 +3,7 @@ import type { LessonBeat, MascotLesson } from "../lesson/mascotLesson";
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { evidence, formulaText } from "./evidence";
 import { ground, within } from "./binding";
+import { illustration } from "./illustration";
 import { score } from "./score";
 import { registry } from "./registry";
 import {
@@ -43,6 +44,8 @@ export type Review = {
 const record = (o: unknown): Record<string, unknown> =>
   o && typeof o === "object" ? (o as Record<string, unknown>) : {};
 const string = (v: unknown) => (typeof v === "string" ? v : null);
+/** The catalogue prints «source(m/s)»; some replies copy the unit with the name. */
+const named = (param: string) => param.replace(/\s*\([^)]*\)\s*$/, "").trim();
 export function declaration(raw: unknown): AnalogyDeclaration {
   const o = record(raw);
   return {
@@ -57,7 +60,7 @@ export function declaration(raw: unknown): AnalogyDeclaration {
           return typeof b.param === "string" &&
             typeof b.symbol === "string" &&
             (b.value === null || typeof b.value === "number")
-            ? [{ param: b.param, symbol: b.symbol, value: b.value, unit: string(b.unit) }]
+            ? [{ param: named(b.param), symbol: b.symbol, value: b.value, unit: string(b.unit) }]
             : [];
         })
       : [],
@@ -69,7 +72,9 @@ export function decodeScene(value: unknown): BeatScene | null {
     return null;
   const set = o.set.flatMap((raw) => {
     const a = record(raw);
-    return typeof a.param === "string" && typeof a.value === "number" ? [{ param: a.param, value: a.value }] : [];
+    return typeof a.param === "string" && typeof a.value === "number"
+      ? [{ param: named(a.param), value: a.value }]
+      : [];
   });
   const { from, to } = o;
   if (
@@ -221,11 +226,13 @@ export function review(ctx: Context, raw: unknown): Review {
   if (ctx.ideaOnly) reason ??= "Idea only";
   if (reason || (s.tier === "Q" && !Object.keys(v).length)) {
     reason ??= "Missing values";
-    const plain = initial(s, variant, example(s, page, v) as Values);
+    const drawn = illustration(s, variant, v, ctx.questionText, ctx.work ?? "");
+    const plain = drawn ?? initial(s, variant, example(s, v) as Values);
+    a.variant = plain.variant;
     plain.locale = state.locale;
     plain.idea = true;
-    Object.assign(plain, exampleOps(s, variant));
-    const idea = !contradicts(s, reason, page) && !(ctx.ideaOnly && tellsAnswer.has(s.id));
+    Object.assign(plain, exampleOps(s, plain.variant));
+    const idea = drawn !== null && !contradicts(s, reason, page) && !(ctx.ideaOnly && tellsAnswer.has(s.id));
     return { level: "R1", reason, idea, declaration: a, removed, state: plain };
   }
   return { level: "R0", declaration: a, removed, state };

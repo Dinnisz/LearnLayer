@@ -1,6 +1,7 @@
 import type { LessonRequest } from "../lesson/mascotLessonProvider";
 import { requested } from "./intent";
 import { guide } from "./guides";
+import { meanings } from "./meanings";
 import { score } from "./score";
 import { shots } from "./shots";
 import { registry } from "./registry";
@@ -40,6 +41,7 @@ export function candidateBlock(id: string) {
     "level " + level,
     "variants " + s.variants.join("|"),
     "parts " + maps,
+    ...(meanings[id] ? ["means " + meanings[id]] : []),
     "bind " + params,
     "actions " + actions,
     ...(plan

@@ -30,7 +30,7 @@ export function assumed(id: string, page: string): Values {
 }
 
 /** Scenes whose drawing is itself the answer (a molecule, an occupancy): another example would be a wrong answer. */
-const exact = new Set(["balloons-vsepr", "orbital-hotel", "water-circuit"]);
+const exact = new Set(["balloons-vsepr", "orbital-hotel"]);
 /** Scenes that end on which of the exercise's things runs out: the question itself, while the student is solving it. */
 export const tellsAnswer = new Set(["sandwich-limiting"]);
 /** Scenes drawn on one curve or field that still tell the truth about others of the same kind. */
@@ -43,20 +43,10 @@ const alike: Record<string, RegExp> = {
   "paddle-wheel": /\(\s*[-−]\s*\d*\s*y\s*,\s*\d*\s*x\s*,\s*0\s*\)/,
 };
 /** The scene's example turned the way the exercise goes, where its shape depends on it. */
-export function example(s: MetaphorSpec, page: string, v: Values): Partial<Values> {
+export function example(s: MetaphorSpec, v: Values): Partial<Values> {
   // Which skater is the lighter one is what the sentences are about.
   if (s.id === "ice-skaters-push") return v.m1 > 0 && v.m2 > 0 ? { m1: v.m1, m2: v.m2 } : {};
-  if (s.id !== "gears-transformer") return {};
-  if (v.Np > 0 && v.Ns > 0) return { Np: v.Np, Ns: v.Ns };
-  const turns = [...plain(page).matchAll(/(\d+(?:\.\d+)?)\s*(?:espiras|voltas|turns)/giu)].map((m) => Number(m[1]));
-  const coil = (name: string) => Number(new RegExp(name + "\\s*=\\s*(\\d+(?:\\.\\d+)?)").exec(plain(page))?.[1]);
-  const volts = [...plain(page).matchAll(/(\d+(?:\.\d+)?)\s*V(?![\p{L}\d])/gu)].map((m) => Number(m[1]));
-  const lowers =
-    /abaixador|baixar|reduz\w* a tensao|step-?down|lower the voltage/i.test(plain(page)) ||
-    (volts.length > 1 && volts[0]! > volts[1]!) ||
-    (turns.length > 1 && turns[0]! > turns[1]!) ||
-    coil("Np") > coil("Ns");
-  return lowers ? { Np: s.params.Ns!.default, Ns: s.params.Np!.default } : {};
+  return {};
 }
 /** The queue only moves with operations: when the exercise's are not confirmed, three unnamed people come and two go. */
 export function exampleOps(s: MetaphorSpec, variant: string): { items: string[]; ops: string[] } | null {
@@ -66,10 +56,8 @@ export function exampleOps(s: MetaphorSpec, variant: string): { items: string[];
 }
 /** Whether the scene's own example would tell the student something false about this exercise. */
 export function contradicts(s: MetaphorSpec, reason: string, page: string): boolean {
-  // A circuit of the right shape, without its numbers, gives nothing away and tells nothing false.
-  if (s.id === "water-circuit" && (reason === "Idea only" || reason === "Missing voltage")) return false;
   if (exact.has(s.id)) return true;
-  if (/mismatch: |Topology|Negative volume|Constraint|Invalid interval/.test(reason)) return true;
+  if (/Solution mismatch|mismatch: |Topology|Negative volume|Constraint|Invalid interval/.test(reason)) return true;
   // The band stretches the same way whichever formula the solution used (simple or midpoint): only the number differs.
   if (s.id === "rubber-band-elasticity" && reason === "elasticity") return false;
   if (s.params[reason]) return true;
@@ -97,13 +85,22 @@ export function firstSpeed(s: MetaphorSpec, variant: string, v: Values, work: st
   return stated(own) && !stated((v.m1 * v.v) / v.m2) ? own : null;
 }
 
+/** A printed result agrees when it is within 1 %, or is the value rounded to the digits it is written with. */
+export function agrees(printed: string, value: number): boolean {
+  const [digits = "", power = "0"] = printed.toLowerCase().split("e");
+  const decimals = digits.split(".")[1]?.length ?? 0;
+  // Only digits after the point are taken as rounding: a bare «2» is not «2.4 rounded».
+  const rounding = decimals > 0 ? 0.5 * 10 ** (Number(power) - decimals) : 0;
+  return Math.abs(Number(printed) - value) <= Math.max(1e-9, 0.01 * Math.abs(value), rounding * (1 + 1e-9));
+}
+
 /** The number a line of the solution ends on: «E1 = 0,1 × 50 000 = 5000 kJ» gives 5000 kJ. Null when it is not one. */
-function result(chain: string, unit: string): number | null {
+function result(chain: string, unit: string): { printed: string; scale: number } | null {
   const last = chain.split(/[=≈]/).at(-1)!.trim();
   const m = /^([-+]?\d+(?:\.\d+)?(?:e[+-]?\d+)?)\s*([\p{L}°ºΩµ%€][\p{L}\d/·°%]*)?\s*[.;,)]?$/u.exec(last);
   if (!m) return null;
   const f = m[2] ? factor(m[2], unit) : 1;
-  return f === undefined ? null : Number(m[1]) * f;
+  return f === undefined ? null : { printed: m[1]!, scale: f };
 }
 
 export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, work: string) {
@@ -120,7 +117,7 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
     // These models have fixed geometry. A correct number cannot justify showing
     // a different experiment (for example a board with the wrong row count).
     if (
-      (s.id === "galton-board" && v.n !== s.params.n.default) ||
+      (s.id === "galton-board" && !(v.n >= 3 && v.n <= 8)) ||
       (s.id === "sandwich-limiting" && ["A", "B", "a", "b"].some((k) => v[k] !== s.params[k].default)) ||
       (s.id === "doubling-jar" && (outputs.N ?? 0) > 36)
     )
@@ -135,11 +132,14 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
         const name = plain(symbol);
         if (!/^[\p{L}\d]+$/u.test(name)) continue;
         const pattern = new RegExp("(?:^|[^\\p{L}\\d])" + name + "\\s*[=≈]\\s*(.+)$", "u");
-        for (const line of work.split(/\n|;/)) {
-          const chain = pattern.exec(plain(powers(line)))?.[1];
-          const stated = chain === undefined ? null : result(chain, p.unit);
-          if (stated !== null && renamed({ ...alikeInputs(p.unit), ...outputs }, stated)) continue;
-          if (stated !== null && Math.abs(stated - expected) > Math.max(1e-9, 0.02 * Math.abs(expected)))
+        for (const text of work.split(/\n|;/)) {
+          const chain = pattern.exec(plain(powers(text)))?.[1];
+          const line = chain === undefined ? null : result(chain, p.unit);
+          if (!line) continue;
+          const stated = Number(line.printed) * line.scale;
+          if (renamed({ ...alikeInputs(p.unit), ...outputs }, stated)) continue;
+          // 2 %: a solution may take g = 10 where the scene has 9.8.
+          if (!agrees(line.printed, expected / line.scale) && Math.abs(stated - expected) > 0.02 * Math.abs(expected))
             return "Solution mismatch: " + key;
         }
       }
@@ -153,9 +153,9 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
     for (const m of plain(work).matchAll(
       /(?:^|[^\p{L}\d])(I[123]?|Req)\s*[=≈]\s*(?:[\d.]+\s*\/\s*[\d.]+\s*=\s*)?([\d.]+)\s*(mA|A|kΩ|Ω)/gu,
     )) {
-      const actual = Number(m[2]) * (m[3] === "mA" ? 0.001 : m[3] === "kΩ" ? 1000 : 1);
+      const scale = m[3] === "mA" ? 0.001 : m[3] === "kΩ" ? 1000 : 1;
       const target = expected[m[1] === "Req" ? "req" : "flow" + m[1].slice(1)];
-      if (target != null && Math.abs(actual - target) > 0.01 * Math.abs(target)) return "Solution mismatch";
+      if (target != null && !agrees(m[2]!, target / scale)) return "Solution mismatch";
     }
   }
   return null;

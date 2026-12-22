@@ -79,6 +79,19 @@ export function within(p: ParamSpec, n: number) {
     (p.quantity !== "count" || Number.isInteger(n) || p.role === "derived")
   );
 }
+/** Units written out, as Portuguese and English statements do: «15 litros por minuto» is 15 L/min. */
+const written: readonly [RegExp, string][] = [
+  [/(?<=\d\s*)(?:litros?|lit(?:er|re)s?)\b/giu, "L"],
+  [/(?<=\d\s*)(?:metros?|met(?:er|re)s?)\b/giu, "m"],
+  [/(?<=\d\s*)(?:minutos?|minutes?)\b/giu, "min"],
+  [/(?<=\d\s*)(?:segundos?|seconds?)\b/giu, "s"],
+  [/(?<=\d\s*)(?:horas?|hours?)\b/giu, "h"],
+  [/(?<=\d\s*(?:L|m))\s+(?:por|per)\s+(?:minuto|minute)\b/gu, "/min"],
+  [/(?<=\d\s*(?:L|m))\s+(?:por|per)\s+(?:segundo|second)\b/gu, "/s"],
+];
+const withUnits = (text: string) => written.reduce((t, [words, unit]) => t.replace(words, unit), text);
+/** A unit alone, the same way: «minutos» is min. */
+const unitOf = (unit: string) => withUnits("1 " + plain(unit)).slice(2);
 const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-12, Math.abs(b) * 1e-6);
 /** A quantity as an exercise prints it: the number, then its unit or the thing it counts. */
 const quantity =
@@ -103,12 +116,12 @@ export function ground(
   page: string,
 ): { value: number; shown: [number, string] | null } | null {
   if (b.value === null || !Number.isFinite(b.value)) return null;
-  const symbol = plain(b.symbol),
-    text = plain(powers(page));
+  const symbol = withUnits(plain(b.symbol)),
+    text = withUnits(plain(powers(page)));
   if (symbol.length > 64) return null;
   const literal = /^[-+]?\d/.test(symbol);
   const named = !literal && !!symbol && p.symbols.some((s) => plain(s).toLowerCase() === symbol.toLowerCase());
-  const own = b.unit ? factor(plain(b.unit).replace(/\s/g, ""), p.unit) : 1;
+  const own = b.unit ? factor(unitOf(b.unit).replace(/\s/g, ""), p.unit) : 1;
   const candidates = [b.value, ...(own === undefined ? [] : [b.value * own])];
   for (const match of text.matchAll(quantity)) {
     const raw = (match[2] ?? "").replace(/\s/g, "").replace(/^kg[.*]?m2/, "kg·m2");

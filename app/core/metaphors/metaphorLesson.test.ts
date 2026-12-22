@@ -72,8 +72,8 @@ it("rejects repeated intervals and forbids a cut during ordinary beats", () => {
   expect(beats[1].scene).toBeNull();
   expect(beats[2].scene).toBeNull();
 });
-it("keeps the v17 schema strict, compact and stable", async () => {
-  expect(MascotLessonPrompt.version).toBe("17");
+it("keeps the v18 schema strict, compact and stable", async () => {
+  expect(MascotLessonPrompt.version).toBe("18");
   function strict(value: unknown) {
     if (!value || typeof value !== "object") return;
     if ("properties" in value) {
@@ -85,7 +85,7 @@ it("keeps the v17 schema strict, compact and stable", async () => {
   strict(MascotLessonPrompt.schema);
   expect(MascotLessons.decode(JSON.stringify({ ...fixture, analogy: undefined })).analogy?.id).toBeNull();
   expect(MascotLessonPrompt.system("en")).not.toContain("gargalo");
-  for (const s of MetaphorCatalog.all()) expect(candidateBlock(s.id).length).toBeLessThanOrEqual(2400);
+  for (const s of MetaphorCatalog.all()) expect(candidateBlock(s.id).length).toBeLessThanOrEqual(2600);
   expect(LessonRequests.userText(ctx)).toContain("water-circuit");
   expect(LessonRequests.userText(ctx)).not.toContain("restaurant-queue");
   expect(await LessonRequests.key(ctx)).not.toBe(await LessonRequests.key({ ...ctx, metaphors: [] }));

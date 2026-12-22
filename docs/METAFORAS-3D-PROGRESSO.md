@@ -451,3 +451,4 @@ Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referên
 - Voz da app (Gemini Flash TTS, Achernar), 54 frases de 11 aulas: mediana de 7,7 s por frase e 30 a 47 s por aula de cinco frases. O avanço da imagem segue a voz pela posição no texto. Medido nas pausas de pontuação, o desvio é de 0,18 s na mediana e 0,7 s no pior caso. A naturalidade da voz não foi avaliada.
 - `liveLessons.test.ts` guarda os casos que falharam ao vivo.
 - `endpoints.json`: mudaram só as duas poses de `vending-machine-photoelectric` (a moeda entra na ranhura).
+- Junção com o ramo das primeiras 25 cenas: ficam os desenhos novos de 10 cenas, o guião v18 e a `illustration.ts` desse ramo, sobre a base das 90. 14 aulas reais repetidas com o v18 (8 com resolução, 6 só com a ideia): tocam 13. A outra é `sandwich-limiting` antes da resolução, que fica para a voz de propósito.

@@ -118,7 +118,19 @@ export default spec({
           heights: seq(17, () => seq(33, (j) => h(j / 32))),
           look: "structure",
         }),
-        p("tunnel", "rim", 0, 0.1, 0.79, 0.52, 0, lower),
+        // The other way through: two hoops across the lower path, and the reaction runs through both.
+        ...[0.34, 0.66].map((t, i) =>
+          p(
+            i ? "tunnel.1" : "tunnel",
+            "rim",
+            4 * t - 2,
+            h(t) - Math.sin(pi * t) + 0.18,
+            0.79,
+            0.44,
+            [0, pi / 2, 0],
+            lower,
+          ),
+        ),
         p("end", "anchor", 2, h(1), 0.79, 0.4, [pi / 2, 0, 0]),
       ];
     },
