@@ -114,7 +114,14 @@ import MetaphorCanvas, { warm } from "../../metaphors/MetaphorCanvas";
 export function MetaphorDemo() {
   if (q.has("fixture")) return <MetaphorFixture level={q.get("level") ?? "R0"} />;
   if (q.has("score"))
-    return <ScorePlayback id={q.get("score")!} loud={q.has("loud")} seconds={Number(q.get("beat") ?? 2.8)} />;
+    return (
+      <ScorePlayback
+        id={q.get("score")!}
+        loud={q.has("loud")}
+        seconds={Number(q.get("beat") ?? 2.8)}
+        still={q.has("shot") ? { shot: Number(q.get("shot")), at: Number(q.get("at") ?? 1) } : undefined}
+      />
+    );
   return q.has("props") ? <Gallery /> : q.has("profile") ? <Profile /> : <Preview />;
 }
 function galleryArea(s: ReturnType<typeof MetaphorCatalog.all>[number]) {

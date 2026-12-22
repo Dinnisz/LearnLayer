@@ -10,8 +10,19 @@ import MetaphorCanvas from "../../metaphors/MetaphorCanvas";
 import { quiet } from "../../metaphors/quiet";
 
 const scores = import.meta.glob("../../../core/metaphors/fixtures/scores/*.json", { eager: true, import: "default" });
-/** Development playback of a reference lesson's five shots: ?demo=metaphors&score=<id>[&loud=1][&beat=2.8]. */
-export function ScorePlayback({ id, loud, seconds }: { id: string; loud: boolean; seconds: number }) {
+/** Development playback of a reference lesson's five shots: ?demo=metaphors&score=<id>[&loud=1][&beat=2.8]. With
+ * &shot=<0–4>&at=<0–1> one shot stands still at that moment, to photograph it. */
+export function ScorePlayback({
+  id,
+  loud,
+  seconds,
+  still,
+}: {
+  id: string;
+  loud: boolean;
+  seconds: number;
+  still?: { shot: number; at: number };
+}) {
   if (loud) Object.assign(quiet, { labels: true, thread: true, board: true, badges: true, ghost: true, orbit: true });
   const moments = useMemo(() => {
     const raw = Object.entries(scores).find(([k]) => k.endsWith("/" + id + ".json"))?.[1] as
@@ -32,9 +43,11 @@ export function ScorePlayback({ id, loud, seconds }: { id: string; loud: boolean
     }
     return out;
   }, [id]);
-  const [i, setI] = useState(0);
-  const [p, setP] = useState(0);
+  const [i, setI] = useState(still?.shot ?? 0);
+  const [p, setP] = useState(still?.at ?? 0);
+  const frozen = !!still;
   useEffect(() => {
+    if (frozen) return;
     const start = performance.now();
     let raf = 0;
     const tick = (now: number) => {
@@ -46,7 +59,7 @@ export function ScorePlayback({ id, loud, seconds }: { id: string; loud: boolean
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [i, moments.length, seconds]);
+  }, [i, moments.length, seconds, frozen]);
   const m = moments[i];
   const spec = m && MetaphorCatalog.byId(m.id);
   if (!m || !spec) return <p>no score {id}</p>;
