@@ -5,6 +5,7 @@ import { evidence, formulaText } from "./evidence";
 import { grounded, within } from "./binding";
 import { score } from "./score";
 import { registry } from "./registry";
+import { contradicted, illustration } from "./illustration";
 import { invariantFailure, presetMatches } from "./invariants";
 import { initial, type Values } from "./spec";
 import type { BeatScene, AnalogyDeclaration, MetaphorState, MetaphorSpec } from "./types";
@@ -15,6 +16,8 @@ export type Review = {
   declaration: AnalogyDeclaration;
   state?: MetaphorState;
   reason?: string;
+  /** The values were not confirmed: the scene plays as a picture of the idea, with no number on it (illustration.ts). */
+  illustration?: boolean;
   playable?: boolean;
   mistake?: string | null;
   inserted?: boolean;
@@ -163,8 +166,22 @@ export function review(ctx: Context, raw: unknown): Review {
     !registry.checkStructure?.(s, state, a.bindings, ctx.questionText, ctx.work ?? "")
   )
     reason = "Unconfirmed structure";
-  if (reason || (s.tier === "Q" && !Object.keys(v).length))
-    return { level: "R1", reason: reason ?? "Missing values", declaration: a, removed, state: initial(s, variant) };
+  if (reason || (s.tier === "Q" && !Object.keys(v).length)) {
+    reason ??= "Missing values";
+    const drawn = contradicted(reason) ? null : illustration(s, variant, v, ctx.questionText, ctx.work ?? "");
+    if (drawn) {
+      a.variant = drawn.variant;
+      drawn.locale = state.locale;
+    }
+    return {
+      level: "R1",
+      reason,
+      declaration: a,
+      removed,
+      state: drawn ?? initial(s, variant),
+      ...(drawn ? { illustration: true } : {}),
+    };
+  }
   return { level: "R0", declaration: a, removed, state };
 }
 export function validBeat(info: Review, beat: LessonBeat, index: number): LessonBeat {
@@ -190,6 +207,8 @@ export function validBeat(info: Review, beat: LessonBeat, index: number): Lesson
     info.removed?.push(scene.action + ": unknown action or invalid beat");
     return { ...beat, scene: null };
   }
+  // A picture of the idea takes no numbers from the model.
+  if (info.illustration) scene.set = [];
   const confirmed = ({ param, value }: { param: string; value: number }) =>
     action.sets.includes(param) &&
     within(s.params[param], value) &&
@@ -234,10 +253,11 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
         : [],
     ),
   );
-  info.playable = info.level === "R0" && intervals.size >= 3;
+  const drawable = info.level === "R0" || info.illustration === true;
+  info.playable = drawable && intervals.size >= 3;
   const values = info.state?.values;
   const plan = score(info.declaration.id ?? "", info.declaration.variant, values && values.from < values.to);
-  if (plan && info.level === "R0") {
+  if (plan && drawable) {
     const repairs = stage(plan, beats, registry.byId(info.declaration.id!)!);
     info.repairs = repairs.done;
     info.playable = repairs.ok;
@@ -256,7 +276,7 @@ export function validate(ctx: Context, lesson: MascotLesson): MascotLesson {
       }
   }
   if (!info.playable) {
-    if (info.level === "R0") info.reason ??= "Fewer than three narrated intervals";
+    if (drawable) info.reason ??= "Fewer than three narrated intervals";
     for (const b of beats)
       if (b.scene) {
         info.removed?.push(b.scene.action + ": " + info.reason);

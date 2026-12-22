@@ -16,7 +16,7 @@ export function invariantFailure(s: MetaphorSpec, v: Values, variant: string, wo
     // These models have fixed geometry. A correct number cannot justify showing
     // a different experiment (for example a board with the wrong row count).
     if (
-      (s.id === "galton-board" && v.n !== s.params.n.default) ||
+      (s.id === "galton-board" && !(v.n >= 3 && v.n <= 8)) ||
       (s.id === "sandwich-limiting" && ["A", "B", "a", "b"].some((k) => v[k] !== s.params[k].default)) ||
       (s.id === "doubling-jar" && (outputs.N ?? 0) > 36)
     )

@@ -56,14 +56,26 @@ export default spec({
   ...compose(
     (state, _a, u) => {
       const v = state.values;
+      // One row of pegs per trial, on a board of the same size: 3 to 8 rows can still be counted.
+      const rows = Math.min(8, Math.max(3, Math.round(v.n))),
+        tight = Math.min(1.15, 6 / rows);
       return [
-        p("bead", "sphere", 0.33 * Math.sin(6 * pi * u), 1.81 - 2.37 * u + 0.14 * pulse((u * 6) % 1), 0, 0.21),
-        ...seq(6, (i) =>
-          seq(i + 1, (j) => p("pegs." + i + "." + j, "sphere", (j - i * 0.5) * 0.69, 1.39 - i * 0.38, 0, 0.125)),
+        p("bead", "sphere", 0.33 * Math.sin(rows * pi * u), 1.81 - 2.37 * u + 0.14 * pulse((u * rows) % 1), 0, 0.21),
+        ...seq(rows, (i) =>
+          seq(i + 1, (j) =>
+            p("pegs." + i + "." + j, "sphere", (j - i * 0.5) * 0.69 * tight, 1.39 - i * 0.38 * tight, 0, 0.125 * tight),
+          ),
         ).flat(),
-        ...seq(7, (i) => {
-          const h = binomial(6, i, v.p) * 2.75 * (_a ? stagger(Math.abs(i - 3), 4, ramp(u, 0.37, 1), 0.47) : 1);
-          return p("bins." + i, "block", (i - 3) * 0.69, -1.69 + h / 2, 0, [0.46, h * 0.87, 0.41]);
+        ...seq(rows + 1, (i) => {
+          const h =
+            binomial(rows, i, v.p) *
+            2.75 *
+            (_a ? stagger(Math.abs(i - rows / 2), rows / 2 + 1, ramp(u, 0.37, 1), 0.47) : 1);
+          return p("bins." + i, "block", (i - rows / 2) * 0.69 * tight, -1.69 + h / 2, 0, [
+            0.46 * tight,
+            h * 0.87,
+            0.41,
+          ]);
         }),
       ];
     },

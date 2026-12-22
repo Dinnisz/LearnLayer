@@ -14,6 +14,7 @@ export type Selection = {
   emphasis?: Emphasis;
 };
 import { fold, requested } from "./intent";
+import { cues, foldedForCues, without } from "./cues";
 const index = new Map<string, Set<string>>();
 for (const ids of concepts.values())
   for (const id of ids) {
@@ -42,8 +43,10 @@ export const MetaphorSelector = {
   ): MetaphorCandidate[] {
     const asked = requested(doubt);
     const reading = area === "reading" || /portugues|historia|ingles|lingua|english|history/.test(fold(subject ?? ""));
-    if (!asked && (reading || emphasis === "less")) return [];
-    const text = fold([question, work, doubt].join(" ")),
+    // An argument's form is what a philosophy question asks about: its scenes are offered as in any other subject.
+    const philosophy = /filosofia|philosophy|logica/.test(fold(subject ?? ""));
+    if (!asked && ((reading && !philosophy) || emphasis === "less")) return [];
+    const text = without(fold([question, work, doubt].join(" "))),
       tokens = text.split(" ");
     const matches = new Map<string, Set<string>>();
     for (let i = 0; i < tokens.length; i++)
@@ -55,12 +58,14 @@ export const MetaphorSelector = {
           matches.set(id, hits);
         }
       }
+    // The exam's own wording counts as one trigger, and only for a scene its triggers missed.
+    for (const id of cues(question, foldedForCues(question))) if (!matches.has(id)) matches.set(id, new Set(["cue"]));
     const has = (word: string) => (" " + text + " ").includes(" " + fold(word) + " ");
     const choices = Array.from(matches).flatMap(([id, terms]) => {
       const s = MetaphorCatalog.byId(id)!;
       if (!allowed(id)) return [];
       if (
-        (reading && !s.areas.includes("reading")) ||
+        (reading && !s.areas.includes("reading") && !(philosophy && s.areas.includes("logic"))) ||
         (!reading && area && area !== "other" && !s.areas.includes(area))
       )
         return [];

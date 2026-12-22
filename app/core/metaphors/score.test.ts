@@ -150,7 +150,7 @@ it.each([
 });
 
 it.each([
-  ["galton-board", "n", 7],
+  ["galton-board", "n", 9],
   ["sandwich-limiting", "A", 8],
   ["doubling-jar", "t", 18],
 ] as const)("rejects an experiment outside the fixed geometry of %s", (id, key, n) => {

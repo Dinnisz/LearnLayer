@@ -7,6 +7,20 @@ import { StepRequests } from "../voice/voiceTutorOpener";
 
 export const VoiceDoubt = {
   /**
+   * An analogy asked for before the written solution is open: the idea is shown, and the answer stays the student's to
+   * find. The lesson's message says so after their words, as it does for a step they name.
+   */
+  idea(transcript: string): string {
+    return (
+      transcript.trim() +
+      "\n(The student has NOT opened the solution and is still trying alone. Teach only the idea the question turns on, " +
+      "with the analogy: three to six beats, no step, no calc. Never say, compute, point at or hint at the answer, an " +
+      "intermediate result or the right option; the last shot closes on what the picture shows, not on the result, and " +
+      "the summary names the idea to use.)"
+    );
+  },
+
+  /**
    * What the lesson is told the student asked: their words, and when they name a step («explica o passo 3 melhor»),
    * which line of the written solution that is, so the lesson points at it. `steps` are the solution's lines, in order.
    */

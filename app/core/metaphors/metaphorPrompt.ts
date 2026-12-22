@@ -56,7 +56,7 @@ export function candidateBlock(id: string) {
 }
 export function catalogMessage(r: Pick<LessonRequest, "doubt" | "metaphors" | "analogyEmphasis">) {
   const pref = requested(r.doubt)
-    ? "An analogy was requested."
+    ? "An analogy was requested: pick the catalog entry that holds for this question and stage its five shots."
     : r.analogyEmphasis === "less"
       ? "Student prefers fewer analogies."
       : r.analogyEmphasis === "more"

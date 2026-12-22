@@ -31,6 +31,7 @@ import { EquationMorph } from "@core/explanation/equationMorph";
 import type { LessonBeat, LessonShow } from "@core/lesson/mascotLesson";
 import type { LessonRequest } from "@core/lesson/mascotLessonProvider";
 import { VoiceDoubt } from "@core/lesson/voiceDoubt";
+import { requested } from "@core/metaphors/intent";
 import { ChoiceCheck } from "@core/problems/choiceCheck";
 import { circuitOf } from "@core/illustrations/circuit";
 import { moleculeOf, moleculeParts } from "@core/illustrations/molecule";
@@ -43,7 +44,7 @@ import { LessonGraphText } from "@core/lesson/lessonGraph";
 import { circuitHighlightPlan, solidStepPlan } from "@core/illustrations/figureSteps";
 import type { QuestionSession } from "@core/problems/questionSession";
 import type { TutorLanguage } from "@core/problems/solutionRequest";
-import { optionLinesOf, solutionWording, workContext } from "@core/voice/workContext";
+import { optionLetter, optionLinesOf, solutionWording, workContext } from "@core/voice/workContext";
 import { lessonProvider } from "../ai/solver";
 import { AnimatedMascot, mascotColors, stageMascotSize, storedMascotColor } from "../components/Mascot";
 import { useT } from "../i18n";
@@ -218,6 +219,20 @@ function lessonRequest(session: QuestionSession, doubt: string | null = null): L
   };
 }
 
+/** An analogy asked for before the solution is open: from the question alone, with the answer held back. */
+function ideaRequest(session: QuestionSession, doubt: string | null): LessonRequest {
+  return {
+    ...lessonRequest(session, doubt),
+    work: null,
+    solutionTexts: [],
+    correctOption: optionLetter(session.part?.answer.text ?? null),
+    needsStrongModel: false,
+    figure3D: null,
+    figure2D: null,
+    graph: null,
+  };
+}
+
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Owns the lesson of one stage: started by «Explica-me», stopped by a second press, by Esc or by closing. */
@@ -264,16 +279,16 @@ export function useLessonControl(session: QuestionSession | null) {
    * walks the steps on screen; a spoken question calls `noLesson` (the voice answers it instead).
    */
   const start = useCallback(
-    (doubt: string | null = null, noLesson?: () => void) => {
-      if (!session?.part) return;
+    (doubt: string | null = null, noLesson?: () => void, beforeSolution = false) => {
+      if (!session || (!session.part && !beforeSolution)) return;
       stop();
       // On the click itself: the voice may play when the lesson's first line comes, seconds later.
       unlockAudio();
-      const request = lessonRequest(session, doubt);
+      const request = beforeSolution ? ideaRequest(session, doubt) : lessonRequest(session, doubt);
       // Kokoro loads while the lesson is asked for, so its first English sentence does not wait (KokoroSpeech.warm).
       if (request.language === "en") warmEnglishVoice();
       const next = new LessonPlayer();
-      const cards = session.part.cards ?? [];
+      const cards = session.part?.cards ?? [];
       next.morphStages = (from, to) => EquationMorph.stages(cards[from]?.latex ?? "", cards[to]?.latex ?? "");
       next.answerStep = cards.length > 0 ? cards.length - 1 : null;
       next.voiceIsOn = voiceEnabled();
@@ -297,6 +312,13 @@ export function useLessonControl(session: QuestionSession | null) {
           request.metaphors = [];
         }
         if (next.stopped || current.current !== next) return;
+        // Before the solution, a lesson is only there to show the analogy: with no scene for it, the voice answers.
+        if (beforeSolution && !request.metaphors.length) {
+          current.current = null;
+          setPlayer(null);
+          noLesson?.();
+          return;
+        }
         const feed = lessonProvider().feed(request);
         if (request.metaphors?.length) {
           void prepareMetaphor();
@@ -337,7 +359,13 @@ export function useLessonControl(session: QuestionSession | null) {
    */
   const explainDoubt = useCallback(
     (transcript: string, noLesson: () => void): boolean => {
-      if (!session?.part || session.mode !== "solution" || session.state.kind !== "ready") return false;
+      if (!session) return false;
+      if (!session.part || session.mode !== "solution" || session.state.kind !== "ready") {
+        // The question alone is enough to show an analogy of its idea, and it never tells the answer.
+        if (session.mode === "variant" || !requested(transcript)) return false;
+        start(VoiceDoubt.idea(transcript), noLesson, true);
+        return true;
+      }
       const cards = session.part.cards ?? [];
       const steps = cards.length > 0 ? cards.map((card) => card.title) : (session.part.steps ?? []);
       start(VoiceDoubt.doubt(transcript, steps), noLesson);

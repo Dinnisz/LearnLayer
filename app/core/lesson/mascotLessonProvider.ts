@@ -1,3 +1,4 @@
+import { requested } from "../metaphors/intent";
 import { traceLesson, type LocalTrace } from "../metaphors/diagnostics";
 import type { MetaphorCandidate } from "../metaphors/selection";
 import { catalogMessage } from "../metaphors/metaphorPrompt";
@@ -93,6 +94,11 @@ export const LessonRequests = {
       .filter((match): match is RegExpExecArray => match !== null)
       .map((match) => Number(match[1]));
     return numbers.length ? Math.max(...numbers) : 0;
+  },
+
+  /** An analogy was asked for, a scene was offered, and the reply does not show one: Sonnet is asked before giving up. */
+  missesScene(request: LessonRequest, lesson: MascotLesson): boolean {
+    return requested(request.doubt) && !!request.metaphors?.length && !lesson.review?.playable;
   },
 
   /** Enough beats and, for «Explica-me» on a written solution, every step lit at least once. */
@@ -370,15 +376,14 @@ export class MascotLessonProvider {
       tooWeak =
         feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, [...pending, ...last]);
       if (!tooWeak) {
-        feed.review = review(request, whole.analogy);
-        last.forEach(append);
-        feed.finish(
-          this.traced(
-            request,
-            validate(request, MascotLessons.finished(whole, [...feed.beats, ...pending])),
-            completion.content,
-          ),
-        );
+        const heard = feed.beats.length;
+        const played = structuredClone([...feed.beats, ...pending, ...last]);
+        const lesson = validate(request, MascotLessons.finished(whole, played));
+        if (heard === 0 && fallback && LessonRequests.missesScene(request, lesson)) tooWeak = true;
+        else {
+          feed.review = lesson.review;
+          feed.finish(this.traced(request, lesson, completion.content));
+        }
       }
     } catch (error) {
       if (signal?.aborted) throw error;
@@ -399,7 +404,8 @@ export class MascotLessonProvider {
     if (!fallback) return this.ask(request, 2);
     try {
       const lesson = await this.ask(request, 1);
-      if (LessonRequests.isGoodEnough(request, lesson.beats)) return lesson;
+      if (LessonRequests.isGoodEnough(request, lesson.beats) && !LessonRequests.missesScene(request, lesson))
+        return lesson;
     } catch {
       // Sonnet answers instead.
     }
