@@ -174,6 +174,13 @@ describe("MascotLessonProvider", () => {
     expect(lesson.beats).toHaveLength(3);
   });
 
+  it("plays the lesson model's own lesson when it skips a step and Sonnet fails", async () => {
+    const { provider, calls } = scripted({ [AISettings.lessonModel]: skipping });
+    const lesson = await provider.lesson(request());
+    expect(lesson.beats[0]!.say).toBe("Só o primeiro passo.");
+    expect(calls.length).toBeGreaterThan(1);
+  });
+
   it("keeps an analogy asked before the solution apart, with the lesson model and nothing of the solution", async () => {
     const whole = request({ doubt: "dá-me uma analogia" });
     const idea = { ...whole, work: null, solutionTexts: [], ideaOnly: true };

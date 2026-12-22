@@ -9,6 +9,7 @@ import { MetaphorSelector } from "./selection";
 import { confirmedBySolution, contradicts, example, firstSpeed } from "./invariants";
 import { mentions } from "./narration";
 import { score } from "./score";
+import { initial } from "./spec";
 
 const spec = (id: string) => MetaphorCatalog.byId(id)!;
 
@@ -94,6 +95,14 @@ describe("a scene whose own example must not mislead", () => {
     const own = { Np: gears.params.Np!.default, Ns: gears.params.Ns!.default };
     expect(example(gears, "A tensão passa de 230 V para 12 V.", {})).toEqual({ Np: own.Ns, Ns: own.Np });
     expect(example(gears, "A tensão passa de 12 V para 230 V.", {})).toEqual({});
+    expect(example(gears, "Tem Np = 100 e Ns = 50.", {})).toEqual({ Np: own.Ns, Ns: own.Np });
+    expect(example(gears, "", { Np: 2000, Ns: 100 })).toEqual({ Np: 2000, Ns: 100 });
+    const sizes = (Np: number, Ns: number) => {
+      const { parts } = gears.simulate(initial(gears, "standard", { Np, Ns }), "turn", 1);
+      return JSON.stringify([parts.drive!.scale, parts.driven!.scale]);
+    };
+    expect(sizes(2000, 100)).not.toBe(sizes(100, 2000));
+    expect(JSON.parse(sizes(2000, 100))).toEqual((JSON.parse(sizes(100, 2000)) as unknown[]).reverse());
   });
 });
 

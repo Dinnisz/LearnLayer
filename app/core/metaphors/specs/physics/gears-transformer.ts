@@ -66,8 +66,10 @@ export default spec({
       const v = state.values;
       // stepDown: the turns swap (Np ↔ Ns). The gears trade sizes first, then the driven one turns Np/Ns times as fast,
       // as Is = Ip Np / Ns does with the turns swapped.
+      // The coil with more turns is the bigger gear.
       const down = action === "stepDown",
-        swap = down ? ramp(raw, 0, 0.3) : 0,
+        traded = down ? ramp(raw, 0, 0.3) : 0,
+        swap = v.Np > v.Ns ? 1 - traded : traded,
         u = down ? ramp(raw, 0.3, 1) : raw,
         ratio = down ? v.Ns / v.Np : v.Np / v.Ns,
         big = 1.79,

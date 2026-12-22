@@ -360,6 +360,7 @@ export class MascotLessonProvider {
     );
     const fallback = LessonRequests.fallback(request);
     let tooWeak = false;
+    let weak: MascotLesson | null = null;
     try {
       const completion = await this.services
         .client({ model: LessonRequests.modelID(request), continuesExplanation: true })
@@ -388,7 +389,8 @@ export class MascotLessonProvider {
       // Nothing is being said yet: a reply short of a lesson, or one that skips a step, is Sonnet's to give.
       tooWeak =
         feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, [...pending, ...last]);
-      if (!tooWeak) {
+      if (tooWeak) weak = LessonRequests.sanitize(request, whole);
+      else {
         feed.review = review(request, whole.analogy);
         last.forEach(append);
         feed.finish(
@@ -408,7 +410,15 @@ export class MascotLessonProvider {
       pending.forEach((b) => feed.append({ ...b, scene: null }));
       feed.end(error);
     }
-    if (tooWeak && fallback) feed.finish(await this.lesson(fallback));
+    if (tooWeak && fallback) {
+      try {
+        feed.finish(await this.lesson(fallback));
+      } catch (error) {
+        // A lesson that skips a step is still better than none.
+        if (signal?.aborted || !weak?.beats.length) throw error;
+        feed.finish(this.traced(request, weak));
+      }
+    }
   }
 
   /** One call, not streamed. On the lesson model, a failure or a reply that is short or skips a step is asked of
@@ -416,13 +426,20 @@ export class MascotLessonProvider {
   async lesson(request: LessonRequest): Promise<MascotLesson> {
     const fallback = LessonRequests.fallback(request);
     if (!fallback) return this.ask(request, 2);
+    let weak: MascotLesson | null = null;
     try {
       const lesson = await this.ask(request, 1);
       if (LessonRequests.isGoodEnough(request, lesson.beats)) return lesson;
+      weak = lesson;
     } catch {
       // Sonnet answers instead.
     }
-    return this.ask(fallback, 2);
+    try {
+      return await this.ask(fallback, 2);
+    } catch (error) {
+      if (!weak?.beats.length) throw error;
+      return weak;
+    }
   }
 
   private async ask(request: LessonRequest, attempts: number): Promise<MascotLesson> {

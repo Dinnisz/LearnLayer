@@ -47,10 +47,15 @@ export function example(s: MetaphorSpec, page: string, v: Values): Partial<Value
   // Which skater is the lighter one is what the sentences are about.
   if (s.id === "ice-skaters-push") return v.m1 > 0 && v.m2 > 0 ? { m1: v.m1, m2: v.m2 } : {};
   if (s.id !== "gears-transformer") return {};
+  if (v.Np > 0 && v.Ns > 0) return { Np: v.Np, Ns: v.Ns };
+  const turns = [...plain(page).matchAll(/(\d+(?:\.\d+)?)\s*(?:espiras|voltas|turns)/giu)].map((m) => Number(m[1]));
+  const coil = (name: string) => Number(new RegExp(name + "\\s*=\\s*(\\d+(?:\\.\\d+)?)").exec(plain(page))?.[1]);
   const volts = [...plain(page).matchAll(/(\d+(?:\.\d+)?)\s*V(?![\p{L}\d])/gu)].map((m) => Number(m[1]));
   const lowers =
     /abaixador|baixar|reduz\w* a tensao|step-?down|lower the voltage/i.test(plain(page)) ||
-    (volts.length > 1 && volts[0]! > volts[1]!);
+    (volts.length > 1 && volts[0]! > volts[1]!) ||
+    (turns.length > 1 && turns[0]! > turns[1]!) ||
+    coil("Np") > coil("Ns");
   return lowers ? { Np: s.params.Ns!.default, Ns: s.params.Np!.default } : {};
 }
 /** The queue only moves with operations: when the exercise's are not confirmed, three unnamed people come and two go. */
