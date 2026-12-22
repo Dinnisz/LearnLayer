@@ -31,7 +31,8 @@ const string = (v: unknown) => (typeof v === "string" ? v : null);
 export function declaration(raw: unknown): AnalogyDeclaration {
   const o = record(raw);
   return {
-    id: string(o.id),
+    // The catalogue prints «- spring-mass quantitative»: a live reply copied both words (2026-12-22).
+    id: string(o.id)?.trim().split(/\s+/)[0] || null,
     why: string(o.why) ?? "",
     variant: string(o.variant),
     breaks: string(o.breaks),

@@ -191,6 +191,17 @@ export default spec({
                 ],
                 0.12,
               ),
+              // What leaves, seen falling from the pipe while time runs.
+              tube(
+                "drain.stream",
+                [
+                  [2.52, -1.68, 0],
+                  [2.52, -2.12, 0],
+                ],
+                0.027,
+                dim,
+              ),
+              part("drain.drops", { kind: "particles", path: "drain.stream", count: 4 }, [0, 0, 0], blue),
             ]),
         ...Array.from({ length: 12 }, (_, i) =>
           box("levelMark.cue" + i, [-2.65 + 0.18 * i, -1.47, 0.5], [0.17, 1, 0.04], "accentFaint"),
@@ -237,6 +248,15 @@ export default spec({
       bucket: { scale: [wide, 1, wide] },
       levelMark: { position: [0.72 + wide * 1.05, -1.5 + h, 0] },
       "bucket.drops": { offset: t, presence: Number(action !== "pause" && action !== "markArea") },
+      ...(exp
+        ? {}
+        : {
+            "drain.stream": { presence: Number(v.outflow > 0) },
+            "drain.drops": {
+              offset: 2 * t,
+              presence: Number(v.outflow > 0 && action !== "pause" && action !== "markArea"),
+            },
+          }),
       "rateGauge.needle": {
         angle: action === "balance" ? 0 : -spring(u) * Math.atan(exp ? (v.sourceLevel - level) / v.tau : v.rate),
       },

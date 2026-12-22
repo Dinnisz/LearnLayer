@@ -33,7 +33,7 @@ export function turns(question: string): [number, number] | null {
       ) ?? new RegExp(name + "[^.;,\\d]{0,40}?(\\d+)\\s*(?:espiras|turns)", "i").exec(text);
     return found ? Number(found[1]) : NaN;
   };
-  const pair: [number, number] = [side("prim[aá]r(?:io|y)"), side("second[aá]ry|secund[aá]rio")];
+  const pair: [number, number] = [side("prim[aá]r(?:io|y)"), side("(?:second[aá]ry|secund[aá]rio)")];
   return pair.every((n) => n > 0) ? pair : null;
 }
 

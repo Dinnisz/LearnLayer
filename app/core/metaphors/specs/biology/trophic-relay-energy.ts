@@ -2,6 +2,7 @@ import { phase, ramp, pulse } from "../../motion";
 // OpenStax Biology 2e
 import { spec, param } from "../../spec";
 import { compose, place as p } from "../../composition";
+import { seq } from "../../sceneKit";
 
 export default spec({
   id: "trophic-relay-energy",
@@ -68,6 +69,23 @@ export default spec({
             i < 2 ? (1 - v.efficiency / 100) * pulse(u, i * 0.37 + 0.04, i * 0.37 + 0.56) : 0,
             { look: "faint" },
           ),
+          // The fraction that gets through, seen pouring in from the bucket before.
+          ...(i === 0
+            ? []
+            : seq(4, (n) => {
+                const from = i * 0.37 - 0.25 + n * 0.06,
+                  w = phase(u, from, from + 0.2);
+                return p(
+                  key + ".cueDrop" + n,
+                  "sphere",
+                  (i - 2) * 1.84 + 0.62 + 1.2 * w,
+                  1.45 - (i - 1) * 0.78 + 1.1 * w * (1 - w) - 1.75 * w * w,
+                  0,
+                  0.16,
+                  0,
+                  v.efficiency > 0 ? Number(w > 0 && w < 1) : 0,
+                );
+              })),
           p(key, "bucket", (i - 1) * 1.84, 0.77 - i * 0.78, 0, 0.91),
           p(
             key + ".level",

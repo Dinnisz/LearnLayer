@@ -52,17 +52,19 @@ export default spec({
   calculate: (_v, _mode) => ({}),
   ...compose(
     (_state, _a, u) => {
-      const give = pulse(u, 0.54, 1);
+      // One support sinks and the deck, resting on it, tips with it: 3 across its legs, so a 0.2 rad tilt is 0.6 down.
+      const give = pulse(u, 0.52, 0.98);
       return [
         p("deck", "bridge", 0, 0.44 + 0.6 * (1 - ramp(u, 0.25, 0.5)) - 0.31 * give, 0, 2.08, -0.2 * give),
         ...seq(2, (i) =>
           p(
             "support." + i,
             "block",
-            i ? 1.45 : -1.45,
-            -1.47 + 0.63 * stagger(i, 2, ramp(u, 0, 0.38)) - (i ? 0.72 * pulse(u, 0.48, 0.96) : 0),
+            // A footing right under each leg of the deck, its top where the leg ends.
+            i ? 1.52 : -1.52,
+            -1.85 + 0.63 * stagger(i, 2, ramp(u, 0, 0.38)) - (i ? 0.6 * give : 0),
             0,
-            [0.38, 1.16, 0.83],
+            [0.5, 0.57, 1.55],
           ),
         ),
       ];

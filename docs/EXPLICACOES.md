@@ -10,7 +10,7 @@ Legenda do estado: **Feito** (desenhado pela app, verificado e com testes), **Pa
 
 ## Como funciona, em resumo
 
-- A [biblioteca de metáforas 3D](METAFORAS-3D.md) inclui 91 cenas e 123 combinações de cena e variante. Na lição v16 a mascote pode escolher uma analogia ou dispensá-la. Quando a usa, explica onde deixa de valer.
+- A [biblioteca de metáforas 3D](METAFORAS-3D.md) inclui 91 cenas e 123 combinações de cena e variante. Na lição v18 a mascote pode escolher uma analogia ou dispensá-la. Quando a usa, explica onde deixa de valer.
 
 - **Só a mascote mexe nas figuras** (74dc674, bff420e): o aluno já não arrasta a curva, não mexe em sliders nem controla os passos das animações. Pode rodar as figuras 3D com o rato quando a mascote não as está a rodar; não há controlos à vista. Numa lição, uma frase pode mudar o parâmetro da curva ou o fim da área sombreada (`core/lesson/lessonGraph.ts`, adição do Windows), os sliders das figuras 2D, ou rodar sólidos, moléculas e figuras do espaço. O que a mascote muda fica durante toda a lição e volta aos valores do exercício quando ela acaba. Nas tabelas, «sliders» quer dizer parâmetros que a mascote pode mover.
 - O modelo nunca desenha: devolve JSON com números e expressões, e a app calcula a figura (regra 5 do `CLAUDE.md`). Uma figura que falha a verificação não aparece.
@@ -142,7 +142,7 @@ Capturas de 2026-11-26: `docs/capturas-2026-11-26/` (gradiente, Lagrange, superf
 
 | Tema | Estado | Ficheiros | Commits | Notas |
 |---|---|---|---|---|
-| Metáforas 3D com limites e recuos | Disponível | `core/metaphors`, `ui/metaphors`, `mascotLessonPromptV16.ts` | [PR 109](https://github.com/Dinnisz/LearnLayer/pull/109) | [Catálogo](METAFORAS-3D.md) e [cobertura](METAFORAS-3D-COBERTURA.md). O aluno só roda a cena. |
+| Metáforas 3D com limites e recuos | Disponível | `core/metaphors`, `ui/metaphors`, `mascotLessonPromptV18.ts` | [PR 109](https://github.com/Dinnisz/LearnLayer/pull/109) | [Catálogo](METAFORAS-3D.md) e [cobertura](METAFORAS-3D-COBERTURA.md). O aluno só roda a cena. |
 | «Explica-me» com marcas sincronizadas | Feito | `core/lesson/mascotLesson*.ts`, `lessonEvidence.ts`, `morphPacer.ts` | 40efd8a, 5447945, 35e0f17, 2e75e1f | |
 | Figura 3D na lição (realçar, montar, rodar) | Feito | `core/lesson/lessonFigure.ts` | 5d0404b, 975fe3e, bae887d | |
 | Mascote vai à parte da figura que o passo acrescenta | Feito | `core/voice/mascotFigureFocus.ts` | 7273a7a | |
@@ -485,3 +485,17 @@ Fecho dos nove lotes em docs/RELATORIO-CODEX-ANALOGIAS-CENAS.md. Há 90 referên
 - Analogias (2026-12-21, revisão das cenas novas): nas cenas em que as peças se conhecem por uma letra ou número (fila do restaurante, lista ligada, ADN, quadro de Punnett, estratos, proteína, pesquisa binária, tabela de dispersão) essa marca volta a aparecer, pequena e em cima da peça, como o contador do conta-quilómetros (`quiet.tags`); números com unidades continuam fora. A fechadura aperta-se à volta da chave na frase do limite (encaixe induzido), no tribunal a prova é posta na bancada e levada à balança, que só inclina quando ela pousa, e na osmose o soluto bate na rede antes de a água atravessar. A osmose deixou de ser oferecida (`integrated.ts`, `withheld`): sem a frase, a imagem não se lê; a lição de referência ficou em `fixtures/withheld/`.
 - Analogias (2026-12-21): deixa de haver anel à volta da peça de que se fala, nem o tracejado do limite (`quiet.ring`, `quiet.limitSign`); a peça a azul é o único destaque, como pediu o Dinis.
 - Analogias (2026-12-21, primeiras 25 cenas): a lição só oferece as 25 cenas de `launched` (`integrated.ts`); as outras 64 com guião continuam no catálogo e na demonstração. O azul passa a cair na peça de que a frase fala (`core/metaphors/pointer.ts`): a peça inteira, ou só a parte certa dela (a peça seguinte do dominó, a barra de k, a água e não o balde). Na legenda ficam azuis o nome da peça («saco») e o que ela representa («incógnita»). A figura enche a moldura sem cortes, a legenda cresceu (17 a 24 px, pode ocupar duas linhas), a câmara fica quase de frente onde o nível importa (balança, queda, gráficos), há um só chão para as sombras e a aula usa um único contexto WebGL. Corrigidas: balança (os pesos valem x, o limite passa a ser os pesos negativos), autocarro cheio (o último passageiro fica mesmo de fora), saco (transparente, com as bolas dentro), baldes tróficos, roda (o arco da válvula), jornais. Falta: ouvir com a voz final em Windows e Mac, mostrar a alunos e rever as 64 cenas desligadas.
+
+## Analogias 3D nas aulas reais (2026-12-22)
+
+Medido antes: em 25 perguntas escritas como nos exames, 10 nunca ofereciam a sua cena; e das 11 lições reais guardadas em que o modelo escolheu uma cena, só 2 chegaram a mostrá-la.
+
+- **Escolha da cena** (`core/metaphors/cues.ts`, `selection.ts`): além dos nomes do tema, a app reconhece a forma como a pergunta é escrita («lança-se uma moeda 8 vezes», «duplica de 20 em 20 minutos», 5x + 2 = 2x + 14). «Despreze a resistência do ar» deixou de contar como tema. As 25 perguntas ficam em `fixtures/examWording.json` e `examWording.test.ts`.
+- **Cena sem números** (`illustration.ts`): quando a app não consegue confirmar os valores, mas a imagem é verdadeira para o exercício (duas resistências em paralelo, uma fonte que se aproxima), a cena passa na mesma, sem valores escritos. Se um valor contradiz a resolução, ou se a imagem seria falsa (tanque a esvaziar, estratos invertidos, mais de três resistências), não aparece.
+- **Pedir uma analogia** (`intent.ts`): reconhece «analogias», «metáfora», «do dia a dia», «em 3D», «é como se fosse» e outras formas. «Compara os dois resultados» não conta como pedido.
+- **Antes de abrir a resolução** (`LessonUI.explainDoubt`, `VoiceDoubt.idea`): um pedido de analogia por voz mostra a cena da ideia. A mensagem ao modelo leva só a pergunta, sem a resolução, e proíbe dizer a resposta. Sem cena para o tema, responde a voz, como antes.
+- **Cena pedida que não veio** (`LessonRequests.missesScene`): se o aluno pediu uma analogia, havia uma cena e a resposta não a traz, a app pergunta ao modelo de recurso antes de começar a falar.
+- **Lição v18** (`mascotLessonPromptV18.ts`): usa a cena do catálogo quando a analogia é pedida. A mascote já não pede ao aluno que preveja, nem muda um valor do exercício.
+- **Cenas corrigidas**: dominós (encostam sem se atravessarem), ponte (assenta nos pilares), chave e fechadura (a chave entra pelo buraco), bonecas (separadas e no mesmo chão), balde (vê-se a água a sair), cadeia trófica (a energia passa de balde em balde), catalisador (a bola atravessa a passagem mais baixa), degraus (a seta do avanço fica fora da escada). A placa de Galton desenha 3 a 8 filas, as do exercício.
+
+Falta: as outras 66 cenas do catálogo continuam desligadas.
