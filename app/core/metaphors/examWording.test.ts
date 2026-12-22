@@ -1,3 +1,4 @@
+import { candidateBlock } from "./metaphorPrompt";
 import { describe, expect, it } from "vitest";
 import questions from "./fixtures/examWording.json";
 import { MetaphorCatalog } from "./catalog";
@@ -203,4 +204,9 @@ it("reads a value quoted with or without its unit, and a name copied with it", (
   expect(
     declaration({ bindings: [{ param: "source(m/s)", value: 30, unit: "m/s", symbol: "30 m/s" }] }).bindings[0]!.param,
   ).toBe("source");
+});
+
+it("tells the model what each launched scene's movement means", () => {
+  for (const { id } of questions) expect(candidateBlock(id), id).toMatch(/\nmeans .{30,}/);
+  expect(questions).toHaveLength(25);
 });

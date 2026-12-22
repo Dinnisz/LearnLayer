@@ -503,6 +503,7 @@ Medido antes: em 25 perguntas escritas como nos exames, 10 nunca ofereciam a sua
 - **Transformador e placa de Galton**: a roda maior é sempre a do lado com mais espiras, e a bola cai na coluna que a pergunta pede.
 - **Valores lidos do enunciado** (`binding.ts`): aceita o número citado sem a unidade, a unidade por extenso («0,80 metros») e o nome copiado com a unidade («source(m/s)»). Um depósito em litros, numa cena em m³, continua sem números.
 - **Guião da lição (v18)**: não supõe casos diferentes («e se fosse o dobro?») nem diz um valor errado para depois o corrigir em voz alta.
+- **O que cada movimento significa** (`meanings.ts`): o modelo recebe, com cada uma das 25 cenas, uma frase com o significado. Numa aula real tinha dito que a tensão do transformador é como a velocidade da roda, quando a velocidade é a corrente.
 - **Lição que se perdia** (`modelClient.ts`, `mascotLessonProvider.ts`): quando o modelo de recurso recusa o esquema através do servidor, a app repete o pedido com o esquema descrito no texto. Se o recurso falhar, fica a primeira lição, se servia.
 
 Falta: as outras 66 cenas do catálogo continuam desligadas.
