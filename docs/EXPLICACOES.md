@@ -498,4 +498,9 @@ Medido antes: em 25 perguntas escritas como nos exames, 10 nunca ofereciam a sua
 - **Lição v18** (`mascotLessonPromptV18.ts`): usa a cena do catálogo quando a analogia é pedida. A mascote já não pede ao aluno que preveja, nem muda um valor do exercício.
 - **Cenas corrigidas**: dominós (encostam sem se atravessarem), ponte (assenta nos pilares), chave e fechadura (a chave entra pelo buraco), bonecas (separadas e no mesmo chão), balde (vê-se a água a sair), cadeia trófica (a energia passa de balde em balde), catalisador (a bola atravessa a passagem mais baixa), degraus (a seta do avanço fica fora da escada). A placa de Galton desenha 3 a 8 filas, as do exercício.
 
+- **Resultados à vista**: sem valores confirmados, ou antes de a resolução estar aberta, a cena não escreve nenhum resultado (`MetaphorState.pictured`).
+- **Comparação com a resolução** (`invariants.ts`): lê o resultado de cada linha, não o primeiro número da fórmula (em «T = 2π√(m/k)» lia 2), e aceita valores arredondados (0,31 em vez de 0,314).
+- **Transformador e placa de Galton**: a roda maior é sempre a do lado com mais espiras, e a bola cai na coluna que a pergunta pede.
+- **Lição que se perdia** (`modelClient.ts`, `mascotLessonProvider.ts`): quando o modelo de recurso recusa o esquema através do servidor, a app repete o pedido com o esquema descrito no texto. Se o recurso falhar, fica a primeira lição, se servia.
+
 Falta: as outras 66 cenas do catálogo continuam desligadas.

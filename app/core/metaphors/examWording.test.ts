@@ -4,6 +4,10 @@ import { MetaphorCatalog } from "./catalog";
 import { agrees, invariantFailure } from "./invariants";
 import { contradicted, illustration, isBarbara, turns } from "./illustration";
 import { initial } from "./spec";
+import ohm from "./fixtures/parallel-ohm.lesson.json";
+import { validate } from "./metaphorLesson";
+import { moment } from "./metaphorScript";
+import { MascotLessons } from "../lesson/mascotLesson";
 import { requested } from "./intent";
 import { launched } from "./integrated";
 import { MetaphorSelector } from "./selection";
@@ -153,4 +157,23 @@ describe("comparing with the written solution", () => {
     expect(agrees("2", 2.4)).toBe(false);
     expect(agrees("1.2e5", 124650)).toBe(true);
   });
+});
+
+it("writes no result while the solution is not open", () => {
+  const questionText =
+    "Duas resistências, R₁ = 6 Ω e R₂ = 3 Ω, estão ligadas em paralelo a uma pilha de 12 V. Determine a corrente fornecida pela pilha.";
+  const play = (work: string | null) => {
+    const ctx = {
+      questionText,
+      work,
+      language: "pt" as const,
+      metaphors: MetaphorSelector.scored({ question: questionText, work: "" }),
+    };
+    const lesson = validate(ctx, MascotLessons.decode(JSON.stringify(ohm)));
+    return lesson.beats.flatMap((beat) => moment(lesson.review, beat, null) ?? []);
+  };
+  expect(play("Answer: 6 A").at(-1)!.state).not.toHaveProperty("pictured");
+  const held = play(null);
+  expect(held.length).toBeGreaterThanOrEqual(3);
+  for (const m of held) expect(m.state).toMatchObject({ pictured: true, readouts: {} });
 });

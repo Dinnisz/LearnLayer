@@ -183,7 +183,9 @@ export function review(ctx: Context, raw: unknown): Review {
       ...(drawn ? { illustration: true } : {}),
     };
   }
-  return { level: "R0", declaration: a, removed, state };
+  // Before the solution is open the student is still finding the answer: the scene plays, and writes none of it.
+  const shown = ctx.work === null ? { ...state, readouts: {}, pictured: true } : state;
+  return { level: "R0", declaration: a, removed, state: shown };
 }
 export function validBeat(info: Review, beat: LessonBeat, index: number): LessonBeat {
   const a = info.declaration,

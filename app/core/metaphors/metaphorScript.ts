@@ -39,6 +39,7 @@ export function moment(
     const values = { ...state.values, ...Object.fromEntries(scene.set.map((b) => [b.param, b.value])) };
     state = { ...state, ...initial(spec, state.variant, values, state.readouts as Record<string, string>) };
   }
+  if (state.pictured) state = { ...state, readouts: {} };
   if (id === "spring-mass") state = { ...state, damped: beat.kind === "limit" };
   if (id === "balloons-vsepr")
     state = {
