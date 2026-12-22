@@ -42,11 +42,15 @@ export function declaration(raw: unknown): AnalogyDeclaration {
           return typeof b.param === "string" &&
             typeof b.symbol === "string" &&
             (b.value === null || typeof b.value === "number")
-            ? [{ param: b.param, symbol: b.symbol, value: b.value, unit: string(b.unit) }]
+            ? [{ param: named(b.param), symbol: b.symbol, value: b.value, unit: string(b.unit) }]
             : [];
         })
       : [],
   };
+}
+/** The catalogue prints «source(m/s)»; some replies copy the unit with the name. */
+function named(param: string) {
+  return param.replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 export function decodeScene(value: unknown): BeatScene | null {
   const o = record(value);
@@ -54,7 +58,9 @@ export function decodeScene(value: unknown): BeatScene | null {
     return null;
   const set = o.set.flatMap((raw) => {
     const a = record(raw);
-    return typeof a.param === "string" && typeof a.value === "number" ? [{ param: a.param, value: a.value }] : [];
+    return typeof a.param === "string" && typeof a.value === "number"
+      ? [{ param: named(a.param), value: a.value }]
+      : [];
   });
   const { from, to } = o;
   if (

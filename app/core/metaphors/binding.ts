@@ -25,10 +25,24 @@ export function within(p: ParamSpec, n: number) {
     (p.quantity !== "count" || Number.isInteger(n) || p.role === "derived")
   );
 }
+/** Units written out, as Portuguese and English statements do: «15 litros por minuto» is 15 L/min. */
+const written: readonly [RegExp, string][] = [
+  [/(?<=\d\s*)(?:litros?|lit(?:er|re)s?)\b/giu, "L"],
+  [/(?<=\d\s*)(?:metros?|met(?:er|re)s?)\b/giu, "m"],
+  [/(?<=\d\s*)(?:minutos?|minutes?)\b/giu, "min"],
+  [/(?<=\d\s*)(?:segundos?|seconds?)\b/giu, "s"],
+  [/(?<=\d\s*)(?:horas?|hours?)\b/giu, "h"],
+  [/(?<=\d\s*(?:L|m))\s+(?:por|per)\s+(?:minuto|minute)\b/gu, "/min"],
+  [/(?<=\d\s*(?:L|m))\s+(?:por|per)\s+(?:segundo|second)\b/gu, "/s"],
+];
+export const withUnits = (text: string) => written.reduce((t, [words, unit]) => t.replace(words, unit), text);
+/** A unit alone, the same way: «minutos» is min. */
+const unitOf = (unit: string) => withUnits("1 " + plain(unit)).slice(2);
+
 export function grounded(b: Binding, p: ParamSpec, page: string) {
-  if (b.value === null || !within(p, b.value) || (b.unit && plain(b.unit) !== plain(p.unit))) return false;
-  const symbol = plain(b.symbol),
-    text = plain(page);
+  if (b.value === null || !within(p, b.value) || (b.unit && unitOf(b.unit) !== plain(p.unit))) return false;
+  const symbol = withUnits(plain(b.symbol)),
+    text = withUnits(plain(page));
   if (!symbol || symbol.length > 64) return false;
   const literal = /^[-+]?\d/.test(symbol);
   if (!literal && !p.symbols.some((s) => plain(s).toLowerCase() === symbol.toLowerCase())) return false;
@@ -41,7 +55,8 @@ export function grounded(b: Binding, p: ParamSpec, page: string) {
       .replace(/\s*(?:=|≈|:|de|is)\s*$/i, "");
     if (
       literal
-        ? plain(match[0]) !== symbol
+        ? // Quoted with its unit («15 L/min») or, the unit declared apart, by the number alone.
+          plain(match[0]) !== symbol && !(b.unit && match[2] && match[1] === symbol)
         : !before.toLowerCase().endsWith(symbol.toLowerCase()) || /[\p{L}\d]/u.test(before.at(-symbol.length - 1) ?? "")
     )
       continue;

@@ -501,6 +501,7 @@ Medido antes: em 25 perguntas escritas como nos exames, 10 nunca ofereciam a sua
 - **Resultados à vista**: sem valores confirmados, ou antes de a resolução estar aberta, a cena não escreve nenhum resultado (`MetaphorState.pictured`).
 - **Comparação com a resolução** (`invariants.ts`): lê o resultado de cada linha, não o primeiro número da fórmula (em «T = 2π√(m/k)» lia 2), e aceita valores arredondados (0,31 em vez de 0,314).
 - **Transformador e placa de Galton**: a roda maior é sempre a do lado com mais espiras, e a bola cai na coluna que a pergunta pede.
+- **Valores lidos do enunciado** (`binding.ts`): aceita o número citado sem a unidade, a unidade por extenso («0,80 metros») e o nome copiado com a unidade («source(m/s)»). Um depósito em litros, numa cena em m³, continua sem números.
 - **Lição que se perdia** (`modelClient.ts`, `mascotLessonProvider.ts`): quando o modelo de recurso recusa o esquema através do servidor, a app repete o pedido com o esquema descrito no texto. Se o recurso falhar, fica a primeira lição, se servia.
 
 Falta: as outras 66 cenas do catálogo continuam desligadas.

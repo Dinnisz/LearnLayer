@@ -5,7 +5,8 @@ import { agrees, invariantFailure } from "./invariants";
 import { contradicted, illustration, isBarbara, turns } from "./illustration";
 import { initial } from "./spec";
 import ohm from "./fixtures/parallel-ohm.lesson.json";
-import { validate } from "./metaphorLesson";
+import { grounded } from "./binding";
+import { declaration, validate } from "./metaphorLesson";
 import { moment } from "./metaphorScript";
 import { MascotLessons } from "../lesson/mascotLesson";
 import { requested } from "./intent";
@@ -176,4 +177,30 @@ it("writes no result while the solution is not open", () => {
   const held = play(null);
   expect(held.length).toBeGreaterThanOrEqual(3);
   for (const m of held) expect(m.state).toMatchObject({ pictured: true, readouts: {} });
+});
+
+it("reads a value quoted with or without its unit, and a name copied with it", () => {
+  const { params } = MetaphorCatalog.byId("two-balls-drop")!;
+  const read = (value: number, symbol: string, unit: string, page: string) =>
+    grounded({ param: "h", value, unit, symbol }, params.h!, page);
+  const page = "Uma bola cai de uma mesa com 0,80 m de altura.";
+  expect(read(0.8, "0,80 m", "m", page)).toBe(true);
+  expect(read(0.8, "0,80", "m", page)).toBe(true);
+  expect(read(0.8, "0,80", "metros", page.replace("0,80 m", "0,80 metros"))).toBe(true);
+  // Another number, another unit, or a number with no unit declared or printed is not confirmed.
+  expect(read(0.9, "0,90", "m", page)).toBe(false);
+  expect(read(0.8, "0,80", "m", page.replace("0,80 m", "0,80 kg"))).toBe(false);
+  expect(read(0.8, "0,80", "m", page.replace("0,80 m", "0,80"))).toBe(false);
+  // A tank in litres is not drawn with numbers in cubic metres.
+  const { q } = questions.find((x) => x.id === "bucket-rate")!;
+  expect(
+    grounded(
+      { param: "inflow", value: 15, unit: "L/min", symbol: "15" },
+      MetaphorCatalog.byId("bucket-rate")!.params.inflow!,
+      q,
+    ),
+  ).toBe(false);
+  expect(
+    declaration({ bindings: [{ param: "source(m/s)", value: 30, unit: "m/s", symbol: "30 m/s" }] }).bindings[0]!.param,
+  ).toBe("source");
 });
