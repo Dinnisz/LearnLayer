@@ -3,6 +3,18 @@ import reference from "./fixtures/endpoints.json";
 import { it, expect } from "vitest";
 import { MetaphorCatalog } from "./catalog";
 import { initial } from "./spec";
+/**
+ * Math.sin, Math.exp and the like differ in the last bits between systems. Poses are compared to about nine decimals,
+ * and very large or very small quantities (Avogadro's number, Planck's constant) to ten digits.
+ */
+const settled = (_key: string, v: unknown) => {
+  if (typeof v !== "number") return v;
+  const size = Math.abs(v);
+  if (size > 1234.5 || (size > 0 && size < 1e-20)) return Number(v.toPrecision(10));
+  // The offset keeps a value ending in half a unit off the edge between two roundings.
+  return Math.round(v * 1e9 + 0.137);
+};
+
 it("preserves every settled pose and value from a886d85b", () => {
   const results: Record<string, string> = {};
   for (const spec of MetaphorCatalog.all())
@@ -23,7 +35,7 @@ it("preserves every settled pose and value from a886d85b", () => {
           f.presence ?? 1,
         ]);
         results[[spec.id, variant, a.id].join("/")] = createHash("sha256")
-          .update(JSON.stringify([state.values, poses]))
+          .update(JSON.stringify([state.values, poses], settled))
           .digest("hex");
       }
     }
