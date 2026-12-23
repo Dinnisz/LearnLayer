@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "A solução saturada contém sólido em excesso. Determina a massa por dissolver. S = 360 g/L, m = 410 g, V = 1 L.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "full-bus-saturation",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "S",
+        "value": 360,
+        "unit": "g/L",
+        "symbol": "S"
+      },
+      {
+        "param": "m",
+        "value": 410,
+        "unit": "g",
+        "symbol": "m"
+      },
+      {
+        "param": "V",
+        "value": 1,
+        "unit": "L",
+        "symbol": "V"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O autocarro representa a solução saturada.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "bus",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os passageiros ocupam todos os lugares.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "passengers",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Um passageiro fica de fora.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "outside",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Há também soluções sobressaturadas.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "bus",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O excesso fica por dissolver.",
+      "show": [],
+      "scene": {
+        "action": "exchange",
+        "part": "outside",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

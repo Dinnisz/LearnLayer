@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "No ciclo das rochas, é obrigatório seguir uma única sequência de transformações?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "recycling-rock-cycle",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O material é uma rocha que vai mudar.",
+      "show": [],
+      "scene": {
+        "action": "cycle",
+        "part": "stone",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os contentores são os três tipos de rocha.",
+      "show": [],
+      "scene": {
+        "action": "cycle",
+        "part": "bins",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A rocha passa de um tipo para outro.",
+      "show": [],
+      "scene": {
+        "action": "cycle",
+        "part": "stone",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Não há uma ordem obrigatória no ciclo.",
+      "show": [],
+      "scene": {
+        "action": "cycle",
+        "part": "route",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Qualquer dos tipos pode dar outro.",
+      "show": [],
+      "scene": {
+        "action": "cycle",
+        "part": "bins",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -1,0 +1,189 @@
+{
+  "angle": "O par livre do azoto ocupa mais espaço e comprime o ângulo entre as ligações N–H.",
+  "analogy": {
+    "id": "balloons-vsepr",
+    "why": "NH3 has three bonding domains and a lone pair on nitrogen.",
+    "variant": "NH3",
+    "breaks": "contact-vs-charge",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "calc": null,
+      "check": null,
+      "kind": "explain",
+      "say": "No amoníaco, o azoto liga-se a três hidrogénios e fica com um par de eletrões livre.",
+      "scene": null,
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    },
+    {
+      "kind": "analogy",
+      "say": "Balões são ligações.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "inflate",
+        "part": "knot",
+        "set": [],
+        "from": 0.0,
+        "to": 0.32
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Três ligações no azoto.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "inflate",
+        "part": "balloon1",
+        "set": [],
+        "from": 0.32,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O par livre aperta o ângulo.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "addLonePair",
+        "part": "loneBalloon1",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os eletrões repelem-se sem contacto.",
+      "show": [],
+      "scene": {
+        "action": "showAngle",
+        "part": "angleArc",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Pirâmide trigonal, cerca de cento e sete graus.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "morphToMolecule",
+        "part": "molecule",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "calc": null,
+      "check": null,
+      "kind": "explain",
+      "say": "Por isso a geometria molecular é piramidal trigonal.",
+      "scene": null,
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    }
+  ],
+  "mistake": "Confundir a distribuição tetraédrica dos domínios eletrónicos com a geometria molecular.",
+  "summary": {
+    "say": "O par livre comprime o ângulo e a molécula é piramidal trigonal.",
+    "key": "piramidal trigonal"
+  }
+}

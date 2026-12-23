@@ -1,3 +1,4 @@
+import { metaphorSample } from "../metaphors/sample";
 // The app's solver: the model client through the LearnLayer API with the session's token, the caches in the data
 // folder, and Settings. In development (`npm run dev` in a browser, or `?mock=1`) every solve answers with the Mac's
 // MockSolution.json, so the stage can be worked on without spending anything (CLAUDE.md: mocks first).
@@ -41,6 +42,7 @@ import { fittedJPEGs } from "./pictures";
 /** True when solves answer from the mock file: `?mock=1`, or a browser during development unless `?live=1`. */
 export function usesMock(): boolean {
   const query = new URLSearchParams(window.location.search);
+  if (metaphorSample()) return true;
   if (query.get("mock") === "1") return true;
   if (query.get("live") === "1") return false;
   return import.meta.env.DEV && !isTauri;
@@ -141,13 +143,14 @@ export function solutionProvider(): SolutionProvider {
     mockSolution: mock
       ? (request) =>
           decodeProblemSolution(
-            codeDemo()
-              ? codeSolution
-              : request.labels.includes("Q")
-                ? sampleSolution
-                : typesetDemo()
-                  ? typesetSolution
-                  : mockSolution,
+            metaphorSample()?.solution ??
+              (codeDemo()
+                ? codeSolution
+                : request.labels.includes("Q")
+                  ? sampleSolution
+                  : typesetDemo()
+                    ? typesetSolution
+                    : mockSolution),
           )
       : undefined,
     transcribing: (images) => transcriptionRequests.isRequested(images),
@@ -257,7 +260,7 @@ export function illustrationProvider(): IllustrationProvider {
     cache: new DiskCache<Illustration>("illustrations.json", 100, dataFiles),
     client: (wants3D) =>
       new ModelClient(environment, { model: wants3D ? ModelRouting.gemini : AISettings.defaultModel }),
-    mock: usesMock() ? decodeIllustration((mockIllustrations as unknown[])[0]) : null,
+    mock: usesMock() ? decodeIllustration(metaphorSample()?.figure ?? (mockIllustrations as unknown[])[0]) : null,
   });
   return illustrations;
 }
@@ -300,10 +303,28 @@ let lessons: MascotLessonProvider | null = null;
 /** The mascot's lessons («Explica-me»), saved in `lessons.json`. With mocks, a lesson made from the written steps. */
 export function lessonProvider(): MascotLessonProvider {
   if (lessons) return lessons;
+  const debug = isTauri ? invoke<boolean>("analogy_debug_enabled").catch(() => false) : Promise.resolve(false);
   lessons = new MascotLessonProvider({
+    localTrace(event) {
+      void debug.then((enabled) => (enabled ? invoke("analogy_debug", { event }) : undefined)).catch(() => {});
+    },
     cache: new DiskCache<MascotLesson>("lessons.json", 100, dataFiles),
+    ...(import.meta.env.DEV
+      ? {
+          recordReply(lesson: MascotLesson, content: string) {
+            lesson.rawResponse = content;
+          },
+        }
+      : {}),
     client: (options) => new ModelClient(environment, options),
-    ...(usesMock() ? { mock: (request) => lessonFromWork(request.work) } : {}),
+    ...(usesMock()
+      ? {
+          mock: (request) => {
+            const sample = metaphorSample();
+            return sample ? JSON.stringify(sample.lesson) : lessonFromWork(request.work);
+          },
+        }
+      : {}),
   });
   return lessons;
 }

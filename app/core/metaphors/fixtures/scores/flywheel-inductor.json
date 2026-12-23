@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Num circuito RL, calcula a energia armazenada na bobina. L = 2 H, R = 4 Ω, dI/dt = 3 A/s, I = 2 A.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "flywheel-inductor",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "L",
+        "value": 2,
+        "unit": "H",
+        "symbol": "L"
+      },
+      {
+        "param": "R",
+        "value": 4,
+        "unit": "Ω",
+        "symbol": "R"
+      },
+      {
+        "param": "rate",
+        "value": 3,
+        "unit": "A/s",
+        "symbol": "dI/dt"
+      },
+      {
+        "param": "I",
+        "value": 2,
+        "unit": "A",
+        "symbol": "I"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O volante pesado é a bobina: custa a arrancar.",
+      "show": [],
+      "scene": {
+        "action": "spinUp",
+        "part": "rotor",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A seta é o esforço que o faz rodar: a tensão.",
+      "show": [],
+      "scene": {
+        "action": "spinUp",
+        "part": "torque",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O volante ganha velocidade aos poucos, como a corrente.",
+      "show": [],
+      "scene": {
+        "action": "spinUp",
+        "part": "rotor",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na bobina, a energia está no campo magnético.",
+      "show": [],
+      "scene": {
+        "action": "spinUp",
+        "part": "axis",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O volante a rodar guarda energia, tal como a bobina.",
+      "show": [],
+      "scene": {
+        "action": "spinUp",
+        "part": "rotor",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

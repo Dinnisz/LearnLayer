@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Marca no círculo trigonométrico a extremidade do arco e calcula o cosseno. θ = 53 °.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "bike-wheel-valve",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "angle",
+        "value": 53,
+        "unit": "°",
+        "symbol": "θ"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A roda gira sobre o eixo.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "wheel",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A válvula descreve um arco.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "valve",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A altura representa o seno.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "vertical",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Se rolasse, a válvula descreveria uma cicloide.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "wheel",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A base dá o cosseno.",
+      "show": [],
+      "scene": {
+        "action": "turn",
+        "part": "horizontal",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

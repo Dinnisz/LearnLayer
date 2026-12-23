@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Uma mola com k = 10 N/m, m = 1 kg e A = 0,5 m oscila sem atrito. Determina o período.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "spring-mass",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "k",
+        "symbol": "k",
+        "value": 10,
+        "unit": "N/m"
+      },
+      {
+        "param": "m",
+        "symbol": "m",
+        "value": 1,
+        "unit": "kg"
+      },
+      {
+        "param": "amplitude",
+        "symbol": "A",
+        "value": 0.5,
+        "unit": "m"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O bloco é a massa.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "mass",
+        "set": [],
+        "from": 0.0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A mola puxa o bloco.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "coil",
+        "set": [],
+        "from": 0.16,
+        "to": 0.64
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "E com o dobro da massa? Mais lento.",
+      "show": [],
+      "scene": {
+        "action": "heavier",
+        "part": "mass",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na realidade perde energia.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "coil",
+        "set": [],
+        "from": 0.32,
+        "to": 0.8
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O bloco vai e volta em quase dois segundos.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "mass",
+        "set": [],
+        "from": 0.8,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

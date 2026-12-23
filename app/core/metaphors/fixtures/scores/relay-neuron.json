@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "O impulso nervoso atravessa a sinapse?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "relay-neuron",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os atletas são os neurónios.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "runners",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O testemunho é o sinal que passa.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "baton",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No intervalo entre dois atletas fica a sinapse.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "gap",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na sinapse, o sinal passa por moléculas.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "baton",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O neurónio seguinte recebe o sinal e continua.",
+      "show": [],
+      "scene": {
+        "action": "relay",
+        "part": "runners",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

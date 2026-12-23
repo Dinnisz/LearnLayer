@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Identifica o ónus da prova",
+    "work": ""
+  },
+  "analogy": {
+    "id": "courtroom",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O juiz ouve a tese e ainda não decide.",
+      "show": [],
+      "scene": {
+        "action": "weigh",
+        "part": "judge",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na tribuna, quem afirma apresenta a prova.",
+      "show": [],
+      "scene": {
+        "action": "weigh",
+        "part": "case",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A prova faz inclinar a balança.",
+      "show": [],
+      "scene": {
+        "action": "weigh",
+        "part": "balance",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Uma absolvição não demonstra inocência.",
+      "show": [],
+      "scene": {
+        "action": "weigh",
+        "part": "judge",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A balança só se inclina para quem justifica.",
+      "show": [],
+      "scene": {
+        "action": "weigh",
+        "part": "balance",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

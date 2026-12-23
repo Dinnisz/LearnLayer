@@ -1,3 +1,7 @@
+import { traceLesson, type LocalTrace } from "../metaphors/diagnostics";
+import type { MetaphorCandidate } from "../metaphors/selection";
+import { catalogMessage } from "../metaphors/metaphorPrompt";
+import { review, validate, type Review } from "../metaphors/metaphorLesson";
 // Port of LearnLayer/Lesson/MascotLessonProvider.swift and LessonFeed (LearnLayer/Lesson/LessonRun.swift)
 // @ ref 2026-11-04: one lesson call, streamed beat by beat, kept in a cache, asked once however often it is wanted,
 // and asked of Sonnet when the lesson model's reply is not a lesson.
@@ -17,12 +21,21 @@ import {
   type LessonSummary,
   type MascotLesson,
 } from "./mascotLesson";
+import { requested } from "../metaphors/intent";
+import { LessonIdea } from "./lessonIdea";
 import { MascotLessonPrompt } from "./mascotLessonPrompt";
 import { figureUseV15 } from "./mascotLessonPromptV15";
 
 /** Everything one lesson call needs. Equal requests have the same key, so a lesson asked twice is bought once. */
 export interface LessonRequest {
+  metaphors?: MetaphorCandidate[];
+  analogyEmphasis?: "more" | "less" | "default";
   doubt: string | null;
+  /**
+   * An analogy asked aloud before the written solution is on screen: only the 3D idea is told, never the exercise's
+   * steps, results or answer (`LessonIdea`).
+   */
+  ideaOnly?: boolean;
   questionText: string;
   optionLines: Readonly<Record<string, string>>;
   optionLetters: readonly string[];
@@ -59,6 +72,10 @@ export const LessonRequests = {
       request.figure3D ?? "",
       // Only when there is one, so the Mac's keys (and lessons already saved) stay the same without it.
       ...(request.figure2D && !request.figure3D ? [request.figure2D] : []),
+      ...(request.metaphors?.length
+        ? ["metaphors:" + request.metaphors.map((c) => c.id).join(",") + "@" + request.metaphors[0].version]
+        : []),
+      ...(request.ideaOnly ? ["idea"] : []),
       ...(request.graph ? [`graph:${request.graph}`] : []),
     );
   },
@@ -66,7 +83,7 @@ export const LessonRequests = {
   /** A solved question is taught by the lesson model, with Sonnet behind it; an unsolved one follows its route. */
   modelID(request: LessonRequest): string {
     if (request.modelOverride) return request.modelOverride;
-    if ((request.work ?? "") !== "") return AISettings.lessonModel;
+    if ((request.work ?? "") !== "" || request.ideaOnly) return AISettings.lessonModel;
     return VoiceTutorRouting.modelID(request.needsStrongModel);
   },
 
@@ -84,6 +101,19 @@ export const LessonRequests = {
       .filter((match): match is RegExpExecArray => match !== null)
       .map((match) => Number(match[1]));
     return numbers.length ? Math.max(...numbers) : 0;
+  },
+
+  /**
+   * An analogy was asked for, a scene was offered, and the reply does not show one: Sonnet is asked before giving up.
+   * Not when the app itself refused the scene as false for this exercise: another model cannot change that.
+   */
+  missesScene(request: LessonRequest, lesson: MascotLesson): boolean {
+    return (
+      requested(request.doubt) &&
+      !!request.metaphors?.length &&
+      !lesson.review?.playable &&
+      !(lesson.review?.level === "R1" && lesson.review.idea === false)
+    );
   },
 
   /** Enough beats and, for «Explica-me» on a written solution, every step lit at least once. */
@@ -110,7 +140,9 @@ export const LessonRequests = {
         figure3D: request.figure3D ?? null,
       }) +
         (request.figure3D ? "" : (request.figure2D ?? "")) +
-        (request.graph ?? ""),
+        (request.graph ?? "") +
+        catalogMessage(request) +
+        (request.ideaOnly ? LessonIdea.instruction : ""),
     );
   },
 
@@ -119,16 +151,27 @@ export const LessonRequests = {
   },
 
   sanitize(request: LessonRequest, lesson: MascotLesson): MascotLesson {
-    return MascotLessons.sanitized(lesson, {
-      solutionTexts: request.solutionTexts,
-      withholding: request.correctOption,
-      hasOptions: request.optionLetters.length > 0,
-    });
+    return LessonRequests.checked(
+      request,
+      MascotLessons.sanitized(lesson, {
+        solutionTexts: request.solutionTexts,
+        withholding: request.correctOption,
+        hasOptions: request.optionLetters.length > 0,
+      }),
+    );
+  },
+
+  /** The analogy checked against the page and, when only the idea was asked for, nothing else kept. */
+  checked(request: LessonRequest, lesson: MascotLesson): MascotLesson {
+    const whole = validate(request, lesson);
+    return request.ideaOnly ? LessonIdea.kept(whole) : whole;
   },
 };
 
 /** The beats of a lesson as they arrive, its closing at the end, and who is listening. */
 export class LessonFeed {
+  review?: Review;
+  onReview?: (review: Review) => void;
   beats: LessonBeat[] = [];
   summary: LessonSummary | null = null;
   isFinished = false;
@@ -154,6 +197,8 @@ export class LessonFeed {
     if (this.isFinished) return;
     this.beats = [...lesson.beats];
     this.summary = lesson.summary;
+    if (!this.review && lesson.review) this.onReview?.(lesson.review);
+    this.review = lesson.review;
     this.lesson = lesson;
     this.isFinished = true;
     this.notify();
@@ -233,11 +278,14 @@ export class LessonStreamReader {
 }
 
 export interface LessonServices {
+  localTrace?: LocalTrace;
   /** `lessons.json`: the lessons already bought. */
   cache: DiskCache<MascotLesson>;
   client(options: ModelOptions): ModelClient;
   /** Development without the API: a lesson made from the written solution, after a moment. */
-  mock?(request: LessonRequest): MascotLesson;
+  mock?(request: LessonRequest): MascotLesson | string;
+  /** Only the development host supplies a recorder. */
+  recordReply?(lesson: MascotLesson, content: string): void;
 }
 
 /** A stream that broke, or a reply that was not a lesson: worth asking once more. */
@@ -248,6 +296,23 @@ export class MascotLessonProvider {
   private readonly inFlight = new Map<string, Promise<void>>();
 
   constructor(private readonly services: LessonServices) {}
+
+  private traced(request: LessonRequest, lesson: MascotLesson, raw?: string, model = LessonRequests.modelID(request)) {
+    if (this.services.localTrace) {
+      try {
+        traceLesson(this.services.localTrace, request, model, lesson, raw);
+      } catch {
+        /* Diagnostics cannot stop a lesson. */
+      }
+    }
+    return lesson;
+  }
+
+  private decode(content: string) {
+    const lesson = MascotLessons.decode(content);
+    this.services.recordReply?.(lesson, content);
+    return lesson;
+  }
 
   /** The lesson for `request`, into a feed as it is written: the cache's at once, one on its way joined, else one
    * streamed call (the first beat is said while the model writes the rest). */
@@ -260,20 +325,23 @@ export class MascotLessonProvider {
   private async fill(request: LessonRequest, feed: LessonFeed, signal?: AbortSignal): Promise<void> {
     const key = await LessonRequests.key(request);
     const saved = await this.services.cache.cached(key);
-    if (saved) return feed.finish(saved);
+    if (saved) return feed.finish(this.traced(request, saved, undefined, "cache"));
     const mock = this.services.mock;
     if (mock) {
       await new Promise((resolve) => setTimeout(resolve, 400));
-      const lesson = LessonRequests.sanitize(request, mock(request));
+      const response = mock(request);
+      const lesson = LessonRequests.sanitize(request, typeof response === "string" ? this.decode(response) : response);
       await this.services.cache.store(lesson, key);
-      return feed.finish(lesson);
+      return feed.finish(
+        this.traced(request, lesson, typeof response === "string" ? response : JSON.stringify(response), "fixture"),
+      );
     }
     // One call per request: a second feed for the same lesson waits for the first one's and reads the cache.
     const pending = this.inFlight.get(key);
     if (pending) {
       await pending.catch(() => {});
       const lesson = await this.services.cache.cached(key);
-      if (lesson) return feed.finish(lesson);
+      if (lesson) return feed.finish(this.traced(request, lesson, undefined, "cache"));
     }
     const work = this.stream(request, feed, signal).then(async () => {
       if (feed.lesson) await this.services.cache.store(feed.lesson, key);
@@ -289,11 +357,24 @@ export class MascotLessonProvider {
   /** The streamed call. Before the first beat, a failure or a weak reply is asked again (of Sonnet when it was the
    * lesson model's); after it, what arrived is played without a closing. */
   private async stream(request: LessonRequest, feed: LessonFeed, signal?: AbortSignal): Promise<void> {
+    // Keep the ordinary introduction streaming. Never flash an unverified
+    // scene, even if the stream fails before the third movement arrives.
+    const pending: LessonBeat[] = [];
+    const append = (beat: LessonBeat) => {
+      if (request.ideaOnly) {
+        // Told only once its scenes are checked: without them the voice answers instead.
+        pending.push(beat);
+        return;
+      }
+      if (pending.length || beat.scene || (beat.kind === "analogy" && feed.review?.declaration.id)) pending.push(beat);
+      else feed.append(beat);
+    };
     const reader = new LessonStreamReader(
       new LessonStream(request.solutionTexts, request.correctOption, request.optionLetters.length > 0),
     );
     const fallback = LessonRequests.fallback(request);
     let tooWeak = false;
+    let weak: MascotLesson | null = null;
     try {
       const completion = await this.services
         .client({ model: LessonRequests.modelID(request), continuesExplanation: true })
@@ -306,25 +387,52 @@ export class MascotLessonProvider {
           maxTokens: MascotLessonPrompt.maxTokens,
           timeout: 60,
           ...(signal ? { signal } : {}),
-          onContent: (content) => reader.read(content).forEach((beat) => feed.append(beat)),
+          onContent: (content) => {
+            if (!feed.review && content.includes('"beats"')) {
+              const root = PartialJSON.value(content) as { analogy?: unknown } | null;
+              if (root?.analogy) {
+                feed.review = review(request, root.analogy);
+                feed.onReview?.(feed.review);
+              }
+            }
+            reader.read(content).forEach(append);
+          },
         });
-      const whole = MascotLessons.decode(completion.content);
+      const whole = this.decode(completion.content);
       const last = reader.read(completion.content, true);
       // Nothing is being said yet: a reply short of a lesson, or one that skips a step, is Sonnet's to give.
-      tooWeak = feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, last);
-      if (!tooWeak) {
-        last.forEach((beat) => feed.append(beat));
-        feed.finish(MascotLessons.finished(whole, feed.beats));
+      tooWeak =
+        feed.beats.length === 0 && fallback !== null && !LessonRequests.isGoodEnough(request, [...pending, ...last]);
+      if (tooWeak) weak = LessonRequests.sanitize(request, whole);
+      else {
+        const played = structuredClone([...feed.beats, ...pending, ...last]);
+        const lesson = LessonRequests.checked(request, MascotLessons.finished(whole, played));
+        if (feed.beats.length === 0 && fallback && LessonRequests.missesScene(request, lesson)) {
+          tooWeak = true;
+          weak = lesson;
+        } else {
+          feed.review = lesson.review ?? review(request, whole.analogy);
+          feed.finish(this.traced(request, lesson, completion.content));
+        }
       }
     } catch (error) {
       if (signal?.aborted) throw error;
       const again = fallback ?? (isWorthAskingAgain(error) ? request : null);
       if (feed.beats.length === 0 && again) return feed.finish(await this.lesson(again));
       if (feed.beats.length === 0) throw error;
-      reader.finish().forEach((beat) => feed.append(beat));
+      reader.finish().forEach(append);
+      pending.forEach((b) => feed.append({ ...b, scene: null }));
       feed.end(error);
     }
-    if (tooWeak && fallback) feed.finish(await this.lesson(fallback));
+    if (tooWeak && fallback) {
+      try {
+        feed.finish(await this.lesson(fallback));
+      } catch (error) {
+        // A lesson that skips a step is still better than none.
+        if (signal?.aborted || !weak?.beats.length) throw error;
+        feed.finish(this.traced(request, weak));
+      }
+    }
   }
 
   /** One call, not streamed. On the lesson model, a failure or a reply that is short or skips a step is asked of
@@ -332,13 +440,21 @@ export class MascotLessonProvider {
   async lesson(request: LessonRequest): Promise<MascotLesson> {
     const fallback = LessonRequests.fallback(request);
     if (!fallback) return this.ask(request, 2);
+    let weak: MascotLesson | null = null;
     try {
       const lesson = await this.ask(request, 1);
-      if (LessonRequests.isGoodEnough(request, lesson.beats)) return lesson;
+      if (LessonRequests.isGoodEnough(request, lesson.beats) && !LessonRequests.missesScene(request, lesson))
+        return lesson;
+      weak = lesson;
     } catch {
       // Sonnet answers instead.
     }
-    return this.ask(fallback, 2);
+    try {
+      return await this.ask(fallback, 2);
+    } catch (error) {
+      if (!weak?.beats.length) throw error;
+      return weak;
+    }
   }
 
   private async ask(request: LessonRequest, attempts: number): Promise<MascotLesson> {
@@ -356,13 +472,13 @@ export class MascotLessonProvider {
             maxTokens: MascotLessonPrompt.maxTokens,
             timeout: 60,
           });
-        const lesson = LessonRequests.sanitize(request, MascotLessons.decode(completion.content));
+        const lesson = LessonRequests.sanitize(request, this.decode(completion.content));
         // One beat is not a lesson: ask once more, and play what came back only if the second try is no better.
         if (lesson.beats.length < MascotLessons.minimumBeats && attempt + 1 < attempts) {
           lastError = new LessonFailure("empty");
           continue;
         }
-        return lesson;
+        return this.traced(request, lesson, completion.content);
       } catch (error) {
         if (!(error instanceof LessonFailure)) throw error;
         lastError = error;

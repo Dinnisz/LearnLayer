@@ -1,0 +1,16 @@
+[
+  "Duas resistências, R\n1 = 6 Ω e R\n2 = 3 Ω, estão ligadas em paralelo a uma pilha\nde 12 V. Determine a corrente fornecida pela pilha.",
+  "Duas resistências, R\n1 = 2 Ω e R\n2 = 4 Ω, estão ligadas em série a uma pilha de\n12 V. Determine a corrente no circuito e a tensão aos terminais de cada\nresistência.",
+  "Numa fila inicialmente vazia executam-se, por esta ordem, as operações\nenqueue(A), enqueue(B), dequeue(), enqueue(C), dequeue(). Indique o\nelemento retirado no segundo dequeue() e o conteúdo final da fila.",
+  "Numa pilha inicialmente vazia executam-se, por esta ordem, as operações\npush(3), push(5), pop(), push(7), pop(), pop(). Indique a sequência de valores\nretirados da pilha.",
+  "Um condensador de 100 μF, inicialmente descarregado, é carregado através\nde uma resistência de 10 kΩ por uma pilha de 12 V. Determine a constante de\ntempo do circuito e a tensão no condensador ao fim de uma constante de\ntempo.",
+  "Um depósito contém inicialmente 10 L de água. Entra água à taxa de 3 L/min e\nsai à taxa de 1 L/min. Determine o volume de água no depósito ao fim de 15\nminutos.",
+  "Uma radiação de comprimento de onda 400 nm incide numa placa metálica\ncuja energia de remoção é 2,0 eV. Determine a energia cinética máxima dos\neletrões emitidos. (h·c = 1240 eV·nm)",
+  "Uma amostra contém 80 g de um isótopo radioativo cujo período de\nsemidesintegração é 5 anos. Determine a massa desse isótopo que resta ao\nfim de 15 anos.",
+  "Indique a geometria da molécula de amoníaco, NH\n3, e justifique, com base no\nmodelo da repulsão dos pares eletrónicos de valência, o valor aproximado do\nângulo de ligação.",
+  "No átomo de hidrogénio, um eletrão transita do nível n = 3 para o nível n = 2.\nDetermine o comprimento de onda da radiação emitida, sabendo que E\nn =\n−13,6/n\n2 eV. (h·c = 1240 eV·nm)",
+  "Dois patinadores, de massas 60 kg e 40 kg, estão parados sobre o gelo e\nempurram-se mutuamente. O patinador de 60 kg afasta-se com velocidade de\nmódulo 2,0 m/s. Determine o módulo da velocidade do outro patinador.",
+  "Num mercado, a procura de um bem é dada por Q\nd = 100 − 2P e a oferta por\nQ\ns = 20 + 2P. Determine o preço e a quantidade de equilíbrio.",
+  "Simplifique a expressão (x\n2 − 9)/(x − 3), para x ≠ 3.",
+  "Na frase «O João ofereceu um livro à irmã», identifique o complemento\nindireto."
+]

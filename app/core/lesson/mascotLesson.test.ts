@@ -1,7 +1,7 @@
 // MascotLessonTests.swift, the decoding and guard cases: what the app accepts from the model before it plays a lesson.
 
 import { describe, expect, it } from "vitest";
-import { MascotLessonPrompt, MascotLessonPromptV14 } from "./mascotLessonPrompt";
+import { MascotLessonPromptV15 as MascotLessonPrompt, MascotLessonPromptV14 } from "./mascotLessonPrompt";
 import {
   CalcCheck,
   LessonStream,

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnLayer · 91 analogias 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px;color:#f5f6fa;background:#0d1016;font:16px/1.45 system-ui;max-width:1460px}
+header,nav,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #333b48;padding-bottom:18px}
+h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:26px;margin:6px 0}h3{margin:24px 0 6px;font-size:16px}
+a{color:#86c4ff;text-underline-offset:4px}small,output{color:#a7b2c5}main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:28px;padding-top:24px}
+select,input,button{color:inherit;background:#1a202b;border:1px solid #343e51;border-radius:8px;padding:10px;font:inherit;cursor:pointer}
+aside input,aside select{width:100%;margin-bottom:10px}#list{max-height:calc(100vh - 250px);overflow:auto;margin-top:8px}
+#list button{display:block;width:100%;text-align:left;background:none;border-color:transparent;font-size:14px}#list button[aria-current=true],button:hover{background:#12375a;color:#c6e4ff}
+video,img{width:100%;display:block;border-radius:10px}video{margin:16px 0;background:#14171e;max-height:63vh}article{min-width:0}.bar{justify-content:space-between}
+details{margin-top:12px}summary{cursor:pointer;color:#a6ceff}details img{margin:8px 0}
+@media(max-width:760px){main{grid-template-columns:1fr}#list{max-height:145px}body{padding:14px}h2{font-size:21px}}
+</style>
+<header><h1>LearnLayer · 91 analogias 3D</h1><nav><a href="NH3-aplicacao.mp4">Lição do NH₃ com a mascote</a><a href="base/resumo.jpg">As 91 cenas</a></nav></header>
+<main><aside><select id="group" aria-label="Onda"><option value="">Todas as ondas</option><option value="A">A · Química e Física</option><option value="B">B · Matemática e Cálculo</option><option value="C">C · Programação, Lógica e Economia</option><option value="D">D · Biologia, Geologia e texto</option></select>
+<input type="search" id="search" aria-label="Procurar cena" placeholder="Procurar cena ou ação"><output id="number"></output><div id="list"></div></aside>
+<article><div class="bar"><small id="meta"></small><a id="sheet">Folha-resumo</a></div>
+<h2 id="title"></h2>
+<div class="bar"><select id="stage" aria-label="Versão"><option value="final">Versão final</option><option value="base">Só a base de movimento</option></select><label><input id="red" type="checkbox"> Movimento reduzido</label></div>
+<video id="video" controls loop muted playsinline preload="auto"></video>
+<div id="strips"></div><details><summary>Fotogramas da lição em movimento reduzido</summary><div id="lesson"></div></details>
+</article></main>
+<script>
+const data=[["A", "balloons-vsepr", "Balões num nó", ["inflate", "addLonePair", "showAngle", "morphToMolecule"]], ["A", "dance-couples-equilibrium", "Pares de dança", ["exchange"]], ["A", "dodgem-collisions", "Carrinhos de choque", ["collide"]], ["A", "egg-carton-mole", "Caixa de ovos", ["pack"]], ["A", "full-bus-saturation", "Autocarro cheio", ["exchange"]], ["A", "hand-off-redox", "Bolas de mão em mão", ["transfer"]], ["A", "magnets-bonds", "Ímanes em rede", ["separate"]], ["A", "mountain-pass-activation", "Passagem na serra", ["catalyse"]], ["A", "orbital-hotel", "Hotel das orbitais", ["fill"]], ["A", "sandwich-limiting", "Bancada de sandes", ["assemble"]], ["A", "sponge-buffer", "Esponja", ["absorb"]], ["A", "ball-landscape", "Disco na paisagem", ["release", "markCritical", "nudge", "descend", "showEnergyBars"]], ["A", "ball-on-string", "Bola num fio", ["cut"]], ["A", "bus-brake-inertia", "Travagem no autocarro", ["brake"]], ["A", "coin-flip-decay", "Tabuleiro de moedas", ["toss"]], ["A", "dance-floor-heat", "Pista de dança", ["heat"]], ["A", "duck-doppler", "Pato em movimento", ["swim"]], ["A", "energy-stairs", "Estante de energia", ["emit", "absorb", "ionize", "compareJumps"]], ["A", "flywheel-inductor", "Volante de inércia", ["spinUp"]], ["A", "gears-transformer", "Engrenagens", ["turn"]], ["A", "ice-skaters-push", "Patinadores no gelo", ["push"]], ["A", "marching-band-refraction", "Marcha na areia", ["cross"]], ["A", "particle-box-gas", "Gás numa caixa", ["compress"]], ["A", "piston-ac", "Bomba alternada", ["oscillate"]], ["A", "rope-wave", "Onda na corda", ["travel"]], ["A", "spinning-skater", "Patinadora em rotação", ["pullIn"]], ["A", "spring-mass", "Mola na mesa", ["release"]], ["A", "two-balls-drop", "Duas bolas em queda", ["launch"]], ["A", "vending-machine-photoelectric", "Máquina de venda", ["insert"]], ["A", "water-circuit", "Água nos canos", ["open", "narrow", "addParallel", "measureFlow", "measurePressure", "cutPipe"]], ["B", "balance-scale", "Balança de pratos", ["balance"]], ["B", "bike-wheel-valve", "Válvula da bicicleta", ["turn"]], ["B", "bucket-rate", "O balde e a torneira", ["fill", "pause", "balance", "drainMore", "widenBase", "markArea"]], ["B", "dominoes-induction", "Fila de dominós", ["topple"]], ["B", "door-walker-limit", "Caminho até à porta", ["approach"]], ["B", "doubling-jar", "Frasco que duplica", ["double"]], ["B", "function-machine", "Máquina de funções", ["compose"]], ["B", "galton-board", "Tábua de Galton", ["drop"]], ["B", "garden-paths-tree", "Caminhos no jardim", ["follow"]], ["B", "graph-sheet-moves", "Gráfico no acetato", ["translate"]], ["B", "half-cake-series", "Metades de um bolo", ["halve"]], ["B", "marble-bag", "Saco de berlindes", ["draw"]], ["B", "paper-fold-mirror", "Dobra no papel", ["unfold"]], ["B", "river-boat-vectors", "Barco no rio", ["cross"]], ["B", "stairs-slope", "Degraus", ["measure"]], ["B", "sun-shadow-projection", "Sombra de uma vara", ["project"]], ["B", "turntable-zoom-complex", "Prato giratório", ["raisePower"]], ["B", "bread-slices-volume", "Pão às fatias", ["slice"]], ["B", "car-prediction-taylor", "Previsão do carro", ["predict"]], ["B", "cart-in-wind", "Carrinho ao vento", ["push"]], ["B", "hiking-map", "Mapa da serra", ["climb"]], ["B", "paddle-wheel", "Roda de pás", ["drop", "move", "tiltAxis", "compare"]], ["B", "rain-net", "Chuva no aro", ["tilt", "flip", "close", "addSource"]], ["B", "rubber-grid", "Grelha de borracha", ["stretch"]], ["B", "speedometer-odometer", "Tablier do carro", ["drive"]], ["B", "trail-on-hill", "Trilho na encosta", ["follow"]], ["B", "zoom-lens-tangent", "Lupa na curva", ["zoom"]], ["C", "labeled-boxes-variables", "Caixas com etiquetas", ["assign"]], ["C", "light-switches-logic", "Interruptores", ["toggle"]], ["C", "lockers-hash", "Parede de cacifos", ["store"]], ["C", "odometer-binary", "Contador binário", ["add"]], ["C", "phone-book-binary", "Lista telefónica", ["search"]], ["C", "recipe-algorithm", "Receita à letra", ["follow"]], ["C", "restaurant-queue", "O restaurante", ["arrive", "serve", "pushPlate", "popPlate", "replayOps", "rush", "addWaiter"]], ["C", "road-map-graph", "Mapa de estradas", ["route"]], ["C", "russian-dolls-recursion", "Bonecas russas", ["unpack"]], ["C", "train-cars-linked-list", "Comboio de carruagens", ["insert"]], ["C", "bridge-argument", "Ponte do argumento", ["support"]], ["C", "courtroom", "Tribunal", ["weigh"]], ["C", "nested-boxes-classes", "Caixas dentro de caixas", ["nest"]], ["C", "circular-flow-pipes", "Circuito do rendimento", ["circulate"]], ["C", "market-stalls", "Bancas de mercado", ["adjust"]], ["C", "one-oven-bakery", "Forno da padaria", ["choose"]], ["C", "rubber-band-elasticity", "Elástico da procura", ["stretch"]], ["D", "card-decks-meiosis", "Dois baralhos", ["deal"]], ["D", "cell-factory", "A célula como fábrica", ["transport"]], ["D", "lock-key-enzyme", "Chave na fechadura", ["fit"]], ["D", "recipe-photocopy-protein", "Fotocópia da receita", ["read"]], ["D", "relay-neuron", "Estafeta nervosa", ["relay"]], ["D", "security-immune", "Seguranças à porta", ["recognize"]], ["D", "sieve-osmosis", "Crivo entre copos", ["diffuse"]], ["D", "trophic-relay-energy", "Escada de baldes", ["transfer"]], ["D", "two-pumps-circulation", "Duas bombas", ["circulate"]], ["D", "zipper-dna", "Fecho de correr", ["openStrands"]], ["D", "car-greenhouse", "Carro ao sol", ["warm"]], ["D", "newspaper-pile-strata", "Jornais por ordem", ["stack"]], ["D", "recycling-rock-cycle", "Reciclagem das rochas", ["cycle"]], ["D", "soup-convection-plates", "Sopa em convecção", ["spread"]], ["D", "drumbeat-meter", "Tambor do verso", ["beat"]], ["D", "house-argumentative-text", "Casa do argumento", ["build"]], ["D", "river-causes-history", "Afluentes da História", ["merge"]]];
+const $=id=>document.getElementById(id);
+let selected=data[0];
+function select(s){
+ selected=s;
+ const [wave,id,title,actions]=s,dir=$('stage').value==='base'?'base':wave;
+ const red=$('red').checked;
+ $('title').textContent=title;
+ $('meta').textContent=wave+'   /   '+id;
+ $('video').pause();$('video').style.display=red?'none':'block';
+ $('video').src=dir+'/'+id+'.mp4';
+ $('sheet').href=dir+'/resumo.jpg';
+ $('strips').replaceChildren();
+ for(const a of actions){
+ const h=document.createElement('h3'),link=document.createElement('a'),img=document.createElement('img');
+ h.textContent=a;img.alt=title+' · '+a;
+ link.href=img.src=dir+'/'+id+'-'+a+(red?'-reduzido':'')+'.jpg';link.append(img);
+ $('strips').append(h,link)
+ }
+ for(const b of $('list').children)b.setAttribute('aria-current',b.value===id)
+}
+function filter(){
+ const q=$('search').value.toLowerCase(),w=$('group').value;
+ const found=data.filter(s=>(!w||s[0]===w)&&s.join(' ').toLowerCase().includes(q));
+ $('number').textContent=found.length+' de 91';$('list').replaceChildren();
+ for(const s of found){
+ const b=document.createElement('button');b.textContent=s[2];b.value=s[1];b.onclick=()=>select(s);$('list').append(b)
+ }
+ if(found.length)select(found[0])
+}
+$('red').checked=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('search').oninput=$('group').onchange=filter;$('red').onchange=$('stage').onchange=()=>select(selected);
+for(const name of ["NH3-1-0.jpg", "NH3-2-0.jpg", "NH3-2-1.jpg", "NH3-2-2.jpg", "NH3-2-3.jpg", "NH3-3-0.jpg", "NH3-3-1.jpg", "NH3-3-2.jpg", "NH3-3-3.jpg", "NH3-4-0.jpg", "NH3-5-0.jpg", "NH3-6-0.jpg", "NH3-7-0.jpg"]){
+ const img=document.createElement('img');img.alt=name;img.loading='lazy';img.src=name;$('lesson').append(img)
+}
+filter()
+</script></html>

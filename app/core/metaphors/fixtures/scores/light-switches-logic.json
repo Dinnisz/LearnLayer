@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Completa a tabela de verdade da conjunção para A = 1 e B = 1.",
+    "work": "A ∧ B = 1"
+  },
+  "analogy": {
+    "id": "light-switches-logic",
+    "variant": "and",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "A",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "B",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A placa liga dois interruptores e uma lâmpada: é um «e».",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "base",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os dois interruptores fecham: ambas as entradas são verdadeiras.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "switch",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Só então a lâmpada acende: o resultado é verdadeiro.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "lamp",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Num circuito a sério, o sinal demora um pouco.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "switch",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Com um interruptor aberto, a lâmpada ficava apagada.",
+      "show": [],
+      "scene": {
+        "action": "toggle",
+        "part": "lamp",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

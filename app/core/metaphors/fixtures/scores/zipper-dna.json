@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Explica a complementaridade das bases. Escreve a sequência complementar de ATGCGA alinhada com a original.",
+    "work": "TACGCT"
+  },
+  "analogy": {
+    "id": "zipper-dna",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "ATGCGA",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O cursor desce e faz a separação das cadeias.",
+      "show": [],
+      "scene": {
+        "action": "openStrands",
+        "part": "runner",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os dentes são as bases, em pares certos.",
+      "show": [],
+      "scene": {
+        "action": "openStrands",
+        "part": "teeth",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Novos dentes completam cada cadeia.",
+      "show": [],
+      "scene": {
+        "action": "openStrands",
+        "part": "copy",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "No DNA, as cadeias têm sentidos opostos.",
+      "show": [],
+      "scene": {
+        "action": "openStrands",
+        "part": "teeth",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O complemento lê-se base a base.",
+      "show": [],
+      "scene": {
+        "action": "openStrands",
+        "part": "copy",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

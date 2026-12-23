@@ -1,0 +1,192 @@
+{
+  "angle": "Em paralelo, a mesma diferença de potencial empurra corrente pelos dois ramos e as correntes somam-se; carregado pela água em dois canos lado a lado.",
+  "analogy": {
+    "id": "water-circuit",
+    "why": "The question turns on parallel branches sharing one voltage, which the catalog's parallel2 variant shows exactly.",
+    "variant": "parallel2",
+    "breaks": "cut-wire",
+    "bindings": [
+      {
+        "param": "head",
+        "symbol": "12 V",
+        "value": 12,
+        "unit": "V"
+      },
+      {
+        "param": "r1",
+        "symbol": "R₁",
+        "value": 6,
+        "unit": "Ω"
+      },
+      {
+        "param": "r2",
+        "symbol": "R₂",
+        "value": 3,
+        "unit": "Ω"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "calc": null,
+      "check": null,
+      "kind": "explain",
+      "say": "Pedem-te a corrente que sai da pilha, e as duas resistências estão lado a lado, em paralelo.",
+      "scene": null,
+      "show": [
+        {
+          "op": "underline",
+          "quote": "em paralelo",
+          "option": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "step": null,
+          "term": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    },
+    {
+      "kind": "analogy",
+      "say": "Água é corrente.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": "R_{eq}",
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "open",
+        "part": "pump",
+        "set": [],
+        "from": 0.0,
+        "to": 0.28
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A pilha alimenta dois ramos.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 1,
+          "term": "R_{eq}",
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "open",
+        "part": "narrow1",
+        "set": [],
+        "from": 0.28,
+        "to": 0.73
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As correntes somam-se.",
+      "show": [],
+      "scene": {
+        "action": "addParallel",
+        "part": "narrow2",
+        "set": [],
+        "from": 0.3,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Um fio cortado não entorna eletrões.",
+      "show": [],
+      "scene": {
+        "action": "cutPipe",
+        "part": "pipe",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O circuito fornece seis amperes.",
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ],
+      "scene": {
+        "action": "toCircuit",
+        "part": "flowMeter",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "explain",
+      "say": "Confirma pelos ramos. Dois amperes num deles e quatro no outro dão os mesmos seis amperes.",
+      "calc": null,
+      "check": null,
+      "scene": null,
+      "show": [
+        {
+          "op": "highlight",
+          "step": 2,
+          "term": null,
+          "option": null,
+          "quote": null,
+          "label": null,
+          "box": null,
+          "note": null,
+          "on": null,
+          "yaw": null,
+          "point": null,
+          "mistake": null,
+          "why": null
+        }
+      ]
+    }
+  ],
+  "mistake": "Somar as resistências como se estivessem em série e obter 9 Ω.",
+  "summary": {
+    "say": "Em paralelo, a tensão é a mesma e as correntes somam-se.",
+    "key": "correntes somam-se"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Explica as correntes de convecção no manto junto de um limite construtivo.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "soup-convection-plates",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A panela é o manto, aquecido por baixo.",
+      "show": [],
+      "scene": {
+        "action": "spread",
+        "part": "pan",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O calor põe tudo em convecção.",
+      "show": [],
+      "scene": {
+        "action": "spread",
+        "part": "current",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A convecção arrasta as placas em sentidos opostos.",
+      "show": [],
+      "scene": {
+        "action": "spread",
+        "part": "plates",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O manto é rocha sólida que se deforma devagar.",
+      "show": [],
+      "scene": {
+        "action": "spread",
+        "part": "pan",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As placas afastam-se: é um limite divergente.",
+      "show": [],
+      "scene": {
+        "action": "spread",
+        "part": "plates",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Aplica a lei da sobreposição dos estratos. De baixo para cima observam-se A, B, C e D. Ordena-os do mais antigo ao mais recente, sem inversão.",
+    "work": "A → B → C → D"
+  },
+  "analogy": {
+    "id": "newspaper-pile-strata",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "A",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "B",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "C",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "D",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O primeiro jornal forma a base.",
+      "show": [],
+      "scene": {
+        "action": "stack",
+        "part": "bottom",
+        "set": [],
+        "from": 0,
+        "to": 0.2
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Outros jornais ficam por cima.",
+      "show": [],
+      "scene": {
+        "action": "stack",
+        "part": "papers",
+        "set": [],
+        "from": 0.2,
+        "to": 0.5
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os jornais registam a sequência.",
+      "show": [],
+      "scene": {
+        "action": "stack",
+        "part": "papers",
+        "set": [],
+        "from": 0.5,
+        "to": 0.8
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Dobras podem inverter a ordem.",
+      "show": [],
+      "scene": {
+        "action": "stack",
+        "part": "papers",
+        "set": [],
+        "from": 0.8,
+        "to": 0.92
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Sem inversão, a base é mais antiga.",
+      "show": [],
+      "scene": {
+        "action": "stack",
+        "part": "bottom",
+        "set": [],
+        "from": 0.92,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

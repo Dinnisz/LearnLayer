@@ -23,6 +23,8 @@ Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (
 | 2026-11-23 (fim de tarde) | Windows, `tauri dev`, Worker de teste: MatA 2026 n.º 12 por Alt-clique no Edge. A leitura pelo PDF trouxe a pergunta inteira. A resolução falhou duas vezes com «Não foi possível contactar o LearnLayer», com o Worker a responder em `/v1/plans`. | 2 pedidos de resolução que falharam | ≤ 0,10 USD (estimativa; não chegou resposta; o valor exato está no uso da conta de teste) |
 
 | 2026-11-24 (fim de tarde) | Windows, `tauri dev`, Worker de teste: Matemática sem figura ao Haiku (ramo `feat/math-without-figure-haiku`), com a cache limpa só para estas perguntas. Custos exatos de `model-timings.jsonl`, que agora regista cada resolução. Detalhe abaixo. | 4 resoluções pelo Haiku com raciocínio, 2 verificações pelo Sonnet e 1 verificação que falhou | **0,107 USD** (0,0104 do Haiku + 0,0962 do Sonnet; a verificação que falhou não reportou custo) |
+| 2026-12-22 | Analogias 3D | Cerca de 25 lições reais pelo Worker de teste, para ver as cenas com respostas do modelo | DeepSeek (e tentativas no Sonnet, recusadas) | não medido (estimativa: alguns cêntimos) | por somar |
+| 2026-12-22 | Analogias 3D, 90 cenas | Aulas reais com e sem resolução, perguntas novas, voz de 54 frases e repetição com o guião v18 | DeepSeek, Haiku, Sonnet, Gemini TTS | ~0,93 (estimativa) | por somar |
 
 **Teste de 2026-11-24 em detalhe** (os tempos contam desde o pedido; «resposta» é a primeira palavra da resposta):
 

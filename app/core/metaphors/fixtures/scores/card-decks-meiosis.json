@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Completa o quadro de Punnett para Aa × Aa.",
+    "work": "AA, Aa, Aa, aa."
+  },
+  "analogy": {
+    "id": "card-decks-meiosis",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "Aa",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "Aa",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os dois baralhos são os progenitores.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "decks",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "De cada baralho saem cartas com os alelos.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "draw",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As cartas juntam-se, uma de cada progenitor.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "draw",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Genes ligados não se separam como cartas soltas.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "decks",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As quatro cartas mostram todas as combinações.",
+      "show": [],
+      "scene": {
+        "action": "deal",
+        "part": "draw",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

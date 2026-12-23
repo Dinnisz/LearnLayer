@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Justifica por indução matemática o termo geral da progressão aritmética de primeiro termo 1 e razão 2. Calcula o termo de ordem 7.",
+    "work": "O termo pedido é 13."
+  },
+  "analogy": {
+    "id": "dominoes-induction",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "n",
+        "symbol": "7",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "first",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "step",
+        "symbol": "2",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A primeira peça representa o caso inicial.",
+      "show": [],
+      "scene": {
+        "action": "topple",
+        "part": "first",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A peça seguinte recebe o impulso.",
+      "show": [],
+      "scene": {
+        "action": "topple",
+        "part": "row",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada peça que cai derruba a próxima.",
+      "show": [],
+      "scene": {
+        "action": "topple",
+        "part": "row",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os números naturais não acabam aqui.",
+      "show": [],
+      "scene": {
+        "action": "topple",
+        "part": "row",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A regra alcança a última peça, o termo pedido.",
+      "show": [],
+      "scene": {
+        "action": "topple",
+        "part": "row",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

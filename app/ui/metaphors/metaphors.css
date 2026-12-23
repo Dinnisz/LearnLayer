@@ -1,0 +1,291 @@
+.met-view {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  container-type: inline-size;
+  cursor: grab;
+  color: white;
+  background: radial-gradient(ellipse 42% 9% at 50% 81%, #0007, transparent);
+}
+.met-view canvas,
+.met-leaders {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.met-leaders g {
+  fill: white;
+  stroke: #ffffff80;
+}
+.met-leaders path {
+  fill: none;
+}
+.met-leaders .focus {
+  fill: var(--accent-dark);
+  stroke: var(--accent-dark);
+  stroke-width: 2;
+}
+.met-view span,
+.met-view b {
+  position: absolute;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: clamp(13px, 1.9cqw, 26px);
+  font-weight: 550;
+  line-height: 1.25;
+  background: #101114ee;
+  padding: 0.45em 0.65em;
+  max-width: 30%;
+  border: 1px solid #fff3;
+  border-radius: 0.65em;
+}
+/* The part being talked about leads; the other labels stay readable but step back. */
+.met-view.focused > span:not(.focus) {
+  color: #ffffffa6;
+  border-color: #ffffff1a;
+}
+.met-view.focused .met-leaders g:not(.focus) {
+  fill: #ffffff80;
+  stroke: #ffffff38;
+}
+.met-view.contrast.focused > span:not(.focus) {
+  color: white;
+}
+/* Drawn on like a pen stroke once the ring has found its part. */
+.met-leaders .met-ring {
+  fill: none;
+  stroke: var(--accent-dark);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.2s;
+}
+.met-leaders .met-ring.on {
+  stroke-dashoffset: 0;
+  opacity: 0.9;
+}
+@media (prefers-reduced-motion: reduce) {
+  .met-leaders .met-ring {
+    transition: opacity 0.2s;
+    stroke-dashoffset: 0;
+  }
+}
+/* The sentence being said, under the figure; the word that names a piece turns blue with it. */
+.met-view .met-say {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(72%, 46em);
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  font-size: clamp(13px, 1.5cqw, 19px);
+  line-height: 1.4;
+  color: #ffffffd9;
+}
+.met-view .met-say em {
+  font-style: normal;
+  transition: color 0.15s;
+}
+.met-view .met-say em.lit {
+  color: var(--accent-dark);
+  font-weight: 650;
+}
+.met-view.contrast .met-say {
+  color: white;
+  background: black;
+}
+.met-leaders .met-thread {
+  fill: none;
+  stroke: var(--accent-dark);
+  stroke-width: 1;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.met-leaders .met-thread.on {
+  opacity: 0.7;
+}
+.met-view span.lit {
+  outline: 2px solid var(--accent-dark);
+}
+.met-view span.focus {
+  outline: 2px solid var(--accent-dark);
+  font-weight: 700;
+}
+.met-view.contrast span {
+  background: black;
+  border-color: white;
+}
+.met-view b {
+  transform: translate(-50%, -50%);
+}
+.met-view b:empty {
+  display: none;
+}
+
+.met-view b[data-item] {
+  font-size: clamp(12px, 1.52cqw, 23px);
+  line-height: 1;
+  min-width: 1.75em;
+  text-align: center;
+  padding: 0.3em 0.42em;
+  background: white;
+  color: #101114;
+  box-shadow: 0 2px 6px #0005;
+  border-radius: 0.35em;
+}
+/* A letter that names the piece it sits on (the queue's A, a DNA base): small and on the object, never a callout. */
+.met-view b[data-item].met-tag {
+  font-size: clamp(11px, 1.25cqw, 19px);
+  font-weight: 600;
+  min-width: 1.5em;
+  padding: 0.22em 0.3em;
+  box-shadow: none;
+}
+.met-view span {
+  overflow-wrap: anywhere;
+}
+.met-stage {
+  height: 100%;
+}
+.met-stage .met-view {
+  background: transparent;
+}
+.met-stage .met-view span {
+  width: max-content;
+  font-size: clamp(13px, 1.58cqw, 20px);
+  padding: 0.36em 0.74em;
+  background: rgb(18 19 23 / 66%);
+  border: 1px solid #fff2;
+  border-radius: 1.35em;
+}
+.met-stage .met-view.contrast span {
+  background: black;
+  border-color: white;
+}
+.figure-raise-caption.met-limit {
+  text-align: center;
+  line-height: 1.45;
+  font-size: clamp(14px, 1.04vw, 19px);
+  text-wrap: balance;
+}
+.met-limit strong::before {
+  display: inline-block;
+  content: "";
+  background: var(--accent-dark);
+  width: 0.57em;
+  height: 0.57em;
+  border-radius: 50%;
+  margin-right: 0.6em;
+  vertical-align: 0.1em;
+}
+
+/* WebGL pixels stay white even in a light forced palette. Keep the diagram
+   legible against the page while preserving system colours on the labels. */
+@media (forced-colors: active) {
+  .figure-raise-backdrop:has(+ .figure-raise .met-stage) {
+    forced-color-adjust: none;
+    background: rgb(0 0 0 / 84%);
+  }
+  .figure-raise:has(.met-stage) + .figure-raise-caption-row,
+  .met-stage .met-leaders,
+  .met-stage [data-ready="poster"] {
+    forced-color-adjust: none;
+  }
+}
+
+@media (max-width: 1150px) {
+  .met-stage .met-view span {
+    max-width: 19%;
+    text-wrap: balance;
+  }
+  .figure-raise-caption.met-limit {
+    flex: none;
+    width: max-content;
+    max-width: 92vw;
+    font-size: 13px;
+  }
+}
+
+/* Entrance: nothing shows until the first frame is drawn, then the figure rises in from 92 % and 12 px lower while it
+   fades in; its objects assemble in the canvas (`entranceAt`) and the labels follow. Exit (the raised layer) fades
+   in place, faster. Reduced motion: a plain cross-fade. */
+.met-stage .met-view:not([data-ready]) {
+  opacity: 0;
+}
+.met-stage .met-view[data-ready] {
+  animation: met-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes met-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.92);
+  }
+}
+.figure-raise-backdrop:has(+ .figure-raise .met-stage) {
+  transition-duration: 0.25s;
+}
+.figure-raise:has(.met-stage) + .figure-raise-caption-row.shown {
+  transition-delay: 0.5s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .met-stage .met-view[data-ready] {
+    animation: met-fade 0.2s linear both;
+  }
+  .figure-raise:has(.met-stage) + .figure-raise-caption-row.shown {
+    transition-delay: 0s;
+  }
+}
+@keyframes met-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Quiet style (ui/metaphors/quiet.ts): one calm line under the figure; the closing step ends it with the result. */
+.met-view .met-say {
+  max-width: 92%;
+  font-size: clamp(17px, 2.3cqw, 24px);
+  line-height: 1.3;
+  color: #ffffffd9;
+}
+.met-view .met-say .met-answer {
+  margin-left: 0.6em;
+  padding-left: 0.6em;
+  border-left: 1px solid #ffffff40;
+  color: var(--accent-dark);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  animation: met-fade 0.4s both;
+}
+.met-view.contrast .met-say .met-answer {
+  color: white;
+  text-decoration: underline;
+}
+.met-leaders .met-ring {
+  stroke-width: 1;
+}
+.met-view .met-say mark.met-answer {
+  display: inline;
+  background: none;
+}
+/* Where the analogy stops working, the ring round the piece is dashed: the same piece, a broken outline. */
+.met-leaders .met-ring.limit {
+  stroke-dasharray: 0.028 0.022;
+  stroke-dashoffset: 0;
+  transition: opacity 0.4s;
+}
+.met-leaders .met-ring.limit.on {
+  opacity: 0.75;
+}

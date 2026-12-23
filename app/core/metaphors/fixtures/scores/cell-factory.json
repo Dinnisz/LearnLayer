@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Qual é a função dos organelos?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "cell-factory",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O gabinete é o núcleo: guarda as instruções.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "office",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na linha de montagem, os ribossomas fazem proteínas.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "belt",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A embalagem é o Golgi: prepara a encomenda.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "pack",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Uma fábrica tem chefe; a célula não tem.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "power",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A portaria é a membrana: controla o que entra e sai.",
+      "show": [],
+      "scene": {
+        "action": "transport",
+        "part": "gate",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

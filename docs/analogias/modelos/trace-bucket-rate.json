@@ -1,0 +1,230 @@
+[
+  {
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
+    "question": "Um depósito contém inicialmente 10 L de água. Entra água à taxa de 3 L/min e\nsai à taxa de 1 L/min. Determine o volume de água no depósito ao fim de 15\nminutos.",
+    "candidates": [
+      {
+        "id": "bucket-rate",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "bucket-rate",
+        "variant": "accumulate",
+        "breaks": "no-negative-level",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "fill",
+          "part": "tap",
+          "set": [],
+          "from": 0,
+          "to": 0.12
+        },
+        {
+          "action": "fill",
+          "part": "drain",
+          "set": [],
+          "from": 0.12,
+          "to": 0.34
+        },
+        {
+          "action": "fill",
+          "part": "bucket",
+          "set": [],
+          "from": 0.34,
+          "to": 0.72
+        },
+        {
+          "action": "fill",
+          "part": "levelMark",
+          "set": [],
+          "from": 0.72,
+          "to": 0.86
+        },
+        {
+          "action": "fill",
+          "part": "bucket",
+          "set": [],
+          "from": 0.86,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "bucket-rate",
+        "why": "Referência local",
+        "variant": "accumulate",
+        "breaks": "no-negative-level",
+        "bindings": [
+          {
+            "param": "level0",
+            "value": 0.01,
+            "symbol": "V0",
+            "unit": "m³"
+          },
+          {
+            "param": "inflow",
+            "value": 0.00005,
+            "symbol": "qin",
+            "unit": "m³/s"
+          },
+          {
+            "param": "outflow",
+            "value": 0.000016666666666666667,
+            "symbol": "qout",
+            "unit": "m³/s"
+          },
+          {
+            "param": "tEnd",
+            "value": 900,
+            "symbol": "t",
+            "unit": "s"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "inflow": 0.00005,
+          "outflow": 0.000016666666666666667,
+          "level0": 0.01,
+          "sourceLevel": 12,
+          "narrowness": 1000,
+          "area": 0.001,
+          "k": 1,
+          "tEnd": 900,
+          "level": 0.04,
+          "tau": 1,
+          "rate": 0.000033333333333333335
+        },
+        "variant": "accumulate",
+        "readouts": {
+          "level0": "10 L",
+          "inflow": "3 L/min",
+          "outflow": "1 L/min",
+          "tEnd": "15 min",
+          "rate": "2 L/min",
+          "level": "40 L"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "fill",
+        "part": "tap",
+        "set": [],
+        "from": 0,
+        "to": 0.12,
+        "shot": 0
+      },
+      {
+        "action": "fill",
+        "part": "drain",
+        "set": [],
+        "from": 0.12,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "fill",
+        "part": "bucket",
+        "set": [],
+        "from": 0.34,
+        "to": 0.72,
+        "shot": 2
+      },
+      {
+        "action": "fill",
+        "part": "levelMark",
+        "set": [],
+        "from": 0.72,
+        "to": 0.86,
+        "shot": 3
+      },
+      {
+        "action": "fill",
+        "part": "bucket",
+        "set": [],
+        "from": 0.86,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
+    "beat": 0,
+    "drawn": {
+      "action": "fill",
+      "part": "tap",
+      "set": [],
+      "from": 0,
+      "to": 0.12,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
+    "beat": 1,
+    "drawn": {
+      "action": "fill",
+      "part": "drain",
+      "set": [],
+      "from": 0.12,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
+    "beat": 2,
+    "drawn": {
+      "action": "fill",
+      "part": "bucket",
+      "set": [],
+      "from": 0.34,
+      "to": 0.72,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
+    "beat": 3,
+    "drawn": {
+      "action": "fill",
+      "part": "levelMark",
+      "set": [],
+      "from": 0.72,
+      "to": 0.86,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "93414b42-021e-465b-bc08-1551fd4f6217",
+    "beat": 4,
+    "drawn": {
+      "action": "fill",
+      "part": "bucket",
+      "set": [],
+      "from": 0.86,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como se relacionam agitação térmica e dilatação térmica?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "dance-floor-heat",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O grupo na pista são as partículas do material.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "crowd",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Com mais calor, o grupo mexe-se mais.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "crowd",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A pista alarga: o volume aumenta.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "floor",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "As partículas não decidem como se mover.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "crowd",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Com a pista maior, o material dilatou.",
+      "show": [],
+      "scene": {
+        "action": "heat",
+        "part": "floor",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

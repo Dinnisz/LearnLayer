@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Que simetria tem o gráfico de uma função par?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "paper-fold-mirror",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A dobra é o eixo de simetria.",
+      "show": [],
+      "scene": {
+        "action": "unfold",
+        "part": "fold",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Abrimos a folha pela dobra.",
+      "show": [],
+      "scene": {
+        "action": "unfold",
+        "part": "paper",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A tinta passou para o outro lado.",
+      "show": [],
+      "scene": {
+        "action": "unfold",
+        "part": "ink",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Só funciona com a mesma escala dos dois lados.",
+      "show": [],
+      "scene": {
+        "action": "unfold",
+        "part": "fold",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As duas marcas de tinta estão à mesma distância da dobra.",
+      "show": [],
+      "scene": {
+        "action": "unfold",
+        "part": "ink",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

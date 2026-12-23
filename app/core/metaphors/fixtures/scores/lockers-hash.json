@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Onde se guarda a chave 10 numa tabela de dispersão com h(k) = k mod 6?",
+    "work": "h(10) = 4"
+  },
+  "analogy": {
+    "id": "lockers-hash",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "key",
+        "symbol": "10",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os cacifos são as posições da tabela.",
+      "show": [],
+      "scene": {
+        "action": "store",
+        "part": "lockers",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A chave passa pela conta: o resto da divisão.",
+      "show": [],
+      "scene": {
+        "action": "store",
+        "part": "key",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O resto diz a que cacifo vai a chave.",
+      "show": [],
+      "scene": {
+        "action": "store",
+        "part": "key",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Duas chaves podem calhar no mesmo sítio.",
+      "show": [],
+      "scene": {
+        "action": "store",
+        "part": "lockers",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A chave fica guardada no cacifo quatro.",
+      "show": [],
+      "scene": {
+        "action": "store",
+        "part": "lockers",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

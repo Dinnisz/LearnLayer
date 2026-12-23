@@ -453,3 +453,21 @@ Falta:
 2. ✅ Caixa de figura com separadores: feita em 2026-11-20 com a referência nova (abaixo); vista no browser (`overlay.html?demo=anywhere`, 1366×768): «Figura | Gráfico» trocam, a caixa fica abaixo das fórmulas e chega-se a ela com scroll, como no Mac (o painel fica ao seu tamanho). Os sólidos de `?demo=circuit` cabem inteiros na vista 3D com a câmara nova.
 3. Focos de blocos de texto na pergunta tipografada: feitos em 2026-11-20 (`Transcriptions.focusedBlock` com teste, `TypesetBlockFocus` no palco: a linha inteira de texto ou a fórmula com folga, como os `spans` do Mac); vistos no browser com `overlay.html?demo=typeset` (a pergunta do circuito resolvida por uma resposta falsa que traz a leitura da imagem e um foco por passo, `core/mocks/DemoTypesetSolution.json`): a linha dos dados com o anel em toda a largura, como os `spans` do Mac, a figura com o anel dentro dela e a opção B, e no passo aberto as palavras citadas sublinhadas na pergunta tipografada (uma citação com LaTeX que não está letra a letra na transcrição não se sublinha, como no Mac); falta só uma transcrição de um modelo real. Resolução numa janela compacta (≤ 420 pt): feita em 2026-11-20 como o `compactSolution` do Mac (passos só com o título até serem abertos, ao lado só a figura até 200 de altura, fórmulas e gráfico de 150 por baixo); vista no browser a 1000×400, e a 1366×768 nada muda.
 4. Ver ao vivo, numa pergunta lida do ecrã com transcrição, a lente e o tamanho da pergunta tipografada. Os sublinhados numa pergunta lida como texto já se veem no browser com `overlay.html?demo=sample` (a pergunta de exemplo do onboarding e a sua resolução de exemplo: passar o rato num passo sublinha «from 0 to 20 m/s»).
+
+Lote 1 de analogias revisto em docs/analogias/README.md. Ficam 64 cenas sem guião.
+
+Lote 2 de analogias revisto em docs/analogias/README.md. Ficam 56 cenas sem guião.
+
+Lote 3 de analogias revisto em docs/analogias/README.md. Ficam 48 cenas sem guião.
+
+Lote 4 de analogias revisto em docs/analogias/README.md. Ficam 40 cenas sem guião.
+
+Lote 5 de analogias revisto em docs/analogias/README.md. Ficam 32 cenas sem guião.
+
+Lote 6 de analogias revisto em docs/analogias/README.md. Ficam 24 cenas sem guião.
+
+Lote 7 de analogias revisto em docs/analogias/README.md. Ficam 16 cenas sem guião.
+
+Lote 8 de analogias revisto em docs/analogias/README.md. Ficam 9 cenas sem guião.
+
+Lote 9 de analogias revisto em docs/analogias/README.md. Fica uma cena sem guião.

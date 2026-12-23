@@ -184,26 +184,35 @@ export function buildMolecule(spec: MoleculeSpec, length = 1.5, angle = spec.ang
   const a = positions[1]!.map((v) => v / length) as V3,
     b = positions[2]!.map((v) => v / length) as V3,
     theta = (molecularAngle(a, b) * Math.PI) / 180;
-  const tangent =
-    Math.abs(Math.sin(theta)) > 1e-6
-      ? (b.map((v, i) => (v - Math.cos(theta) * a[i]!) / Math.sin(theta)) as V3)
-      : ([0, 1, 0] as V3);
   pieces.push({
     name: "angle",
     look: "accentLine",
     mesh: null,
-    line: Array.from({ length: 41 }, (_, i) => {
-      const t = (theta * i) / 40;
-      return a.map((v, k) => 0.55 * (v * Math.cos(t) + tangent[k]! * Math.sin(t))) as V3;
-    }),
+    line: bondAngleArc(a, b),
   });
   labels.push({ text: `${Number(((theta * 180) / Math.PI).toFixed(1))}°`, position: [0, 0.65, 0] });
   return { pieces, axes: [], labels };
 }
+/** Sample the angle between two unit bond directions, including a straight bond. */
+export function bondAngleArc(a: V3, b: V3): V3[] {
+  const theta = (molecularAngle(a, b) * Math.PI) / 180;
+  const tangent =
+    Math.abs(Math.sin(theta)) > 1e-6
+      ? (b.map((v, i) => (v - Math.cos(theta) * a[i]!) / Math.sin(theta)) as V3)
+      : ([0, 1, 0] as V3);
+  return Array.from({ length: 41 }, (_, i) => {
+    const t = (theta * i) / 40;
+    return a.map((v, k) => 0.55 * (v * Math.cos(t) + tangent[k]! * Math.sin(t))) as V3;
+  });
+}
+
 export function moleculeAnswerAgrees(figure: PremadeFigure | null, answer: string): boolean | null {
   if (figure?.type !== "molecule3d") return null;
   const spec = moleculeOf({ premade: figure });
   if (!spec) return false;
+  return citedAngleAgrees(answer, spec.angle);
+}
+export function citedAngleAgrees(answer: string, reference: number): boolean | null {
   const angles = [...answer.matchAll(/(\d+(?:[.,]\d+)?)\s*°/g)].map((m) => Number(m[1]!.replace(",", ".")));
-  return angles.length ? angles.some((a) => Math.abs(a - spec.angle) <= 1) : null;
+  return angles.length ? angles.some((a) => Math.abs(a - reference) <= 1) : null;
 }

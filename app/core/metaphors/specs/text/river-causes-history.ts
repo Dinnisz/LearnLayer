@@ -1,0 +1,141 @@
+import { ramp } from "../../motion";
+// OpenStax Writing Guide / IAVE Português e História
+import { spec } from "../../spec";
+import { compose, place as p } from "../../composition";
+import { seq } from "../../sceneKit";
+
+/** The point a fraction `s` of the way from the joined tributaries, down the river and along one delta arm. */
+function along(s: number, side: number): [number, number] {
+  const path: [number, number][] = [
+    [-1, 0],
+    [0.9, 0],
+    [1.25, 0.15 * side],
+    [2.2, 0.77 * side],
+  ];
+  const lengths = path.slice(1).map(([x, y], i) => Math.hypot(x - path[i][0], y - path[i][1]));
+  let left = s * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (left <= lengths[i] || i === lengths.length - 1) {
+      const k = Math.min(1, left / lengths[i]);
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * k, path[i][1] + (path[i + 1][1] - path[i][1]) * k];
+    }
+    left -= lengths[i];
+  }
+  return path[path.length - 1];
+}
+
+export default spec({
+  id: "river-causes-history",
+  version: 1,
+  tier: "I",
+
+  areas: ["reading", "text"],
+  concepts: ["river-causes-history"],
+  triggers: {
+    pt: [
+      "causas e consequências",
+      "multicausalidade",
+      "causas da",
+      "causas do",
+      "fatores que contribuíram",
+      "fatores que levaram",
+      "causa imediata",
+      "causas profundas",
+      "causas",
+      "antecedentes",
+      "fatores que explicam",
+    ],
+    en: [
+      "causes and consequences",
+      "multiple causes",
+      "causes of",
+      "led to",
+      "immediate cause",
+      "long-term causes",
+      "factors that",
+    ],
+  },
+  antiTriggers: { pt: ["cronologia"], en: ["chronology"] },
+  holds: ["Multiple historical causes"],
+  neverFor: ["chronology"],
+  parts: [
+    { id: "tributary", standsFor: "Causes" },
+    { id: "river", standsFor: "Event" },
+    { id: "delta", standsFor: "Consequences" },
+  ],
+  mapping: [
+    {
+      part: "tributary",
+      param: null,
+    },
+    {
+      part: "river",
+      param: null,
+    },
+    {
+      part: "delta",
+      param: null,
+    },
+  ],
+  breaks: [
+    { id: "bound-1", text: "People make choices." },
+    {
+      id: "bound-2",
+      text: "Effects can feed back into causes.",
+    },
+  ],
+  variants: ["standard"],
+  actions: [{ id: "merge", shows: "merge", sets: [], seconds: 3 }],
+  params: {},
+  calculate: (_v, _mode) => ({}),
+  ...compose(
+    (_state, _a, u) => {
+      const join = ramp(u, 0, 0.4);
+      return [
+        p("river", "block", 0, 0, 0, [1.67, 0.42, 0.3]),
+        ...seq(4, (i) =>
+          p(
+            (i < 2 ? "tributary." : "delta.") + i,
+            "block",
+            i < 2 ? -1.85 : 1.85,
+            i % 2 ? 0.54 : -0.54,
+            0,
+            [1.44, 0.17, 0.22],
+            (i < 2 ? 1 : -1) * (i % 2 ? -0.58 : 0.58),
+          ),
+        ),
+        ...seq(2, (i) =>
+          p(
+            "river.cue" + i,
+            "sphere",
+            -2.54 + 1.54 * join,
+            (i ? 1 : -1) * 0.95 * (1 - join),
+            0.19,
+            0.18,
+            0,
+            1 - ramp(u, 0.32, 0.42),
+            { focused: true },
+          ),
+        ),
+        // The joined water runs down the river and splits into both arms of the delta: one event, several consequences.
+        ...seq(2, (i) => {
+          const [x, y] = along(_a ? ramp(u, 0.35, 1) : 0, i ? -1 : 1);
+          return p(
+            i ? "river.flow.split" : "river.flow",
+            "sphere",
+            x,
+            y,
+            0.19,
+            i ? 0.16 : 0.19,
+            0,
+            i ? ramp(u, 0.62, 0.7) : ramp(u, 0.32, 0.42),
+            {
+              focused: true,
+            },
+          );
+        }),
+      ];
+    },
+    () => ({ yaw: 0, pitch: 0.6 }),
+  ),
+});

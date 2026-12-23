@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Identifica os dois percursos do sangue na dupla circulação humana.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "two-pumps-circulation",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O coração são duas bombas lado a lado.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "heart",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O circuito curto vai aos pulmões.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "lungs",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O circuito longo vai ao resto do corpo.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "body",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A imagem não mostra a pressão nem os vasos a esticar.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "body",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As duas bombas trabalham ao mesmo tempo.",
+      "show": [],
+      "scene": {
+        "action": "circulate",
+        "part": "heart",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

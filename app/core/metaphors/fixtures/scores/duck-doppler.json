@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Explica pelo efeito Doppler o som de uma fonte que se aproxima. Calcula a frequência ouvida. vs = 2 m/s, v = 5 m/s, f = 80 Hz.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "duck-doppler",
+    "variant": "towards",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "source",
+        "value": 2,
+        "unit": "m/s",
+        "symbol": "vs"
+      },
+      {
+        "param": "speed",
+        "value": 5,
+        "unit": "m/s",
+        "symbol": "v"
+      },
+      {
+        "param": "f",
+        "value": 80,
+        "unit": "Hz",
+        "symbol": "f"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O pato representa a fonte sonora.",
+      "show": [],
+      "scene": {
+        "action": "swim",
+        "part": "duck",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As ondas representam o som que ele emite.",
+      "show": [],
+      "scene": {
+        "action": "swim",
+        "part": "front",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "À frente, as ondas ficam mais próximas.",
+      "show": [],
+      "scene": {
+        "action": "swim",
+        "part": "front",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Aqui só a fonte se move.",
+      "show": [],
+      "scene": {
+        "action": "swim",
+        "part": "duck",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "À frente, as ondas chegam com maior frequência.",
+      "show": [],
+      "scene": {
+        "action": "swim",
+        "part": "front",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

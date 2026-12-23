@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Usa a distribuição binomial para os lançamentos independentes. Qual a probabilidade de exatamente k sucessos? n = 6, p = 0,5, k = 3.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "galton-board",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "n",
+        "value": 6,
+        "unit": "",
+        "symbol": "n"
+      },
+      {
+        "param": "p",
+        "value": 0.5,
+        "unit": "",
+        "symbol": "p"
+      },
+      {
+        "param": "k",
+        "value": 3,
+        "unit": "",
+        "symbol": "k"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Uma bola começa a cair.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "bead",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada pino permite dois caminhos.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "pegs",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A bola muda de direção.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "bead",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os choques reais podem ser dependentes.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "pegs",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A barra central indica três sucessos.",
+      "show": [],
+      "scene": {
+        "action": "drop",
+        "part": "bins",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

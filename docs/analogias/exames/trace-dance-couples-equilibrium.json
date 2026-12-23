@@ -1,0 +1,234 @@
+[
+  {
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
+    "question": "Equilíbrio químico A + B ⇌ AB. Concentrações iniciais A = 1 mol/L, B = 1 mol/L, sem produto. Kc = 4 L/mol. Determina a concentração final de AB.",
+    "candidates": [
+      {
+        "id": "dance-couples-equilibrium",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "dance-couples-equilibrium",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "A",
+            "symbol": "A",
+            "value": 1,
+            "unit": "mol/L"
+          },
+          {
+            "param": "B",
+            "symbol": "B",
+            "value": 1,
+            "unit": "mol/L"
+          },
+          {
+            "param": "K",
+            "symbol": "Kc",
+            "value": 4,
+            "unit": "L/mol"
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "exchange",
+          "part": "solo",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "exchange",
+          "part": "pairs",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "exchange",
+          "part": "solo",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "exchange",
+          "part": "floor",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "exchange",
+          "part": "pairs",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "dance-couples-equilibrium",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-2",
+        "bindings": [
+          {
+            "param": "A",
+            "symbol": "A",
+            "value": 1,
+            "unit": "mol/L"
+          },
+          {
+            "param": "B",
+            "symbol": "B",
+            "value": 1,
+            "unit": "mol/L"
+          },
+          {
+            "param": "K",
+            "symbol": "Kc",
+            "value": 4,
+            "unit": "L/mol"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "A": 1,
+          "B": 1,
+          "K": 4,
+          "product": 0.6096117967977923
+        },
+        "variant": "standard",
+        "readouts": {
+          "A": "1 mol/L",
+          "B": "1 mol/L",
+          "K": "4 L/mol",
+          "product": "0,60961 mol/L"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "exchange",
+        "part": "solo",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "exchange",
+        "part": "pairs",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "exchange",
+        "part": "solo",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "exchange",
+        "part": "floor",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "exchange",
+        "part": "pairs",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
+    "beat": 0,
+    "drawn": {
+      "action": "exchange",
+      "part": "solo",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
+    "beat": 1,
+    "drawn": {
+      "action": "exchange",
+      "part": "pairs",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
+    "beat": 2,
+    "drawn": {
+      "action": "exchange",
+      "part": "solo",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
+    "beat": 3,
+    "drawn": {
+      "action": "exchange",
+      "part": "floor",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "c240c0e1-f3c5-4f44-bf91-00b4f1f0b8fb",
+    "beat": 4,
+    "drawn": {
+      "action": "exchange",
+      "part": "pairs",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

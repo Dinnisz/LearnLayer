@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Numa fila inicialmente vazia executam-se, por esta ordem, as operações\nenqueue(A), enqueue(B), dequeue(), enqueue(C), dequeue(). Indique o\nelemento retirado no segundo dequeue() e o conteúdo final da fila.",
+    "work": "Saem A e B. Fica C."
+  },
+  "analogy": {
+    "id": "restaurant-queue",
+    "variant": "fifo",
+    "breaks": "people-cut-in",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O cliente A entra pela porta.",
+      "show": [],
+      "scene": {
+        "action": "replayOps",
+        "part": "door",
+        "set": [],
+        "from": 0,
+        "to": 0.29
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O cliente B vai para o fim da fila.",
+      "show": [],
+      "scene": {
+        "action": "replayOps",
+        "part": "queue",
+        "set": [],
+        "from": 0.29,
+        "to": 0.43
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ao balcão, o primeiro a chegar é o primeiro a sair.",
+      "show": [],
+      "scene": {
+        "action": "replayOps",
+        "part": "counter",
+        "set": [],
+        "from": 0.43,
+        "to": 0.57
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Nesta estrutura, ninguém passa à frente.",
+      "show": [],
+      "scene": {
+        "action": "replayOps",
+        "part": "queue",
+        "set": [],
+        "from": 0.57,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Sai B, e na fila fica só C.",
+      "show": [],
+      "scene": {
+        "action": "replayOps",
+        "part": "queue",
+        "set": [],
+        "from": 0.67,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

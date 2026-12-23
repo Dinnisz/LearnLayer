@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Porque diminui o momento de inércia da bailarina? Calcula a velocidade angular final. I1 = 4 kg·m², I2 = 2 kg·m², ω1 = 2 rad/s.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "spinning-skater",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "I1",
+        "value": 4,
+        "unit": "kg·m²",
+        "symbol": "I1"
+      },
+      {
+        "param": "I2",
+        "value": 2,
+        "unit": "kg·m²",
+        "symbol": "I2"
+      },
+      {
+        "param": "omega1",
+        "value": 2,
+        "unit": "rad/s",
+        "symbol": "ω1"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A patinadora roda com os braços abertos.",
+      "show": [],
+      "scene": {
+        "action": "pullIn",
+        "part": "body",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os braços aproximam-se do corpo.",
+      "show": [],
+      "scene": {
+        "action": "pullIn",
+        "part": "arms",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Com os braços junto ao eixo, a inércia diminui.",
+      "show": [],
+      "scene": {
+        "action": "pullIn",
+        "part": "arms",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Puxá-los para dentro exige trabalho.",
+      "show": [],
+      "scene": {
+        "action": "pullIn",
+        "part": "body",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A patinadora roda mais depressa.",
+      "show": [],
+      "scene": {
+        "action": "pullIn",
+        "part": "body",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

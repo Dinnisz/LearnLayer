@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Explica o efeito de estufa",
+    "work": ""
+  },
+  "analogy": {
+    "id": "car-greenhouse",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O carro fechado é como a superfície da Terra.",
+      "show": [],
+      "scene": {
+        "action": "warm",
+        "part": "car",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os raios de sol entram pelos vidros.",
+      "show": [],
+      "scene": {
+        "action": "warm",
+        "part": "sun",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O calor sai em ondas de infravermelho, que ficam retidas.",
+      "show": [],
+      "scene": {
+        "action": "warm",
+        "part": "heat",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "No carro, é o vidro que trava o ar quente.",
+      "show": [],
+      "scene": {
+        "action": "warm",
+        "part": "car",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na atmosfera, os gases absorvem o infravermelho.",
+      "show": [],
+      "scene": {
+        "action": "warm",
+        "part": "heat",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

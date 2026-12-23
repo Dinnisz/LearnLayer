@@ -1,0 +1,233 @@
+[
+  {
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
+    "question": "Duas resistências, R\n1 = 6 Ω e R\n2 = 3 Ω, estão ligadas em paralelo a uma pilha\nde 12 V. Determine a corrente fornecida pela pilha.",
+    "candidates": [
+      {
+        "id": "water-circuit",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "water-circuit",
+        "variant": "parallel2",
+        "breaks": "cut-wire",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "open",
+          "part": "pump",
+          "set": [],
+          "from": 0,
+          "to": 0.28
+        },
+        {
+          "action": "open",
+          "part": "narrow1",
+          "set": [],
+          "from": 0.28,
+          "to": 0.73
+        },
+        {
+          "action": "addParallel",
+          "part": "narrow2",
+          "set": [],
+          "from": 0.3,
+          "to": 1
+        },
+        {
+          "action": "cutPipe",
+          "part": "pipe",
+          "set": [],
+          "from": 0,
+          "to": 1
+        },
+        {
+          "action": "toCircuit",
+          "part": "flowMeter",
+          "set": [],
+          "from": 0,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "water-circuit",
+        "why": "Referência local",
+        "variant": "parallel2",
+        "breaks": "cut-wire",
+        "bindings": [
+          {
+            "param": "head",
+            "value": 12,
+            "symbol": "V",
+            "unit": "V"
+          },
+          {
+            "param": "r1",
+            "value": 6,
+            "symbol": "R1",
+            "unit": "Ω"
+          },
+          {
+            "param": "r2",
+            "value": 3,
+            "symbol": "R2",
+            "unit": "Ω"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "head": 12,
+          "flow": 6,
+          "req": 2,
+          "r1": 6,
+          "flow1": 2,
+          "drop1": 12,
+          "power1": 24,
+          "r2": 3,
+          "flow2": 4,
+          "drop2": 12,
+          "power2": 48,
+          "r3": 9,
+          "flow3": 1,
+          "drop3": 1,
+          "power3": 1
+        },
+        "variant": "parallel2",
+        "readouts": {
+          "head": "12 V",
+          "r1": "6 Ω",
+          "r2": "3 Ω",
+          "flow": "6 A",
+          "req": "2 Ω",
+          "flow1": "2 A",
+          "drop1": "12 V",
+          "power1": "24 W",
+          "flow2": "4 A",
+          "drop2": "12 V",
+          "power2": "48 W"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "open",
+        "part": "pump",
+        "set": [],
+        "from": 0,
+        "to": 0.28,
+        "shot": 0
+      },
+      {
+        "action": "open",
+        "part": "narrow1",
+        "set": [],
+        "from": 0.28,
+        "to": 0.73,
+        "shot": 1
+      },
+      {
+        "action": "addParallel",
+        "part": "narrow2",
+        "set": [],
+        "from": 0.3,
+        "to": 1,
+        "shot": 2
+      },
+      {
+        "action": "cutPipe",
+        "part": "pipe",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 3
+      },
+      {
+        "action": "toCircuit",
+        "part": "flowMeter",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
+    "beat": 0,
+    "drawn": {
+      "action": "open",
+      "part": "pump",
+      "set": [],
+      "from": 0,
+      "to": 0.28,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
+    "beat": 1,
+    "drawn": {
+      "action": "open",
+      "part": "narrow1",
+      "set": [],
+      "from": 0.28,
+      "to": 0.73,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
+    "beat": 2,
+    "drawn": {
+      "action": "addParallel",
+      "part": "narrow2",
+      "set": [],
+      "from": 0.3,
+      "to": 1,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
+    "beat": 3,
+    "drawn": {
+      "action": "cutPipe",
+      "part": "pipe",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "d0b34243-d6dd-48cf-9b81-57fade85b914",
+    "beat": 4,
+    "drawn": {
+      "action": "toCircuit",
+      "part": "flowMeter",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como se representa uma sequência num algoritmo em pseudocódigo?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "recipe-algorithm",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A cozinheira faz de processador.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "cook",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada cartão da receita é uma instrução.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "steps",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As instruções seguem-se por ordem, uma a uma.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "steps",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O computador não adivinha o que falta.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "cook",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O prato pronto é o resultado.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "dish",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

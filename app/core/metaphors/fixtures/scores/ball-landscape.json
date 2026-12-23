@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Energia mecânica de um bloco que desliza do repouso sem atrito. m = 1 kg, h0 = 2 m, h = 0 m, g = 9,81 m/s². Calcula a energia cinética final.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "ball-landscape",
+    "variant": "energy1d",
+    "breaks": "rolling-energy",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "mass",
+        "symbol": "m",
+        "value": 1,
+        "unit": "kg"
+      },
+      {
+        "param": "h0",
+        "symbol": "h0",
+        "value": 2,
+        "unit": "m"
+      },
+      {
+        "param": "h",
+        "symbol": "h",
+        "value": 0,
+        "unit": "m"
+      },
+      {
+        "param": "g",
+        "symbol": "g",
+        "value": 9.81,
+        "unit": "m/s²"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O disco está no alto da encosta, parado.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "puck",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ao descer, perde altura: a energia potencial diminui.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "heightBar",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O movimento aumenta: a energia cinética cresce.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "speedBar",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Se rolasse, parte da energia iria para a rotação.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "landscape",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Em baixo, a energia cinética é de quase vinte joules.",
+      "show": [],
+      "scene": {
+        "action": "release",
+        "part": "speedBar",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

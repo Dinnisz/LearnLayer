@@ -1,7 +1,11 @@
 // MascotLessonTests.swift, the provider's cases: which model teaches, Sonnet behind the lesson model, every step lit,
 // one call per lesson, and the first beat said before the reply has finished arriving. Scripted: nothing is spent.
 
+import { MetaphorCatalog } from "../metaphors/catalog";
 import { describe, expect, it } from "vitest";
+import ammonia from "../metaphors/fixtures/ammonia.lesson.json";
+import sample from "../metaphors/fixtures/ammonia.sample.json";
+import { MetaphorSelector } from "../metaphors/selection";
 import { DiskCache, type DataFiles } from "../ai/diskCache";
 import { AISettings } from "../ai/modelRouting";
 import type { CompleteRequest, ModelClient, ModelOptions } from "../ai/modelClient";
@@ -48,7 +52,7 @@ const skipping = reply([
 ]);
 
 /** A model that answers `replies[model]`, streaming it in pieces, and counts its calls. */
-function scripted(replies: Record<string, string>) {
+function scripted(replies: Record<string, string>, record = false) {
   const calls: string[] = [];
   const client = (options: ModelOptions): ModelClient =>
     ({
@@ -64,14 +68,63 @@ function scripted(replies: Record<string, string>) {
         return { content, cost: 0 };
       },
     }) as unknown as ModelClient;
+  const files = memoryFiles();
   const provider = new MascotLessonProvider({
-    cache: new DiskCache<MascotLesson>("lessons.json", 100, memoryFiles()),
+    cache: new DiskCache<MascotLesson>("lessons.json", 100, files),
+    ...(record
+      ? {
+          recordReply(lesson: MascotLesson, content: string) {
+            lesson.rawResponse = content;
+          },
+        }
+      : {}),
     client,
   });
-  return { provider, calls };
+  return { provider, calls, files };
 }
 
 describe("MascotLessonProvider", () => {
+  it("streams the introduction and gates the ammonia scenes until review and logs the exact reply before validation in development", async () => {
+    const work = sample.solution.parts[0].steps.map((step, i) => `Step ${i + 1}: ${step}`).join("\n");
+    const req = request({
+      questionText: sample.question,
+      work,
+      metaphors: MetaphorSelector.scored({ question: sample.question, work }),
+    });
+    const raw: { beats: unknown[] } = structuredClone(ammonia);
+    // This contradictory scene is dropped from playback but must survive in the raw log.
+    raw.beats.splice(6, 0, {
+      ...ammonia.beats[2],
+      kind: "play",
+      scene: { action: "showAngle", part: "knot", from: 0, to: 1, set: [{ param: "lone", value: 2 }] },
+    });
+    const content = "  " + JSON.stringify(raw) + "\n";
+    const { provider, files } = scripted({ [AISettings.lessonModel]: content }, true);
+    const feed = provider.feed(req);
+    while (!feed.beats.length && !feed.isFinished) await feed.changed();
+    expect(feed.isFinished).toBe(false);
+    expect(feed.beats.some((b) => b.scene)).toBe(false);
+    await feed.whole();
+    expect(feed.beats.slice(1, 3).map((b) => b.scene)).toMatchObject(ammonia.beats.slice(1, 3).map((b) => b.scene));
+    const lesson = await feed.whole();
+    expect(lesson.review).toMatchObject({ level: "R0", state: { values: { bonding: 3, lone: 1, angle: 107 } } });
+    expect(lesson.beats[6].scene).toBeNull();
+    expect(lesson.rawResponse).toBe(content);
+    await provider.feed(req).whole();
+    const disk = JSON.parse((await files.read("lessons.json"))!);
+    expect(disk[await LessonRequests.key(req)].script.rawResponse).toBe(content);
+    expect((await provider.lesson(req)).rawResponse).toBe(content);
+  });
+
+  it("keeps raw content out of the default lesson record, even if the reply supplies that field", async () => {
+    const content = JSON.stringify({ ...JSON.parse(good), rawResponse: "untrusted" });
+    const { provider, files } = scripted({ [AISettings.lessonModel]: content });
+    expect(await provider.feed(request()).whole()).not.toHaveProperty("rawResponse");
+    expect(await provider.lesson(request())).not.toHaveProperty("rawResponse");
+    await provider.feed(request()).whole();
+    expect(await files.read("lessons.json")).not.toContain("rawResponse");
+  });
+
   it("teaches a solved question with the lesson model and Sonnet behind it, an unsolved one by its route", () => {
     expect(LessonRequests.modelID(request())).toBe(AISettings.lessonModel);
     expect(LessonRequests.fallback(request())?.modelOverride).toBe(AISettings.strongModel);
@@ -120,6 +173,44 @@ describe("MascotLessonProvider", () => {
     const lesson = await broken.provider.feed(request()).whole();
     expect(broken.calls).toEqual([AISettings.lessonModel, AISettings.strongModel]);
     expect(lesson.beats).toHaveLength(3);
+  });
+
+  it("plays the lesson model's own lesson when it skips a step and Sonnet fails", async () => {
+    const { provider, calls } = scripted({ [AISettings.lessonModel]: skipping });
+    const lesson = await provider.lesson(request());
+    expect(lesson.beats[0]!.say).toBe("Só o primeiro passo.");
+    expect(calls.length).toBeGreaterThan(1);
+  });
+
+  it("asks Sonnet for the scene the student asked for, and keeps the first lesson when Sonnet has nothing", async () => {
+    const wanted = () => request({ doubt: "Dá-me uma analogia", metaphors: [MetaphorCatalog.byId("water-circuit")!] });
+    const analogy = reply([
+      { ...beat("Imagina dois canos, a água divide-se pelos dois.", 1), kind: "analogy" },
+      beat("Mais caminhos, menos oposição.", 2),
+      beat("Por isso a corrente total sobe.", null),
+    ]);
+    for (const ask of ["lesson", "feed"] as const) {
+      const none = scripted({ [AISettings.lessonModel]: analogy, [AISettings.strongModel]: "nothing" });
+      const lesson =
+        ask === "lesson" ? await none.provider.lesson(wanted()) : await none.provider.feed(wanted()).whole();
+      expect(lesson.beats[0]!.say).toBe("Imagina dois canos, a água divide-se pelos dois.");
+      if (ask === "lesson") expect(none.calls).toContain(AISettings.strongModel);
+    }
+    // Not asked for: nobody is asked twice.
+    const plain = scripted({ [AISettings.lessonModel]: good, [AISettings.strongModel]: good });
+    await plain.provider.lesson(request({ metaphors: [MetaphorCatalog.byId("water-circuit")!] }));
+    expect(plain.calls).toEqual([AISettings.lessonModel]);
+  });
+
+  it("keeps an analogy asked before the solution apart, with the lesson model and nothing of the solution", async () => {
+    const whole = request({ doubt: "dá-me uma analogia" });
+    const idea = { ...whole, work: null, solutionTexts: [], ideaOnly: true };
+    expect(await LessonRequests.key(idea)).not.toBe(await LessonRequests.key({ ...idea, ideaOnly: false }));
+    const { provider, calls } = scripted({ [AISettings.lessonModel]: good });
+    const lesson = await provider.feed(idea).whole();
+    expect(calls[0]).toBe(AISettings.lessonModel);
+    // No scene to play: nothing is said here, and the voice answers.
+    expect(lesson.beats).toEqual([]);
   });
 
   it("buys a lesson asked twice at once only once", async () => {

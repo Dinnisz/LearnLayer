@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Executa Dijkstra neste grafo ponderado não orientado. AB custa 2, BC custa 1, AD custa 4 e DC custa 3. Qual a distância de A a C?",
+    "work": "A distância é 3."
+  },
+  "analogy": {
+    "id": "road-map-graph",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "cost",
+        "symbol": "2",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "As estradas são as arestas do grafo.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "roads",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O GPS sai do vértice de origem.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "marker",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O GPS segue o caminho de menor custo.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "marker",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Com custos negativos, o método falha.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "roads",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No vértice final, somamos os custos: três.",
+      "show": [],
+      "scene": {
+        "action": "route",
+        "part": "marker",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

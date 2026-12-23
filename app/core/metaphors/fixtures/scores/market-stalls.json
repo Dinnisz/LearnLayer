@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Num mercado, a procura de um bem é dada por Q\nd = 100 − 2P e a oferta por\nQ\ns = 20 + 2P. Determine o preço e a quantidade de equilíbrio.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "market-stalls",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Na banca, o cartaz mostra o preço.",
+      "show": [],
+      "scene": {
+        "action": "adjust",
+        "part": "stall",
+        "set": [],
+        "from": 0.0,
+        "to": 0.22
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os clientes respondem: com outro preço, muda a quantidade.",
+      "show": [],
+      "scene": {
+        "action": "adjust",
+        "part": "buyers",
+        "set": [],
+        "from": 0.22,
+        "to": 0.52
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A banca acerta o preço até vender tudo o que oferece.",
+      "show": [],
+      "scene": {
+        "action": "adjust",
+        "part": "stall",
+        "set": [],
+        "from": 0.52,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Com mais clientes, o preço sobe.",
+      "show": [],
+      "scene": {
+        "action": "demand",
+        "part": "buyers",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A banca fica no preço de equilíbrio: vinte.",
+      "show": [],
+      "scene": {
+        "action": "adjust",
+        "part": "stall",
+        "set": [],
+        "from": 0.7,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

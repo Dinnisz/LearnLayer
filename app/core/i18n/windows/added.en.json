@@ -194,5 +194,14 @@
   "Test your microphone": "Test your microphone",
   "Talk to LearnLayer": "Talk to LearnLayer",
   "Hold both keys, say hello, then release them.": "Hold both keys, say hello, then release them.",
-  "“Hello, LearnLayer!”": "“Hello, LearnLayer!”"
+  "“Hello, LearnLayer!”": "“Hello, LearnLayer!”",
+  "metaphor.rockRoutes": "Several possible paths",
+  "metaphor.doubleCircuit": "Pulmonary + systemic",
+  "metaphor.limit.generic": "This comparison has limits. Keep the rule from the step in mind.",
+  "metaphor.limit": "Where the analogy breaks down",
+  "metaphor.props": "Prop library",
+  "metaphor.validation": "Lesson validation",
+  "metaphor.spoken": "Voice only",
+  "metaphor.description": "Analogy",
+  "metaphor.represents": "represents"
 }

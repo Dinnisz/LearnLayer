@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Números complexos. Para r = 1,2, θ = 0,8 rad, n = 2, calcula o módulo e um argumento da potência de expoente n.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "turntable-zoom-complex",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "r",
+        "symbol": "r",
+        "value": 1.2,
+        "unit": ""
+      },
+      {
+        "param": "theta",
+        "symbol": "θ",
+        "value": 0.8,
+        "unit": "rad"
+      },
+      {
+        "param": "n",
+        "symbol": "n",
+        "value": 2,
+        "unit": ""
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A seta é o número complexo; a direção é o argumento.",
+      "show": [],
+      "scene": {
+        "action": "raisePower",
+        "part": "arm",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O comprimento da seta no prato é o módulo.",
+      "show": [],
+      "scene": {
+        "action": "raisePower",
+        "part": "turntable",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Ao quadrado, a seta roda para o dobro do ângulo.",
+      "show": [],
+      "scene": {
+        "action": "raisePower",
+        "part": "arm",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Somar já não seria rodar, seria deslocar.",
+      "show": [],
+      "scene": {
+        "action": "raisePower",
+        "part": "turntable",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A seta fica com o dobro do argumento.",
+      "show": [],
+      "scene": {
+        "action": "raisePower",
+        "part": "arm",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Estima o integral pela soma de Riemann dos pontos médios. A(x)=1+x-x². Usa unidades SI. a = 0 m, b = 1 m, n = 12.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "bread-slices-volume",
+    "variant": "loaf",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "a",
+        "value": 0,
+        "unit": "m",
+        "symbol": "a"
+      },
+      {
+        "param": "b",
+        "value": 1,
+        "unit": "m",
+        "symbol": "b"
+      },
+      {
+        "param": "n",
+        "value": 12,
+        "unit": "",
+        "symbol": "n"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O pão inteiro é o volume que queremos.",
+      "show": [],
+      "scene": {
+        "action": "slice",
+        "part": "loaf",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cortamos o pão em fatias finas.",
+      "show": [],
+      "scene": {
+        "action": "slice",
+        "part": "loaf",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada fatia é quase um cilindro, fácil de medir.",
+      "show": [],
+      "scene": {
+        "action": "slice",
+        "part": "slice",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Só com fatias infinitamente finas a conta é exata.",
+      "show": [],
+      "scene": {
+        "action": "slice",
+        "part": "slice",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A soma das fatias dá aproximadamente o volume.",
+      "show": [],
+      "scene": {
+        "action": "slice",
+        "part": "board",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

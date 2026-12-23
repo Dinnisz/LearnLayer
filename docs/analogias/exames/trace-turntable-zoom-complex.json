@@ -1,0 +1,236 @@
+[
+  {
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
+    "question": "Números complexos. Para r = 1,2, θ = 0,8 rad, n = 2, calcula o módulo e um argumento da potência de expoente n.",
+    "candidates": [
+      {
+        "id": "turntable-zoom-complex",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "turntable-zoom-complex",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "r",
+            "symbol": "r",
+            "value": 1.2,
+            "unit": ""
+          },
+          {
+            "param": "theta",
+            "symbol": "θ",
+            "value": 0.8,
+            "unit": "rad"
+          },
+          {
+            "param": "n",
+            "symbol": "n",
+            "value": 2,
+            "unit": ""
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "raisePower",
+          "part": "arm",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "raisePower",
+          "part": "turntable",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "raisePower",
+          "part": "arm",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "raisePower",
+          "part": "turntable",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "raisePower",
+          "part": "arm",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "turntable-zoom-complex",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "bindings": [
+          {
+            "param": "r",
+            "symbol": "r",
+            "value": 1.2,
+            "unit": ""
+          },
+          {
+            "param": "theta",
+            "symbol": "θ",
+            "value": 0.8,
+            "unit": "rad"
+          },
+          {
+            "param": "n",
+            "symbol": "n",
+            "value": 2,
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "r": 1.2,
+          "theta": 0.8,
+          "n": 2,
+          "phase": 1.6,
+          "radius": 1.44
+        },
+        "variant": "standard",
+        "readouts": {
+          "r": "1,2",
+          "theta": "0,8 rad",
+          "n": "2",
+          "radius": "1,44",
+          "phase": "1,6 rad"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "raisePower",
+        "part": "arm",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "raisePower",
+        "part": "turntable",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "raisePower",
+        "part": "arm",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "raisePower",
+        "part": "turntable",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "raisePower",
+        "part": "arm",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
+    "beat": 0,
+    "drawn": {
+      "action": "raisePower",
+      "part": "arm",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
+    "beat": 1,
+    "drawn": {
+      "action": "raisePower",
+      "part": "turntable",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
+    "beat": 2,
+    "drawn": {
+      "action": "raisePower",
+      "part": "arm",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
+    "beat": 3,
+    "drawn": {
+      "action": "raisePower",
+      "part": "turntable",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "e346b5a9-f5ad-4dc1-a7b4-f9c8ed155cd0",
+    "beat": 4,
+    "drawn": {
+      "action": "raisePower",
+      "part": "arm",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Duas resistências, R\n1 = 6 Ω e R\n2 = 3 Ω, estão ligadas em paralelo a uma pilha\nde 12 V. Determine a corrente fornecida pela pilha.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "water-circuit",
+    "variant": "parallel2",
+    "breaks": "cut-wire",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A bomba empurra a água como a pilha.",
+      "show": [],
+      "scene": {
+        "action": "open",
+        "part": "pump",
+        "set": [],
+        "from": 0.0,
+        "to": 0.28
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada aperto é uma resistência.",
+      "show": [],
+      "scene": {
+        "action": "open",
+        "part": "narrow1",
+        "set": [],
+        "from": 0.28,
+        "to": 0.73
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No outro aperto passa mais água, e as correntes somam-se.",
+      "show": [],
+      "scene": {
+        "action": "addParallel",
+        "part": "narrow2",
+        "set": [],
+        "from": 0.3,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Um fio cortado não entorna eletrões.",
+      "show": [],
+      "scene": {
+        "action": "cutPipe",
+        "part": "pipe",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A corrente total é de seis amperes.",
+      "show": [],
+      "scene": {
+        "action": "toCircuit",
+        "part": "flowMeter",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

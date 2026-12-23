@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Compara a energia dos níveis tróficos. Calcula a energia disponível no consumidor secundário. E = 10000 kJ, η = 10 %.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "trophic-relay-energy",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "energy",
+        "value": 10000,
+        "unit": "kJ",
+        "symbol": "E"
+      },
+      {
+        "param": "efficiency",
+        "value": 10,
+        "unit": "%",
+        "symbol": "η"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O produtor capta energia.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "producer",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O consumidor primário recebe uma fração.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "primary",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No segundo balde, parte da energia dissipa-se.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "primary",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A eficiência varia entre ecossistemas.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "producer",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Chega menos energia ao consumidor secundário.",
+      "show": [],
+      "scene": {
+        "action": "transfer",
+        "part": "secondary",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

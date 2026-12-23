@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Uma amostra contém 80 g de um isótopo radioativo cujo período de\nsemidesintegração é 5 anos. Determine a massa desse isótopo que resta ao\nfim de 15 anos.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "coin-flip-decay",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O tabuleiro cheio de moedas é a amostra.",
+      "show": [],
+      "scene": {
+        "action": "toss",
+        "part": "tray",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Lançamos as moedas: cada uma representa muitos núcleos.",
+      "show": [],
+      "scene": {
+        "action": "toss",
+        "part": "coins",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A cada lançamento saem metade das moedas, em média.",
+      "show": [],
+      "scene": {
+        "action": "toss",
+        "part": "coins",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os núcleos decaem continuamente, sem lançamentos.",
+      "show": [],
+      "scene": {
+        "action": "toss",
+        "part": "coins",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No tabuleiro resta a parte que ainda não decaiu.",
+      "show": [],
+      "scene": {
+        "action": "toss",
+        "part": "tray",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

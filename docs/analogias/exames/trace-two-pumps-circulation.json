@@ -1,0 +1,186 @@
+[
+  {
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
+    "question": "Identifica os dois percursos do sangue na dupla circulação humana.",
+    "candidates": [
+      {
+        "id": "two-pumps-circulation",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "two-pumps-circulation",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "circulate",
+          "part": "heart",
+          "set": [],
+          "from": 0,
+          "to": 0.15
+        },
+        {
+          "action": "circulate",
+          "part": "lungs",
+          "set": [],
+          "from": 0.15,
+          "to": 0.34
+        },
+        {
+          "action": "circulate",
+          "part": "body",
+          "set": [],
+          "from": 0.34,
+          "to": 0.68
+        },
+        {
+          "action": "circulate",
+          "part": "body",
+          "set": [],
+          "from": 0.68,
+          "to": 0.84
+        },
+        {
+          "action": "circulate",
+          "part": "heart",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "two-pumps-circulation",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "bindings": []
+      },
+      "removed": [],
+      "state": {
+        "values": {},
+        "variant": "standard",
+        "readouts": {},
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "circulate",
+        "part": "heart",
+        "set": [],
+        "from": 0,
+        "to": 0.15,
+        "shot": 0
+      },
+      {
+        "action": "circulate",
+        "part": "lungs",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "circulate",
+        "part": "body",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68,
+        "shot": 2
+      },
+      {
+        "action": "circulate",
+        "part": "body",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "circulate",
+        "part": "heart",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
+    "beat": 0,
+    "drawn": {
+      "action": "circulate",
+      "part": "heart",
+      "set": [],
+      "from": 0,
+      "to": 0.15,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
+    "beat": 1,
+    "drawn": {
+      "action": "circulate",
+      "part": "lungs",
+      "set": [],
+      "from": 0.15,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
+    "beat": 2,
+    "drawn": {
+      "action": "circulate",
+      "part": "body",
+      "set": [],
+      "from": 0.34,
+      "to": 0.68,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
+    "beat": 3,
+    "drawn": {
+      "action": "circulate",
+      "part": "body",
+      "set": [],
+      "from": 0.68,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "959ba544-ca39-40cc-b6c6-383ca41c6bad",
+    "beat": 4,
+    "drawn": {
+      "action": "circulate",
+      "part": "heart",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

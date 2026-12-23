@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Identifica o reagente limitante nesta síntese a A + b B → C. Calcula a quantidade de produto. n1 = 6 mol, n2 = 2 mol, a = 2, b = 1.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "sandwich-limiting",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "A",
+        "value": 6,
+        "unit": "mol",
+        "symbol": "n1"
+      },
+      {
+        "param": "B",
+        "value": 2,
+        "unit": "mol",
+        "symbol": "n2"
+      },
+      {
+        "param": "a",
+        "value": 2,
+        "unit": "",
+        "symbol": "a"
+      },
+      {
+        "param": "b",
+        "value": 1,
+        "unit": "",
+        "symbol": "b"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O pão é o primeiro reagente.",
+      "show": [],
+      "scene": {
+        "action": "assemble",
+        "part": "bread",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O recheio é o segundo reagente.",
+      "show": [],
+      "scene": {
+        "action": "assemble",
+        "part": "filling",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na bancada, juntamos os dois até faltar um.",
+      "show": [],
+      "scene": {
+        "action": "assemble",
+        "part": "bench",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Na prática, o rendimento pode ser menor.",
+      "show": [],
+      "scene": {
+        "action": "assemble",
+        "part": "bread",
+        "set": [],
+        "from": 0.67,
+        "to": 1
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Sobra pão: o recheio é que limita.",
+      "show": [],
+      "scene": {
+        "action": "leftover",
+        "part": "bread",
+        "set": [],
+        "from": 0,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

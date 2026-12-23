@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Seja g(x) = e\nx.\nDetermina o polinómio de Taylor de grau 2 de g em torno de x = 0 (polinómio de Maclaurin)\ne usa-o para obter um valor aproximado de e\n0,1.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "car-prediction-taylor",
+    "variant": "exp",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O carro está no ponto onde conhecemos a função.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "car",
+        "set": [],
+        "from": 0.0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A seta é a tangente: a primeira previsão.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "arrow",
+        "set": [],
+        "from": 0.12,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O percurso curva-se com o termo de segunda ordem.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "track",
+        "set": [],
+        "from": 0.34,
+        "to": 0.72
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Longe do ponto, a previsão falha.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "track",
+        "set": [],
+        "from": 0.72,
+        "to": 0.9
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Perto do ponto, a seta quase acerta no valor.",
+      "show": [],
+      "scene": {
+        "action": "predict",
+        "part": "arrow",
+        "set": [],
+        "from": 0.9,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

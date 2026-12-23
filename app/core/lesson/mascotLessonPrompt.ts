@@ -25,7 +25,7 @@ export const MascotLessonPromptV14 = {
   schema: swiftSchema("MascotLessonPrompt.schema") as JSONSchema,
 };
 
-export const MascotLessonPrompt = {
+export const MascotLessonPromptV15 = {
   version: "15",
   /** Six to ten beats of up to 34 words, with more shows each, need more room than v14's 5000. */
   maxTokens: 8000,
@@ -76,4 +76,17 @@ export const MascotLessonPrompt = {
   },
 
   schema: lessonSchemaV15,
+};
+
+import { lessonPromptV18, lessonEnglishSwapsV18, lessonSchemaV18 } from "./mascotLessonPromptV18";
+export const MascotLessonPrompt = {
+  ...MascotLessonPromptV15,
+  version: "18",
+  maxTokens: 9000,
+  schema: lessonSchemaV18,
+  system(language: TutorLanguage) {
+    return language === "en"
+      ? lessonEnglishSwapsV18.reduce((s, [from, to]) => s.replaceAll(from, to), lessonPromptV18)
+      : lessonPromptV18;
+  },
 };

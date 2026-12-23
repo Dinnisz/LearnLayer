@@ -1,0 +1,207 @@
+[
+  {
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
+    "question": "Seja g(x) = e\nx.\nDetermina o polinómio de Taylor de grau 2 de g em torno de x = 0 (polinómio de Maclaurin)\ne usa-o para obter um valor aproximado de e\n0,1.",
+    "candidates": [
+      {
+        "id": "car-prediction-taylor",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "car-prediction-taylor",
+        "variant": "exp",
+        "breaks": "bound-1",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "predict",
+          "part": "car",
+          "set": [],
+          "from": 0,
+          "to": 0.12
+        },
+        {
+          "action": "predict",
+          "part": "arrow",
+          "set": [],
+          "from": 0.12,
+          "to": 0.34
+        },
+        {
+          "action": "predict",
+          "part": "track",
+          "set": [],
+          "from": 0.34,
+          "to": 0.72
+        },
+        {
+          "action": "predict",
+          "part": "track",
+          "set": [],
+          "from": 0.72,
+          "to": 0.9
+        },
+        {
+          "action": "predict",
+          "part": "arrow",
+          "set": [],
+          "from": 0.9,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "car-prediction-taylor",
+        "why": "Referência local",
+        "variant": "exp",
+        "breaks": "bound-1",
+        "bindings": [
+          {
+            "param": "n",
+            "value": 2,
+            "symbol": "n",
+            "unit": ""
+          },
+          {
+            "param": "x",
+            "value": 0.1,
+            "symbol": "x",
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "n": 2,
+          "x": 0.1,
+          "value": 1.105
+        },
+        "variant": "exp",
+        "readouts": {
+          "n": "2",
+          "x": "0,1",
+          "value": "1,105"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "predict",
+        "part": "car",
+        "set": [],
+        "from": 0,
+        "to": 0.12,
+        "shot": 0
+      },
+      {
+        "action": "predict",
+        "part": "arrow",
+        "set": [],
+        "from": 0.12,
+        "to": 0.34,
+        "shot": 1
+      },
+      {
+        "action": "predict",
+        "part": "track",
+        "set": [],
+        "from": 0.34,
+        "to": 0.72,
+        "shot": 2
+      },
+      {
+        "action": "predict",
+        "part": "track",
+        "set": [],
+        "from": 0.72,
+        "to": 0.9,
+        "shot": 3
+      },
+      {
+        "action": "predict",
+        "part": "arrow",
+        "set": [],
+        "from": 0.9,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
+    "beat": 0,
+    "drawn": {
+      "action": "predict",
+      "part": "car",
+      "set": [],
+      "from": 0,
+      "to": 0.12,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
+    "beat": 1,
+    "drawn": {
+      "action": "predict",
+      "part": "arrow",
+      "set": [],
+      "from": 0.12,
+      "to": 0.34,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
+    "beat": 2,
+    "drawn": {
+      "action": "predict",
+      "part": "track",
+      "set": [],
+      "from": 0.34,
+      "to": 0.72,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
+    "beat": 3,
+    "drawn": {
+      "action": "predict",
+      "part": "track",
+      "set": [],
+      "from": 0.72,
+      "to": 0.9,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9c2efd90-c9d8-4b58-92c0-4bedbc922a93",
+    "beat": 4,
+    "drawn": {
+      "action": "predict",
+      "part": "arrow",
+      "set": [],
+      "from": 0.9,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

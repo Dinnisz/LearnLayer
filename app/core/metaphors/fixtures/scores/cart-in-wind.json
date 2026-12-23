@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Calcula o integral de linha de uma força constante num percurso retilíneo. F = 3 N, d = 4 m, θ = 35 °.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "cart-in-wind",
+    "variant": "uniform",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "F",
+        "value": 3,
+        "unit": "N",
+        "symbol": "F"
+      },
+      {
+        "param": "d",
+        "value": 4,
+        "unit": "m",
+        "symbol": "d"
+      },
+      {
+        "param": "angle",
+        "value": 35,
+        "unit": "°",
+        "symbol": "θ"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O carrinho está pronto a andar pela estrada.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "cart",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As setas são o vento: a força, sempre inclinada.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "wind",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O carrinho avança: só conta a força ao longo da estrada.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "cart",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O vento a sério mudaria com a velocidade.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "wind",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O trabalho soma-se ao longo do caminho.",
+      "show": [],
+      "scene": {
+        "action": "push",
+        "part": "path",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

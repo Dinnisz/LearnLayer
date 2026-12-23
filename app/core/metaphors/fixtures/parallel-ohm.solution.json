@@ -1,0 +1,34 @@
+{
+  "subject": "Física",
+  "parts": [
+    {
+      "label": "Q",
+      "topic": "Lei de Ohm",
+      "asks": "Determina a corrente fornecida pela pilha.",
+      "hint": "A tensão é a mesma nos dois ramos.",
+      "steps": ["As duas resistências em paralelo equivalem a 2 Ω.", "I = 6 A"],
+      "cards": [
+        {
+          "title": "Resistência equivalente",
+          "latex": "R_{eq}=\\left(\\frac{1}{6}+\\frac{1}{3}\\right)^{-1}=2\\,\\Omega",
+          "note": "Os dois ramos estão sujeitos à mesma tensão.",
+          "quotes": ["em paralelo"]
+        },
+        {
+          "title": "Corrente fornecida pela pilha",
+          "latex": "I=\\frac{12}{2}=6\\,\\mathrm{A}",
+          "note": "A corrente total é a soma das correntes dos dois ramos.",
+          "quotes": ["12 V"]
+        }
+      ],
+      "answer": { "text": "6 A", "expression": "12/2" },
+      "answerLatex": "I=6\\,\\mathrm{A}",
+      "uses": [],
+      "followUps": []
+    }
+  ],
+  "checks": [],
+  "needsFigure": false,
+  "drawing": false,
+  "formulas": [{ "name": "Lei de Ohm", "latex": "U=RI" }]
+}

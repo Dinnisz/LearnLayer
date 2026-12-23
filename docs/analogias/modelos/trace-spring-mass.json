@@ -1,0 +1,244 @@
+[
+  {
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
+    "question": "Uma mola com k = 10 N/m, m = 1 kg e A = 0,5 m oscila sem atrito. Determina o período.",
+    "candidates": [
+      {
+        "id": "ball-landscape",
+        "version": 8
+      },
+      {
+        "id": "spring-mass",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "spring-mass",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "why": "Referência local",
+        "bindings": [
+          {
+            "param": "k",
+            "symbol": "k",
+            "value": 10,
+            "unit": "N/m"
+          },
+          {
+            "param": "m",
+            "symbol": "m",
+            "value": 1,
+            "unit": "kg"
+          },
+          {
+            "param": "amplitude",
+            "symbol": "A",
+            "value": 0.5,
+            "unit": "m"
+          }
+        ]
+      },
+      "scenes": [
+        {
+          "action": "release",
+          "part": "mass",
+          "set": [],
+          "from": 0,
+          "to": 0.16
+        },
+        {
+          "action": "release",
+          "part": "coil",
+          "set": [],
+          "from": 0.16,
+          "to": 0.64
+        },
+        {
+          "action": "heavier",
+          "part": "mass",
+          "set": [],
+          "from": 0,
+          "to": 1
+        },
+        {
+          "action": "release",
+          "part": "coil",
+          "set": [],
+          "from": 0.32,
+          "to": 0.8
+        },
+        {
+          "action": "release",
+          "part": "bench",
+          "set": [],
+          "from": 0.8,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "spring-mass",
+        "why": "Referência local",
+        "variant": "standard",
+        "breaks": "bound-1",
+        "bindings": [
+          {
+            "param": "k",
+            "symbol": "k",
+            "value": 10,
+            "unit": "N/m"
+          },
+          {
+            "param": "m",
+            "symbol": "m",
+            "value": 1,
+            "unit": "kg"
+          },
+          {
+            "param": "amplitude",
+            "symbol": "A",
+            "value": 0.5,
+            "unit": "m"
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "m": 1,
+          "k": 10,
+          "amplitude": 0.5,
+          "period": 1.9869176531592203,
+          "omega": 3.1622776601683795,
+          "energy": 1.25,
+          "force": -5
+        },
+        "variant": "standard",
+        "readouts": {
+          "k": "10 N/m",
+          "m": "1 kg",
+          "amplitude": "0,5 m",
+          "period": "1,9869 s",
+          "omega": "3,1623 rad/s",
+          "energy": "1,25 J",
+          "force": "-5 N"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "release",
+        "part": "mass",
+        "set": [],
+        "from": 0,
+        "to": 0.16,
+        "shot": 0
+      },
+      {
+        "action": "release",
+        "part": "coil",
+        "set": [],
+        "from": 0.16,
+        "to": 0.64,
+        "shot": 1
+      },
+      {
+        "action": "heavier",
+        "part": "mass",
+        "set": [],
+        "from": 0,
+        "to": 1,
+        "shot": 2
+      },
+      {
+        "action": "release",
+        "part": "coil",
+        "set": [],
+        "from": 0.32,
+        "to": 0.8,
+        "shot": 3
+      },
+      {
+        "action": "release",
+        "part": "bench",
+        "set": [],
+        "from": 0.8,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
+    "beat": 0,
+    "drawn": {
+      "action": "release",
+      "part": "mass",
+      "set": [],
+      "from": 0,
+      "to": 0.16,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
+    "beat": 1,
+    "drawn": {
+      "action": "release",
+      "part": "coil",
+      "set": [],
+      "from": 0.16,
+      "to": 0.64,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
+    "beat": 2,
+    "drawn": {
+      "action": "heavier",
+      "part": "mass",
+      "set": [],
+      "from": 0,
+      "to": 1,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
+    "beat": 3,
+    "drawn": {
+      "action": "release",
+      "part": "coil",
+      "set": [],
+      "from": 0.32,
+      "to": 0.8,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "9e8e0a5e-e888-4457-a87c-b10a62fdecb7",
+    "beat": 4,
+    "drawn": {
+      "action": "release",
+      "part": "bench",
+      "set": [],
+      "from": 0.8,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

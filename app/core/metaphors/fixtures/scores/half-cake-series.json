@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Progressão geométrica com a = 0,5, r = 0,5, n = 4. Compara a soma parcial com a soma infinita.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "half-cake-series",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "a",
+        "symbol": "a",
+        "value": 0.5,
+        "unit": ""
+      },
+      {
+        "param": "r",
+        "symbol": "r",
+        "value": 0.5,
+        "unit": ""
+      },
+      {
+        "param": "n",
+        "symbol": "n",
+        "value": 4,
+        "unit": ""
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A primeira fatia é metade do bolo.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "slice",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Do bolo, a fatia seguinte é metade da primeira.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "cake",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O prato junta fatias cada vez mais pequenas.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "plate",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Um bolo a sério não se corta para sempre.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "slice",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "No prato, a soma aproxima-se de um bolo inteiro.",
+      "show": [],
+      "scene": {
+        "action": "halve",
+        "part": "plate",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

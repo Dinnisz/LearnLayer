@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Determina o máximo por extremos condicionados de f(x,y)=x. A restrição é x²+y²=c. Verifica o candidato indicado. c = 1, x = 1, y = 0.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "trail-on-hill",
+    "variant": "circle",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "c",
+        "value": 1,
+        "unit": "",
+        "symbol": "c"
+      },
+      {
+        "param": "x",
+        "value": 1,
+        "unit": "",
+        "symbol": "x"
+      },
+      {
+        "param": "y",
+        "value": 0,
+        "unit": "",
+        "symbol": "y"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A encosta mostra o valor da função em cada ponto.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "mountain",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O trilho é a restrição: só podemos andar nele.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "trail",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O marco percorre o trilho e vai subindo.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "peak",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "É preciso comparar todos os candidatos.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "trail",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O marco para no ponto mais alto do trilho.",
+      "show": [],
+      "scene": {
+        "action": "follow",
+        "part": "peak",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

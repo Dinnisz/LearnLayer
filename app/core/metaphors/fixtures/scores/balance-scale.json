@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Resolve a equação linear 2x + 1 = x + 3.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "balance-scale",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A balança em equilíbrio é uma igualdade.",
+      "show": [],
+      "scene": {
+        "action": "balance",
+        "part": "scale",
+        "set": [],
+        "from": 0.0,
+        "to": 0.38
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O saco representa a incógnita.",
+      "show": [],
+      "scene": {
+        "action": "balance",
+        "part": "bag",
+        "set": [],
+        "from": 0.38,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Agora retiramos pesos iguais.",
+      "show": [],
+      "scene": {
+        "action": "subtract",
+        "part": "weights",
+        "set": [],
+        "from": 0.0,
+        "to": 0.73
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Numa balança real não cabem pesos negativos.",
+      "show": [],
+      "scene": {
+        "action": "subtract",
+        "part": "scale",
+        "set": [],
+        "from": 0.73,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O saco vale dois.",
+      "show": [],
+      "scene": {
+        "action": "toEquation",
+        "part": "bag",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

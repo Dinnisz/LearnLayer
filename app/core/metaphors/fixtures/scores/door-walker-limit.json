@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Determina o limite de uma sucessão que percorre metade da distância restante até à porta em cada passo. limit = 4, start = 0, n = 4.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "door-walker-limit",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "limit",
+        "value": 4,
+        "unit": "",
+        "symbol": "limit"
+      },
+      {
+        "param": "start",
+        "value": 0,
+        "unit": "",
+        "symbol": "start"
+      },
+      {
+        "param": "n",
+        "value": 4,
+        "unit": "",
+        "symbol": "n"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A porta é o limite.",
+      "show": [],
+      "scene": {
+        "action": "approach",
+        "part": "door",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A pessoa avança: cada passo é um termo.",
+      "show": [],
+      "scene": {
+        "action": "approach",
+        "part": "walker",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A cada passo, a pessoa fica a metade da distância.",
+      "show": [],
+      "scene": {
+        "action": "approach",
+        "part": "walker",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O limite não mede o tempo da caminhada.",
+      "show": [],
+      "scene": {
+        "action": "approach",
+        "part": "door",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A pessoa fica tão perto da porta quanto quisermos.",
+      "show": [],
+      "scene": {
+        "action": "approach",
+        "part": "door",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

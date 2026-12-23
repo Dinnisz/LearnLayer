@@ -1,0 +1,63 @@
+import { pulse, stepTime } from "../../motion";
+// OpenStax Biology 2e
+import { spec } from "../../spec";
+import { compose, place as p } from "../../composition";
+import { seq, pi } from "../../sceneKit";
+
+export default spec({
+  id: "relay-neuron",
+  version: 1,
+  tier: "I",
+
+  areas: ["biologyGeology", "biology"],
+  concepts: ["relay-neuron"],
+  triggers: {
+    pt: [
+      "sinapse",
+      "neurónio",
+      "impulso nervoso",
+      "neurotransmissores",
+      "sinapses",
+      "potencial de ação",
+      "axónio",
+      "neurotransmissor",
+      "fenda sináptica",
+      "transmissão do impulso",
+    ],
+    en: ["synapse", "neuron", "nerve impulse", "neurotransmitter", "action potential", "axon"],
+  },
+  antiTriggers: { pt: ["milivolts", "mv"], en: ["millivolts", "mv"] },
+  holds: ["Neural transmission"],
+  neverFor: ["millivolts,mv"],
+  parts: [
+    { id: "baton", standsFor: "Signal" },
+    { id: "runners", standsFor: "Neurons" },
+    { id: "gap", standsFor: "Synapse" },
+  ],
+  mapping: [
+    { part: "baton", param: null },
+    {
+      part: "runners",
+      param: null,
+    },
+    { part: "gap", param: null },
+  ],
+  breaks: [
+    {
+      id: "bound-1",
+      text: "Chemical synapses use neurotransmitters.",
+    },
+    { id: "bound-2", text: "Neurons have a refractory period." },
+  ],
+  variants: ["standard"],
+  actions: [{ id: "relay", camera: { focus: "baton", dolly: 0.085, orbit: 5 }, shows: "relay", sets: [], seconds: 3 }],
+  params: {},
+  calculate: (_v, _mode) => ({}),
+  ...compose((_state, _a, u) => {
+    return [
+      ...seq(3, (i) => p("runners." + i, "person", i * 1.74 - 1.74, 0, 0, 1.35, 0, true, { pose: "walk" })),
+      p("baton", "card", 3.42 * stepTime(u, 2) - 1.71, 0.56 + 0.39 * pulse((2 * u) % 1), 0.58, 0.47),
+      p("gap", "river", 0.83, -1, 0, [0.41, 0.84, 1.71], [0, pi / 2, 0]),
+    ];
+  }),
+});

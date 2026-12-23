@@ -1,0 +1,414 @@
+{
+  "props": {
+    "rim": "Ring",
+    "pipe": "Pipe",
+    "neck": "Neck",
+    "pump": "Pump",
+    "tap": "Tap",
+    "bucket": "Bucket",
+    "tank": "Tank",
+    "liquid": "Liquid",
+    "particles": "Particles",
+    "drops": "Drops",
+    "manometer": "Manometer",
+    "spring": "Spring",
+    "sphere": "Sphere",
+    "disc": "Disc",
+    "ramp": "Ramp",
+    "wheel": "Wheel",
+    "gear": "Gear",
+    "pulley": "Pulley",
+    "thread": "Thread",
+    "cart": "Cart",
+    "block": "Block",
+    "skater": "Skater",
+    "scale": "Scale",
+    "lever": "Lever",
+    "room": "Room",
+    "door": "Door",
+    "counter": "Counter",
+    "shelf": "Shelf",
+    "lockers": "Lockers",
+    "stairs": "Stairs",
+    "table": "Table",
+    "road": "Road",
+    "bridge": "Bridge",
+    "factory": "Factory",
+    "belt": "Belt",
+    "person": "Person",
+    "group": "Group",
+    "coin": "Coin",
+    "card": "Card",
+    "plate": "Plate",
+    "marble": "Marble",
+    "bag": "Bag",
+    "balloon": "Balloon",
+    "key": "Key",
+    "lock": "Lock",
+    "landscape": "Landscape",
+    "contours": "Contours",
+    "grid": "Grid",
+    "network": "Network",
+    "river": "River",
+    "plane": "Plane",
+    "arrow": "Arrow",
+    "curved": "Curved",
+    "wave": "Wave",
+    "photon": "Photon",
+    "gauge": "Gauge",
+    "count": "Count",
+    "bar": "Bar",
+    "angle": "Angle",
+    "anchor": "Anchor",
+    "hoop": "Hoop",
+    "graph": "Graph"
+  },
+  "water-circuit": {
+    "narrow1.thing": "Narrow section",
+    "narrow2.thing": "Other narrow section",
+    "narrow3.thing": "Narrow section",
+    "flowMeter.thing": "Flow",
+    "pressureGauge.thing": "Pressure",
+    "title": "Water in pipes"
+  },
+  "restaurant-queue": {
+    "queue.thing": "Line",
+    "waiter1.thing": "Waiter",
+    "waiter2.thing": "Waiter",
+    "waiter3.thing": "Waiter",
+    "plateStack.thing": "Plates",
+    "title": "The restaurant"
+  },
+  "bucket-rate": {
+    "reservoir.thing": "Tank",
+    "thinPipe.thing": "Thin pipe",
+    "levelMark.thing": "Level",
+    "rateGauge.thing": "Net flow",
+    "title": "Bucket and tap",
+    "drain.thing": "Outlet pipe"
+  },
+  "ball-landscape": {
+    "puck.thing": "Disc",
+    "landscape.thing": "Terrain",
+    "speedBar.thing": "Motion",
+    "heightBar.thing": "Height",
+    "saddle.thing": "Pass",
+    "gradientArrow.thing": "Arrow"
+  },
+  "paddle-wheel": {
+    "axisArrow.thing": "Axis",
+    "probePoint.thing": "Probe"
+  },
+  "rain-net": {
+    "ring.thing": "Hoop"
+  },
+  "balloons-vsepr": {
+    "angleArc.thing": "Arc",
+    "balloon1.thing": "Balloon",
+    "loneBalloon1.thing": "Larger balloon",
+    "molecule.thing": "Model",
+    "balloon2.thing": "Balloon 2",
+    "balloon3.thing": "Balloon 3",
+    "balloon4.thing": "Balloon 4",
+    "balloon5.thing": "Balloon 5",
+    "balloon6.thing": "Balloon 6",
+    "loneBalloon2.thing": "Free balloon 2",
+    "loneBalloon3.thing": "Free balloon 3"
+  },
+  "energy-stairs": {
+    "electron.thing": "Bead",
+    "photon.thing": "Wave",
+    "shelf1.thing": "Shelf",
+    "energyAxis.thing": "Axis",
+    "shelf2.thing": "Shelf 2",
+    "shelf3.thing": "Shelf 3",
+    "shelf4.thing": "Shelf 4",
+    "shelf5.thing": "Shelf 5",
+    "shelf6.thing": "Shelf 6"
+  },
+  "spring-mass": {
+    "mass.thing": "Block",
+    "coil.thing": "Spring",
+    "bench.thing": "Table"
+  },
+  "rope-wave": {
+    "travel.thing": "Arrow"
+  },
+  "duck-doppler": {
+    "front.thing": "Waves"
+  },
+  "ice-skaters-push": {
+    "left.thing": "Skater",
+    "right.thing": "Partner"
+  },
+  "spinning-skater": {
+    "body.thing": "Skater",
+    "track.thing": "Rink"
+  },
+  "bus-brake-inertia": {
+    "rider.thing": "Passenger",
+    "result": "Inertia"
+  },
+  "ball-on-string": {
+    "cord.thing": "String"
+  },
+  "two-balls-drop": {
+    "moving.thing": "Launched ball",
+    "still.thing": "Dropped ball"
+  },
+  "dance-floor-heat": {
+    "crowd.thing": "Group",
+    "result": "Thermal expansion"
+  },
+  "particle-box-gas": {
+    "gas.thing": "Particles"
+  },
+  "flywheel-inductor": {
+    "rotor.thing": "Flywheel",
+    "torque.thing": "Arrow"
+  },
+  "marching-band-refraction": {
+    "row.thing": "Rank"
+  },
+  "vending-machine-photoelectric": {
+    "token.thing": "Coin"
+  },
+  "gears-transformer": {
+    "drive.thing": "Primary gear",
+    "driven.thing": "Secondary gear"
+  },
+  "dance-couples-equilibrium": {
+    "solo.thing": "Dancers"
+  },
+  "mountain-pass-activation": {
+    "runner.thing": "Ball",
+    "tunnel.thing": "Pass",
+    "end.thing": "Valley",
+    "ridge.thing": "Barrier"
+  },
+  "sandwich-limiting": {
+    "bench.thing": "Counter"
+  },
+  "egg-carton-mole": {
+    "pack.thing": "Carton"
+  },
+  "sponge-buffer": {
+    "acid.thing": "Drops",
+    "result": "Buffering"
+  },
+  "hand-off-redox": {
+    "electron.thing": "Ball",
+    "acceptor.thing": "Receiver",
+    "result": "Oxidant"
+  },
+  "magnets-bonds": {
+    "weak.thing": "Magnets",
+    "result": "Energy absorbed"
+  },
+  "full-bus-saturation": {
+    "bus.thing": "Bus",
+    "outside.thing": "Passenger left out"
+  },
+  "dodgem-collisions": {
+    "cart.thing": "Cars",
+    "arena.thing": "Track",
+    "result": "Effective collisions"
+  },
+  "balance-scale": {
+    "scale.thing": "Scales"
+  },
+  "bike-wheel-valve": {
+    "vertical.thing": "Height",
+    "horizontal.thing": "Base"
+  },
+  "doubling-jar": {
+    "colony.thing": "Beads"
+  },
+  "dominoes-induction": {
+    "first.thing": "First tile",
+    "row.thing": "Next tiles"
+  },
+  "garden-paths-tree": {
+    "path.thing": "Paths"
+  },
+  "marble-bag": {
+    "rest.thing": "Remaining balls",
+    "draw.thing": "Drawn ball"
+  },
+  "galton-board": {
+    "bead.thing": "Ball",
+    "pegs.thing": "Pins",
+    "bins.thing": "Bars"
+  },
+  "paper-fold-mirror": {
+    "paper.thing": "Sheet"
+  },
+  "sun-shadow-projection": {
+    "pole.thing": "Rod",
+    "sun.thing": "Rays"
+  },
+  "turntable-zoom-complex": {
+    "arm.thing": "Arrow"
+  },
+  "stairs-slope": {
+    "steps.thing": "Steps",
+    "rise.thing": "Rise",
+    "run.thing": "Run"
+  },
+  "speedometer-odometer": {
+    "dial.thing": "Speedometer",
+    "length.thing": "Odometer"
+  },
+  "hiking-map": {
+    "direction.thing": "Arrow"
+  },
+  "rubber-grid": {
+    "patch.thing": "Cell"
+  },
+  "trail-on-hill": {
+    "peak.thing": "Marker",
+    "mountain.thing": "Hillside"
+  },
+  "car-prediction-taylor": {
+    "track.thing": "Path"
+  },
+  "labeled-boxes-variables": {
+    "tag.thing": "Label"
+  },
+  "russian-dolls-recursion": {
+    "core.thing": "Smallest doll"
+  },
+  "phone-book-binary": {
+    "book.thing": "List"
+  },
+  "train-cars-linked-list": {
+    "car.thing": "Carriage",
+    "link.thing": "Coupler"
+  },
+  "road-map-graph": {
+    "marker.thing": "GPS"
+  },
+  "recipe-algorithm": {
+    "steps.thing": "Recipe",
+    "dish.thing": "Plate",
+    "result": "Sequence of instructions"
+  },
+  "light-switches-logic": {
+    "switch.thing": "Switches",
+    "base.thing": "Board"
+  },
+  "odometer-binary": {
+    "bits.thing": "Wheels"
+  },
+  "bridge-argument": {
+    "deck.thing": "Deck",
+    "support.thing": "Pillars",
+    "support.concept": "Premises",
+    "result": "Deductive validity"
+  },
+  "nested-boxes-classes": {
+    "inner.thing": "Small box",
+    "outer.thing": "Large box",
+    "middle.thing": "Middle box",
+    "result": "Valid syllogism"
+  },
+  "courtroom": {
+    "balance.thing": "Scales",
+    "case.thing": "Bench",
+    "result": "Burden of proof"
+  },
+  "market-stalls": {
+    "stall.thing": "Stalls"
+  },
+  "one-oven-bakery": {
+    "loaf.thing": "Bread"
+  },
+  "circular-flow-pipes": {
+    "firm.thing": "Factory",
+    "flow.thing": "Pipes",
+    "result": "Circular flow"
+  },
+  "cell-factory": {
+    "belt.thing": "Line",
+    "power.thing": "Plant",
+    "pack.thing": "Packing",
+    "result": "Division of labour"
+  },
+  "zipper-dna": {
+    "runner.thing": "Slider",
+    "copy.thing": "New teeth"
+  },
+  "recipe-photocopy-protein": {
+    "chain.thing": "Beads"
+  },
+  "lock-key-enzyme": {
+    "result": "Enzyme catalysis",
+    "blocked": "Competitive inhibition"
+  },
+  "relay-neuron": {
+    "result": "Synaptic transmission"
+  },
+  "security-immune": {
+    "entry.thing": "Door",
+    "result": "Memory lymphocytes"
+  },
+  "two-pumps-circulation": {
+    "heart.thing": "Pumps",
+    "lungs.thing": "Short loop",
+    "body.thing": "Long loop"
+  },
+  "sieve-osmosis": {
+    "water.thing": "Drops",
+    "mesh.thing": "Sieve",
+    "solute.thing": "Balls",
+    "result": "Osmosis"
+  },
+  "card-decks-meiosis": {
+    "draw.thing": "Cards"
+  },
+  "trophic-relay-energy": {
+    "producer.thing": "First bucket",
+    "primary.thing": "Second bucket",
+    "secondary.thing": "Last bucket"
+  },
+  "soup-convection-plates": {
+    "plates.thing": "Bread",
+    "current.thing": "Movement",
+    "result": "Divergent boundary"
+  },
+  "newspaper-pile-strata": {
+    "bottom.thing": "Base"
+  },
+  "car-greenhouse": {
+    "sun.thing": "Rays",
+    "heat.thing": "Waves",
+    "result": "Greenhouse effect"
+  },
+  "recycling-rock-cycle": {
+    "stone.thing": "Material",
+    "route.thing": "Routes"
+  },
+  "house-argumentative-text": {
+    "base.thing": "Foundation",
+    "result": "Argumentative text"
+  },
+  "river-causes-history": {
+    "tributary.thing": "Tributaries",
+    "result": "Multiple causes"
+  },
+  "drumbeat-meter": {
+    "result": "{n} metrical syllables"
+  },
+  "area": {
+    "math": "Mathematics",
+    "calculus": "Calculus",
+    "physics": "Physics",
+    "chemistry": "Chemistry",
+    "computing": "Computing",
+    "logic": "Logic",
+    "economics": "Economics",
+    "biology": "Biology",
+    "geology": "Geology",
+    "text": "Text"
+  }
+}

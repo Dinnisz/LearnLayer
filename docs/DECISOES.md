@@ -723,3 +723,29 @@ Pedido do Dinis depois do relatório do Mac (B8, B17): a resolução tinha botõ
 
 - **Respostas escritas** (Pergunta sobre este exercício, texto selecionado): o prompt do TextHelp (versão 6, mudança só desta app) deixa de pedir «maths in Unicode, never LaTeX» e pede LaTeX entre `$…$` na frase e `$$…$$` numa linha sozinha, frases curtas, listas com «- » e nada de Markdown além disso. O palco desenha cada item com `AnswerText` (`core/problems/answerLayout.ts`): frases com a matemática tipografada, fórmulas à parte centradas, listas como listas. As respostas antigas em Unicode continuam legíveis.
 - **Voz:** as frases de abertura gravadas («Vamos ao ponto 2») deixaram de tocar: foram gravadas com a voz antiga (Joana) e cada resposta começava numa voz diferente da escolhida. A abertura do próprio modelo é dita primeiro, na voz escolhida.
+
+## 2026-12-20 · Metáforas 3D
+
+- As tabelas geradas de locales têm exatamente 614 entradas e são substituídas pelo conversor. As novas chaves metaphor.* ficam em i18n/windows/added.en.json e added.pt-PT.json, lidas por ambas as plataformas. Preserva-se o teste das 614 entradas.
+- A pasta explicacoes-3d não apareceu nas pastas do projeto nem em Downloads. O modelo visual é o SolidCanvas com a paleta e as opacidades da secção 9.
+- A verificação usa uma cópia dos ficheiros do ramo e os exames locais. O ficheiro alheio zzprobe.test.ts fica intacto no diretório original.
+
+### 2026-12-20 · Limites físicos da primeira série
+
+O corte fica no regresso comum. Abrir só um ramo paralelo deixa os restantes a conduzir (OpenStax University Physics 2, 10.2). No modelo de filas determinístico, a igualdade entre chegada e capacidade não implica crescimento ilimitado. A ocupação e a lei de Little são relações distintas (MIT 2.810). No modo RC não se apresenta um caudal em m³/s.
+
+### 2026-12-20 · Entrega da biblioteca de metáforas
+
+- **Escolha e custo.** O catálogo e os adereços pesavam no arranque. A lição importa a seleção quando é pedida e prepara a vista quando há candidatas. Os textos do catálogo passaram de `added.*.json` para `windows/metaphors.*.json`, carregados nas duas plataformas com a seleção. As chaves gerais ficam em `added`. A v15 mantém-se para comparação.
+- **Correspondência com o exercício.** Os perfis de Cálculo são predefinidos. Um ponto isolado não identifica uma curva. Se não se conseguir confirmar o perfil ou faltarem entradas, a cena fica sem leituras numéricas. O índice de conceitos mede a possibilidade de usar a analogia. Os dados são verificados à parte.
+- **Apresentação.** Segue-se a última indicação do Dinis sobre a ampliação. A metáfora partilha a camada da figura e desvanece no centro. O texto fica por baixo e só três rótulos aparecem no palco. O mapa completo fica acessível ao leitor de ecrã. O fundo do restaurante fica escuro em Alto Contraste para se distinguirem as pernas das figuras brancas.
+- **Recursos gráficos.** Um alvo de renderização pertence a um contexto. Guardamos os píxeis filtrados do ambiente para os reutilizar entre contextos e libertamos o alvo. O realce de contorno é calculado no material para evitar uma segunda chamada por peça. O poster usa os objetos no estado final para preservar os pontos de referência.
+- **Revisão.** A versão 6 do catálogo corrige os limites do conta-quilómetros e da lupa. Os sinais de módulo tinham dividido as frases durante a preparação das fichas. Os testes verificam o texto nas duas línguas e a existência de cada ação de limite.
+
+### 2026-12-21 · Lições de cinco planos
+
+Uso as perguntas de cobertura, completadas com dados explícitos do catálogo quando o texto é apenas um tópico. Para o decaimento e o efeito fotoelétrico uso a ficha geral. São exemplos de treino adaptados, sem atribuir a exames oficiais os dados que acrescentei. Testo numa cópia da app sem o ficheiro pessoal zzprobe.test.ts. A comparação de tamanhos usa a mesma base 33e0301 e gzip de nível 9 dos lotes anteriores. A coautoria identifica o assistente que fez estes commits.
+
+O contador binário fica fora da seleção. Rodar quatro discos simétricos sem mostrar algarismos não permite reconhecer a mudança de estado de cada bit. Uma futura ação pode usar patilhas com duas posições e mostrar a passagem para a casa seguinte. Mantive as poses existentes e o estilo calmo comum.
+
+As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue a divisão confirmada na resolução. Quando a geometria fixa não comporta o exemplo, como um tabuleiro de Galton com outro número de filas, a lição dispensa a figura. O CSS do painel de comparação acompanha a reprodução de desenvolvimento para preservar o orçamento da versão distribuída.

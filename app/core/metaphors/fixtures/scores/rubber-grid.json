@@ -1,0 +1,101 @@
+{
+  "ctx": {
+    "questionText": "Determina o jacobiano da transformação (ax+by,cx+dy) e o fator de área. a = 2, b = 0,5, c = 0, d = 1,5.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "rubber-grid",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "a",
+        "value": 2,
+        "unit": "",
+        "symbol": "a"
+      },
+      {
+        "param": "b",
+        "value": 0.5,
+        "unit": "",
+        "symbol": "b"
+      },
+      {
+        "param": "c",
+        "value": 0,
+        "unit": "",
+        "symbol": "c"
+      },
+      {
+        "param": "d",
+        "value": 1.5,
+        "unit": "",
+        "symbol": "d"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A grelha é o plano antes da transformação.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "grid",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A célula marcada é uma pequena área.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "patch",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A grelha estica, e a célula estica com ela.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "grid",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Se não for linear, cada zona estica de forma diferente.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "patch",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na grelha final, cada área ficou três vezes maior.",
+      "show": [],
+      "scene": {
+        "action": "stretch",
+        "part": "grid",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

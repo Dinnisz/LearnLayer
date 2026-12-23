@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Como ajudam os linfócitos de memória na resposta imunitária?",
+    "work": ""
+  },
+  "analogy": {
+    "id": "security-immune",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os seguranças são os linfócitos.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "guards",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O cartão é a memória de um invasor antigo.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "badge",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "À porta, o invasor é reconhecido.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "entry",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Por vezes, a defesa ataca o próprio corpo.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "guards",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os seguranças respondem mais depressa da segunda vez.",
+      "show": [],
+      "scene": {
+        "action": "recognize",
+        "part": "guards",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

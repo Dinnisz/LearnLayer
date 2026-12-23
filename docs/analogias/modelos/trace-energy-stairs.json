@@ -1,0 +1,214 @@
+[
+  {
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
+    "question": "No átomo de hidrogénio, um eletrão transita do nível n = 3 para o nível n = 2.\nDetermine o comprimento de onda da radiação emitida, sabendo que E\nn =\n−13,6/n\n2 eV. (h·c = 1240 eV·nm)",
+    "candidates": [
+      {
+        "id": "energy-stairs",
+        "version": 8
+      },
+      {
+        "id": "rope-wave",
+        "version": 8
+      }
+    ],
+    "version": "17",
+    "model": "fixture",
+    "raw": {
+      "analogy": {
+        "id": "energy-stairs",
+        "variant": "hydrogen",
+        "breaks": "no-climbing",
+        "why": "Referência local",
+        "bindings": []
+      },
+      "scenes": [
+        {
+          "action": "emit",
+          "part": "energyAxis",
+          "set": [],
+          "from": 0,
+          "to": 0.12
+        },
+        {
+          "action": "emit",
+          "part": "electron",
+          "set": [],
+          "from": 0.12,
+          "to": 0.36
+        },
+        {
+          "action": "emit",
+          "part": "photon",
+          "set": [],
+          "from": 0.36,
+          "to": 0.69
+        },
+        {
+          "action": "emit",
+          "part": "energyAxis",
+          "set": [],
+          "from": 0.69,
+          "to": 0.84
+        },
+        {
+          "action": "emit",
+          "part": "photon",
+          "set": [],
+          "from": 0.84,
+          "to": 1
+        }
+      ]
+    },
+    "review": {
+      "level": "R0",
+      "declaration": {
+        "id": "energy-stairs",
+        "why": "Referência local",
+        "variant": "hydrogen",
+        "breaks": "no-climbing",
+        "bindings": [
+          {
+            "param": "from",
+            "value": 3,
+            "symbol": "ni",
+            "unit": ""
+          },
+          {
+            "param": "to",
+            "value": 2,
+            "symbol": "nf",
+            "unit": ""
+          }
+        ]
+      },
+      "removed": [],
+      "state": {
+        "values": {
+          "from": 3,
+          "to": 2,
+          "delta": 1.8888888888888888,
+          "wavelength": 656.4705882352941,
+          "hc": 1240
+        },
+        "variant": "hydrogen",
+        "readouts": {
+          "from": "3",
+          "to": "2",
+          "delta": "1,8889 eV",
+          "wavelength": "656,47 nm"
+        },
+        "locale": "pt-PT"
+      },
+      "playable": true,
+      "mistake": null
+    },
+    "approved": [
+      {
+        "action": "emit",
+        "part": "energyAxis",
+        "set": [],
+        "from": 0,
+        "to": 0.12,
+        "shot": 0
+      },
+      {
+        "action": "emit",
+        "part": "electron",
+        "set": [],
+        "from": 0.12,
+        "to": 0.36,
+        "shot": 1
+      },
+      {
+        "action": "emit",
+        "part": "photon",
+        "set": [],
+        "from": 0.36,
+        "to": 0.69,
+        "shot": 2
+      },
+      {
+        "action": "emit",
+        "part": "energyAxis",
+        "set": [],
+        "from": 0.69,
+        "to": 0.84,
+        "shot": 3
+      },
+      {
+        "action": "emit",
+        "part": "photon",
+        "set": [],
+        "from": 0.84,
+        "to": 1,
+        "shot": 4
+      }
+    ]
+  },
+  {
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
+    "beat": 0,
+    "drawn": {
+      "action": "emit",
+      "part": "energyAxis",
+      "set": [],
+      "from": 0,
+      "to": 0.12,
+      "shot": 0
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
+    "beat": 1,
+    "drawn": {
+      "action": "emit",
+      "part": "electron",
+      "set": [],
+      "from": 0.12,
+      "to": 0.36,
+      "shot": 1
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
+    "beat": 2,
+    "drawn": {
+      "action": "emit",
+      "part": "photon",
+      "set": [],
+      "from": 0.36,
+      "to": 0.69,
+      "shot": 2
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
+    "beat": 3,
+    "drawn": {
+      "action": "emit",
+      "part": "energyAxis",
+      "set": [],
+      "from": 0.69,
+      "to": 0.84,
+      "shot": 3
+    },
+    "mode": "webgl"
+  },
+  {
+    "key": "4e32a521-231c-4894-9e72-b54ed891b23d",
+    "beat": 4,
+    "drawn": {
+      "action": "emit",
+      "part": "photon",
+      "set": [],
+      "from": 0.84,
+      "to": 1,
+      "shot": 4
+    },
+    "mode": "webgl"
+  }
+]

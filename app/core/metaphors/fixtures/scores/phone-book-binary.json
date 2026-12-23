@@ -1,0 +1,125 @@
+{
+  "ctx": {
+    "questionText": "Na pesquisa binária de 12 em [1,3,5,7,9,12,16], indica o índice a partir de zero.",
+    "work": "O índice é 5."
+  },
+  "analogy": {
+    "id": "phone-book-binary",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "3",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "5",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "7",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "9",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "12",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "16",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "target",
+        "symbol": "12",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A lista está por ordem crescente.",
+      "show": [],
+      "scene": {
+        "action": "search",
+        "part": "book",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Abrimos a página do meio: sete.",
+      "show": [],
+      "scene": {
+        "action": "search",
+        "part": "page",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "É pouco: passamos à página do meio da metade de cima.",
+      "show": [],
+      "scene": {
+        "action": "search",
+        "part": "page",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Sem ordem, não podíamos pôr metade de lado.",
+      "show": [],
+      "scene": {
+        "action": "search",
+        "part": "book",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A página doze é a que procurávamos.",
+      "show": [],
+      "scene": {
+        "action": "search",
+        "part": "page",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

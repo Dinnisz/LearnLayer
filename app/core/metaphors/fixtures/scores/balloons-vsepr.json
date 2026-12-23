@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Indique a geometria da molécula de amoníaco, NH\n3, e justifique, com base no\nmodelo da repulsão dos pares eletrónicos de valência, o valor aproximado do\nângulo de ligação.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "balloons-vsepr",
+    "variant": "NH3",
+    "breaks": "contact-vs-charge",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "O nó é o átomo central, com os balões atados.",
+      "show": [],
+      "scene": {
+        "action": "inflate",
+        "part": "knot",
+        "set": [],
+        "from": 0.0,
+        "to": 0.32
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Cada balão é uma ligação e afasta-se dos outros.",
+      "show": [],
+      "scene": {
+        "action": "inflate",
+        "part": "balloon1",
+        "set": [],
+        "from": 0.32,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O balão maior é o par livre: ocupa mais espaço.",
+      "show": [],
+      "scene": {
+        "action": "addLonePair",
+        "part": "loneBalloon1",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Os eletrões repelem-se sem se tocarem.",
+      "show": [],
+      "scene": {
+        "action": "showAngle",
+        "part": "angleArc",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Sem o balão do par livre, vê-se a molécula: uma pirâmide.",
+      "show": [],
+      "scene": {
+        "action": "morphToMolecule",
+        "part": "molecule",
+        "set": [],
+        "from": 0.0,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

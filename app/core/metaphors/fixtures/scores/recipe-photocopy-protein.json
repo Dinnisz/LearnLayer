@@ -1,0 +1,95 @@
+{
+  "ctx": {
+    "questionText": "Na síntese proteica, qual o resultado da tradução do segmento de RNA mensageiro AUG GCU UUU?",
+    "work": "A sequência é MAF."
+  },
+  "analogy": {
+    "id": "recipe-photocopy-protein",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "items",
+        "symbol": "AUG",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "GCU",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "items",
+        "symbol": "UUU",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A biblioteca é o núcleo: guarda a receita original.",
+      "show": [],
+      "scene": {
+        "action": "read",
+        "part": "library",
+        "set": [],
+        "from": 0.0,
+        "to": 0.15
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A cópia sai de lá: é o RNA mensageiro.",
+      "show": [],
+      "scene": {
+        "action": "read",
+        "part": "copy",
+        "set": [],
+        "from": 0.15,
+        "to": 0.34
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O cozinheiro lê a cópia: é o ribossoma.",
+      "show": [],
+      "scene": {
+        "action": "read",
+        "part": "cook",
+        "set": [],
+        "from": 0.34,
+        "to": 0.68
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "O ribossoma não escolhe ingredientes.",
+      "show": [],
+      "scene": {
+        "action": "read",
+        "part": "chain",
+        "set": [],
+        "from": 0.68,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As contas unidas são o início da proteína.",
+      "show": [],
+      "scene": {
+        "action": "read",
+        "part": "chain",
+        "set": [],
+        "from": 0.84,
+        "to": 1.0
+      }
+    }
+  ],
+  "mistake": null
+}

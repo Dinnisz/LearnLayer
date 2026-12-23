@@ -1,3 +1,4 @@
+import { MetaphorStage, MetaphorLimit } from "../metaphors/MetaphorStage";
 import { useStudyReward } from "../voice/useStudyReward";
 import { moleculeOf } from "@core/illustrations/molecule";
 import { figure2DTarget, lessonFigure2D, type LessonFigure2D } from "@core/lesson/lessonFigure2D";
@@ -567,6 +568,7 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
                     <StageExtras session={session} atSide />
                   </aside>
                 )}
+                {session && lesson.state?.playing && <RaisedMetaphor session={session} />}
                 {/* Every stage has the tutor (QuestionOverlay): the sphere, when the mascot is on; the lesson's card. */}
                 {(session && mascotOn) || showsLesson ? (
                   <LessonOverlay
@@ -2588,18 +2590,38 @@ function useLessonMoves() {
 function useRaisedBeat() {
   const state = useLessonState();
   const shows = state?.shows ?? [];
-  const figure = state?.playing === true && (state.figure3D != null || shows.some((show) => show.on === "figure"));
-  const graph = state?.playing === true && !figure && shows.some((show) => show.on === "graph");
+  const metaphor = state?.metaphor ?? null;
+  const figure =
+    !metaphor && state?.playing === true && (state.figure3D != null || shows.some((show) => show.on === "figure"));
+  const graph = !metaphor && state?.playing === true && !figure && shows.some((show) => show.on === "graph");
   const spins = state?.figure3D?.yaw == null || !Number.isFinite(state.figure3D.yaw);
   // The step the beat walks (from 1), shown under the raised figure so the student sees which line it draws.
   const step = shows.find((show) => (show.step ?? 0) > 0)?.step ?? null;
-  return { figure, graph, spins, step };
+  return { figure, graph, spins, step, metaphor };
 }
 
 /**
  * Under the raised figure, the step the mascot is explaining with it: its number, title and line, so the figure and
  * the solution are read together (Dinis, 2026-11-28: «mais interativo com a resolução e a figura»).
  */
+function RaisedMetaphor({ session }: { session: QuestionSession }) {
+  const { metaphor, figure, graph, step } = useRaisedBeat();
+  const state = useLessonState();
+  const m = metaphor ?? state?.previousMetaphor;
+  if (!m) return null;
+  return (
+    <RaisableFigure
+      floating
+      raise={!!metaphor}
+      suppress={figure || graph}
+      spins={false}
+      caption={m.limit ? <MetaphorLimit card={m.limit} /> : <RaisedStepCaption session={session} step={step} />}
+    >
+      <MetaphorStage moment={m} />
+    </RaisableFigure>
+  );
+}
+
 function RaisedStepCaption({ session, step }: { session: QuestionSession; step: number | null }) {
   const card = step !== null ? session.part?.cards?.[step - 1] : undefined;
   if (!card || step === null) return null;
@@ -2655,6 +2677,7 @@ function SideFigures({
   return (
     <div className={`stage-figures${show === "figure" ? " stage-figures-above" : ""}`}>
       <RaisableFigure
+        suppress={!!raised.metaphor}
         raise={raised.figure && show !== "rest"}
         spins={raised.spins}
         caption={<RaisedStepCaption session={session} step={raised.step} />}
@@ -2694,6 +2717,7 @@ function SideFigures({
       </RaisableFigure>
       {show !== "figure" && session.showsGraph && graph && session.hasGraph && (
         <RaisableFigure
+          suppress={!!raised.metaphor}
           raise={raised.graph}
           spins={false}
           caption={<RaisedStepCaption session={session} step={raised.step} />}
@@ -2709,6 +2733,7 @@ function SideFigures({
       )}
       {show !== "figure" && session.showsIllustrationPanel && (
         <RaisableFigure
+          suppress={!!raised.metaphor}
           raise={raised.figure && (!besideSteps || show === "rest")}
           spins={raised.spins}
           caption={<RaisedStepCaption session={session} step={raised.step} />}
@@ -2775,6 +2800,7 @@ function FigureBox({
       )}
       <div className="stage-figure-box-body" style={{ height }}>
         <RaisableFigure
+          suppress={!!raised.metaphor}
           raise={active === "graph" ? raised.graph || raised.figure : raised.figure}
           spins={raised.spins}
           caption={<RaisedStepCaption session={session} step={raised.step} />}

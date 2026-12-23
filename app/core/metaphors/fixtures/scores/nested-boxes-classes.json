@@ -1,0 +1,83 @@
+{
+  "ctx": {
+    "questionText": "Verifica o silogismo categórico AAA da figura 1. Todos os mamíferos são animais. Todos os cães são mamíferos. Logo, todos os cães são animais.",
+    "work": "Válido (1)."
+  },
+  "analogy": {
+    "id": "nested-boxes-classes",
+    "variant": "AAA",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "figure",
+        "symbol": "1",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A caixa maior representa os animais.",
+      "show": [],
+      "scene": {
+        "action": "nest",
+        "part": "outer",
+        "set": [],
+        "from": 0,
+        "to": 0.12
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na caixa média ficam todos os mamíferos.",
+      "show": [],
+      "scene": {
+        "action": "nest",
+        "part": "middle",
+        "set": [],
+        "from": 0.12,
+        "to": 0.41
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na caixa pequena ficam os cães.",
+      "show": [],
+      "scene": {
+        "action": "nest",
+        "part": "inner",
+        "set": [],
+        "from": 0.41,
+        "to": 0.69
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Sobreposições parciais exigem outro desenho.",
+      "show": [],
+      "scene": {
+        "action": "nest",
+        "part": "middle",
+        "set": [],
+        "from": 0.69,
+        "to": 0.81
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A caixa pequena está na maior: os cães são animais.",
+      "show": [],
+      "scene": {
+        "action": "nest",
+        "part": "inner",
+        "set": [],
+        "from": 0.81,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

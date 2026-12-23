@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Descreve a osmose através de uma membrana semipermeável",
+    "work": ""
+  },
+  "analogy": {
+    "id": "sieve-osmosis",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "A rede representa a membrana.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "mesh",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O soluto fica retido.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "solute",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A água atravessa a membrana.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "water",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A seletividade não depende apenas do tamanho.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "mesh",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O fluxo líquido favorece o lado concentrado.",
+      "show": [],
+      "scene": {
+        "action": "diffuse",
+        "part": "water",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

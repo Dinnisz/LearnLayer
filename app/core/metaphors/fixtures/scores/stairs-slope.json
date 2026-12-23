@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Calcula a taxa média de variação. Δy = 2, Δx = 4.",
+    "work": ""
+  },
+  "analogy": {
+    "id": "stairs-slope",
+    "variant": "standard",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "dy",
+        "value": 2,
+        "unit": "",
+        "symbol": "Δy"
+      },
+      {
+        "param": "dx",
+        "value": 4,
+        "unit": "",
+        "symbol": "Δx"
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os degraus mostram uma subida.",
+      "show": [],
+      "scene": {
+        "action": "measure",
+        "part": "steps",
+        "set": [],
+        "from": 0,
+        "to": 0.17
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A seta vertical mede a subida.",
+      "show": [],
+      "scene": {
+        "action": "measure",
+        "part": "rise",
+        "set": [],
+        "from": 0.17,
+        "to": 0.4
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A horizontal mede o avanço.",
+      "show": [],
+      "scene": {
+        "action": "measure",
+        "part": "run",
+        "set": [],
+        "from": 0.4,
+        "to": 0.69
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Numa curva obtemos apenas um declive médio.",
+      "show": [],
+      "scene": {
+        "action": "measure",
+        "part": "steps",
+        "set": [],
+        "from": 0.69,
+        "to": 0.83
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O declive dos degraus é a subida a dividir pelo avanço.",
+      "show": [],
+      "scene": {
+        "action": "measure",
+        "part": "steps",
+        "set": [],
+        "from": 0.83,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

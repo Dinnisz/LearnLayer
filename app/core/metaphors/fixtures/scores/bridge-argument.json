@@ -1,0 +1,76 @@
+{
+  "ctx": {
+    "questionText": "Explica a validade de um argumento dedutivo",
+    "work": ""
+  },
+  "analogy": {
+    "id": "bridge-argument",
+    "variant": "standard",
+    "breaks": "bound-1",
+    "why": "Referência local",
+    "bindings": []
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Os pilares representam as premissas.",
+      "show": [],
+      "scene": {
+        "action": "support",
+        "part": "support",
+        "set": [],
+        "from": 0,
+        "to": 0.18
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Os dois pilares sobem até ao tabuleiro.",
+      "show": [],
+      "scene": {
+        "action": "support",
+        "part": "support",
+        "set": [],
+        "from": 0.18,
+        "to": 0.38
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "O tabuleiro representa a conclusão.",
+      "show": [],
+      "scene": {
+        "action": "support",
+        "part": "deck",
+        "set": [],
+        "from": 0.38,
+        "to": 0.52
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "Premissas falsas também permitem conclusões verdadeiras.",
+      "show": [],
+      "scene": {
+        "action": "support",
+        "part": "support",
+        "set": [],
+        "from": 0.52,
+        "to": 0.83
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A conclusão decorre necessariamente das premissas.",
+      "show": [],
+      "scene": {
+        "action": "support",
+        "part": "deck",
+        "set": [],
+        "from": 0.83,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}

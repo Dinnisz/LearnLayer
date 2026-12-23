@@ -1,0 +1,89 @@
+{
+  "ctx": {
+    "questionText": "Determina as variáveis depois da atribuição por valor x=3, y=x.",
+    "work": "x = 3 e y = 3"
+  },
+  "analogy": {
+    "id": "labeled-boxes-variables",
+    "variant": "values",
+    "breaks": "bound-2",
+    "why": "Referência local",
+    "bindings": [
+      {
+        "param": "ops",
+        "symbol": "x=3",
+        "value": null,
+        "unit": null
+      },
+      {
+        "param": "ops",
+        "symbol": "y=x",
+        "value": null,
+        "unit": null
+      }
+    ]
+  },
+  "beats": [
+    {
+      "kind": "analogy",
+      "say": "Cada etiqueta é o nome de uma variável.",
+      "show": [],
+      "scene": {
+        "action": "assign",
+        "part": "tag",
+        "set": [],
+        "from": 0,
+        "to": 0.16
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "Na primeira caixa entra o valor.",
+      "show": [],
+      "scene": {
+        "action": "assign",
+        "part": "box",
+        "set": [],
+        "from": 0.16,
+        "to": 0.35
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "A segunda etiqueta recebe uma cópia desse valor.",
+      "show": [],
+      "scene": {
+        "action": "assign",
+        "part": "tag",
+        "set": [],
+        "from": 0.35,
+        "to": 0.67
+      }
+    },
+    {
+      "kind": "limit",
+      "say": "A imagem não mostra o tipo do valor.",
+      "show": [],
+      "scene": {
+        "action": "assign",
+        "part": "box",
+        "set": [],
+        "from": 0.67,
+        "to": 0.84
+      }
+    },
+    {
+      "kind": "analogy",
+      "say": "As duas caixas guardam o mesmo número.",
+      "show": [],
+      "scene": {
+        "action": "assign",
+        "part": "box",
+        "set": [],
+        "from": 0.84,
+        "to": 1
+      }
+    }
+  ],
+  "mistake": null
+}
