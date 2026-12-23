@@ -21,6 +21,9 @@ Env vars:
 
 Do **not** apply these in the live Paddle account until Dinis confirms legal/VAT wording and a deploy.
 
+**Plus at 23 / 230 (decided 2026-12-23), both currencies; Pro is unchanged.** The four live Plus prices are edited in
+place in Paddle (same ids), right after the deploy that shows the new price. The sandbox prices below are still 20 / 190.
+
 ## Sandbox price ids (2026-11-09)
 
 ### EUR — tax_mode internal

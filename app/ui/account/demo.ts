@@ -29,7 +29,7 @@ const answers: Record<string, unknown> = {
     currency: "EUR",
     plans: [
       offer("free", "Free", 0, null, 8, 30),
-      offer("plus", "Plus", 2000, 19000, 35, 350),
+      offer("plus", "Plus", 2300, 23000, 35, 350),
       offer("pro", "Pro", 5000, 48000, 100, 1000),
     ],
   },

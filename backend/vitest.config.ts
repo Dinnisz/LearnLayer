@@ -18,7 +18,7 @@ export default defineWorkersConfig({
             PADDLE_API_BASE: "https://sandbox-api.paddle.com",
             PADDLE_PRICE_MONTHLY: "pri_plus_test",
             PADDLE_PRICE_PRO_MONTHLY: "pri_pro_test",
-            PAID_MONTHLY_CENTS: "2000",
+            PAID_MONTHLY_CENTS: "2300",
             // The yearly Plus price stays closed here so the refusal path is still covered.
             PAID_YEARLY_CENTS: "0",
             PAID_USD_YEARLY_CENTS: "0",
