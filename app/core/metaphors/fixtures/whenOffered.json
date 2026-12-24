@@ -1,0 +1,552 @@
+{
+  "offered": [
+    {
+      "id": "stairs-slope",
+      "subject": "Matemática A",
+      "q": "Seja f(x) = x² + 1. Determine a taxa média de variação de f no intervalo [1, 3].",
+      "work": "t.m.v. = (f(3) − f(1))/(3 − 1) = (10 − 2)/2 = 4"
+    },
+    {
+      "id": "dominoes-induction",
+      "subject": "Matemática A",
+      "q": "Prove, por indução matemática, que 1 + 3 + 5 + … + (2n − 1) = n² para todo o n natural.",
+      "work": "Verificar n = 1. Hipótese de indução. Passo de indução."
+    },
+    {
+      "id": "marble-bag",
+      "subject": "Matemática A",
+      "q": "Uma caixa contém 4 bolas pretas e 6 bolas brancas. Retiram-se, sucessivamente e sem reposição, duas bolas. Qual é a probabilidade de serem ambas pretas?",
+      "work": "P = 4/10 × 3/9 = 2/15"
+    },
+    {
+      "id": "marble-bag",
+      "subject": "Matemática A",
+      "q": "A Margarida tem cinco pares de sapatos de cores diferentes. Retira ao acaso, um após outro e sem os repor, dois sapatos. Qual é a probabilidade de serem do mesmo par?",
+      "work": "P = 1/9"
+    },
+    {
+      "id": "galton-board",
+      "subject": "Matemática A",
+      "q": "Lança-se um dado equilibrado 6 vezes. Qual é a probabilidade de sair a face 5 exatamente duas vezes?",
+      "work": "Distribuição binomial: C(6,2)(1/6)²(5/6)⁴"
+    },
+    {
+      "id": "garden-paths-tree",
+      "subject": "Matemática A",
+      "q": "De quantas maneiras se podem escolher uma entrada, um prato e uma sobremesa num menu com 3 entradas, 4 pratos e 2 sobremesas?",
+      "work": "3 × 4 × 2 = 24, pelo princípio da multiplicação"
+    },
+    {
+      "id": "garden-paths-tree",
+      "subject": "Matemática A",
+      "q": "O João comprou oito livros distintos. De quantas formas os pode ler, um após outro?",
+      "work": "8! = 40320 permutações"
+    },
+    {
+      "id": "bike-wheel-valve",
+      "subject": "Matemática A",
+      "q": "Sabe-se que sen α = 3/5 e que α pertence ao segundo quadrante. Determine cos α.",
+      "work": "sen²α + cos²α = 1, cos α = −4/5"
+    },
+    {
+      "id": "turntable-zoom-complex",
+      "subject": "Matemática A",
+      "q": "Em C, considere z = 2e^{iπ/3}. Escreva z³ na forma algébrica.",
+      "work": "z³ = 8e^{iπ} = −8"
+    },
+    {
+      "id": "half-cake-series",
+      "subject": "Matemática A",
+      "q": "Uma progressão geométrica tem primeiro termo 4 e razão 1/2. Determine a soma de todos os seus termos.",
+      "work": "S = 4/(1 − 1/2) = 8"
+    },
+    {
+      "id": "zoom-lens-tangent",
+      "subject": "Matemática A",
+      "q": "Escreva a equação reduzida da reta tangente ao gráfico de f(x) = x³ no ponto de abcissa 1.",
+      "work": "f'(1) = 3, y = 3x − 2"
+    },
+    {
+      "id": "door-walker-limit",
+      "subject": "Matemática A",
+      "q": "Determine lim (3n + 1)/(n + 2) quando n tende para infinito.",
+      "work": "O limite da sucessão é 3"
+    },
+    {
+      "id": "doubling-jar",
+      "subject": "Matemática A",
+      "q": "Uma população de bactérias duplica de 3 em 3 horas. Inicialmente há 500. Quantas há ao fim de 12 horas?",
+      "work": "500 × 2⁴ = 8000"
+    },
+    {
+      "id": "sun-shadow-projection",
+      "subject": "Matemática A",
+      "q": "Dados os vetores u(1, 2, 2) e v(3, 0, 4), calcule o produto escalar u·v e o ângulo entre eles.",
+      "work": "u·v = 11, cos θ = 11/15"
+    },
+    {
+      "id": "balance-scale",
+      "subject": "Matemática",
+      "q": "Resolve a equação 7x − 3 = 4x + 12.",
+      "work": "3x = 15, x = 5"
+    },
+    {
+      "id": "dance-floor-heat",
+      "subject": "Física e Química A",
+      "q": "A transferência de energia através das paredes da chávena ocorre por condução. Descreva este mecanismo a nível microscópico.",
+      "work": "Condução térmica: colisões entre partículas"
+    },
+    {
+      "id": "dance-floor-heat",
+      "subject": "Física e Química A",
+      "q": "A transferência de energia através das paredes da chávena ocorre por ______ e, nesse processo, o chá ______. (A) condução … recebe energia (B) condução … cede energia (C) convecção … recebe energia (D) convecção … cede energia",
+      "work": "A parede da chávena é um sólido, logo a energia passa por condução. Resposta (B)"
+    },
+    {
+      "id": "two-balls-drop",
+      "subject": "Física e Química A",
+      "q": "Galileu largou uma esfera de uma altura h e mediu a distância percorrida sobre uma tábua até ao chão, depois de abandonar a mesa com velocidade horizontal. Mostre que o alcance é proporcional à velocidade de saída.",
+      "work": "Lançamento horizontal: x = v t, h = ½ g t²"
+    },
+    {
+      "id": "ball-landscape",
+      "subject": "Física e Química A",
+      "q": "Um carrinho é largado do cimo de uma calha a 0,80 m de altura, sem atrito. Determine a velocidade com que chega à base.",
+      "work": "Conservação da energia mecânica: v = √(2gh) = 4,0 m/s"
+    },
+    {
+      "id": "water-circuit",
+      "subject": "Física e Química A",
+      "q": "Uma pilha de 9,0 V alimenta duas resistências de 10 Ω e 20 Ω ligadas em série. Determine a corrente no circuito.",
+      "work": "Req = 30 Ω, I = 0,30 A"
+    },
+    {
+      "id": "gears-transformer",
+      "subject": "Física e Química A",
+      "q": "Um transformador tem 800 espiras no primário e 40 no secundário. A tensão no primário é 230 V. Calcule a tensão no secundário.",
+      "work": "Us = 230 × 40/800 = 11,5 V"
+    },
+    {
+      "id": "marching-band-refraction",
+      "subject": "Física e Química A",
+      "q": "Um feixe de luz passa do ar para o vidro (n = 1,50) com um ângulo de incidência de 30°. Determine o ângulo de refração.",
+      "work": "Lei de Snell: sen r = 0,333"
+    },
+    {
+      "id": "rope-wave",
+      "subject": "Física e Química A",
+      "q": "Uma onda propaga-se numa corda com frequência 5,0 Hz e comprimento de onda 0,40 m. Calcule a velocidade de propagação.",
+      "work": "v = λ f = 2,0 m/s"
+    },
+    {
+      "id": "ice-skaters-push",
+      "subject": "Física",
+      "q": "Dois patinadores em repouso, de 50 kg e 70 kg, empurram-se. O de 50 kg fica com 2,1 m/s. Qual é a velocidade do outro?",
+      "work": "Conservação do momento linear: v = 1,5 m/s"
+    },
+    {
+      "id": "bus-brake-inertia",
+      "subject": "Física e Química A",
+      "q": "Um passageiro de pé num autocarro é projetado para a frente quando o autocarro trava. Explique porquê, com base na 1.ª Lei de Newton.",
+      "work": "Lei da inércia"
+    },
+    {
+      "id": "particle-box-gas",
+      "subject": "Física e Química A",
+      "q": "Um gás ideal ocupa 2,0 L a 100 kPa. O volume é reduzido para 1,0 L à mesma temperatura. Qual é a nova pressão?",
+      "work": "p1V1 = p2V2, p2 = 200 kPa"
+    },
+    {
+      "id": "energy-stairs",
+      "subject": "Física e Química A",
+      "q": "O eletrão do átomo de hidrogénio transita do nível n = 3 para o nível n = 2. Determine a energia do fotão emitido.",
+      "work": "ΔE = 3,03 × 10⁻¹⁹ J"
+    },
+    {
+      "id": "egg-carton-mole",
+      "subject": "Física e Química A",
+      "q": "Calcule o número de moléculas existentes em 36,0 g de água.",
+      "work": "n = 36,0/18,02 = 2,00 mol; N = 1,20 × 10²⁴"
+    },
+    {
+      "id": "sandwich-limiting",
+      "subject": "Física e Química A",
+      "q": "Misturaram-se 2,0 mol de N2 com 3,0 mol de H2. Identifique o reagente limitante na síntese do amoníaco.",
+      "work": "H2 é o reagente limitante"
+    },
+    {
+      "id": "dance-couples-equilibrium",
+      "subject": "Física e Química A",
+      "q": "A reação N2 + 3H2 ⇌ 2NH3 é exotérmica. Preveja o efeito de um aumento de temperatura na quantidade de NH3 no equilíbrio.",
+      "work": "Princípio de Le Châtelier"
+    },
+    {
+      "id": "hand-off-redox",
+      "subject": "Física e Química A",
+      "q": "Na reação Zn + Cu²⁺ → Zn²⁺ + Cu, indique a espécie que se oxida e a que se reduz.",
+      "work": "Zn oxida-se, cede eletrões"
+    },
+    {
+      "id": "full-bus-saturation",
+      "subject": "Física e Química A",
+      "q": "A solubilidade do KNO3 a 20 °C é 32 g por 100 g de água. Deitaram-se 50 g em 100 g de água. Que massa fica por dissolver?",
+      "work": "18 g"
+    },
+    {
+      "id": "lock-key-enzyme",
+      "subject": "Biologia e Geologia",
+      "q": "Explique por que razão a amilase atua sobre o amido e não atua sobre as proteínas.",
+      "work": "Especificidade da enzima, centro ativo"
+    },
+    {
+      "id": "sieve-osmosis",
+      "subject": "Biologia e Geologia",
+      "q": "Uma célula vegetal foi colocada numa solução hipertónica. Descreva o que acontece ao volume do vacúolo.",
+      "work": "A água sai por osmose, plasmólise"
+    },
+    {
+      "id": "zipper-dna",
+      "subject": "Biologia e Geologia",
+      "q": "Uma cadeia de DNA tem a sequência ATGCC. Indique a sequência da cadeia complementar.",
+      "work": "TACGG, complementaridade de bases"
+    },
+    {
+      "id": "recipe-photocopy-protein",
+      "subject": "Biologia e Geologia",
+      "q": "Descreva como a informação de um gene é traduzida numa proteína nos ribossomas.",
+      "work": "Transcrição e tradução, mRNA"
+    },
+    {
+      "id": "card-decks-meiosis",
+      "subject": "Biologia e Geologia",
+      "q": "Explique de que forma o crossing-over contribui para a variabilidade genética dos gâmetas.",
+      "work": "Prófase I da meiose"
+    },
+    {
+      "id": "newspaper-pile-strata",
+      "subject": "Biologia e Geologia",
+      "q": "Numa sequência de estratos não deformados, indique qual é a camada mais antiga e justifique.",
+      "work": "Princípio da sobreposição"
+    },
+    {
+      "id": "coin-flip-decay",
+      "subject": "Biologia e Geologia",
+      "q": "Uma rocha contém 25% do isótopo-pai inicial. A semivida é de 700 milhões de anos. Determine a idade da rocha.",
+      "work": "2 semividas, 1400 Ma"
+    },
+    {
+      "id": "market-stalls",
+      "subject": "Economia A",
+      "q": "A procura de um bem é Qd = 80 − 2P e a oferta é Qs = 20 + P. Determine o preço de equilíbrio.",
+      "work": "P = 20"
+    },
+    {
+      "id": "light-switches-logic",
+      "subject": "Filosofia",
+      "q": "Construa a tabela de verdade da proposição P ∧ ¬Q.",
+      "work": "Conjunção"
+    },
+    {
+      "id": "russian-dolls-recursion",
+      "subject": "Programação",
+      "q": "Considere a função recursiva fat(n) que devolve n*fat(n-1), com fat(0) = 1. Qual é o valor de fat(4)?",
+      "work": "24"
+    },
+    {
+      "id": "phone-book-binary",
+      "subject": "Programação",
+      "q": "Num vetor ordenado de 16 elementos, quantas comparações faz no máximo a pesquisa binária?",
+      "work": "log2 16 + 1 = 5"
+    },
+    {
+      "id": "marble-bag",
+      "subject": "Matemática A",
+      "q": "Num baralho de 40 cartas, extraem-se duas cartas, sem repor a primeira. Qual é a probabilidade de serem ambas de copas?",
+      "work": ""
+    },
+    {
+      "id": "garden-paths-tree",
+      "subject": "Matemática A",
+      "q": "De quantos modos distintos se podem sentar cinco amigos num banco com cinco lugares?",
+      "work": ""
+    },
+    {
+      "id": "garden-paths-tree",
+      "subject": "Mathematics",
+      "q": "In how many ways can a committee of 3 be chosen from 10 people?",
+      "work": ""
+    },
+    {
+      "id": "bike-wheel-valve",
+      "subject": "Matemática A",
+      "q": "Sabendo que tg x = −2 e que x pertence ao quarto quadrante, calcula cos x.",
+      "work": ""
+    },
+    {
+      "id": "turntable-zoom-complex",
+      "subject": "Matemática A",
+      "q": "Escreve w = 3e^(−5πi/6) na forma algébrica.",
+      "work": ""
+    },
+    {
+      "id": "dance-floor-heat",
+      "subject": "Física e Química A",
+      "q": "Uma barra de cobre tem uma extremidade numa chama. A energia é transferida como calor, por condução, até à outra extremidade. Explique o processo.",
+      "work": ""
+    },
+    {
+      "id": "hand-off-redox",
+      "subject": "Física e Química A",
+      "q": "Numa solução de nitrato de prata mergulha-se um fio de cobre. Indique a espécie que se oxida.",
+      "work": ""
+    },
+    {
+      "id": "water-circuit",
+      "subject": "Física e Química A",
+      "q": "Três resistências iguais estão ligadas em série a um gerador. Compare as diferenças de potencial.",
+      "work": ""
+    },
+    {
+      "id": "water-circuit",
+      "subject": "Física e Química A",
+      "q": "Um condutor de 12 Ω é percorrido por 0,5 A. Qual é a diferença de potencial nos seus terminais?",
+      "work": ""
+    },
+    {
+      "id": "function-machine",
+      "subject": "Matemática A",
+      "q": "Considera f(x) = 2x e g(x) = x − 1. Calcula (f∘g)(3).",
+      "work": ""
+    },
+    {
+      "id": "light-switches-logic",
+      "subject": "Filosofia",
+      "q": "Formaliza e avalia a proposição P ∧ ¬Q quando P é verdadeira.",
+      "work": ""
+    },
+    {
+      "id": "sun-shadow-projection",
+      "subject": "Matemática A",
+      "q": "Sabendo que ‖u‖ = 3, ‖v‖ = 2 e u · v = 3, determina o ângulo dos vetores.",
+      "work": ""
+    },
+    {
+      "id": "balance-scale",
+      "subject": "Matemática",
+      "q": "Resolve a equação 4x + 7 = 31.",
+      "work": ""
+    },
+    {
+      "id": "doubling-jar",
+      "subject": "Matemática A",
+      "q": "Uma população de coelhos duplica de 5 em 5 meses. Quantos haverá ao fim de 20 meses?",
+      "work": ""
+    },
+    {
+      "id": "bucket-rate",
+      "subject": "Matemática A",
+      "q": "Uma piscina está a ser cheia com 200 litros de água por minuto. Que volume tem ao fim de meia hora?",
+      "work": ""
+    },
+    {
+      "id": "door-walker-limit",
+      "subject": "Matemática A",
+      "q": "Estuda a continuidade de f em x = 2.",
+      "work": "Topic: Continuidade\nStep 1: Limite à esquerda\n  Why: a\nStep 2: Limite à direita\n  Why: b"
+    },
+    {
+      "id": "bread-slices-volume",
+      "subject": "Mathematics",
+      "q": "Find the volume when y = x² on [0, 2] turns about the x-axis.",
+      "work": "Topic: Volume of revolution\nStep 1: Region and limits\nStep 2: Choose the disc method"
+    },
+    {
+      "id": "water-circuit",
+      "subject": "Physics",
+      "q": "Find the current drawn from the battery.",
+      "work": "Topic: Parallel circuits\nStep 1: Current in each branch"
+    }
+  ],
+  "silent": [
+    {
+      "subject": "Matemática A",
+      "q": "Simplifique a expressão (2x + 1)² − (2x − 1)².",
+      "work": "8x"
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Determine uma equação da superfície esférica de centro (1, 2, 3) e raio 4.",
+      "work": "(x−1)² + (y−2)² + (z−3)² = 16"
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Seja f(x) = x⁴ ln x − 1. Mostre, recorrendo ao teorema de Bolzano-Cauchy, que f tem um zero em ]1, 2[.",
+      "work": "f(1) = −1 < 0 e f(2) > 0; f é contínua"
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Resolve a equação x² − 5x + 6 = 0.",
+      "work": "x = 2 ou x = 3, pela fórmula resolvente"
+    },
+    {
+      "subject": "Programação",
+      "q": "Considere o programa em Java: double avg = total / 3; String label = avg; Que linha não compila?",
+      "work": "String não recebe double; falta conversão"
+    },
+    {
+      "subject": "Programação",
+      "q": "Qual é o output de: for (int i = 0; i < 3; i++) System.out.print(i * 2);",
+      "work": "0 2 4"
+    },
+    {
+      "subject": "Física e Química A",
+      "q": "Uma bola é lançada verticalmente para cima com velocidade inicial de 12 m/s. Determine a altura máxima.",
+      "work": "v² = v0² − 2gh, h = 7,2 m"
+    },
+    {
+      "subject": "Física e Química A",
+      "q": "Calcule a massa volúmica de um cubo com 54 g e 20 cm³.",
+      "work": "ρ = 2,7 g/cm³"
+    },
+    {
+      "subject": "Física e Química A",
+      "q": "A Figura 2 apresenta as percentagens em massa dos elementos no corpo humano. Determine a massa de oxigénio numa pessoa de 70 kg.",
+      "work": "0,65 × 70 = 45,5 kg"
+    },
+    {
+      "subject": "Física e Química A",
+      "q": "Determine o volume de uma água alcalina de pH 9,50 necessário para neutralizar 3,0 dm³ de suco gástrico de pH 2,00.",
+      "work": "n(H⁺) = n(OH⁻), V = 9,5 × 10² dm³"
+    },
+    {
+      "subject": "Física e Química A",
+      "q": "Escreva o nome IUPAC do composto CH3CH2OH.",
+      "work": "Etanol"
+    },
+    {
+      "subject": "Biologia e Geologia",
+      "q": "Indique a categoria taxonómica comum a Thalassoma pavo e Cheilinus undulatus.",
+      "work": "Família"
+    },
+    {
+      "subject": "Biologia e Geologia",
+      "q": "Distinga homologia de analogia, dando um exemplo de cada.",
+      "work": "Estruturas homólogas e análogas"
+    },
+    {
+      "subject": "Biologia e Geologia",
+      "q": "Classifique o mineral quanto à dureza, sabendo que risca o vidro.",
+      "work": "Dureza superior a 5,5"
+    },
+    {
+      "subject": "Português",
+      "q": "Interprete os dois últimos versos do poema.",
+      "work": "O sujeito poético exprime saudade"
+    },
+    {
+      "subject": "Português",
+      "q": "Identifique a função sintática de «pela Ásia» na frase.",
+      "work": "Complemento oblíquo"
+    },
+    {
+      "subject": "Inglês",
+      "q": "Fill in the gap: She ____ (go) to school yesterday.",
+      "work": "went"
+    },
+    {
+      "subject": "História A",
+      "q": "Indique duas causas da Revolução Francesa.",
+      "work": "Crise financeira; desigualdade social"
+    },
+    {
+      "subject": "Geografia A",
+      "q": "Identifique o tipo de clima representado no gráfico termopluviométrico.",
+      "work": "Clima mediterrâneo"
+    },
+    {
+      "subject": "Filosofia",
+      "q": "Explique a perspetiva de Kant sobre o dever.",
+      "work": "Imperativo categórico"
+    },
+    {
+      "subject": "Cálculo",
+      "q": "Calcule a primitiva de x e^x.",
+      "work": "Primitivação por partes: x e^x − e^x"
+    },
+    {
+      "subject": "Cálculo",
+      "q": "Determine a transformada de Laplace inversa de F(s) = 1/(s² + 4).",
+      "work": "½ sen 2t"
+    },
+    {
+      "subject": "Álgebra Linear",
+      "q": "Determine os valores próprios da matriz [[2, 1], [0, 3]].",
+      "work": "2 e 3, a corrente equação característica"
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Estude a função f(x) = x³ − 3x quanto à monotonia e extremos relativos.",
+      "work": "f'(x) = 3x² − 3, x = ±1"
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Resolve a equação log₂(x − 1) = 3.",
+      "work": ""
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Resolve, em ℝ, a equação sen(2x) = 1/2.",
+      "work": ""
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Seja f(x) = sen x + cos x. Determina a derivada de f.",
+      "work": ""
+    },
+    {
+      "subject": "Matemática",
+      "q": "Simplifica a fração 24/36 e apresenta-a na forma reduzida.",
+      "work": ""
+    },
+    {
+      "subject": "Cálculo",
+      "q": "Determina a exponencial e^{At} da matriz A dada.",
+      "work": "Topic: Exponencial de matriz\nStep 1: Polinómio característico\n  Why: soma-se a série, em série de potências\nStep 2: Determinante de A"
+    },
+    {
+      "subject": "Física",
+      "q": "Uma bola é lançada verticalmente para cima a 10 m/s. Que altura atinge?",
+      "work": "Topic: Lançamento vertical\nStep 1: Velocidade no topo\n  Why: there is no resistance"
+    },
+    {
+      "subject": "Programação",
+      "q": "int a = 3; double b = a / 2; O que imprime System.out.println(b)?",
+      "work": ""
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Determina a distância entre os pontos A(1, 2) e B(4, 6).",
+      "work": ""
+    },
+    {
+      "subject": "Physics",
+      "q": "A car goes from 0 to 20 m/s in 5 s. What is its acceleration?",
+      "work": ""
+    },
+    {
+      "subject": "Física e Química A",
+      "q": "Calcule o pH de uma solução de HCl 0,010 mol/dm³.",
+      "work": ""
+    },
+    {
+      "subject": "Mathematics",
+      "q": "Evaluate the integral of x² from 0 to 3.",
+      "work": "Topic: Integration\nStep 1: Limits of integration\nStep 2: Evaluate at the limits"
+    },
+    {
+      "subject": "Matemática A",
+      "q": "Considera as funções f e g representadas na figura. Indica os zeros de g.",
+      "work": ""
+    }
+  ]
+}

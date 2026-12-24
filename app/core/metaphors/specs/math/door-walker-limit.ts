@@ -16,6 +16,8 @@ export default spec({
       "limite de uma sucessão",
       "limite de uma função",
       "limite lateral",
+      "limite à esquerda",
+      "limite à direita",
       "limite da sucessão",
       "limite de u",
       "sucessão convergente",
