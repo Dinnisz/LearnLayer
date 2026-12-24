@@ -32,6 +32,7 @@ export interface AppConfig {
   rateUserPerMinute: number;
   rateIpPerMinute: number;
   authPerHour: number;
+  authIpPerHour: number;
   accessTtlSeconds: number;
   refreshTtlSeconds: number;
   codeTtlSeconds: number;
@@ -183,6 +184,8 @@ export function loadConfig(env: Env): AppConfig {
     rateUserPerMinute: num(env.RATE_USER_PER_MINUTE, 30),
     rateIpPerMinute: num(env.RATE_IP_PER_MINUTE, 90),
     authPerHour: num(env.AUTH_PER_HOUR, 8),
+    // Per IP, not per address: a school or a family shares one address, so this is far looser than authPerHour.
+    authIpPerHour: num(env.AUTH_IP_PER_HOUR, 60),
     accessTtlSeconds: 15 * 60,
     refreshTtlSeconds: 30 * 24 * 60 * 60,
     codeTtlSeconds: 10 * 60,

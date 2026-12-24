@@ -295,6 +295,30 @@ describe("browser sign-in", () => {
     expect(me.status).toBe(401);
   });
 
+  it("limits each sign-in step on its own and sends a limited browser back to the sign-in page", async () => {
+    // vitest.social.config.ts sets AUTH_IP_PER_HOUR to 20; this IP is used by no other test.
+    const ip = "198.51.100.77";
+    const start = () =>
+      SELF.fetch("https://learnlayer.test/v1/auth/google/start?lang=en", {
+        redirect: "manual",
+        headers: { accept: "text/html", "cf-connecting-ip": ip },
+      });
+    for (let i = 0; i < 20; i++) {
+      const allowed = await start();
+      expect(new URL(allowed.headers.get("location") ?? "").origin).toBe("https://accounts.google.com");
+    }
+    const limited = await start();
+    expect(limited.status).toBe(302);
+    expect(limited.headers.get("location")).toBe("/en/login?error=rate_limited&provider=google");
+    // The app's code exchange has its own bucket, so it isn't spent by the starts above.
+    const token = await SELF.fetch("https://learnlayer.test/v1/auth/app/token", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+      body: JSON.stringify({ code: "nope", codeVerifier: "nope", deviceName: "Mac" }),
+    });
+    expect(token.status).not.toBe(429);
+  });
+
   it("locks CORS to the configured site origin", async () => {
     const allowed = await SELF.fetch("https://learnlayer.test/v1/auth/providers", { headers: { origin: "https://learnlayer.test" } });
     expect(allowed.headers.get("access-control-allow-origin")).toBe("https://learnlayer.test");
