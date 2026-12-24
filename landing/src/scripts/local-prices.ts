@@ -1,0 +1,41 @@
+/**
+ * The pages are built with euro prices. The server charges in the visitor's currency (backend currencyForCountry:
+ * euro outside the euro area becomes USD, tax added at checkout), so the page asks /v1/plans, which answers for the
+ * same country, and rewrites every price to match what the checkout will show.
+ */
+type Plan = { id: string; monthlyPriceCents: number; yearlyPriceCents: number | null };
+export type LocalPlans = { currency: string; taxIncluded: boolean; plans: Plan[] };
+
+let cached: Promise<LocalPlans | null> | null = null;
+
+export function localPlans(): Promise<LocalPlans | null> {
+  cached ??= fetch("/v1/plans", { credentials: "same-origin" })
+    .then((response) => (response.ok ? (response.json() as Promise<LocalPlans>) : null))
+    .catch(() => null);
+  return cached;
+}
+
+export function money(lang: string, currency: string, major: number): string {
+  return new Intl.NumberFormat(lang, { style: "currency", currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(major);
+}
+
+/** month, year, or yearMonth (the yearly price shown per month). Null when the plan has no such price. */
+export function localPrice(plans: LocalPlans, lang: string, id: string, period: string): string | null {
+  const plan = plans.plans.find((entry) => entry.id === id);
+  if (!plan) return null;
+  const cents = period === "month" ? plan.monthlyPriceCents : plan.yearlyPriceCents;
+  if (cents == null) return null;
+  return money(lang, plans.currency, period === "yearMonth" ? cents / 100 / 12 : cents / 100);
+}
+
+/** Rewrites every `[data-price="plan:period"]` when the visitor isn't charged in euros. */
+export async function localizePrices(lang = document.documentElement.lang): Promise<LocalPlans | null> {
+  const plans = await localPlans();
+  if (!plans || plans.currency === "EUR") return plans;
+  for (const node of document.querySelectorAll<HTMLElement>("[data-price]")) {
+    const [id, period] = (node.dataset.price ?? "").split(":");
+    const text = localPrice(plans, lang, id, period);
+    if (text) node.textContent = text;
+  }
+  return plans;
+}

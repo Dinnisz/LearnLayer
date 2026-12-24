@@ -38,8 +38,8 @@ const plans = paid.map((plan) => {
         plans.map((plan) => (
           <article class="card">
             <h2>{plan.name}</h2>
-            <p class="price">{plan.monthly} <span class="per">{page.perMonth}</span></p>
-            <p class="price small">{plan.yearly} <span class="per">{page.perYear}</span></p>
+            <p class="price"><span data-price={`${plan.id}:month`}>{plan.monthly}</span> <span class="per">{page.perMonth}</span></p>
+            <p class="price small"><span data-price={`${plan.id}:year`}>{plan.yearly}</span> <span class="per">{page.perYear}</span></p>
             <p>{plan.limits}</p>
             <a class="button" href={`${dict.routes.checkout}?plan=${plan.id}&interval=month`}>{page.buy} · {page.month}</a>
             <a class="button is-ink" href={`${dict.routes.checkout}?plan=${plan.id}&interval=year`}>{page.buy} · {page.year}</a>
@@ -50,6 +50,12 @@ const plans = paid.map((plan) => {
     <p class="vat">{page.vat}</p>
   </section>
 </Base>
+
+<script>
+  import { localizePrices } from '../scripts/local-prices';
+
+  void localizePrices();
+</script>
 
 
 <style>
