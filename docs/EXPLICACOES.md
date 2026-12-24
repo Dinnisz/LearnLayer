@@ -516,3 +516,14 @@ Medido antes: em 25 perguntas escritas como nos exames, 10 nunca ofereciam a sua
 - **Lição que se perdia** (`modelClient.ts`, `mascotLessonProvider.ts`): quando o modelo de recurso recusa o esquema através do servidor, a app repete o pedido com o esquema descrito no texto. Se o recurso falhar, fica a primeira lição, se servia.
 
 As duas revisões (as 90 cenas e as correções das primeiras 25) estão juntas desde 2026-12-22: as 90 cenas com guião são oferecidas nas aulas.
+
+## Quando aparece uma analogia (2026-12-24)
+
+Medido antes, com 67 perguntas novas: a cena certa era oferecida em 36 das 43 que a deviam ter, e 3 das 24 que não a deviam ter recebiam uma. Em 165 alíneas já resolvidas, cerca de 34 só recebiam cenas sem relação. Depois: 43 de 43 e 0 de 24. As perguntas, com mais 30, ficam em `fixtures/whenOffered.json` e `whenOffered.test.ts`. Isto mede a oferta da app, não a escolha do modelo.
+
+- **A resolução conta pelos títulos** (`selection.ts`, `headings`): uma cena que só uma nota da resolução nomeia («there is no resistance», «the speed doubles») já não é oferecida. Contam a pergunta, a dúvida, o tema, o que é pedido e os títulos dos passos.
+- **Texto de grupo**: num enunciado longo, uma cena que a resolução da alínea nunca nomeia pertence a outra alínea e sai.
+- **Palavras soltas**: «em série» deixou de valer por «série», e «f o g» por um f ao lado de um g. As letras e os símbolos (Ω, u·v, p ∧ q) leem-se na fórmula.
+- **Nunca oferecidas**: a balança numa equação com quadrado, raiz, seno ou logaritmo ou numa equação diferencial; o frasco que duplica em código; o balde em perguntas de pH; o círculo trigonométrico em derivadas e integrais; a grelha na exponencial de matrizes.
+- **Passam a ser oferecidas** (`cues.ts`): contagens («de quantas maneiras»), extrações «sem os repor», seno com o quadrante dado, complexos na forma exponencial, condução de calor, espécie que «se oxida», formalização de argumentos, limites laterais e volumes de revolução.
+- **Falta**: medir ao vivo quantas vezes o modelo escolhe bem entre as cenas oferecidas.
