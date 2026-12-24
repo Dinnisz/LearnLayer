@@ -26,6 +26,8 @@ const singular = (word: string) =>
         .replace(/oes$/, "ao")
         .replace(/ais$/, "al")
         .replace(/eis$/, "el")
+        // «electrons», «equations», before «nuvens», «jovens».
+        .replace(/(..)ons$/, "$1on")
         .replace(/ns$/, "m")
         .replace(/res$/, "r")
         .replace(/s$/, "");

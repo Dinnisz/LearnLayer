@@ -18,6 +18,8 @@ export default spec({
       "lyman",
       "níveis de energia",
       "espetro de emissão",
+      "espetros atómicos",
+      "espetro atómico",
       "transição eletrónica",
       "átomo de hidrogénio",
       "passa do nível",
