@@ -1,6 +1,6 @@
 import type { Env, PlanId } from "./types";
 
-export type Currency = "EUR" | "USD";
+export type Currency = "EUR" | "USD" | "GBP";
 
 export interface PlanPrices {
   month: number;
@@ -75,8 +75,19 @@ export const EUROZONE = new Set([
   "AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES",
 ]);
 
-export function currencyForCountry(country: string | null | undefined): Currency {
-  if (country && EUROZONE.has(country.toUpperCase())) return "EUR";
+/** The UK and the Crown Dependencies, which Paddle charges in pounds with VAT included. */
+export const POUND_AREA = new Set(["GB", "GG", "JE", "IM"]);
+
+/** Taxes are inside the price in euros and pounds, and added at checkout in dollars. */
+export function taxIncludedIn(currency: Currency): boolean {
+  return currency !== "USD";
+}
+
+/** `gbp` is false until the pound prices exist in Paddle; until then the UK pays in dollars like everyone else. */
+export function currencyForCountry(country: string | null | undefined, options: { gbp?: boolean } = {}): Currency {
+  const code = country?.toUpperCase();
+  if (code && EUROZONE.has(code)) return "EUR";
+  if (code && options.gbp && POUND_AREA.has(code)) return "GBP";
   return "USD";
 }
 
@@ -116,6 +127,11 @@ export function loadConfig(env: Env): AppConfig {
   const proUsdMonth = num(env.PRO_USD_MONTHLY_CENTS, proMonth);
   const proUsdYear =
     env.PRO_USD_YEARLY_CENTS != null ? optionalCents(env.PRO_USD_YEARLY_CENTS) : proYear;
+  // Pound prices include VAT, like the euro ones. Round prices, not a conversion: see wrangler.toml.
+  const plusGbpMonth = num(env.PAID_GBP_MONTHLY_CENTS, 1999);
+  const plusGbpYear = optionalCents(env.PAID_GBP_YEARLY_CENTS ?? "19900");
+  const proGbpMonth = num(env.PRO_GBP_MONTHLY_CENTS, 4499);
+  const proGbpYear = optionalCents(env.PRO_GBP_YEARLY_CENTS ?? "44900");
 
   // Only the month is set per plan. The week is a quarter of it and the day a share of the week, unless a variable
   // pins them (FREE_/PAID_/PRO_WEEKLY_COST_MICROS, *_DAILY_COST_MICROS, DAILY_SHARE_OF_WEEK).
@@ -136,7 +152,7 @@ export function loadConfig(env: Env): AppConfig {
         monthlyPriceCents: 0,
         yearlyPriceCents: 0,
         currency: "EUR",
-        prices: { EUR: { month: 0, year: 0 }, USD: { month: 0, year: 0 } },
+        prices: { EUR: { month: 0, year: 0 }, USD: { month: 0, year: 0 }, GBP: { month: 0, year: 0 } },
         dailyRequestBackstop: num(env.FREE_DAILY_REQUEST_BACKSTOP, 300),
         dailyCostLimitUsdMicros: free.daily,
         weeklyCostLimitUsdMicros: free.weekly,
@@ -153,6 +169,7 @@ export function loadConfig(env: Env): AppConfig {
         prices: {
           EUR: { month: plusMonth, year: plusYear },
           USD: { month: plusUsdMonth, year: plusUsdYear },
+          GBP: { month: plusGbpMonth, year: plusGbpYear },
         },
         dailyRequestBackstop: num(env.PAID_DAILY_REQUEST_BACKSTOP, 2000),
         dailyCostLimitUsdMicros: plus.daily,
@@ -170,6 +187,7 @@ export function loadConfig(env: Env): AppConfig {
         prices: {
           EUR: { month: proMonth, year: proYear },
           USD: { month: proUsdMonth, year: proUsdYear },
+          GBP: { month: proGbpMonth, year: proGbpYear },
         },
         dailyRequestBackstop: num(env.PRO_DAILY_REQUEST_BACKSTOP, 2000),
         dailyCostLimitUsdMicros: pro.daily,

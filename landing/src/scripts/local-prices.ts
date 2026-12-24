@@ -1,6 +1,6 @@
 /**
  * The pages are built with euro prices. The server charges in the visitor's currency (backend currencyForCountry:
- * euro outside the euro area becomes USD, tax added at checkout), so the page asks /v1/plans, which answers for the
+ * the euro area pays in euros, the UK in pounds (both VAT included), everyone else in USD with tax added), so the page asks /v1/plans, which answers for the
  * same country, and rewrites every price to match what the checkout will show.
  */
 type Plan = { id: string; monthlyPriceCents: number; yearlyPriceCents: number | null };

@@ -215,7 +215,7 @@
       }
     ],
     "limits": "See every limit",
-    "vat": "Tax not included outside the EU. In the EU, VAT is included. Cancel any time.",
+    "vat": "VAT is included in the euro area and the UK. Elsewhere tax is added at checkout. Cancel any time.",
     "annualOffer": "Up to {discount}",
     "regularPrice": "Regular monthly price",
     "betterModels": "Better models",
@@ -747,7 +747,7 @@
     "yearlyNote": "Not for sale yet.",
     "buy": "Continue",
     "yearlyClosed": "The yearly plan isn’t for sale yet.",
-    "vat": "In the EU, VAT is included. Elsewhere tax is added at checkout. Paddle bills you.",
+    "vat": "In the euro area and the UK, VAT is included. Elsewhere tax is added at checkout. Paddle bills you.",
     "month": "Monthly",
     "year": "Yearly",
     "perYear": "/year",

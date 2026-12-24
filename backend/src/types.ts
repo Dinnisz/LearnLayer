@@ -26,6 +26,11 @@ export interface Env {
   PADDLE_PRICE_USD_YEARLY?: string;
   PADDLE_PRICE_USD_PRO_MONTHLY?: string;
   PADDLE_PRICE_USD_PRO_YEARLY?: string;
+  /** GBP for the UK, VAT-inclusive (tax_mode internal). Empty: the UK pays in USD. */
+  PADDLE_PRICE_GBP_MONTHLY?: string;
+  PADDLE_PRICE_GBP_YEARLY?: string;
+  PADDLE_PRICE_GBP_PRO_MONTHLY?: string;
+  PADDLE_PRICE_GBP_PRO_YEARLY?: string;
   /** Public Paddle.js client-side token (not a secret). */
   PADDLE_CLIENT_TOKEN?: string;
   PRO_MONTHLY_CENTS?: string;
@@ -33,6 +38,10 @@ export interface Env {
   PAID_MONTHLY_CENTS?: string;
   PAID_YEARLY_CENTS?: string;
   PAID_USD_MONTHLY_CENTS?: string;
+  PAID_GBP_MONTHLY_CENTS?: string;
+  PAID_GBP_YEARLY_CENTS?: string;
+  PRO_GBP_MONTHLY_CENTS?: string;
+  PRO_GBP_YEARLY_CENTS?: string;
   PAID_USD_YEARLY_CENTS?: string;
   PRO_USD_MONTHLY_CENTS?: string;
   PRO_USD_YEARLY_CENTS?: string;

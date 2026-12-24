@@ -284,7 +284,7 @@ const copy = {
   });
 
   const load = async () => {
-    // The plan's price in the visitor's currency, as the checkout charges it (euros in the euro area, USD elsewhere).
+    // The plan's price in the visitor's currency, as the checkout charges it (euros in the euro area, pounds in the UK, USD elsewhere).
     const local = await localizePrices(copy.lang);
     if (local && local.currency !== 'EUR') {
       for (const plan of ['plus', 'pro'] as const) {

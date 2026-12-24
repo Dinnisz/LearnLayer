@@ -163,6 +163,31 @@ describe("model routing", () => {
     expect(priceFor(env, "plus", "month", "USD")).toBe("pri_plus_m_usd");
     expect(priceFor(env, "plus", "year", "EUR")).toBe("pri_plus_y");
   });
+
+  it("charges the UK in pounds only once the four pound prices exist", async () => {
+    const { currencyForCountry, taxIncludedIn } = await import("../src/config");
+    const { gbpPriced } = await import("../src/paddle");
+    const gbp = {
+      PADDLE_PRICE_GBP_MONTHLY: "pri_plus_m_gbp",
+      PADDLE_PRICE_GBP_YEARLY: "pri_plus_y_gbp",
+      PADDLE_PRICE_GBP_PRO_MONTHLY: "pri_pro_m_gbp",
+      PADDLE_PRICE_GBP_PRO_YEARLY: "pri_pro_y_gbp",
+    } as Env;
+    expect(gbpPriced(gbp)).toBe(true);
+    expect(gbpPriced({ ...gbp, PADDLE_PRICE_GBP_PRO_YEARLY: "" } as Env)).toBe(false);
+    expect(currencyForCountry("GB", { gbp: true })).toBe("GBP");
+    expect(currencyForCountry("je", { gbp: true })).toBe("GBP");
+    expect(currencyForCountry("GB")).toBe("USD");
+    expect(currencyForCountry("PT", { gbp: true })).toBe("EUR");
+    expect(currencyForCountry("US", { gbp: true })).toBe("USD");
+    expect(priceFor(gbp, "plus", "month", "GBP")).toBe("pri_plus_m_gbp");
+    expect(priceFor(gbp, "pro", "year", "GBP")).toBe("pri_pro_y_gbp");
+    expect(planForPrice(gbp, "pri_plus_y_gbp")).toBe("plus");
+    expect(planForPrice(gbp, "pri_pro_m_gbp")).toBe("pro");
+    expect(taxIncludedIn("GBP")).toBe(true);
+    expect(taxIncludedIn("EUR")).toBe(true);
+    expect(taxIncludedIn("USD")).toBe(false);
+  });
 });
 
 describe("applyModel reasoning", () => {

@@ -215,7 +215,7 @@
       }
     ],
     "limits": "Ver todos os limites",
-    "vat": "IVA incluído na UE. Fora da UE os impostos somam-se no checkout. Cancelas quando quiseres.",
+    "vat": "IVA incluído na zona euro e no Reino Unido. Nos outros países os impostos somam-se no checkout. Cancelas quando quiseres.",
     "annualOffer": "Até {discount}",
     "regularPrice": "Preço mensal habitual",
     "betterModels": "Melhores modelos",
@@ -747,7 +747,7 @@
     "yearlyNote": "Ainda não está à venda.",
     "buy": "Continuar",
     "yearlyClosed": "O plano anual ainda não está à venda.",
-    "vat": "Na UE o IVA está incluído. Fora da UE os impostos somam-se no checkout. A cobrança é da Paddle.",
+    "vat": "Na zona euro e no Reino Unido o IVA está incluído. Nos outros países os impostos somam-se no checkout. A cobrança é da Paddle.",
     "month": "Mensal",
     "year": "Anual",
     "perYear": "/ano",
