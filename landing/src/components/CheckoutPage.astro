@@ -14,6 +14,7 @@ const copy = {
   ...page,
   login: dict.routes.login,
   pricing: dict.routes.pricing,
+  account: dict.routes.account,
 };
 ---
 
@@ -114,7 +115,16 @@ const copy = {
       error?: { code?: string };
     };
     if (response.status === 409 && body.error?.code === "yearly_unpriced") return say(copy.yearlyClosed);
-    if (response.status === 409) return say(copy.already);
+    if (response.status === 409) {
+      say(copy.already);
+      const back = document.querySelector<HTMLAnchorElement>("[data-back]");
+      if (back) {
+        back.href = copy.account;
+        back.textContent = copy.alreadyAccount;
+        back.className = "button";
+      }
+      return;
+    }
     if (body.stub || (!body.url && !body.transactionId)) return say(copy.paddleMissing);
     const token = body.paddle?.clientToken;
     if (body.transactionId && token) {

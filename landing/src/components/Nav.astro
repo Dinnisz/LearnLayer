@@ -29,7 +29,7 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
       <a href={`${home}#${dict.ids.faq}`}>{dict.nav.faq}</a>
     </nav>
     <div class="nav-end">
-      <a class="nav-signin" href={dict.routes.login}>{dict.nav.signIn}</a>
+      <a class="nav-signin" href={dict.routes.login} data-signin data-account-href={dict.routes.account} data-account-label={dict.nav.account}>{dict.nav.signIn}</a>
       <a class="nav-lang" href={altPath} hreflang={other.hreflang} lang={other.lang} aria-label={`${dict.nav.language}: ${dict.nav.langLong}`}>
         {dict.nav.langShort}
       </a>
@@ -234,6 +234,12 @@ const other = locale === 'pt' ? { lang: 'en', hreflang: 'en' } : { lang: 'pt-PT'
 </style>
 
 <script>
+  // ll_csrf is the readable half of the site session: while it is there, the header leads to the account.
+  const signin = document.querySelector<HTMLAnchorElement>('[data-signin]');
+  if (signin && /(?:^|; )ll_csrf=[^;]+/.test(document.cookie)) {
+    signin.href = signin.dataset.accountHref ?? signin.href;
+    signin.textContent = signin.dataset.accountLabel ?? signin.textContent;
+  }
   const heroNav = document.querySelector<HTMLElement>('[data-nav][data-over-hero]');
   if (heroNav) {
     const updateNav = () => heroNav.toggleAttribute('data-scrolled', window.scrollY > 8);
