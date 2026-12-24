@@ -123,6 +123,39 @@ describe("provider tokens", () => {
 });
 
 describe("browser sign-in", () => {
+  it("gives opening Google its own limit and sends a limited browser back to the sign-in page", async () => {
+    const ip = "203.0.113.77";
+    const start = (accept: string) =>
+      SELF.fetch(
+        `https://learnlayer.test/v1/auth/google/start?lang=en&code_challenge=${"a".repeat(43)}&app_state=state-value-12345678&redirect_uri=${encodeURIComponent("learnlayer://auth/callback")}`,
+        { redirect: "manual", headers: { "cf-connecting-ip": ip, accept } },
+      );
+    // The code-by-email limit (AUTH_PER_HOUR, 100 here) no longer caps the provider start: it allows four times as many.
+    for (let batch = 0; batch < 8; batch++) {
+      const answers = await Promise.all(Array.from({ length: 50 }, () => start("text/html")));
+      for (const answer of answers) {
+        expect(answer.status).toBe(302);
+        expect(new URL(answer.headers.get("location") ?? "").origin).toBe("https://accounts.google.com");
+      }
+    }
+    const limited = await start("text/html");
+    expect(limited.status).toBe(302);
+    const back = new URL(limited.headers.get("location") ?? "", "https://learnlayer.test");
+    expect(back.pathname).toBe("/en/login");
+    expect(back.searchParams.get("error")).toBe("rate_limited");
+    expect(back.searchParams.get("code_challenge")).toBe("a".repeat(43));
+    expect(back.searchParams.get("redirect_uri")).toBe("learnlayer://auth/callback");
+    const api = await start("application/json");
+    expect(api.status).toBe(429);
+    // The e-mail code from the same network is still allowed.
+    const email = await SELF.fetch("https://learnlayer.test/v1/auth/email/start", {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+      body: JSON.stringify({ email: "same-network@example.com" }),
+    });
+    expect(email.status).toBe(200);
+  });
+
   it("verifies a Google code, sets a web session, and opens the app with a one-time code", async () => {
     const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     const challenge = await pkceChallenge(verifier);

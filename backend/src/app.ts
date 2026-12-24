@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, readHandoff } from "./accounts";
+import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, loginPath, readHandoff } from "./accounts";
 import { clearSessionCookies, cookieSecure, corsHeaders, readCookie, sessionCookies } from "./cookies";
 import { currencyForCountry, loadConfig, type Currency, type PlanConfig } from "./config";
 import {
@@ -675,12 +675,36 @@ async function limitAuth(c: AuthContext): Promise<Response | null> {
   return null;
 }
 
+/**
+ * Opening Google or Apple only sends the browser to them: the identity is checked, and counted against the
+ * sign-in limit, when it comes back. So the start has its own, wider bucket than the code-by-email one (they
+ * used to share eight an hour per IP, and a few clicks plus an e-mail code locked a whole school network out),
+ * and a browser that hits it goes back to the sign-in page with a message instead of a page of JSON.
+ */
+async function limitProviderStart(c: AuthContext, url: URL, provider: "apple" | "google"): Promise<Response | null> {
+  const config = loadConfig(c.env);
+  const ip = c.req.header("cf-connecting-ip") ?? "local";
+  const limit = await postGate(c.env, `oauth-start-ip:${ip}`, "/rate", { limit: config.authPerHour * 4, windowMs: 60 * 60 * 1000 });
+  if (limit.ok) return null;
+  if ((c.req.header("accept") ?? "").includes("text/html")) {
+    const back = new URLSearchParams();
+    for (const key of ["next", "code_challenge", "app_state", "redirect_uri"]) {
+      const value = url.searchParams.get(key);
+      if (value) back.set(key, value);
+    }
+    back.set("error", "rate_limited");
+    back.set("provider", provider);
+    return c.redirect(`${loginPath(url.searchParams.get("lang"))}?${back.toString()}`, 302);
+  }
+  return fail(c, 429, "rate_limited", "Too many sign-in attempts. Try again in an hour.");
+}
+
 async function startProvider(c: AuthContext, provider: "apple" | "google") {
   const secret = requireSecret(c.env);
   if (secret instanceof Response) return secret;
-  const limited = await limitAuth(c);
-  if (limited) return limited;
   const url = new URL(c.req.url);
+  const limited = await limitProviderStart(c, url, provider);
+  if (limited) return limited;
   const result = await beginOAuth(
     c.env,
     repoFor(c.env),
