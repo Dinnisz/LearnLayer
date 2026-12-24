@@ -18,6 +18,7 @@ import {
   PlanDefaults,
   monthlyAllowance,
   planMonthlyCredits,
+  SessionUnavailable,
   usageBanner,
   type Preferences,
   type SessionGateway,
@@ -72,11 +73,14 @@ class FakeSession implements SessionGateway {
   handoff: { verifier: string; state: string } | null = null;
   userID = "";
   signOuts = 0;
+  /** The server can't be reached to renew the token. */
+  unavailable = false;
 
   async status() {
     return { signedIn: this.tokens !== null, email: this.tokens?.user.email ?? "", userID: this.userID };
   }
   async accessToken() {
+    if (this.unavailable) throw new SessionUnavailable();
     return this.tokens?.accessToken ?? null;
   }
   async save(tokens: AuthTokens) {
@@ -251,6 +255,26 @@ describe("AccountModel plan and usage", () => {
     await model.refresh();
     expect(model.state.banner).toBe("Couldn’t reach LearnLayer. Try again.");
     expect(model.state.isSignedIn).toBe(true);
+  });
+
+  it("stays signed in, with the plan it had, when the server can't be reached to renew the token", async () => {
+    const { model, session, requests } = setup({ ...signedInRoutes, "GET /v1/me": [200, meJSON("plus")] });
+    await session.save({ ...JSON.parse(tokensJSON()), accessExpiresAt: new Date() });
+    await model.refresh();
+    session.unavailable = true;
+    await model.refresh();
+    expect(model.state.banner).toBe("Couldn’t reach LearnLayer. Try again.");
+    expect(model.state.isSignedIn).toBe(true);
+    expect(model.state.snapshot?.plan.id).toBe("plus");
+    // Nothing else is sent, and nothing throws.
+    const sent = requests.length;
+    await model.loadDevices();
+    expect(await model.exportData()).toBeNull();
+    expect(await model.deleteAccount("ana@escola.pt")).toBe("failed");
+    expect(requests.length).toBe(sent);
+    session.unavailable = false;
+    await model.refresh();
+    expect(model.state.banner).toBeNull();
   });
 
   it("upgrade opens the site checkout, never Paddle", async () => {

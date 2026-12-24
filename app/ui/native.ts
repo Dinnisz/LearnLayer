@@ -2,7 +2,7 @@
 // every call answers with a harmless stand-in, so the interface still renders.
 
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
-import type { Preferences, SessionGateway } from "@core/account/accountModel";
+import { SessionUnavailable, type Preferences, type SessionGateway } from "@core/account/accountModel";
 import { productionBase, productionSite, type Environment } from "@core/ai/aiGateway";
 import type { AuthTokens, Fetch } from "@core/ai/backendClient";
 import type { DataFiles } from "@core/ai/diskCache";
@@ -112,7 +112,11 @@ interface SessionStatus {
 
 const tauriSession: SessionGateway = {
   status: () => invoke<SessionStatus>("session_status"),
-  accessToken: (force) => invoke<string | null>("session_access_token", { force }),
+  // The command only fails when the server can't be reached to renew the token (lib.rs `session_access_token`).
+  accessToken: (force) =>
+    invoke<string | null>("session_access_token", { force }).catch(() => {
+      throw new SessionUnavailable();
+    }),
   save: (tokens: AuthTokens) =>
     invoke<boolean>("session_save", {
       tokens: { ...tokens, accessExpiresAt: tokens.accessExpiresAt.toISOString() },

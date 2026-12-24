@@ -57,6 +57,20 @@ pub struct Handoff {
     pub state: String,
 }
 
+/// How asking the server for a new pair of tokens ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refreshed {
+    Renewed(AuthTokens),
+    /// The server no longer takes this session.
+    Refused,
+    /// No usable answer: offline, a timeout, the server down. The session may well be good.
+    Unavailable,
+}
+
+/// There is a session, but no valid access token could be had for it now. Not signed out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unavailable;
+
 /// Where the secrets are kept. The app uses the platform's store; tests use memory.
 pub trait SecretStore: Send + Sync {
     fn read(&self, account: &str) -> Option<String>;
@@ -104,12 +118,19 @@ pub fn needs_refresh(expires_at: DateTime<Utc>, now: DateTime<Utc>) -> bool {
     (expires_at - now).num_milliseconds() < 60_000
 }
 
+/// When a refresh last worked, and when one last got no answer.
+#[derive(Debug, Default)]
+struct LastRefresh {
+    renewed: Option<Instant>,
+    unavailable: Option<Instant>,
+}
+
 pub struct Session<S: SecretStore, P: ProfileStore> {
     secrets: S,
     profile: P,
     cached: Mutex<Option<AuthTokens>>,
     /// Held for the whole of a refresh, so two calls never rotate the refresh token twice.
-    refreshing: tokio::sync::Mutex<Option<Instant>>,
+    refreshing: tokio::sync::Mutex<LastRefresh>,
 }
 
 impl<S: SecretStore, P: ProfileStore> Session<S, P> {
@@ -118,7 +139,7 @@ impl<S: SecretStore, P: ProfileStore> Session<S, P> {
             secrets,
             profile,
             cached: Mutex::new(None),
-            refreshing: tokio::sync::Mutex::new(None),
+            refreshing: tokio::sync::Mutex::default(),
         }
     }
 
@@ -222,31 +243,51 @@ impl<S: SecretStore, P: ProfileStore> Session<S, P> {
     }
 
     /// A valid access token, refreshed when it is inside its last minute or when `force` is set
-    /// (a model call came back 401). `None` means signed out: a failed refresh ends the session.
-    pub async fn access_token<F, Fut>(&self, force: bool, refresh: F) -> Option<String>
+    /// (a model call came back 401). `Ok(None)` means signed out: only the server's refusal ends the
+    /// session. When the server can't be reached the tokens stay, and the next call tries again.
+    pub async fn access_token<F, Fut>(&self, force: bool, refresh: F) -> Result<Option<String>, Unavailable>
     where
         F: FnOnce(String) -> Fut,
-        Fut: Future<Output = Option<AuthTokens>>,
+        Fut: Future<Output = Refreshed>,
     {
-        let mut last_refresh = self.refreshing.lock().await;
-        let session = self.load()?;
-        let just_refreshed = last_refresh.is_some_and(|at| at.elapsed() < FRESH_FOR);
+        let mut last = self.refreshing.lock().await;
+        let Some(session) = self.load() else {
+            return Ok(None);
+        };
+        let recent = |at: Option<Instant>| at.is_some_and(|at| at.elapsed() < FRESH_FOR);
         let stale = needs_refresh(session.access_expires_at, Utc::now());
-        if !stale && (!force || just_refreshed) {
-            return Some(session.access_token);
+        if !stale && (!force || recent(last.renewed)) {
+            return Ok(Some(session.access_token));
         }
-        match refresh(session.refresh_token.clone()).await {
-            Some(mut refreshed) => {
+        // The calls that waited for a refresh with no answer get its result, instead of each waiting for one more.
+        let answer = if recent(last.unavailable) {
+            Refreshed::Unavailable
+        } else {
+            refresh(session.refresh_token.clone()).await
+        };
+        match answer {
+            Refreshed::Renewed(mut refreshed) => {
                 if refreshed.user.id.is_empty() {
                     refreshed.user.id = session.user.id;
                 }
                 self.save(&refreshed);
-                *last_refresh = Some(Instant::now());
-                Some(refreshed.access_token)
+                last.renewed = Some(Instant::now());
+                last.unavailable = None;
+                Ok(Some(refreshed.access_token))
             }
-            None => {
+            Refreshed::Refused => {
                 self.clear();
-                None
+                Ok(None)
+            }
+            Refreshed::Unavailable => {
+                if !recent(last.unavailable) {
+                    last.unavailable = Some(Instant::now());
+                }
+                // In its last minute the token still works.
+                if !force && session.access_expires_at > Utc::now() {
+                    return Ok(Some(session.access_token));
+                }
+                Err(Unavailable)
             }
         }
     }
@@ -405,7 +446,7 @@ pub mod tests {
         let token = session
             .access_token(false, |_| async { panic!("no refresh expected") })
             .await;
-        assert_eq!(token.as_deref(), Some("a1"));
+        assert_eq!(token, Ok(Some("a1".to_string())));
     }
 
     #[tokio::test]
@@ -415,23 +456,59 @@ pub mod tests {
         let token = session
             .access_token(false, |refresh| async move {
                 assert_eq!(refresh, "r1");
-                Some(tokens("a2", "r2", 900))
+                Refreshed::Renewed(tokens("a2", "r2", 900))
             })
             .await;
-        assert_eq!(token.as_deref(), Some("a2"));
+        assert_eq!(token, Ok(Some("a2".to_string())));
         assert_eq!(session.load().unwrap().refresh_token, "r2");
     }
 
     #[tokio::test]
-    async fn a_failed_refresh_ends_the_session() {
+    async fn a_refused_refresh_ends_the_session() {
         let session = session();
         session.save(&tokens("a1", "r1", 30));
-        assert_eq!(session.access_token(false, |_| async { None }).await, None);
+        assert_eq!(
+            session.access_token(false, |_| async { Refreshed::Refused }).await,
+            Ok(None)
+        );
         assert!(!session.has_refresh_token());
         assert_eq!(
             session.access_token(false, |_| async { panic!("signed out") }).await,
-            None
+            Ok(None)
         );
+    }
+
+    // Live test 2026-12-24: the server answered 503 for some minutes and the student was signed out.
+    #[tokio::test]
+    async fn a_server_that_is_down_does_not_end_the_session() {
+        let session = session();
+        session.save(&tokens("a1", "r1", -10));
+        let down = session.access_token(false, |_| async { Refreshed::Unavailable }).await;
+        assert_eq!(down, Err(Unavailable));
+        assert_eq!(session.load().unwrap().refresh_token, "r1");
+        assert!(session.status().signed_in);
+        // Calls right behind it share the answer; a later one asks again, with the same refresh token.
+        let shared = session.access_token(true, |_| async { panic!("asked again") }).await;
+        assert_eq!(shared, Err(Unavailable));
+        session.refreshing.lock().await.unavailable = Instant::now().checked_sub(FRESH_FOR);
+        let back = session
+            .access_token(false, |refresh| async move {
+                assert_eq!(refresh, "r1");
+                Refreshed::Renewed(tokens("a2", "r2", 900))
+            })
+            .await;
+        assert_eq!(back, Ok(Some("a2".to_string())));
+    }
+
+    #[tokio::test]
+    async fn a_token_in_its_last_minute_is_used_while_the_server_is_down() {
+        let session = session();
+        session.save(&tokens("a1", "r1", 30));
+        let token = session.access_token(false, |_| async { Refreshed::Unavailable }).await;
+        assert_eq!(token, Ok(Some("a1".to_string())));
+        // The server refused that token (a 401): it is no use again.
+        let forced = session.access_token(true, |_| async { Refreshed::Unavailable }).await;
+        assert_eq!(forced, Err(Unavailable));
     }
 
     #[tokio::test]
@@ -448,16 +525,16 @@ pub mod tests {
                         refreshes.fetch_add(1, Ordering::SeqCst);
                         assert_eq!(refresh, "r1", "the old refresh token was spent twice");
                         tokio::time::sleep(Duration::from_millis(20)).await;
-                        Some(tokens("a2", "r2", 900))
+                        Refreshed::Renewed(tokens("a2", "r2", 900))
                     })
                     .await
             }
         };
         // One expiring-token call and two forced ones (both saw a 401) arrive together.
         let (first, second, third) = tokio::join!(call(false), call(true), call(true));
-        assert_eq!(first.as_deref(), Some("a2"));
-        assert_eq!(second.as_deref(), Some("a2"));
-        assert_eq!(third.as_deref(), Some("a2"));
+        for token in [first, second, third] {
+            assert_eq!(token, Ok(Some("a2".to_string())));
+        }
         assert_eq!(refreshes.load(Ordering::SeqCst), 1);
     }
 }
