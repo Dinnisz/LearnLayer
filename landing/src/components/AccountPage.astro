@@ -60,6 +60,7 @@ const copy = {
           <span class="badge" data-plan-status></span>
         </div>
         <p class="muted small" data-plan-period hidden></p>
+        <p class="muted small" data-comped hidden>{page.compedNote}</p>
         <p class="alert" role="status" data-past-due hidden>{page.pastDue}</p>
 
         <div class="meters">
@@ -187,7 +188,9 @@ const copy = {
     const status = me.plan.status ?? 'active';
 
     $('[data-plan-name]')!.textContent = plan === 'free' ? copy.free : plan === 'pro' ? 'Pro' : 'Plus';
-    $('[data-plan-price]')!.textContent = paid
+    $('[data-plan-price]')!.textContent = paid && me.plan.status === 'comped'
+      ? ''
+      : paid
       ? `${copy.prices[plan][interval]}${interval === 'year' ? copy.perYear : copy.perMonth} · ${interval === 'year' ? copy.yearly : copy.monthly}`
       : copy.freeNote;
 
@@ -195,6 +198,9 @@ const copy = {
     badge.hidden = !paid;
     badge.textContent = copy[`status_${status}`] ?? status;
     badge.dataset.tone = status === 'past_due' || status === 'paused' ? 'warn' : paid ? 'ok' : 'neutral';
+    // A plan given from the admin panel has no Paddle subscription: nothing to manage, nothing billed.
+    const comped = status === 'comped';
+    show('[data-comped]', paid && comped);
 
     const period = $('[data-plan-period]')!;
     if (paid && me.plan.renewsAt) {
@@ -202,9 +208,9 @@ const copy = {
       period.hidden = false;
     }
     show('[data-past-due]', paid && status === 'past_due');
-    show('[data-paid]', paid);
+    show('[data-paid]', paid && !comped);
     show('[data-offer-free]', !paid);
-    show('[data-offer-pro]', plan === 'plus');
+    show('[data-offer-pro]', plan === 'plus' && !comped);
 
     meter('monthly', me.usage.monthly);
     meter('weekly', me.usage.weekly);
