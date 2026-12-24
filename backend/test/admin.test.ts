@@ -148,7 +148,7 @@ describe("admin dashboard", () => {
     expect(body.activity).toMatchObject({ dau: 2, wau: 2, requestsInWindow: 3 });
     expect(body.subscriptions.paying).toEqual({ free: 0, plus: 1, pro: 0 });
     expect(body.subscriptions.conversionPercent).toBe(33.3);
-    expect(body.revenue.mrrGrossCents).toBe(2000);
+    expect(body.revenue.mrrGrossCents).toBe(2300);
     expect(body.costs.windowCostUsdMicros).toBe(6000);
     expect(body.costs.byModel).toEqual([{ model: "anthropic/claude-haiku-5.5", kind: "chat", requests: 3, costUsdMicros: 6000, users: 2 }]);
     expect(body.costs.byPlan.find((p) => p.plan === "plus")).toMatchObject({ members: 1, activeUsers: 1 });
@@ -207,10 +207,10 @@ describe("revenue and margin maths", () => {
   const plans = loadConfig({ ENVIRONMENT: "test" } as Env).plans;
 
   it("takes VAT and Paddle's fee out of the tax-inclusive EUR price", () => {
-    // €20.00 gross: 2000 / 1.23 = 1626.0, fee 100 + 50 → 1476.
-    expect(monthlyRevenue(plans.plus, "month", money)).toEqual({ grossCents: 2000, netCents: 1476 });
-    // €190/year: 19000 / 1.23 = 15447.2, fee 950 + 50 → 14447.2 / 12 = 1204.
-    expect(monthlyRevenue(plans.plus, "year", money)).toEqual({ grossCents: 1583, netCents: 1204 });
+    // €23.00 gross: 2300 / 1.23 = 1869.9, fee 115 + 50 → 1705.
+    expect(monthlyRevenue(plans.plus, "month", money)).toEqual({ grossCents: 2300, netCents: 1705 });
+    // €230/year: 23000 / 1.23 = 18699.2, fee 1150 + 50 → 17499.2 / 12 = 1458.
+    expect(monthlyRevenue(plans.plus, "year", money)).toEqual({ grossCents: 1917, netCents: 1458 });
   });
 
   it("puts a plan's cost per member next to what one member pays", () => {
@@ -226,11 +226,11 @@ describe("revenue and margin maths", () => {
       usage, monthUsage: usage, subscriptions: [sub("p1", "plus"), sub("p2", "plus")], plans, money,
     });
     const plus = dashboard.costs.byPlan.find((p) => p.plan === "plus");
-    // $2.00 per member over 30 days → €1.72; €14.76 net → €13.04 margin, 88.3%.
-    expect(plus).toMatchObject({ members: 2, cost30dPerUserEurCents: 172, netPerUserCents: 1476, marginPerUserCents: 1304, marginPercent: 88.3 });
+    // $2.00 per member over 30 days → €1.72; €17.05 net → €15.33 margin, 89.9%.
+    expect(plus).toMatchObject({ members: 2, cost30dPerUserEurCents: 172, netPerUserCents: 1705, marginPerUserCents: 1533, marginPercent: 89.9 });
     const free = dashboard.costs.byPlan.find((p) => p.plan === "free");
     expect(free).toMatchObject({ members: 1, cost30dPerUserUsdMicros: 150_000, marginPercent: null });
-    expect(dashboard.revenue).toMatchObject({ mrrGrossCents: 4000, mrrNetCents: 2952 });
+    expect(dashboard.revenue).toMatchObject({ mrrGrossCents: 4600, mrrNetCents: 3410 });
     expect(dashboard.activity).toMatchObject({ dau: 3, wau: 3 });
     expect(dashboard.users.signups).toHaveLength(30);
   });

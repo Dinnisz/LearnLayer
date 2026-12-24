@@ -24,12 +24,12 @@ head_sampling_rate = 1
 [vars]
 ENVIRONMENT = "production"
 RESEND_FROM = "LearnLayer <hello@getlearnlayer.com>"
-PAID_MONTHLY_CENTS = "2000"
-PAID_YEARLY_CENTS = "19000"
+PAID_MONTHLY_CENTS = "2300"
+PAID_YEARLY_CENTS = "23000"
 PRO_MONTHLY_CENTS = "5000"
 PRO_YEARLY_CENTS = "48000"
-PAID_USD_MONTHLY_CENTS = "2000"
-PAID_USD_YEARLY_CENTS = "19000"
+PAID_USD_MONTHLY_CENTS = "2300"
+PAID_USD_YEARLY_CENTS = "23000"
 PRO_USD_MONTHLY_CENTS = "5000"
 PRO_USD_YEARLY_CENTS = "48000"
 FREE_MONTHLY_COST_MICROS = "300000"
@@ -110,6 +110,7 @@ head_sampling_rate = 1
 [env.test-free.vars]
 ENVIRONMENT = "staging"
 RESEND_FROM = "LearnLayer <onboarding@resend.dev>"
+# Plus stays at 20 / 190 here until the sandbox prices below change: these match what the sandbox charges.
 PAID_MONTHLY_CENTS = "2000"
 PAID_YEARLY_CENTS = "19000"
 PRO_MONTHLY_CENTS = "5000"

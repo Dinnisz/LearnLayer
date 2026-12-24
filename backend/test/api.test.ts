@@ -101,7 +101,7 @@ describe("health and plans", () => {
     expect((body as { taxMode?: string }).taxMode).toBe("external");
     expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
     const plus = body.plans.find((plan) => plan.id === "plus");
-    expect(plus?.monthlyPriceCents).toBe(2000);
+    expect(plus?.monthlyPriceCents).toBe(2300);
     expect(plus?.yearlyPriceCents).toBeNull(); // closed in vitest bindings
     const pro = body.plans.find((plan) => plan.id === "pro");
     expect(pro?.monthlyPriceCents).toBe(5000);

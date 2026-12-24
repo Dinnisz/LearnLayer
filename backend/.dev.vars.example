@@ -32,7 +32,7 @@ APP_REDIRECT_URI=learnlayer://auth/callback
 DOWNLOAD_URL=
 
 # Optional overrides. Cents in EUR. Unset yearly means "price to be announced".
-# PAID_MONTHLY_CENTS=2000
+# PAID_MONTHLY_CENTS=2300
 # PAID_YEARLY_CENTS=
 # SPEND_KILL_MICROS=50000000
 # SPEND_KILL_SWITCH=0

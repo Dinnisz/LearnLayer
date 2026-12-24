@@ -96,7 +96,7 @@ Há um único elemento sempre visível: uma **pílula preta no topo do ecrã** (
 
 A **janela principal** tem uma barra lateral: Documentos, Memória (mapa das perguntas e conceitos que o aluno viu), Conta, Plano e uso, Geral, Permissões, IA e uso, Dados e privacidade.
 
-A **conta** faz-se no site (Google, Apple ou código por e-mail) e a app recebe a sessão por um link `learnlayer://auth/callback`. Os planos são Grátis, Plus (20 €/mês) e Pro (50 €/mês), pagos no site com a Paddle.
+A **conta** faz-se no site (Google, Apple ou código por e-mail) e a app recebe a sessão por um link `learnlayer://auth/callback`. Os planos são Grátis, Plus (23 €/mês) e Pro (50 €/mês), pagos no site com a Paddle.
 
 Vê `referencia-mac/capturas/` antes de desenhar qualquer ecrã. Os vídeos `open-q14.mp4`, `demo-q14-steps.mp4`, `mascot-pt.mp4` e `notch.mp4` mostram o movimento e o ritmo que quero.
 
@@ -240,7 +240,7 @@ Instalador NSIS/MSI do Tauri, assinado com **Azure Trusted Signing** (eu trato d
    "usage":{"dailyRequests","dailyLimit","monthlyRequests","monthlyLimit","monthlyCostUsdMicros","monthlyCostLimitUsdMicros","resetsDailyAt","resetsMonthlyAt"}}
   ```
   Chama-o ao entrar, ao abrir «Plano e uso», depois de um pagamento, e de vez em quando. **Nunca escrevas limites ou preços no código: lê-os sempre do servidor.**
-- `GET /v1/plans` (público) → `{"currency":"EUR","plans":[{id,name,monthlyPriceCents,yearlyPriceCents,currency,dailyRequestLimit,monthlyRequestLimit,monthlyCostLimitUsdMicros}]}`. Valores de produção no repositório: Grátis 8/dia, 30/mês, 0,40 USD; Plus 2000 cêntimos/mês (anual 19000), 35/dia, 350/mês, 8 USD; Pro 5000/mês (anual 48000), 100/dia, 1000/mês, 20 USD. O Worker de teste pode ter outros valores.
+- `GET /v1/plans` (público) → `{"currency":"EUR","plans":[{id,name,monthlyPriceCents,yearlyPriceCents,currency,dailyRequestLimit,monthlyRequestLimit,monthlyCostLimitUsdMicros}]}`. Valores de produção no repositório: Grátis 8/dia, 30/mês, 0,40 USD; Plus 2300 cêntimos/mês (anual 23000), 35/dia, 350/mês, 8 USD; Pro 5000/mês (anual 48000), 100/dia, 1000/mês, 20 USD. O Worker de teste pode ter outros valores.
 - **Upgrade:** a app **não abre a Paddle diretamente**. Abre no browser `{SITE}/checkout?interval=month` (ou `year`; e `plan=pro` para o Pro). O site trata da sessão e da Paddle. No fim, o site abre `learnlayer://billing/success`; a app volta a «Plano e uso» e chama `/v1/me`. Texto obrigatório junto ao botão: «Billed by Paddle. Tax is included.»
 - **Gerir subscrição / apagar conta / exportar dados**: no site (`{SITE}/account`). A app pode também usar `GET /v1/devices`, `POST /v1/devices/:id/revoke`, `GET /v1/account/export`, `POST /v1/account/delete` `{"confirm":"<email>"}`, `GET|POST /v1/account/consents` (`{"terms":"2026-10","privacy":"2026-10"}`).
 

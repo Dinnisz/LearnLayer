@@ -1,5 +1,7 @@
 # Plano: créditos por custo de API (EUR + USD)
 
+> **Atualização (2026-12-23):** o Plus passou a **23 / 230** (EUR e USD). O Pro mantém-se. As contas abaixo usam os preços antigos.
+
 > **Atualização (2026-12-05):** o Plus anual ficou a **€190 / $190** (19000 cêntimos), igual aos preços ativos na Paddle. Onde abaixo se fala em €192 é a proposta antiga.
 
 

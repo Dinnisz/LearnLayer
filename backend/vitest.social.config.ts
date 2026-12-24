@@ -18,7 +18,7 @@ export default defineWorkersConfig({
             PADDLE_WEBHOOK_SECRET: "test-webhook-secret",
             // wrangler.toml now names live Paddle for production; the tests run against the sandbox.
             PADDLE_API_BASE: "https://sandbox-api.paddle.com",
-            PAID_MONTHLY_CENTS: "2000",
+            PAID_MONTHLY_CENTS: "2300",
             // The yearly Plus price stays closed here so the refusal path is still covered.
             PAID_YEARLY_CENTS: "0",
             PAID_USD_YEARLY_CENTS: "0",
