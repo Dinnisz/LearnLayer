@@ -81,7 +81,8 @@ export function stepLines(part: Part, formulas: boolean): string[] {
 
 export const ChangePlanPrompt = {
   timeout: 12,
-  maxTokens: 300,
+  /** The verdict is short, but the server lets the model think with up to half of this: at 300 some came back empty. */
+  maxTokens: 2_000,
   system: (language: TutorLanguage) =>
     "A student is looking at the worked solution of an exercise and said something about it. Decide whether they ask " +
     "to CHANGE the written solution. Reply with JSON only.\n" +
@@ -93,13 +94,14 @@ export const ChangePlanPrompt = {
     'detalhe no passo 1").\n' +
     '  "impossible": they ask for a method that clearly cannot solve this exercise.\n' +
     '  "none": anything else: a doubt ("não percebi o passo 2"), a question about a method ("porque não usas a ' +
-    'fórmula resolvente?", "posso usar a regra da cadeia aqui?"), a request to be told again in other words ' +
+    'fórmula resolvente?", "posso usar a regra da cadeia aqui?", "há outra maneira de fazer isto?"), a request to be told again in other words ' +
     '("explica de outra maneira"), a hint, small talk. When unsure, "none".\n' +
     '- "step": the number of the step, from 1, for "step" and "detail"; otherwise null. A step they only point at ' +
     '("esta conta da raiz") is the one it matches; if none matches, use "none".\n' +
-    '- "method": the short name of the method to use, two to six words. For "whole" and "step" with no method ' +
-    "named by the student, choose one that really differs from the steps shown, suits the student's level and solves " +
-    'the exercise. Otherwise "".\n' +
+    '- "method": the short name of the method to use, two to six words. For "whole" and "step", the one the ' +
+    "student named; when they named none, choose one that really differs from the steps shown and suits the student's " +
+    'level: for "whole" one that solves the exercise, for "step" one that gets the result of that step alone, from the ' +
+    'same data. For the other actions "".\n' +
     '- "reason": for "impossible", one short sentence to the student saying why that method does not work here. ' +
     'Otherwise "".\n' +
     `Write "method" and "reason" in ${languageName(language)}, plain words with no LaTeX.`,

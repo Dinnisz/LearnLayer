@@ -54,4 +54,29 @@ describe("the answer put back into its own equation", () => {
     }).parts[0]!;
     expect(EquationRoot.slip(none)).toBeNull();
   });
+
+  it("leaves alone a variable the answer gives another number", () => {
+    const maximum = (text: string, expression: string) =>
+      decodeProblemSolution({
+        subject: "Matemática A",
+        parts: [
+          {
+            label: "1",
+            asks: "a",
+            hint: "h",
+            steps: [],
+            answer: { text, expression },
+            cards: [
+              { title: "Ponto crítico", note: null, latex: String.raw`-4x+8=0\Leftrightarrow x=2` },
+              { title: "Valor máximo", note: null, latex: String.raw`f(2)=-2\cdot 2^2+8\cdot 2-3=5` },
+            ],
+          },
+        ],
+      }).parts[0]!;
+    // The maximum is 5; x = 2 is where it happens (live test 2026-12-24).
+    expect(EquationRoot.slip(maximum("O máximo de f é 5 e ocorre em x = 2.", "5"))).toBeNull();
+    // The value of x itself is still put back.
+    expect(EquationRoot.slip(maximum("x = 3", "3"))).toContain("x = 3");
+    expect(EquationRoot.slip(maximum("x = 2", "2"))).toBeNull();
+  });
 });

@@ -7,8 +7,10 @@
 ### 2026-12-24 — mudar a resolução por voz ou por escrito (ramo `claude/change-solution-by-asking`)
 - Outro método para tudo ou para um passo, mais detalhe num passo e voltar à anterior: `core/problems/solutionChange.ts`,
   `QuestionSession.requestChange`, ligado à voz (`VoiceUI.tsx`) e ao campo «Pergunta sobre este exercício…».
-- Testado com respostas falsas. **Falta** ver com respostas reais, pelo Worker de teste: se o Haiku distingue bem uma
-  mudança de uma dúvida, se o método pedido é mesmo usado e quanto demora.
+- Testado a 2026-12-24 com os modelos reais em 4 exercícios (equação do 2.º grau, máximo de uma função, cinemática e uma
+  equação sem raízes reais), direto à OpenRouter. O teste mostrou dois defeitos, já corrigidos: a decisão do Haiku ficava
+  às vezes sem espaço para responder, e `EquationRoot` recusava um máximo certo («5, em x = 2») por pôr 5 na equação de x.
+- **Falta** ver na app a correr, por voz, com figura e em perguntas de texto.
 
 ### 2026-12-12 — Definições redesenhadas e quatro temas (ramo `design/settings-themes`)
 - Página nova **Voz e mascote**: as seis vozes como os planetas da landing, com as amostras gravadas (ouvir não gasta

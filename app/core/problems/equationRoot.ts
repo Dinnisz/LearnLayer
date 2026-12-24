@@ -19,13 +19,28 @@ function answerValue(expression: string | null | undefined): { value: number; ha
   return { value, half: 0.5 * 10 ** -(match[1]?.length ?? 0) };
 }
 
-/** The variable the answer gives a value to («j ≈ 1,439 %» in its text or its last step), or null. */
-function answerVariable(part: Part): string | null {
+/**
+ * The variable the answer gives its value to («j ≈ 1,439 %» in its text or its last step), or null. A variable given
+ * another number is not it: «o máximo é 5, em x = 2» answers 5, and x = 2 is where it happens (live test 2026-12-24:
+ * a right solution by derivatives was refused because 5 does not solve «−4x + 8 = 0»).
+ */
+function answerVariable(part: Part, answer: { value: number; half: number }): string | null {
   const cards = part.cards ?? [];
   const sources = [part.answer.text, cards[cards.length - 1]?.latex ?? ""];
   for (const source of sources) {
-    const match = /(?<![A-Za-z\\])([A-Za-z])(?:_\{?\w+\}?)?\s*(?:=|≈|\\approx)\s*[-−]?\d/u.exec(source);
-    if (match) return match[1]!;
+    const given =
+      /(?<![A-Za-z\\])([A-Za-z])(?:_\{?\w+\}?)?\s*(?:=|≈|\\approx)\s*([-−]?\d+(?:(?:[.,]|\{,\})\d+)?)(\s*(?:[/^*+·×÷√]|\\(?:c?dot|times|sqrt|frac|pi)|[-−]\s*\d|[A-Za-z(]))?/gu;
+    for (const match of source.matchAll(given)) {
+      // The start of a calculation («x = 2√3»): its value isn't read here, so it may be the answer's.
+      if (match[3] !== undefined) return match[1]!;
+      const digits = match[2]!.replace("{,}", ".").replace(",", ".").replace("−", "-");
+      const half = 0.5 * 10 ** -(digits.split(".")[1]?.length ?? 0);
+      const value = Number(digits);
+      const same = [1, 0.01, 100].some(
+        (factor) => Math.abs(value - answer.value * factor) <= Math.max(half, answer.half * factor) + 1e-12,
+      );
+      if (same) return match[1]!;
+    }
   }
   return null;
 }
@@ -64,7 +79,7 @@ export const EquationRoot = {
    */
   slip(part: Part): string | null {
     const answer = answerValue(part.answer.expression);
-    const name = answerVariable(part);
+    const name = answer && answerVariable(part, answer);
     if (!answer || !name) return null;
     for (const { line, side, target } of equations(part, name)) {
       const f = (x: number) => evaluate(side, { [name]: x }) - target;
