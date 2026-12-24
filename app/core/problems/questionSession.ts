@@ -79,6 +79,24 @@ import type { SignTable } from "./signTable";
 import { decodeSpaceFigure, SpaceFigures, type SpaceFigure } from "../illustrations/spaceFigure";
 import { decodeTimingAnswer, simulateTiming, TimingDiagrams, type TimingDiagram } from "../timing/timing";
 import { PlaceholderMath } from "./placeholderMath";
+import {
+  alternativeNote,
+  ChangeRequests,
+  SameResult,
+  withStep,
+  type ChangeOutcome,
+  type ChangePlan,
+} from "./solutionChange";
+
+/** A change to the solution the student asked for: on its way, or how the last one ended (shown by the ask field). */
+export type SolutionChange = { kind: "working"; plan: ChangePlan | null } | ChangeOutcome;
+
+/** A solution as it stood before a change, to go back to. */
+interface PastSolution {
+  solution: ProblemSolution;
+  isConfirmed: boolean;
+  solvedByStrongerModel: boolean;
+}
 
 export type SessionState =
   | { kind: "loading" }
@@ -573,6 +591,15 @@ export class QuestionSession {
   private stopSlowStart: (() => void) | null = null;
   private lastAttempt = "";
   private followUpID = 0;
+  /** The change asked for last (`requestChange`); null when none was. */
+  change: SolutionChange | null = null;
+  private changeController: AbortController | null = null;
+  /** The solutions replaced at the student's request, the newest last. */
+  private past: PastSolution[] = [];
+  /** Counts the whole solutions put on screen by a change, so the new steps come in one after another. */
+  private replacements = 0;
+  /** The stronger model's pass on its way: a change waits for it, so it never lands on top. */
+  private confirming: Promise<void> | null = null;
   private cascadeKey: string | null = null;
   /** The step the mascot is on while it walks the steps after a click on it (`MascotGuide`); null at rest. */
   guideStep: number | null = null;
@@ -940,6 +967,7 @@ export class QuestionSession {
 
   async load(): Promise<void> {
     this.hasStartedSolve = true;
+    this.forgetChanges();
     this.controller?.abort();
     const controller = new AbortController();
     this.controller = controller;
@@ -1119,6 +1147,7 @@ export class QuestionSession {
     this.controller?.abort();
     this.fastController?.abort();
     this.variantController?.abort();
+    this.changeController?.abort();
     this.stopSlowStart?.();
   }
 
@@ -1134,7 +1163,94 @@ export class QuestionSession {
     this.confirmReasons.push(reason);
   }
 
-  private show(incoming: ProblemSolution): void {
+  /** The checks an answer fails, by name (`confirmReasons`); none when it can be trusted. */
+  private problemsOf(solution: ProblemSolution, solvedByStrongerModel: boolean): string[] {
+    const found: string[] = [];
+    if (solution.checks.some((check) => Verifier.outcome(check) === "failed")) found.push("a check fails");
+    // A figure that couldn't be read, a missing answer, or a choice that isn't one listed option: the stronger model.
+    if ((solution.needsFigure && this.images.length > 0) || solution.parts.some((part) => !this.isUsable(part)))
+      found.push("unusable part or unread figure");
+    // A fast reading answer that only points at lines, delegates, says the excerpt is missing, or skips items.
+    if (
+      this.route === "fast" &&
+      !solvedByStrongerModel &&
+      solution.parts.some((part) => {
+        const options = ChoiceCheck.options(part.label, this.question.groupText, this.partLabels);
+        const asked = [part.asks, this.question.text].filter((text) => text !== "").join("\n");
+        return ReadingAnswerCheck.needsEscalation(part.answer.text, options.size > 0, asked);
+      })
+    ) {
+      found.push("fast reading answer");
+    }
+    // Written partly in another language than the tutor's (titles in Portuguese under English notes): the stronger
+    // model writes it again, in one language. Only with the tutor's language known (Settings, `services.language`).
+    // Not when the exam itself is in the other language (a Portuguese exam with English chosen in Settings): every
+    // model, Sonnet too, keeps some of the exam's own terms as titles there («Rotacional e fluxo»), so the stronger
+    // model only cost time and money and came back as mixed (2026-11-26).
+    const tutor = this.services.language?.(this.question.groupText);
+    const examLanguage = TutorLanguage.written(TutorLanguage.ownText(this.question.groupText));
+    const languageMismatch =
+      tutor !== undefined &&
+      !solvedByStrongerModel &&
+      (examLanguage === null || examLanguage === tutorLanguageOf(tutor)) &&
+      SolutionLanguageCheck.mismatch(solution, tutorLanguageOf(tutor));
+    if (languageMismatch) found.push("language mismatch");
+    // A maths or physics answer from a cheaper model whose only checks restate its own formula was never tested. Only
+    // an answer with a value to test: a matrix, a function or words have no number to check, and an unreadable check
+    // counted as restating, so such answers went to the stronger model almost every time (prompt of 2026-11-24, 2).
+    if (
+      solution.parts.some((part) => expectedValues(part.answer.expression) !== null) &&
+      AnswerAudit.needsStrongerModel(
+        solution.checks,
+        ModelRouting.area(this.subjectHint),
+        this.firstModelIsStrong || solvedByStrongerModel,
+        false,
+      )
+    ) {
+      found.push("checks only restate the formula");
+    }
+    // A formula with a «?» where a value should be: the model left it out (`PlaceholderMath`).
+    if (solution.parts.some((part) => PlaceholderMath.inPart(part))) found.push("placeholder in a step");
+    // A sign table the app can't confirm sign by sign.
+    if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
+      found.push("sign table");
+    // A sum a step writes out that doesn't hold (`StepArithmetic`): no check from the model would have caught it.
+    // The same for algebra with a variable (`StepAlgebra`: «−λ·[−λ(1−λ)] = −λ²(1−λ)», a sign lost).
+    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepAlgebra.slip(card.latex) !== null)))
+      found.push("step algebra");
+    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
+      found.push("step arithmetic");
+    // A value that does not solve the equation its own steps set up (`EquationRoot`: MatA 2026 12 «1,439 %»).
+    if (solution.parts.some((part) => EquationRoot.slip(part) !== null)) found.push("answer misses its equation");
+    // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
+    if (QuestionSessionRules.valuesDisagree(solution)) found.push("value disagrees with steps");
+    // An answer with no part for the item clicked (only its sister's): the stronger model reads it again.
+    if (
+      solution.parts.length > 0 &&
+      QuestionSessionRules.part(this.question.label, solution, this.question.groupLabels, true) === null
+    )
+      found.push("answer for another item");
+    // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
+    if (
+      solution.parts.some(
+        (part) => part.signTable !== null && VariationAgreement.contradicts(part.answer.text, part.signTable),
+      )
+    )
+      found.push("variation contradicts answer");
+    // The figure reading and the answer describe different curves.
+    if (solution.figure) {
+      const answers = solution.parts
+        .map((part) =>
+          [part.answer.text, ...part.steps, ...(part.cards ?? []).map((card) => card.note ?? "")].join("\n"),
+        )
+        .join("\n");
+      if (FigureConsistency.disagreement(solution.figure, answers) !== null) found.push("figure contradicts answer");
+    }
+    return found;
+  }
+
+  /** An answer as the stage shows it: dashes, sign rows and choices written as the question writes them. */
+  private tidied(incoming: ProblemSolution): ProblemSolution {
     const solution: ProblemSolution = {
       ...incoming,
       // Each sign row named as its steps name it (`namedAsSteps`: «f(x)» for f′'s signs, Mac report 2026-11-23, B23).
@@ -1152,6 +1268,11 @@ export class QuestionSession {
     };
     // A language, philosophy or text question does not depend on an unread diagram.
     if (solution.needsFigure && ignoresMissingFigure(solution, this.question.groupText)) solution.needsFigure = false;
+    return solution;
+  }
+
+  private show(incoming: ProblemSolution): void {
+    const solution = this.tidied(incoming);
     this.solution = solution;
     const blocks = decodeBlocks(solution.question);
     this.settleTranscription(blocks ? { blocks } : null);
@@ -1160,87 +1281,9 @@ export class QuestionSession {
     // Confirmed unless a check fails; a missing check is no reason to pay the stronger model.
     this.confirmReasons = [];
     this.isConfirmed = true;
-    if (solution.checks.some((check) => Verifier.outcome(check) === "failed")) this.unconfirmed("a check fails");
-    // A figure that couldn't be read, a missing answer, or a choice that isn't one listed option: the stronger model.
-    if ((solution.needsFigure && this.images.length > 0) || solution.parts.some((part) => !this.isUsable(part)))
-      this.unconfirmed("unusable part or unread figure");
-    // A fast reading answer that only points at lines, delegates, says the excerpt is missing, or skips items.
-    if (
-      this.route === "fast" &&
-      !this.solvedByStrongerModel &&
-      solution.parts.some((part) => {
-        const options = ChoiceCheck.options(part.label, this.question.groupText, this.partLabels);
-        const asked = [part.asks, this.question.text].filter((text) => text !== "").join("\n");
-        return ReadingAnswerCheck.needsEscalation(part.answer.text, options.size > 0, asked);
-      })
-    ) {
-      this.unconfirmed("fast reading answer");
-    }
-    // Written partly in another language than the tutor's (titles in Portuguese under English notes): the stronger
-    // model writes it again, in one language. Only with the tutor's language known (Settings, `services.language`).
-    // Not when the exam itself is in the other language (a Portuguese exam with English chosen in Settings): every
-    // model, Sonnet too, keeps some of the exam's own terms as titles there («Rotacional e fluxo»), so the stronger
-    // model only cost time and money and came back as mixed (2026-11-26).
-    const tutor = this.services.language?.(this.question.groupText);
-    const examLanguage = TutorLanguage.written(TutorLanguage.ownText(this.question.groupText));
-    this.languageMismatch =
-      tutor !== undefined &&
-      !this.solvedByStrongerModel &&
-      (examLanguage === null || examLanguage === tutorLanguageOf(tutor)) &&
-      SolutionLanguageCheck.mismatch(solution, tutorLanguageOf(tutor));
-    if (this.languageMismatch) this.unconfirmed("language mismatch");
-    // A maths or physics answer from a cheaper model whose only checks restate its own formula was never tested. Only
-    // an answer with a value to test: a matrix, a function or words have no number to check, and an unreadable check
-    // counted as restating, so such answers went to the stronger model almost every time (prompt of 2026-11-24, 2).
-    if (
-      solution.parts.some((part) => expectedValues(part.answer.expression) !== null) &&
-      AnswerAudit.needsStrongerModel(
-        solution.checks,
-        ModelRouting.area(this.subjectHint),
-        this.firstModelIsStrong || this.solvedByStrongerModel,
-        false,
-      )
-    ) {
-      this.unconfirmed("checks only restate the formula");
-    }
-    // A formula with a «?» where a value should be: the model left it out (`PlaceholderMath`).
-    if (solution.parts.some((part) => PlaceholderMath.inPart(part))) this.unconfirmed("placeholder in a step");
-    // A sign table the app can't confirm sign by sign.
-    if (solution.parts.some((part) => part.signTable !== null && signTableProblems(part.signTable).length > 0))
-      this.unconfirmed("sign table");
-    // A sum a step writes out that doesn't hold (`StepArithmetic`): no check from the model would have caught it.
-    // The same for algebra with a variable (`StepAlgebra`: «−λ·[−λ(1−λ)] = −λ²(1−λ)», a sign lost).
-    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepAlgebra.slip(card.latex) !== null)))
-      this.unconfirmed("step algebra");
-    if (solution.parts.some((part) => (part.cards ?? []).some((card) => StepArithmetic.slip(card.latex) !== null)))
-      this.unconfirmed("step arithmetic");
-    // A value that does not solve the equation its own steps set up (`EquationRoot`: MatA 2026 12 «1,439 %»).
-    if (solution.parts.some((part) => EquationRoot.slip(part) !== null)) this.unconfirmed("answer misses its equation");
-    // An answer or a figure's point that states another value than its own step works out (`ValueAgreement`).
-    if (QuestionSessionRules.valuesDisagree(solution)) this.unconfirmed("value disagrees with steps");
-    // An answer with no part for the item clicked (only its sister's): the stronger model reads it again.
-    if (
-      solution.parts.length > 0 &&
-      QuestionSessionRules.part(this.question.label, solution, this.question.groupLabels, true) === null
-    )
-      this.unconfirmed("answer for another item");
-    // An answer whose sentence says the opposite of its own variation table (`VariationAgreement`).
-    if (
-      solution.parts.some(
-        (part) => part.signTable !== null && VariationAgreement.contradicts(part.answer.text, part.signTable),
-      )
-    )
-      this.unconfirmed("variation contradicts answer");
-    // The figure reading and the answer describe different curves.
-    if (solution.figure) {
-      const answers = solution.parts
-        .map((part) =>
-          [part.answer.text, ...part.steps, ...(part.cards ?? []).map((card) => card.note ?? "")].join("\n"),
-        )
-        .join("\n");
-      if (FigureConsistency.disagreement(solution.figure, answers) !== null)
-        this.unconfirmed("figure contradicts answer");
-    }
+    const reasons = this.problemsOf(solution, this.solvedByStrongerModel);
+    this.languageMismatch = reasons.includes("language mismatch");
+    for (const reason of reasons) this.unconfirmed(reason);
     // A timing diagram is confirmed when the circuit, simulated, gives the model's own levels.
     this.timingLevels = null;
     const answer = this.timing ? decodeTimingAnswer(solution.timing) : null;
@@ -1292,6 +1335,8 @@ export class QuestionSession {
 
   /** The student asks for the stronger model's own solution, replacing the saved one. */
   solveWithStrongerModel(): void {
+    if (this.isChanging) return;
+    const before = this.snapshot();
     this.isConfirmed = false;
     this.revealedSteps = 0;
     const model = ModelRouting.explainBetterModel(
@@ -1299,12 +1344,18 @@ export class QuestionSession {
       this.solvedByStrongerModel || this.explainedBetterCheaply,
       this.services.config(),
     );
-    void this.confirm(model === AISettings.strongModel ? null : model);
+    void this.confirm(model === AISettings.strongModel ? null : model, before);
   }
 
   /** The first answer's checks didn't all pass: ask the stronger model in the background. Hints stay available. */
-  private async confirm(model: string | null = null): Promise<void> {
-    if (this.isConfirming) return;
+  private confirm(model: string | null = null, before: PastSolution | null = null): Promise<void> {
+    if (this.isConfirming) return Promise.resolve();
+    this.confirming = this.confirmNow(model, before).finally(() => (this.confirming = null));
+    return this.confirming;
+  }
+
+  /** `before`: the solution the student asked to replace, kept to go back to. */
+  private async confirmNow(model: string | null, before: PastSolution | null): Promise<void> {
     this.isConfirming = true;
     this.changed();
     try {
@@ -1318,6 +1369,10 @@ export class QuestionSession {
         model,
         after: this.firstModelName,
       });
+      if (before) {
+        this.past.push(before);
+        this.change = null;
+      }
       this.show(confirmed);
       // The stronger model's answer is checked against its own steps too: one that repeats «g(−1) = 7/2» over steps
       // that work out 5/2 is never shown as confirmed (review of 2026-11-23, C2).
@@ -2270,7 +2325,8 @@ ${part.label}`,
 
   /** The solution on screen: the cascade runs again only for a new one. */
   get solutionKey(): string {
-    return `${this.part?.label ?? ""}|${this.stepCount}`;
+    const replaced = this.replacements > 0 ? `|${this.replacements}` : "";
+    return `${this.part?.label ?? ""}|${this.stepCount}${replaced}`;
   }
 
   /** While the whole solution is still coming in, how many steps are on screen; null once it is all there. */
@@ -2674,6 +2730,8 @@ ${part.label}`,
   ask(heading: string, context: string, passage: string = this.question.text): void {
     const trimmed = heading.trim();
     if (trimmed === "") return;
+    // How the last change ended has been read; the way back from one that was made stays.
+    if (this.change && !this.isChanging && this.change.kind !== "changed") this.change = null;
     this.mode = "followUp";
     this.followUpQuestion = trimmed;
     this.followUpAnswer = null;
@@ -2695,6 +2753,247 @@ ${part.label}`,
       this.followUpAnswer = answer ?? ["Couldn’t get an explanation."];
       this.changed();
     })();
+  }
+
+  // MARK: Changing the solution because the student asked (`solutionChange.ts`)
+
+  get isChanging(): boolean {
+    return this.change?.kind === "working";
+  }
+
+  /** Whether there is a solution before this one to go back to. */
+  get canUndoChange(): boolean {
+    return this.past.length > 0 && !this.isChanging;
+  }
+
+  /** The student has the written solution: before that, a change would give the answer away. */
+  get canChangeSolution(): boolean {
+    return (
+      this.part !== null &&
+      this.state.kind === "ready" &&
+      this.sawSolution &&
+      (this.mode === "solution" || this.mode === "followUp")
+    );
+  }
+
+  private snapshot(): PastSolution | null {
+    const { solution, isConfirmed, solvedByStrongerModel } = this;
+    return solution ? { solution, isConfirmed, solvedByStrongerModel } : null;
+  }
+
+  private forgetChanges(): void {
+    this.changeController?.abort();
+    this.change = null;
+    this.past = [];
+  }
+
+  /** Back to the solution before the last change. */
+  undoChange(): ChangeOutcome {
+    const before = this.canUndoChange ? this.past.pop() : undefined;
+    if (!before) return this.endChange({ kind: "nothingToUndo" });
+    this.replacements += 1;
+    this.solvedByStrongerModel = before.solvedByStrongerModel;
+    this.show(before.solution);
+    this.isConfirmed = before.isConfirmed;
+    this.selectedStep = null;
+    this.showChanged();
+    // It was read before: all of it at once.
+    this.finishCascade();
+    return this.endChange({ kind: "undone" });
+  }
+
+  /**
+   * What the student said or wrote about the solution, when it asks to change it: another method for all of it or for
+   * one step, more detail in a step, or back to the one before. «none» when it is a doubt or a question: the caller
+   * answers it as before. `onPlan` runs once the change is known, before the wait for it.
+   */
+  async requestChange(
+    words: string,
+    options: { signal?: AbortSignal; onPlan?: (plan: ChangePlan) => void } = {},
+  ): Promise<ChangeOutcome> {
+    if (!this.canChangeSolution) return { kind: "none" };
+    if (ChangeRequests.asksToUndo(words)) {
+      this.changeController?.abort();
+      if (this.isChanging) this.change = null;
+      return this.undoChange();
+    }
+    if (!ChangeRequests.mayAsk(words)) return { kind: "none" };
+    this.changeController?.abort();
+    const controller = new AbortController();
+    this.changeController = controller;
+    const stop = () => controller.abort();
+    if (options.signal?.aborted) stop();
+    options.signal?.addEventListener("abort", stop, { once: true });
+    const { signal } = controller;
+    const earlier = this.isChanging ? null : this.change;
+    this.change = { kind: "working", plan: null };
+    this.changed();
+    let outcome: ChangeOutcome;
+    try {
+      outcome = await this.makeChange(words, signal, options.onPlan);
+    } catch (error) {
+      outcome = { kind: "failed", error };
+    } finally {
+      options.signal?.removeEventListener("abort", stop);
+    }
+    // A newer request (or the stage closing) took over: its own words are on screen.
+    if (this.changeController !== controller) return { kind: "cancelled" };
+    this.changeController = null;
+    if (signal.aborted) outcome = { kind: "cancelled" };
+    if (outcome.kind === "none" || outcome.kind === "cancelled") {
+      this.change = earlier;
+      this.changed();
+      return outcome;
+    }
+    return this.endChange(outcome);
+  }
+
+  private endChange(outcome: ChangeOutcome): ChangeOutcome {
+    this.change = outcome;
+    this.changed();
+    return outcome;
+  }
+
+  private async makeChange(
+    words: string,
+    signal: AbortSignal,
+    onPlan?: (plan: ChangePlan) => void,
+  ): Promise<ChangeOutcome> {
+    const provider = this.services.provider;
+    const asked = this.part;
+    if (!asked) return { kind: "none" };
+    let plan: ChangePlan;
+    try {
+      plan = await provider.changePlan({ words, exercise: this.exerciseWithSource, part: asked, signal });
+    } catch (error) {
+      // Not told in time or unreadable: taken for a doubt, and the solution stays. A refusal is said.
+      if (isBlocked(error) || isSignedOut(error)) throw error;
+      return { kind: "none" };
+    }
+    if (signal.aborted) return { kind: "cancelled" };
+    if (plan.kind === "none" || plan.kind === "undo") return { kind: "none" };
+    if (plan.kind === "impossible") return plan;
+    this.change = { kind: "working", plan };
+    this.changed();
+    onPlan?.(plan);
+    // The check on its way may replace the solution: the change is made on what it leaves.
+    await this.confirming;
+    if (signal.aborted) return { kind: "cancelled" };
+    const part = this.part;
+    const before = this.snapshot();
+    if (!part || !before) return { kind: "none" };
+
+    if (plan.kind !== "whole") {
+      const { step } = plan;
+      const method = plan.kind === "step" ? plan.method : null;
+      if (part.cards?.[step]) {
+        const changed = await this.stepChanged(part, step, words, method, signal);
+        if (signal.aborted) return { kind: "cancelled" };
+        if (changed) {
+          this.past.push(before);
+          this.show(changed);
+          this.isConfirmed = before.isConfirmed;
+          this.showChanged();
+          this.finishCascade();
+          this.selectedStep = step;
+          return { kind: "changed", step, method: method ?? "", detail: method === null };
+        }
+      }
+      if (method === null) return { kind: "kept" };
+    }
+
+    // The whole solution; or, from a step that no longer ends on the same result, that step and the ones after it.
+    const keeping = plan.kind === "step" && part.cards?.[plan.step] ? plan.step : 0;
+    const method = plan.kind === "detail" ? "" : plan.method;
+    const groupText = this.requestText + alternativeNote.text({ words, method, part, keeping });
+    for (const stronger of this.firstModelIsStrong ? [true] : [false, true]) {
+      let found: ProblemSolution;
+      try {
+        found = await provider.alternativeSolution({
+          groupText,
+          labels: this.solveLabels,
+          figureNote: this.figureNote,
+          images: this.images,
+          hasFigure: this.hasFigure,
+          route: this.route,
+          subject: this.subjectHint,
+          stronger,
+          signal,
+        });
+      } catch (error) {
+        if (signal.aborted) return { kind: "cancelled" };
+        if (stronger || isBlocked(error) || isSignedOut(error) || isTransient(error)) throw error;
+        continue;
+      }
+      if (signal.aborted) return { kind: "cancelled" };
+      // The question stays as it was read on screen.
+      const solution = { ...this.tidied(found), question: before.solution.question };
+      if (!this.standsUp(solution, part, before.isConfirmed, stronger)) continue;
+      this.past.push(before);
+      this.replacements += 1;
+      this.solvedByStrongerModel = stronger;
+      this.show(solution);
+      this.isConfirmed = true;
+      this.selectedStep = null;
+      this.showChanged();
+      return { kind: "changed", step: null, method, detail: false };
+    }
+    return { kind: "kept" };
+  }
+
+  /** The changed solution is what the student looks at, whatever they were on. */
+  private showChanged(): void {
+    this.stopGuide();
+    this.mode = "solution";
+    this.hoveredStep = null;
+    this.revealedSteps = 0;
+  }
+
+  /** The solution with one step rewritten, or null when the step is wrong or no longer leads to the next one. */
+  private async stepChanged(
+    part: Part,
+    step: number,
+    words: string,
+    method: string | null,
+    signal: AbortSignal,
+  ): Promise<ProblemSolution | null> {
+    const solution = this.solution!;
+    let changed: ProblemSolution;
+    try {
+      const rewrite = await this.services.provider.stepRewrite({
+        words,
+        exercise: this.exerciseWithSource,
+        part,
+        step,
+        method,
+        images: this.images,
+        model: this.firstModelName,
+        signal,
+      });
+      if (SameResult.ofSteps(part.cards![step]!.latex, rewrite.latex) !== "same") return null;
+      changed = withStep(solution, part, step, rewrite);
+    } catch (error) {
+      if (signal.aborted) return null;
+      if (isBlocked(error) || isSignedOut(error) || isTransient(error)) throw error;
+      return null;
+    }
+    // No check may fail that didn't fail before.
+    const known = new Set(this.problemsOf(solution, true));
+    return this.problemsOf(changed, true).every((reason) => known.has(reason)) ? changed : null;
+  }
+
+  /** A whole new solution passes the checks of a first answer and gives the result already confirmed. */
+  private standsUp(solution: ProblemSolution, before: Part, wasConfirmed: boolean, stronger: boolean): boolean {
+    const after = QuestionSessionRules.part(this.question.label, solution, this.question.groupLabels, true);
+    if (!after || (after.cards ?? after.steps).length === 0) return false;
+    const hasOptions = ChoiceCheck.options(after.label, this.requestText, this.partLabels).size > 0;
+    const outcome = SameResult.ofAnswers(before, after, hasOptions);
+    if (wasConfirmed && outcome === "different") return false;
+    const problems = this.problemsOf(solution, stronger).filter(
+      // Reaching the same result by another way is the test those checks lack.
+      (reason) => !(outcome === "same" && reason === "checks only restate the formula"),
+    );
+    return problems.length === 0;
   }
 
   /** How it went, for the memory; null when the student only looked. */

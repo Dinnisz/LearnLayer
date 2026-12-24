@@ -749,3 +749,12 @@ Uso as perguntas de cobertura, completadas com dados explícitos do catálogo qu
 O contador binário fica fora da seleção. Rodar quatro discos simétricos sem mostrar algarismos não permite reconhecer a mudança de estado de cada bit. Uma futura ação pode usar patilhas com duas posições e mostrar a passagem para a casa seguinte. Mantive as poses existentes e o estilo calmo comum.
 
 As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue a divisão confirmada na resolução. Quando a geometria fixa não comporta o exemplo, como um tabuleiro de Galton com outro número de filas, a lição dispensa a figura. O CSS do painel de comparação acompanha a reprodução de desenvolvimento para preservar o orçamento da versão distribuída.
+
+### 2026-12-24 · Mudar a resolução por voz ou por escrito
+
+- **Pedido do Dinis:** com a resolução no ecrã, dizer ou escrever «resolve sem derivadas», «faz o passo 3 de outra maneira», «explica melhor o passo 2» ou «volta à anterior» muda a resolução. As três opções num ecrã por cima ficam para depois.
+- **Na dúvida, explica e não muda.** Só as palavras que podem pedir uma mudança (`ChangeRequests.mayAsk`) custam uma chamada ao Haiku, que distingue a mudança da dúvida. «Não percebi o passo 2» continua a ir para a mascote, sem essa chamada. Se a chamada falhar, conta como dúvida.
+- **Nada muda sem verificação.** O modelo não recebe a resposta já encontrada. A resolução nova passa as verificações de uma primeira resposta e tem de dar o mesmo resultado que a anterior, se esta estava confirmada. Se não passar, tenta o modelo forte e, se falhar outra vez, fica a que estava. Quando a app não sabe comparar os resultados (respostas em palavras, equações diferenciais), contam só as verificações.
+- **Um passo reescrito acaba no mesmo resultado.** Se não acabar, um pedido de outro método refaz a resolução a partir desse passo; um pedido de mais detalhe deixa o passo como estava.
+- **Antes de ver a resolução não há mudanças,** para não revelar a resposta. As mudanças não ficam guardadas: ao reabrir a pergunta aparece a resolução original.
+- **Prompts:** o `ProblemPrompt` não muda (nem a versão, nem a cache). O pedido vai numa nota a seguir ao enunciado (`alternativeNote`), que `TutorLanguage.ownText` ignora.

@@ -1139,6 +1139,23 @@
   margin-top: 6px;
 }
 
+/* What became of a change the student asked for, over the ask field: the words, then the way back. */
+.stage-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  max-width: 720px;
+  margin: 0;
+  color: var(--stage-muted);
+  font-size: 14px;
+}
+
+.stage-change.stage-progress {
+  align-items: center;
+  gap: 10px;
+}
+
 /* The ask field (QuestionOverlay.askField): the bubble in blue, then the words, one line under both, as wide as
    the words above it. */
 .stage-ask {
