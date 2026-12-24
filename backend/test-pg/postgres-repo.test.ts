@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPostgresRepo } from "../src/db/postgres";
 import type { Repo } from "../src/types";
 
-const PORT = 55000 + Math.floor(Math.random() * 1000);
+// Below 32768: Linux hands out ports above it to other connections, and one of those can already hold ours.
+const PORT = 20000 + Math.floor(Math.random() * 10000);
 let db: PGlite;
 let server: PGLiteSocketServer;
 let repo: Repo;

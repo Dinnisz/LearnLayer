@@ -1,5 +1,5 @@
 ---
-// The questions as separate rows.
+// The questions: title on the left, plain rows on the right. Privacy lives here too (#privacidade opens it).
 import type { Dict } from '../i18n';
 
 interface Props {
@@ -15,9 +15,12 @@ const f = dict.faq;
     <div class="qs" data-faq data-reveal style="--i:1">
       {
         f.items.map((item) => (
-          <details class="q">
+          <details class="q" id={item.id === 'privacy' ? dict.ids.privacy : undefined}>
             <summary>{item.q}</summary>
-            <p class="a">{item.a}</p>
+            <p class="a">
+              {item.a}
+              {item.id === 'privacy' && <a href={dict.routes.privacy}>{f.privacyLink}</a>}
+            </p>
           </details>
         ))
       }
@@ -27,7 +30,9 @@ const f = dict.faq;
 
 <script>
   const items = [...document.querySelectorAll<HTMLDetailsElement>('[data-faq] details')];
-  items.forEach((i) => (i.open = false));
+  const openFromHash = () => items.forEach((i) => (i.open = i.id !== '' && `#${i.id}` === location.hash));
+  openFromHash();
+  addEventListener('hashchange', openFromHash);
   for (const item of items) {
     item.addEventListener('toggle', () => {
       if (item.open) items.forEach((other) => other !== item && (other.open = false));
@@ -38,26 +43,17 @@ const f = dict.faq;
 <style>
   .faq-stack {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: 24px;
-    row-gap: 28px;
-  }
-
-  .section-head {
-    grid-column: 1 / -1;
-  }
-
-  /* Separated rows: each question is its own soft card */
-  .qs {
-    grid-column: 1 / -1;
-    display: grid;
-    gap: 8px;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 20px clamp(24px, 5vw, 80px);
+    align-items: start;
   }
 
   .q {
-    border-radius: var(--radius-ui);
-    background: var(--card);
-    box-shadow: 0 0 0 1px var(--line), 0 6px 16px -12px rgba(17, 17, 19, 0.2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .q:first-child {
+    border-top: 1px solid var(--line);
   }
 
   .q summary {
@@ -65,7 +61,7 @@ const f = dict.faq;
     justify-content: space-between;
     align-items: center;
     gap: 24px;
-    padding: 14px 18px;
+    padding: 18px 2px;
     font-size: 1.1875rem;
     font-weight: 500;
     line-height: 1.35;
@@ -95,10 +91,19 @@ const f = dict.faq;
 
   .a {
     max-width: 64ch;
-    padding: 0 18px 18px;
+    padding: 0 2px 22px;
     color: var(--muted);
     font-size: 1.0625rem;
     line-height: 1.6;
   }
 
+  .a a {
+    color: var(--accent);
+  }
+
+  @media (max-width: 899px) {
+    .faq-stack {
+      grid-template-columns: 1fr;
+    }
+  }
 </style>
