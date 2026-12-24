@@ -526,4 +526,5 @@ Medido antes, com 67 perguntas novas: a cena certa era oferecida em 36 das 43 qu
 - **Palavras soltas**: «em série» deixou de valer por «série», e «f o g» por um f ao lado de um g. As letras e os símbolos (Ω, u·v, p ∧ q) leem-se na fórmula.
 - **Nunca oferecidas**: a balança numa equação com quadrado, raiz, seno ou logaritmo ou numa equação diferencial; o frasco que duplica em código; o balde em perguntas de pH; o círculo trigonométrico em derivadas e integrais; a grelha na exponencial de matrizes.
 - **Passam a ser oferecidas** (`cues.ts`): contagens («de quantas maneiras»), extrações «sem os repor», seno com o quadrante dado, complexos na forma exponencial, condução de calor, espécie que «se oxida», formalização de argumentos, limites laterais e volumes de revolução.
-- **Falta**: medir ao vivo quantas vezes o modelo escolhe bem entre as cenas oferecidas.
+- **Ao vivo** (12 perguntas com o modelo real, aulas em inglês): nas 9 que deviam ter analogia, 7 aulas trouxeram a cena certa. No seno com o quadrante dado o modelo recusou a cena, por o catálogo a excluir das identidades trigonométricas; nos pares de sapatos escolheu-a, mas a app não a desenhou, porque não confirma a estrutura. As 3 que não deviam ter ficaram sem nenhuma.
+- **Falta**: esses dois casos, e uma amostra ao vivo maior em português.
