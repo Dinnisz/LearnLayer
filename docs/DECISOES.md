@@ -758,3 +758,9 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Um passo reescrito acaba no mesmo resultado.** Se não acabar, um pedido de outro método refaz a resolução a partir desse passo; um pedido de mais detalhe deixa o passo como estava.
 - **Antes de ver a resolução não há mudanças,** para não revelar a resposta. As mudanças não ficam guardadas: ao reabrir a pergunta aparece a resolução original.
 - **Prompts:** o `ProblemPrompt` não muda (nem a versão, nem a cache). O pedido vai numa nota a seguir ao enunciado (`alternativeNote`), que `TutorLanguage.ownText` ignora.
+
+### 2026-12-24 · Quando é que a app termina a sessão
+
+- **Dúvida:** o Mac (e esta app, até hoje) terminava a sessão com qualquer falha ao renovar o token. No teste de 2026-12-24 o servidor respondeu 503 durante uns minutos e o Dinis ficou sem sessão iniciada.
+- **Escolha:** só um 401 de `/v1/auth/refresh` termina a sessão. Sem resposta, com outro erro ou com uma resposta ilegível, os tokens ficam e a chamada seguinte tenta outra vez (as que chegam nos 5 segundos a seguir recebem o mesmo resultado, para não ficarem em fila). O aluno vê «Não foi possível contactar o LearnLayer», não o pedido para entrar.
+- **O que fica:** se o servidor trocar os tokens e a resposta se perder pelo caminho, o token antigo já foi gasto e o servidor recusa-o. Aí o aluno tem mesmo de entrar outra vez; só se resolve no backend.

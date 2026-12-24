@@ -22,7 +22,7 @@ import {
   prefersLocalKey,
   speechPath,
 } from "@core/ai/aiGateway";
-import { ModelClient, type ModelEnvironment, type ModelOptions } from "@core/ai/modelClient";
+import { ModelClient, ModelError, type ModelEnvironment, type ModelOptions } from "@core/ai/modelClient";
 import { AISettings, ModelRouting } from "@core/ai/modelRouting";
 import { MascotLessonProvider } from "@core/lesson/mascotLessonProvider";
 import { VisualAidProvider, type VisualAid } from "@core/problems/visualAid";
@@ -56,6 +56,19 @@ let localKey: Promise<string | null> | null = null;
 const storedLocalKey = () =>
   (localKey ??= isTauri ? invoke<string | null>("local_openrouter_key") : Promise.resolve(null));
 
+/** Signed in, also while the server can't be reached to renew the token: the call itself then says so. */
+const hasSession = () =>
+  session.accessToken(false).then(
+    (token) => token !== null,
+    () => true,
+  );
+
+/** The access token for a call. A server that can't be reached is a network failure, never «sign in again». */
+const reachableToken = (force: boolean) =>
+  session.accessToken(force).catch(() => {
+    throw new ModelError({ kind: "network", reason: "dropped" });
+  });
+
 /** Whether a call goes with the local key: the explicit flag, or a debug build with no session (`prefersLocalKey`);
  * the fast transcription model also whenever a debug build has the key (`fastModelUsesLocalKey`). */
 async function usesLocalKey(fastModel: boolean): Promise<string | null> {
@@ -66,7 +79,7 @@ async function usesLocalKey(fastModel: boolean): Promise<string | null> {
     arguments: [] as string[],
     environment: config.environment,
     hasLocalKey: true,
-    hasSession: (await session.accessToken(false)) !== null,
+    hasSession: await hasSession(),
     debug: config.debug,
   };
   return (fastModel ? fastModelUsesLocalKey(question) : prefersLocalKey(question)) ? key : null;
@@ -81,7 +94,7 @@ async function usesLocalKey(fastModel: boolean): Promise<string | null> {
 let fastModelAvailable = false;
 const lookUpFastModel = async () => {
   const key = await usesLocalKey(true);
-  fastModelAvailable = key !== null || (await session.accessToken(false).catch(() => null)) !== null;
+  fastModelAvailable = key !== null || (await hasSession());
 };
 void lookUpFastModel();
 window.setInterval(() => void lookUpFastModel(), 60_000);
@@ -92,14 +105,14 @@ const environment: ModelEnvironment = {
     if (key) return { ...localTransport(key), url: purpose === "speech" ? openRouterSpeech : openRouterChat };
     apiBase ??= appConfig().then((config) => config.apiBase);
     const base = await apiBase;
-    const token = (await session.accessToken(false)) ?? "";
+    const token = (await reachableToken(false)) ?? "";
     return {
       url: endpoint(purpose === "speech" ? speechPath : chatPath, base),
       bearer: token,
       kind: token === "" ? "none" : "backend",
     };
   },
-  forceRefresh: () => session.accessToken(true),
+  forceRefresh: () => reachableToken(true),
   fetch: streamingFetch,
 };
 
@@ -214,7 +227,7 @@ export function textHelpProvider(): TextHelpProvider {
 export async function hasCredentials(): Promise<boolean> {
   if (usesMock()) return false;
   if (await usesLocalKey(false)) return true;
-  return (await session.accessToken(false)) !== null;
+  return hasSession();
 }
 
 /**

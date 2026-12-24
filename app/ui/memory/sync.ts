@@ -62,7 +62,9 @@ const stateStore: BrainSyncStateStore = {
 /** The live API with the saved session. A request that never got an answer is `OfflineFailure`. */
 function liveBackend(client: BackendClient): BrainSyncBackend {
   const token = async () => {
-    const value = await session.accessToken(false);
+    const value = await session.accessToken(false).catch((error: unknown) => {
+      throw new OfflineFailure(String(error));
+    });
     if (!value) throw new BackendFailure(401, "unauthorized", "");
     return value;
   };

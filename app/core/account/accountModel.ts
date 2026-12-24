@@ -19,13 +19,22 @@ import { parse as parseHomeRoute, type HomeRoute } from "./homeRoute";
 /** `ModelRouting.planKey`: the plan the routing reads, kept in step with `/v1/me`. */
 export const planKey = "learnLayerPlan";
 
+/** There is a session, but the server could not be reached to renew its token. Trying later may work; not signed out. */
+export class SessionUnavailable extends Error {
+  constructor() {
+    super("session unavailable");
+    this.name = "SessionUnavailable";
+  }
+}
+
 /**
  * The session as the interface sees it. The tokens live in the Credential Manager and are refreshed
  * on the native side, one refresh at a time (SessionStore.swift and its `SessionCoordinator`).
  */
 export interface SessionGateway {
   status(): Promise<{ signedIn: boolean; email: string; userID: string }>;
-  /** A valid access token, refreshed when it is inside its last minute. Null means signed out. */
+  /** A valid access token, refreshed when it is inside its last minute. Null means signed out; `SessionUnavailable`:
+   * still signed in, but the server could not be reached to refresh it. */
   accessToken(force: boolean): Promise<string | null>;
   save(tokens: AuthTokens): Promise<boolean>;
   /** Tells the server, then forgets the session here. */
@@ -138,7 +147,13 @@ export class AccountModel {
       return;
     }
     this.update({ isSignedIn: true, email: this.current.snapshot?.user.email || status.email });
-    const token = await session.accessToken(false);
+    let token: string | null;
+    try {
+      token = await session.accessToken(false);
+    } catch {
+      this.update({ banner: unreachable });
+      return;
+    }
     if (!token) {
       this.update({ snapshot: null, isSignedIn: (await session.status()).signedIn });
       return;
@@ -166,12 +181,22 @@ export class AccountModel {
     this.deps.preferences.remove(planKey);
   }
 
+  /** The access token for something the student asked for; null, with the banner, when the server can't be reached. */
+  private async reachableToken(): Promise<string | null> {
+    try {
+      return await this.deps.session.accessToken(false);
+    } catch {
+      this.update({ banner: unreachable });
+      return null;
+    }
+  }
+
   // MARK: Consents, devices, export, delete
 
   /** Records the versions shown in the sheet. A 409 means they changed meanwhile; ask again. */
   async acceptConsent(): Promise<boolean> {
     const versions = this.current.pendingConsent;
-    const token = versions ? await this.deps.session.accessToken(false) : null;
+    const token = versions ? await this.reachableToken() : null;
     if (!versions || !token) return false;
     try {
       await this.deps.client.acceptConsents(versions, token);
@@ -195,7 +220,9 @@ export class AccountModel {
   }
 
   async loadDevices(): Promise<void> {
-    const token = this.current.isSignedIn ? await this.deps.session.accessToken(false) : null;
+    const token = this.current.isSignedIn ? await this.deps.session.accessToken(false).catch(() => undefined) : null;
+    // Not reached: the list stays as it was, as when the call itself fails.
+    if (token === undefined) return;
     if (!token) {
       this.update({ devices: [] });
       return;
@@ -210,7 +237,7 @@ export class AccountModel {
   }
 
   async revoke(device: RemoteDevice): Promise<void> {
-    const token = await this.deps.session.accessToken(false);
+    const token = await this.reachableToken();
     if (!token) return;
     try {
       await this.deps.client.revokeDevice(device.id, token);
@@ -221,7 +248,7 @@ export class AccountModel {
   }
 
   async exportData(): Promise<string | null> {
-    const token = await this.deps.session.accessToken(false);
+    const token = await this.reachableToken();
     if (!token) return null;
     return this.deps.client.exportAccount(token).catch(() => null);
   }
@@ -229,7 +256,7 @@ export class AccountModel {
   /** Deletes the account on the server, then forgets the session and the sync keys here. */
   async deleteAccount(confirmEmail: string): Promise<DeleteResult> {
     const { client, session } = this.deps;
-    const token = await session.accessToken(false);
+    const token = await this.reachableToken();
     if (!token) return "failed";
     const userID = (await session.status()).userID;
     try {

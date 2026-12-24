@@ -180,15 +180,17 @@ fn session_status(state: State<'_, AppState>) -> SessionStatus {
     state.session.status()
 }
 
+/// The access token, or null when signed out. Fails with «unavailable» (ui/native.ts) when there is a session and the
+/// server can't be reached to renew it.
 #[tauri::command]
-async fn session_access_token(state: State<'_, AppState>, force: bool) -> Result<Option<String>, ()> {
-    let token = state
+async fn session_access_token(state: State<'_, AppState>, force: bool) -> Result<Option<String>, &'static str> {
+    state
         .session
         .access_token(force, |refresh_token| {
             api::refresh(&state.http, &state.config.api_base, refresh_token)
         })
-        .await;
-    Ok(token)
+        .await
+        .map_err(|_| "unavailable")
 }
 
 #[tauri::command]
