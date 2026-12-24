@@ -37,7 +37,7 @@ export const TutorLanguage = {
    */
   ownText(request: string): string {
     const appNote =
-      /\n\n(?:Only part \S+ is asked\.|For [^\n]+?: |Transcript of the recording, as given by the student:|Printed source, with the exam's line numbers:|Texto de apoio \(the source text)/u.exec(
+      /\n\n(?:Only part \S+ is asked\.|For [^\n]+?: |Transcript of the recording, as given by the student:|Printed source, with the exam's line numbers:|Texto de apoio \(the source text|The student already has a solution and asks for another one\.)/u.exec(
         request,
       );
     return appNote ? request.slice(0, appNote.index) : request;

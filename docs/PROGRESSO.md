@@ -4,6 +4,12 @@
 
 ## Estado atual
 
+### 2026-12-24 — mudar a resolução por voz ou por escrito (ramo `claude/change-solution-by-asking`)
+- Outro método para tudo ou para um passo, mais detalhe num passo e voltar à anterior: `core/problems/solutionChange.ts`,
+  `QuestionSession.requestChange`, ligado à voz (`VoiceUI.tsx`) e ao campo «Pergunta sobre este exercício…».
+- Testado com respostas falsas. **Falta** ver com respostas reais, pelo Worker de teste: se o Haiku distingue bem uma
+  mudança de uma dúvida, se o método pedido é mesmo usado e quanto demora.
+
 ### 2026-12-12 — Definições redesenhadas e quatro temas (ramo `design/settings-themes`)
 - Página nova **Voz e mascote**: as seis vozes como os planetas da landing, com as amostras gravadas (ouvir não gasta
   nada), a voz do computador como sétima escolha, a mascote num pequeno palco a falar ao ritmo da amostra e nas cinco

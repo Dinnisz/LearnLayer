@@ -297,7 +297,7 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   useSession(session);
   const lesson = useLessonControl(session);
   const stopLesson = lesson.stop;
-  const voice = useVoiceTutor(session, lesson.explainDoubt);
+  const voice = useVoiceTutor(session, lesson.explainDoubt, stopLesson);
   const stopVoice = voice.stop;
   // Larger on a tall screen, exactly as laid out on the laptop's (StageScale): the column is zoomed by it.
   const [stageScale, setStageScale] = useState(() => StageScale.factor(window.innerHeight));
@@ -391,7 +391,7 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
         session.startAsking();
       } else if (command.kind === "ask") {
         window.focus();
-        session.ask(command.question, followUpContext(session, command.question));
+        askOrChange(session, command.question, stopLesson);
       } else if (command.kind === "stopSpeaking") {
         stopLesson();
         stopVoice();
@@ -3626,6 +3626,16 @@ function writeVoiceEnabled(on: boolean): void {
   }
 }
 
+/**
+ * What the student wrote about the exercise: a change to the solution on screen («resolve sem derivadas», «volta à
+ * anterior») is made there; anything else is a question, answered as before.
+ */
+function askOrChange(session: QuestionSession, asked: string, onChanging?: () => void): void {
+  void session.requestChange(asked, { onPlan: () => onChanging?.() }).then((outcome) => {
+    if (outcome.kind === "none") session.ask(asked, followUpContext(session, asked));
+  });
+}
+
 function followUpContext(session: QuestionSession, asked: string): string {
   const part = session.part;
   return TextHelpContext.followUp({
@@ -3810,9 +3820,62 @@ function Actions({ session }: { session: QuestionSession }) {
   return slot === undefined ? footer : createPortal(footer, slot);
 }
 
+/** A change to the solution the student asked for: on its way, then how it ended, with the way back. */
+function ChangeNote({ session }: { session: QuestionSession }) {
+  const t = useT();
+  const language = useLanguage();
+  const change = session.change;
+  if (!change || change.kind === "none" || change.kind === "cancelled") return null;
+  if (change.kind === "working") {
+    const plan = change.plan;
+    return (
+      <p className="stage-progress stage-change" role="status">
+        <span className="stage-progress-dot" aria-hidden="true" />
+        {plan === null
+          ? t("Thinking…")
+          : plan.kind === "detail"
+            ? t("Adding detail to step %lld…", plan.step + 1)
+            : plan.kind === "step"
+              ? t("Doing step %lld another way…", plan.step + 1)
+              : plan.kind === "whole" && plan.method !== ""
+                ? t("Solving it another way: %@…", plan.method)
+                : t("Solving it another way…")}
+      </p>
+    );
+  }
+  const failure = change.kind === "failed" ? failureMessage(change.error, { language }) : null;
+  const text = failure
+    ? t(failure.key, ...failure.args)
+    : change.kind === "changed"
+      ? change.step !== null
+        ? t("Step %lld was rewritten.", change.step + 1)
+        : change.method !== ""
+          ? t("Solved another way: %@.", change.method)
+          : t("Solved another way.")
+      : change.kind === "undone"
+        ? t("This is the previous solution.")
+        : change.kind === "nothingToUndo"
+          ? t("This is the first solution. There is none before it.")
+          : change.kind === "impossible"
+            ? change.reason
+            : t("That way didn’t reach a result I could check, so the solution stays as it was.");
+  return (
+    <p className="stage-change" role="status">
+      <span>{text}</span>
+      {change.kind === "changed" && session.canUndoChange && (
+        <button type="button" className="stage-link quiet" onClick={() => session.undoChange()}>
+          {t("Back to the previous solution")}
+        </button>
+      )}
+    </p>
+  );
+}
+
 function ActionsFooter({ session }: { session: QuestionSession }) {
   const t = useT();
   const [asked, setAsked] = useState("");
+  const lessonPlaying = useLessonState()?.playing ?? false;
+  const toggleLesson = useLessonToggle();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (session.mode === "followUp") input.current?.focus();
@@ -3822,11 +3885,13 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
   const mode = session.mode;
   const solved = mode === "solution";
   // A fourth field: why the button can't be pressed now (it stays in the row, so the row is never empty).
-  const strongerWhy = session.isConfirming
-    ? t("Double-checking this answer…")
-    : session.solvedByStrongerModel
-      ? t("This is already the stronger model’s explanation. Ask about this exercise below.")
-      : null;
+  const strongerWhy = session.isChanging
+    ? t("Changing the solution…")
+    : session.isConfirming
+      ? t("Double-checking this answer…")
+      : session.solvedByStrongerModel
+        ? t("This is already the stronger model’s explanation. Ask about this exercise below.")
+        : null;
   const actions: [string, () => void, boolean, string | null][] = [
     [t("More help"), () => session.moreHelp(), mode === "hint", null],
     [t("Hint"), () => session.showFirstStep(), mode !== "hint" && !solved && mode !== "variant", null],
@@ -3873,12 +3938,13 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
   const shownTools = tools.filter(([, , , shown]) => shown);
   return (
     <footer className="stage-actions">
+      <ChangeNote session={session} />
       <form
         className="stage-ask"
         onSubmit={(event) => {
           event.preventDefault();
           if (asked.trim() === "") return;
-          session.ask(asked, followUpContext(session, asked));
+          askOrChange(session, asked, lessonPlaying ? toggleLesson : undefined);
           setAsked("");
         }}
       >

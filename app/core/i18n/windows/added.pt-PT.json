@@ -203,5 +203,17 @@
   "metaphor.validation": "Validação da lição",
   "metaphor.spoken": "Só voz",
   "metaphor.description": "Analogia",
-  "metaphor.represents": "representa"
+  "metaphor.represents": "representa",
+  "Adding detail to step %lld…": "A pôr mais detalhe no passo %lld…",
+  "Doing step %lld another way…": "A fazer o passo %lld de outra maneira…",
+  "Solving it another way: %@…": "A resolver de outra maneira: %@…",
+  "Solving it another way…": "A resolver de outra maneira…",
+  "Changing the solution…": "A mudar a resolução…",
+  "Step %lld was rewritten.": "O passo %lld foi reescrito.",
+  "Solved another way: %@.": "Resolvido de outra maneira: %@.",
+  "Solved another way.": "Resolvido de outra maneira.",
+  "This is the previous solution.": "Esta é a resolução anterior.",
+  "This is the first solution. There is none before it.": "Esta é a primeira resolução. Não há nenhuma antes.",
+  "That way didn’t reach a result I could check, so the solution stays as it was.": "Por esse caminho não cheguei a um resultado que pudesse confirmar, por isso a resolução fica como estava.",
+  "Back to the previous solution": "Voltar à resolução anterior"
 }

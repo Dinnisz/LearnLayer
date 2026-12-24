@@ -203,5 +203,17 @@
   "metaphor.validation": "Lesson validation",
   "metaphor.spoken": "Voice only",
   "metaphor.description": "Analogy",
-  "metaphor.represents": "represents"
+  "metaphor.represents": "represents",
+  "Adding detail to step %lld…": "Adding detail to step %lld…",
+  "Doing step %lld another way…": "Doing step %lld another way…",
+  "Solving it another way: %@…": "Solving it another way: %@…",
+  "Solving it another way…": "Solving it another way…",
+  "Changing the solution…": "Changing the solution…",
+  "Step %lld was rewritten.": "Step %lld was rewritten.",
+  "Solved another way: %@.": "Solved another way: %@.",
+  "Solved another way.": "Solved another way.",
+  "This is the previous solution.": "This is the previous solution.",
+  "This is the first solution. There is none before it.": "This is the first solution. There is none before it.",
+  "That way didn’t reach a result I could check, so the solution stays as it was.": "That way didn’t reach a result I could check, so the solution stays as it was.",
+  "Back to the previous solution": "Back to the previous solution"
 }

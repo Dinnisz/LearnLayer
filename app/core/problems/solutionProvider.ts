@@ -21,10 +21,19 @@ import {
   type SolverRoute,
 } from "../ai/modelRouting";
 import { ProblemPrompt, QuestionClassifier } from "../prompts/problemPrompt";
-import { decodeProblemSolution, restrictedTo, type ProblemSolution } from "./problemSolution";
+import { decodeProblemSolution, restrictedTo, type Part, type ProblemSolution } from "./problemSolution";
 import { decodeFromContent } from "../ai/replyDecoding";
 import { decodeVariant, VariantPrompt, type ProblemVariant } from "./problemVariant";
 import { RouteDecision, type Classification, type RouteOutcome } from "./routeDecision";
+import {
+  ChangePlanPrompt,
+  decodeChangePlan,
+  decodeStepRewrite,
+  mockChangePlan,
+  StepRewritePrompt,
+  type ChangePlan,
+  type StepRewrite,
+} from "./solutionChange";
 import { solution as plainSolution, streamedSolution, TutorLanguage, type SolveOptions } from "./solutionRequest";
 
 /** What the solver needs from the app: where answers are saved, how to reach a model, and the settings. */
@@ -121,6 +130,8 @@ export interface SolveRequest {
    * text layer garbled the maths is not one (`QuestionFigure`). Absent: any picture counts, as before.
    */
   hasFigure?: boolean;
+  /** False: the question is already on screen as read, so the model doesn't write it out again. */
+  transcribes?: boolean;
 }
 
 export class SolutionProvider {
@@ -374,6 +385,80 @@ export class SolutionProvider {
     }
   }
 
+  // MARK: Changing the solution on screen (`solutionChange.ts`)
+
+  /** Whether the student's words ask to change the solution, and how. One cheap call; a failure is thrown. */
+  async changePlan(request: {
+    words: string;
+    exercise: string;
+    part: Part;
+    signal?: AbortSignal;
+  }): Promise<ChangePlan> {
+    const steps = request.part.cards?.length || request.part.steps.length;
+    if (this.usesMock) return mockChangePlan(request.words, steps);
+    const language = TutorLanguage.fromPromptName(this.services.language(request.exercise));
+    const reply = await this.services.client({ model: AISettings.defaultModel, continuesExplanation: true }).complete({
+      system: ChangePlanPrompt.system(language),
+      user: ChangePlanPrompt.user(request.words, request.exercise, request.part),
+      schemaName: "changePlan",
+      schema: ChangePlanPrompt.schema,
+      maxTokens: ChangePlanPrompt.maxTokens,
+      timeout: ChangePlanPrompt.timeout,
+      signal: request.signal,
+    });
+    return decodeFromContent(reply.content, (value) => decodeChangePlan(value, steps));
+  }
+
+  /**
+   * The exercise solved again the way the student asked (the note is already in `groupText`): by the model of a first
+   * answer, or by the stronger one. Never saved: opening the question again shows its own solution.
+   */
+  alternativeSolution(
+    request: SolveRequest & { subject: string | null; stronger: boolean; signal?: AbortSignal },
+  ): Promise<ProblemSolution> {
+    const asked = { ...request, transcribes: false };
+    if (request.stronger) return this.request(asked, AISettings.strongModel, null, null, null, true);
+    const choice = this.firstChoice(request.route, request.images, request.subject, this.hasFigure(request));
+    const area = ModelRouting.area(request.subject);
+    return this.request(asked, choice.model, choice.reasoningBudget, request.route, area, true);
+  }
+
+  /** One step written another way (`method`) or, with `method` null, in more detail. Never saved. */
+  async stepRewrite(request: {
+    words: string;
+    exercise: string;
+    part: Part;
+    step: number;
+    method: string | null;
+    images: readonly Uint8Array[];
+    model: string;
+    signal?: AbortSignal;
+  }): Promise<StepRewrite> {
+    if (this.usesMock) {
+      await (this.services.sleep ?? wait)(0.5);
+      const card = request.part.cards![request.step]!;
+      return {
+        title: card.title,
+        note: `${card.note ?? ""} (${request.words})`,
+        latex: card.latex,
+        say: "",
+        quotes: card.quotes ?? [],
+      };
+    }
+    const language = TutorLanguage.fromPromptName(this.services.language(request.exercise));
+    const reply = await this.services.client({ model: request.model, continuesExplanation: true }).complete({
+      system: StepRewritePrompt.system(language),
+      user: StepRewritePrompt.user(request),
+      images: request.images,
+      schemaName: "stepRewrite",
+      schema: StepRewritePrompt.schema,
+      maxTokens: StepRewritePrompt.maxTokens,
+      timeout: StepRewritePrompt.timeout,
+      signal: request.signal,
+    });
+    return decodeFromContent(reply.content, decodeStepRewrite);
+  }
+
   private options(request: SolveRequest & { signal?: AbortSignal }, transcribing: boolean): SolveOptions {
     return {
       groupText: request.groupText,
@@ -474,7 +559,8 @@ export class SolutionProvider {
       await (this.services.sleep ?? wait)(0.5);
       return decodeProblemSolution(JSON.parse(JSON.stringify(mock(request))));
     }
-    const transcribing = (await this.services.transcribing?.(request.images)) ?? false;
+    const transcribing =
+      request.transcribes !== false && ((await this.services.transcribing?.(request.images)) ?? false);
     const start = clock();
     const record = (outcome: SolveTiming["outcome"], cost: number | null, failure?: string) =>
       this.services.timing?.({

@@ -7,6 +7,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { TutorLanguage } from "@core/problems/solutionRequest";
 import type { QuestionSession } from "@core/problems/questionSession";
+import { ChangeLines } from "@core/problems/solutionChange";
 import { SpeechToText } from "@core/voice/speechToText";
 import { SpeechCheck } from "@core/onboarding/speechCheck";
 import { VoiceLocale } from "@core/voice/speechPlan";
@@ -137,11 +138,14 @@ async function reply(session: QuestionSession, transcript: string, signal: Abort
 /**
  * Owns the voice of one stage: listening while the key is held, then the answer with its marks. `explainDoubt`, when
  * given, may take what was said and answer it as a lesson (true): with the written solution on screen the mascot then
- * points at its lines, the question and the figure; else (false) the voice answers it here.
+ * points at its lines, the question and the figure; else (false) the voice answers it here. Words that ask to change
+ * the written solution («resolve sem derivadas», «faz o passo 3 de outra maneira») change it instead (`requestChange`);
+ * `onChanging` runs as that starts, for the stage to stop what was explaining the solution about to go.
  */
 export function useVoiceTutor(
   session: QuestionSession | null,
   explainDoubt?: (transcript: string, noLesson: () => void) => boolean,
+  onChanging?: () => void,
 ) {
   const [state, setState] = useState<VoiceState>(idle);
   const recorder = useRef<Recorder | null>(null);
@@ -281,6 +285,64 @@ export function useVoiceTutor(
     [respond, update],
   );
 
+  /** A line of the app's own (not the model's), said in the tutor's voice, or shown when no voice can say it. */
+  const say = useCallback(
+    async (line: string, language: TutorLanguage, signal: AbortSignal) => {
+      const saying = new AbortController();
+      const onTurnStop = () => saying.abort();
+      signal.addEventListener("abort", onTurnStop, { once: true });
+      const limit = window.setTimeout(() => saying.abort(), VoiceDeadlines.speakingMs(line.length));
+      try {
+        const result = await speak(line, { language, signal: saying.signal, onLevel: (level) => update({ level }) });
+        if (signal.aborted || !result.silent) return;
+        update({ shown: line });
+        await new Promise((resolve) => setTimeout(resolve, Math.max(3_000, line.length * 60)));
+      } finally {
+        window.clearTimeout(limit);
+        signal.removeEventListener("abort", onTurnStop);
+      }
+    },
+    [update],
+  );
+
+  /** The solution changed as the words ask; false when they ask for no change, and are answered as before. */
+  const change = useCallback(
+    async (transcript: string, language: TutorLanguage, controller: AbortController): Promise<boolean> => {
+      if (!session) return false;
+      const { signal } = controller;
+      let starting: Promise<void> = Promise.resolve();
+      const outcome = await session.requestChange(transcript, {
+        signal,
+        onPlan: (plan) => {
+          onChanging?.();
+          const line = ChangeLines.starting(plan, language);
+          if (!line) return;
+          update({ phase: "speaking" });
+          starting = say(line, language, signal)
+            .catch(() => {})
+            .then(() => {
+              if (!signal.aborted) update({ phase: "thinking", level: 0, shown: null });
+            });
+        },
+      });
+      if (outcome.kind === "none") return false;
+      await starting;
+      if (signal.aborted) return true;
+      // A step written with more detail is then explained, as asking about it always was.
+      if (outcome.kind === "changed" && outcome.detail && explainDoubt) return false;
+      const line = ChangeLines.ending(outcome, language);
+      if (line) {
+        update({ phase: "speaking", shown: null });
+        await say(line, language, signal).catch(() => {});
+      }
+      if (!signal.aborted)
+        update({ ...idle, notice: outcome.kind === "failed" ? "Couldn’t reach LearnLayer. Try again." : null });
+      if (turn.current === controller) turn.current = null;
+      return true;
+    },
+    [session, say, update, onChanging, explainDoubt],
+  );
+
   /** The key is let go: what was said is sent at once. */
   const end = useCallback(async () => {
     const released = performance.now();
@@ -329,6 +391,8 @@ export function useVoiceTutor(
         return;
       }
       update({ heard: transcript });
+      if (await change(transcript, language, controller)) return;
+      if (controller.signal.aborted) return;
       // With the written solution on screen, the question is answered as a lesson, which has all of it to point at.
       if (explainDoubt?.(transcript, () => void ask(transcript))) {
         if (!controller.signal.aborted) update({ ...idle });
@@ -338,7 +402,7 @@ export function useVoiceTutor(
     } catch {
       if (!controller.signal.aborted) update({ ...idle, notice: "Couldn’t reach LearnLayer. Try again." });
     }
-  }, [session, update, explainDoubt, ask, respond]);
+  }, [session, update, change, explainDoubt, ask, respond]);
   useEffect(() => {
     endTurn.current = () => void end();
   }, [end]);
