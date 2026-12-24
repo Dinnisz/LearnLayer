@@ -143,45 +143,6 @@
       "alt": "A barra de ferramentas da LearnLayer está aberta por baixo do notch do Mac."
     }
   },
-  "technologies": {
-    "id": "tecnologias",
-    "title": "Tecnologias que usamos"
-  },
-  "requirements": {
-    "title": "Requisitos do sistema",
-    "rows": [
-      {
-        "label": "Mac",
-        "detail": "macOS 13+ · Apple Silicon (M1+)"
-      },
-      {
-        "label": "Windows",
-        "detail": "Windows 10 e 11"
-      },
-      {
-        "label": "Voz",
-        "detail": "Português de Portugal e inglês"
-      }
-    ]
-  },
-  "privacy": {
-    "title": "Os teus PDFs ficam no teu computador.",
-    "items": [
-      {
-        "h": "Só o exercício sai do computador.",
-        "p": "Para o explicar, o LearnLayer envia apenas esse excerto (o texto e, se for preciso, a imagem dessa zona) ao serviço de IA, sem o teu nome. O nosso servidor não guarda o texto."
-      },
-      {
-        "h": "A conta é só um email.",
-        "p": "Sem palavras-passe e sem perfil. Neste site, só os cookies de que a sessão precisa. Sem publicidade e sem rastreio na app."
-      },
-      {
-        "h": "É IA, e pode errar.",
-        "p": "O LearnLayer verifica as contas sempre que pode antes de mostrar uma resolução. Se um passo parecer errado, diz-nos."
-      }
-    ],
-    "more": "Ler a política de privacidade"
-  },
   "pricing": {
     "title": "Grátis para começar.",
     "monthly": "Mensal",
@@ -230,6 +191,7 @@
     "limitNote": "Se atingires um limite de créditos, podes continuar quando esse período renovar."
   },
   "faq": {
+    "privacyLink": "Ler a política de privacidade",
     "title": "Perguntas frequentes.",
     "items": [
       {
@@ -241,6 +203,11 @@
         "a": "Sim: fichas, manuais, sebentas, materiais de cursos e preparação para certificações. PDFs com texto selecionável dão os melhores resultados. Os digitalizados também funcionam, mas são mais lentos."
       },
       {
+        "id": "privacy",
+        "q": "Os meus PDFs saem do computador?",
+        "a": "Não. Para explicar um exercício, o LearnLayer envia só esse excerto (o texto e, se for preciso, a imagem dessa zona) ao serviço de IA, sem o teu nome. O nosso servidor não guarda o texto. Sem publicidade e sem rastreio na app."
+      },
+      {
         "q": "Funciona no Windows, iPad ou telemóvel?",
         "a": "No Windows 10 e 11 (64 bits) e no Mac com Apple Silicon (macOS 13 ou mais recente). No iPad e no telemóvel ainda não."
       },
@@ -250,13 +217,13 @@
       },
       {
         "q": "Posso cancelar?",
-        "a": "Sim, a qualquer momento. Manténs o acesso até ao fim do período pago e as tuas revisões ficam no teu Mac. Os preços incluem IVA e o pagamento é processado pela Paddle."
+        "a": "Sim, a qualquer momento. Manténs o acesso até ao fim do período pago e as tuas revisões ficam no teu computador. O pagamento é processado pela Paddle."
       }
     ]
   },
   "final": {
     "lead": "Descarrega o LearnLayer e clica na tua primeira pergunta.",
-    "body": "Para Windows e Mac · Grátis para começar."
+    "body": "macOS 13 ou mais recente (Apple Silicon) · Windows 10 e 11"
   },
   "footer": {
     "privacy": "Privacidade",

@@ -143,45 +143,6 @@
       "alt": "The LearnLayer toolbar expanded below the Mac notch."
     }
   },
-  "technologies": {
-    "id": "technologies",
-    "title": "Technologies we use"
-  },
-  "requirements": {
-    "title": "System requirements",
-    "rows": [
-      {
-        "label": "Mac",
-        "detail": "macOS 13+ · Apple Silicon (M1+)"
-      },
-      {
-        "label": "Windows",
-        "detail": "Windows 10 and 11"
-      },
-      {
-        "label": "Voice",
-        "detail": "European Portuguese and English"
-      }
-    ]
-  },
-  "privacy": {
-    "title": "Your PDFs stay on your computer.",
-    "items": [
-      {
-        "h": "Only the exercise leaves.",
-        "p": "To explain it, LearnLayer sends just that excerpt (its text and, if needed, an image of that area) to the AI service, without your name. Our server doesn’t store the text."
-      },
-      {
-        "h": "An email is the whole account.",
-        "p": "No passwords and no profile. On this site, only the cookies your session needs. No ads, and no tracking in the app."
-      },
-      {
-        "h": "It's AI, and it can be wrong.",
-        "p": "LearnLayer checks the maths where it can before it shows a solution. If a step looks wrong, tell us."
-      }
-    ],
-    "more": "Read the privacy policy"
-  },
   "pricing": {
     "title": "Free to start.",
     "monthly": "Monthly",
@@ -230,6 +191,7 @@
     "limitNote": "If you reach a credit limit, you can continue when that window resets."
   },
   "faq": {
+    "privacyLink": "Read the privacy policy",
     "title": "Frequently asked questions.",
     "items": [
       {
@@ -241,6 +203,11 @@
         "a": "Yes: worksheets, textbooks, lecture notes, handouts and certification materials. PDFs with selectable text work best. Scanned ones work too, but more slowly."
       },
       {
+        "id": "privacy",
+        "q": "Do my PDFs leave my computer?",
+        "a": "No. To explain an exercise, LearnLayer sends just that excerpt (its text and, if needed, an image of that area) to the AI service, without your name. Our server doesn’t store the text. No ads, and no tracking in the app."
+      },
+      {
         "q": "Does it work on Windows, iPad or phone?",
         "a": "On Windows 10 and 11 (64-bit) and on Macs with Apple Silicon (macOS 13 or later). Not on iPad or phones yet."
       },
@@ -250,13 +217,13 @@
       },
       {
         "q": "Can I cancel?",
-        "a": "Yes, at any time. You keep access until the end of the period you paid for, and your reviews stay on your Mac. Prices include VAT, and payment is handled by Paddle."
+        "a": "Yes, at any time. You keep access until the end of the period you paid for, and your reviews stay on your computer. Payment is handled by Paddle."
       }
     ]
   },
   "final": {
     "lead": "Download LearnLayer and click your first question.",
-    "body": "For Windows and Mac · Free to start."
+    "body": "macOS 13 or later (Apple Silicon) · Windows 10 and 11"
   },
   "footer": {
     "privacy": "Privacy",
