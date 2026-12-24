@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, loginPath, readHandoff } from "./accounts";
 import { clearSessionCookies, cookieSecure, corsHeaders, readCookie, sessionCookies } from "./cookies";
-import { currencyForCountry, loadConfig, type Currency, type PlanConfig } from "./config";
+import { currencyForCountry, loadConfig, taxIncludedIn, type Currency, type PlanConfig } from "./config";
 import {
   iso,
   randomCode,
@@ -23,7 +23,7 @@ import { canonicalEmail } from "./email";
 import { registerProdRoutes } from "./prod";
 import { clearOidcCache } from "./oidc";
 import { acceptPostedIdentity, appleConfigured, beginOAuth, finishApple, finishGoogle, googleConfigured, postedName, providerFlags } from "./oauth";
-import { applyPaddleNotification, cancelSubscription, createCheckout, createCustomerPortal, isSandboxPaddle, type PaddleNotification } from "./paddle";
+import { applyPaddleNotification, cancelSubscription, createCheckout, createCustomerPortal, gbpPriced, isSandboxPaddle, type PaddleNotification } from "./paddle";
 import { proxyModel, spendGateName } from "./proxy";
 import { repoFor, resetMemory } from "./db/repo";
 import type { Env, PlanId, Repo, Subscription, User } from "./types";
@@ -76,10 +76,9 @@ export function createApp(): Hono<{ Bindings: Env }> {
   app.get("/v1/plans", (c) => {
     const config = loadConfig(c.env);
     const requested = (c.req.query("currency") ?? "").toUpperCase();
-    const currency: Currency =
-      requested === "EUR" || requested === "USD" ? requested : currencyForCountry(c.req.header("cf-ipcountry"));
-    // EUR (EU): VAT-inclusive ("IVA incluído"). USD: tax added at checkout.
-    const taxIncluded = currency === "EUR";
+    const currency = chargeCurrency(c.env, requested, c.req.header("cf-ipcountry"));
+    // EUR and GBP: VAT-inclusive ("IVA incluído"). USD: tax added at checkout.
+    const taxIncluded = taxIncludedIn(currency);
     return c.json({
       currency,
       taxIncluded,
@@ -318,10 +317,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const plan = body.plan === "pro" ? "pro" : body.plan === "plus" || body.plan == null ? "plus" : null;
     if (!plan) return fail(c, 400, "bad_request", "Choose the Plus or Pro plan.");
     const requested = typeof body.currency === "string" ? body.currency.toUpperCase() : "";
-    const currency: Currency =
-      requested === "EUR" || requested === "USD"
-        ? requested
-        : currencyForCountry(c.req.header("cf-ipcountry"));
+    const currency = chargeCurrency(c.env, requested, c.req.header("cf-ipcountry"));
     // Changing between Plus and Pro goes through Paddle's portal, so one account never pays twice.
     if (opened.plan.id !== "free") return fail(c, 409, "already_subscribed", "You already have an active plan.");
     let promo: { code: string; discountId: string | null } | null = null;
@@ -449,6 +445,13 @@ export function createApp(): Hono<{ Bindings: Env }> {
   });
 
   return app;
+}
+
+/** A currency the caller asks for (EUR, USD, or GBP once priced), else the one for the visitor's country. */
+function chargeCurrency(env: Env, requested: string, country: string | undefined): Currency {
+  const gbp = gbpPriced(env);
+  if (requested === "EUR" || requested === "USD" || (requested === "GBP" && gbp)) return requested;
+  return currencyForCountry(country, { gbp });
 }
 
 function publicPlan(plan: PlanConfig, currency: Currency = "EUR", taxIncluded = true) {

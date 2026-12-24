@@ -48,13 +48,13 @@ const windows = ['month', 'week', 'day'] as const;
                   {discount > 0 && (
                     <span class="previous-price a">
                       <span class="visually-hidden">{p.regularPrice} </span>
-                      <s>{euro.format(plan.monthly)}</s>
+                      <s data-price={`${plan.id}:month`}>{euro.format(plan.monthly)}</s>
                     </span>
                   )}
                   <span class="current-price">
                     <span class="amount">
-                      <span class="m">{euro.format(plan.monthly)}</span>
-                      <span class="a">{euro.format(plan.annual / 12)}</span>
+                      <span class="m" data-price={`${plan.id}:month`}>{euro.format(plan.monthly)}</span>
+                      <span class="a" data-price={`${plan.id}:yearMonth`}>{euro.format(plan.annual / 12)}</span>
                     </span>
                     {plan.id !== 'free' && <span class="per">{p.perMonth}</span>}
                   </span>
@@ -62,7 +62,7 @@ const windows = ['month', 'week', 'day'] as const;
                 {plan.id !== 'free' && (
                   <p class="card-note">
                     <span class="m">{p.billedMonthly}</span>
-                    <span class="a">{p.billedAnnually.replace('{price}', euro.format(plan.annual))}</span>
+                    <span class="a">{p.billedAnnually.split('{price}')[0]}<span data-price={`${plan.id}:year`}>{euro.format(plan.annual)}</span>{p.billedAnnually.split('{price}')[1] ?? ''}</span>
                   </p>
                 )}
               </div>
@@ -118,6 +118,9 @@ const windows = ['month', 'week', 'day'] as const;
 </section>
 
 <script>
+  import { localizePrices } from '../scripts/local-prices';
+
+  void localizePrices();
   for (const section of document.querySelectorAll<HTMLElement>('[data-pricing]')) {
     const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-set]')];
     const links = section.querySelectorAll<HTMLAnchorElement>('a[data-plan]:not([data-plan="free"])');

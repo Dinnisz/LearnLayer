@@ -68,14 +68,17 @@ describe("provider tokens", () => {
     const me = await SELF.fetch("https://learnlayer.test/v1/me", { headers: { authorization: `Bearer ${first.accessToken}` } });
     const userId = (await me.json<{ user: { id: string; name: string | null } }>()).user.id;
 
-    const apple = await postIdentity("apple", { sub: "apple-ada", email, nonce: "nonce-ada", name: "Ada Lovelace" });
+    const appleToken = await identityToken("apple", { sub: "apple-ada", email, nonce: "nonce-ada" });
+    const apple = await postToken("apple", appleToken, "nonce-ada", "Ada Lovelace");
     expect(apple.status).toBe(200);
     const appleBody = await apple.json<{ accessToken: string; refreshToken: string; user: { id: string; name: string | null } }>();
     expect(appleBody.user.id).toBe(userId);
     expect(appleBody.user.name).toBe("Ada Lovelace");
     expect(appleBody.refreshToken).toBeTruthy();
 
-    const again = await postIdentity("apple", { sub: "apple-ada", email, nonce: "nonce-ada", name: "Someone Else" });
+    // The same token again. Signing a new one would carry a new iat when the second turns over, and so be a
+    // different token that the replay check rightly lets through.
+    const again = await postToken("apple", appleToken, "nonce-ada", "Someone Else");
     expect(again.status).toBe(401);
     expect(await again.json()).toMatchObject({ error: { code: "replayed" } });
 
@@ -332,7 +335,14 @@ async function postIdentity(
   provider: "apple" | "google",
   input: { sub: string; email?: string; nonce: string; name?: string; aud?: string; iss?: string; exp?: number; email_verified?: boolean | string },
 ) {
-  const token = await signJwt({
+  return postToken(provider, await identityToken(provider, input), input.nonce, input.name);
+}
+
+function identityToken(
+  provider: "apple" | "google",
+  input: { sub: string; email?: string; nonce: string; aud?: string; iss?: string; exp?: number; email_verified?: boolean | string },
+): Promise<string> {
+  return signJwt({
     iss: input.iss ?? "https://appleid.apple.com",
     aud: input.aud ?? (provider === "google" ? clientId : bundleId),
     sub: input.sub,
@@ -341,10 +351,13 @@ async function postIdentity(
     nonce: input.nonce,
     exp: input.exp,
   });
+}
+
+function postToken(provider: "apple" | "google", token: string, nonce: string, name?: string) {
   return SELF.fetch(`https://learnlayer.test/v1/auth/${provider}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ identityToken: token, nonce: input.nonce, name: input.name, deviceName: "Test Mac" }),
+    body: JSON.stringify({ identityToken: token, nonce, name, deviceName: "Test Mac" }),
   });
 }
 

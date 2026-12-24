@@ -101,11 +101,12 @@ describe("health and plans", () => {
     expect((body as { taxMode?: string }).taxMode).toBe("external");
     expect(body.plans.map((plan) => plan.id)).toEqual(["free", "plus", "pro"]);
     const plus = body.plans.find((plan) => plan.id === "plus");
-    expect(plus?.monthlyPriceCents).toBe(2300);
+    // USD prices come from wrangler.toml: 19,99 $ and 44,99 $, tax added at checkout.
+    expect(plus?.monthlyPriceCents).toBe(1999);
     expect(plus?.yearlyPriceCents).toBeNull(); // closed in vitest bindings
     const pro = body.plans.find((plan) => plan.id === "pro");
-    expect(pro?.monthlyPriceCents).toBe(5000);
-    expect(pro?.yearlyPriceCents).toBe(48000);
+    expect(pro?.monthlyPriceCents).toBe(4499);
+    expect(pro?.yearlyPriceCents).toBe(44900);
     expect(pro?.monthlyCreditLimit).toBe(1600);
     expect(pro?.dailyCreditLimit).toBe(160);
     expect(pro?.weeklyCreditLimit).toBe(400);
@@ -117,6 +118,14 @@ describe("health and plans", () => {
     expect(body.currency).toBe("EUR");
     expect(body.taxIncluded).toBe(true);
     expect(body.taxMode).toBe("internal");
+  });
+
+  it("picks pounds with VAT included for the UK", async () => {
+    const response = await SELF.fetch("https://learnlayer.test/v1/plans", { headers: { "cf-ipcountry": "GB" } });
+    const body = await response.json<{ currency: string; taxIncluded: boolean; plans: Array<{ id: string; monthlyPriceCents: number }> }>();
+    expect(body.currency).toBe("GBP");
+    expect(body.taxIncluded).toBe(true);
+    expect(body.plans.find((plan) => plan.id === "plus")?.monthlyPriceCents).toBe(1999);
   });
 
   it("publishes USD prices as tax-exclusive when currency=USD", async () => {

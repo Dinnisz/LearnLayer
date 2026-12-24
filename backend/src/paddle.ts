@@ -70,6 +70,10 @@ export function priceFor(
   interval: "month" | "year",
   currency: Currency = "EUR",
 ): string | undefined {
+  if (currency === "GBP") {
+    if (plan === "pro") return interval === "year" ? env.PADDLE_PRICE_GBP_PRO_YEARLY : env.PADDLE_PRICE_GBP_PRO_MONTHLY;
+    return interval === "year" ? env.PADDLE_PRICE_GBP_YEARLY : env.PADDLE_PRICE_GBP_MONTHLY;
+  }
   if (currency === "USD") {
     if (plan === "pro") return interval === "year" ? env.PADDLE_PRICE_USD_PRO_YEARLY : env.PADDLE_PRICE_USD_PRO_MONTHLY;
     return interval === "year" ? env.PADDLE_PRICE_USD_YEARLY : env.PADDLE_PRICE_USD_MONTHLY;
@@ -78,7 +82,7 @@ export function priceFor(
   return interval === "year" ? env.PADDLE_PRICE_YEARLY : env.PADDLE_PRICE_MONTHLY;
 }
 
-/** Which plan a Paddle price id buys, or null for any other price. Maps all 8 EUR+USD ids. */
+/** Which plan a Paddle price id buys, or null for any other price. Maps the EUR, USD and GBP ids. */
 export function planForPrice(env: Env, priceId: string | undefined): PaidPlanId | null {
   if (!priceId) return null;
   const pro = [
@@ -86,12 +90,16 @@ export function planForPrice(env: Env, priceId: string | undefined): PaidPlanId 
     env.PADDLE_PRICE_PRO_YEARLY,
     env.PADDLE_PRICE_USD_PRO_MONTHLY,
     env.PADDLE_PRICE_USD_PRO_YEARLY,
+    env.PADDLE_PRICE_GBP_PRO_MONTHLY,
+    env.PADDLE_PRICE_GBP_PRO_YEARLY,
   ];
   const plus = [
     env.PADDLE_PRICE_MONTHLY,
     env.PADDLE_PRICE_YEARLY,
     env.PADDLE_PRICE_USD_MONTHLY,
     env.PADDLE_PRICE_USD_YEARLY,
+    env.PADDLE_PRICE_GBP_MONTHLY,
+    env.PADDLE_PRICE_GBP_YEARLY,
   ];
   if (pro.includes(priceId)) return "pro";
   if (plus.includes(priceId)) return "plus";
@@ -325,4 +333,11 @@ export async function refundLatest(env: Env, subscriptionId: string | null, reas
   } catch {
     return { ok: false, reason: "failed" };
   }
+}
+
+/** The pound prices are in use only once all four ids are set. */
+export function gbpPriced(env: Env): boolean {
+  return Boolean(
+    env.PADDLE_PRICE_GBP_MONTHLY && env.PADDLE_PRICE_GBP_YEARLY && env.PADDLE_PRICE_GBP_PRO_MONTHLY && env.PADDLE_PRICE_GBP_PRO_YEARLY,
+  );
 }

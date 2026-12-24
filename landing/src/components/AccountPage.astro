@@ -93,8 +93,8 @@ const copy = {
         <h3>{page.upgradeTitle}</h3>
         <p class="muted">{page.upgradeBody.replace('{plus}', copy.credits.plus).replace('{pro}', copy.credits.pro)}</p>
         <div class="actions">
-          <a class="button" href={copy.checkoutPlus}>{page.upgradePlus.replace('{price}', copy.prices.plus.month)}</a>
-          <a class="button is-ink" href={copy.checkoutPro}>{page.upgradePro.replace('{price}', copy.prices.pro.month)}</a>
+          <a class="button" href={copy.checkoutPlus}>{page.upgradePlus.split('{price}')[0]}<span data-price="plus:month">{copy.prices.plus.month}</span>{page.upgradePlus.split('{price}')[1] ?? ''}</a>
+          <a class="button is-ink" href={copy.checkoutPro}>{page.upgradePro.split('{price}')[0]}<span data-price="pro:month">{copy.prices.pro.month}</span>{page.upgradePro.split('{price}')[1] ?? ''}</a>
           <a class="link" href={copy.pricing}>{page.comparePlans}</a>
         </div>
       </article>
@@ -130,6 +130,7 @@ const copy = {
 
 <script>
   import { api, errorCode, fill, paddleHost, readCopy } from '../scripts/api';
+  import { localizePrices, localPrice } from '../scripts/local-prices';
 
   type Window = { usedUsdMicros: number; limitUsdMicros: number; resetsAt: string };
   type Me = {
@@ -283,6 +284,15 @@ const copy = {
   });
 
   const load = async () => {
+    // The plan's price in the visitor's currency, as the checkout charges it (euros in the euro area, pounds in the UK, USD elsewhere).
+    const local = await localizePrices(copy.lang);
+    if (local && local.currency !== 'EUR') {
+      for (const plan of ['plus', 'pro'] as const) {
+        for (const interval of ['month', 'year'] as const) {
+          copy.prices[plan][interval] = localPrice(local, copy.lang, plan, interval) ?? copy.prices[plan][interval];
+        }
+      }
+    }
     const response = await api('/v1/me');
     if (!response.ok) {
       signedOut();
