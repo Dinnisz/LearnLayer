@@ -35,6 +35,7 @@ export default defineWorkersConfig({
             RATE_USER_PER_MINUTE: "1000",
             RATE_IP_PER_MINUTE: "1000",
             AUTH_PER_HOUR: "100",
+            AUTH_IP_PER_HOUR: "20",
             SITE_ORIGIN: "https://learnlayer.test",
             GOOGLE_CLIENT_ID: "123-abc.apps.googleusercontent.com",
             GOOGLE_CLIENT_SECRET: "google-test-secret",

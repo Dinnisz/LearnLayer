@@ -668,7 +668,7 @@
     "errors": {
       "not_configured": "Este início de sessão ainda não está configurado.",
       "bad_code": "Esse código não serviu. Tenta outra vez.",
-      "rate_limited": "Demasiadas tentativas. Espera um minuto.",
+      "rate_limited": "Demasiadas tentativas. Espera um pouco e tenta outra vez.",
       "expired": "Esse início de sessão expirou. Tenta outra vez.",
       "replayed": "Esse início de sessão já foi usado. Tenta outra vez.",
       "unverified": "Esse e-mail ainda não está confirmado.",

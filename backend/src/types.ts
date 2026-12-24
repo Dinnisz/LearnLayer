@@ -62,6 +62,7 @@ export interface Env {
   RATE_USER_PER_MINUTE?: string;
   RATE_IP_PER_MINUTE?: string;
   AUTH_PER_HOUR?: string;
+  AUTH_IP_PER_HOUR?: string;
   SITE_ORIGIN?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

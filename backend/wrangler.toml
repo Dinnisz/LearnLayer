@@ -43,6 +43,7 @@ SPEND_KILL_SWITCH = "0"
 RATE_USER_PER_MINUTE = "30"
 RATE_IP_PER_MINUTE = "90"
 AUTH_PER_HOUR = "8"
+AUTH_IP_PER_HOUR = "60"
 # Public ids stay empty until they are set in the dashboard or in .dev.vars.
 # A real value in git would point every deploy at one person’s OAuth client.
 SITE_ORIGIN = "https://getlearnlayer.com"

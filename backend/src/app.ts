@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, readHandoff } from "./accounts";
+import { appRedirectFor, configuredDownload, createWebSession, exchangeAppCode, issueSession, linkSignIn, loginPath, readHandoff } from "./accounts";
 import { clearSessionCookies, cookieSecure, corsHeaders, readCookie, sessionCookies } from "./cookies";
 import { currencyForCountry, loadConfig, type Currency, type PlanConfig } from "./config";
 import {
@@ -100,7 +100,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (!email) return fail(c, 400, "bad_email", "Enter the email address you want to use.");
     const config = loadConfig(c.env);
     const ip = c.req.header("cf-connecting-ip") ?? "local";
-    const ipLimit = await postGate(c.env, `auth-ip:${ip}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
+    const ipLimit = await postGate(c.env, `email-ip:${ip}`, "/rate", { limit: config.authIpPerHour, windowMs: 60 * 60 * 1000 });
     if (!ipLimit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
     const emailLimit = await postGate(c.env, `auth:${canonicalEmail(email)}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
     if (!emailLimit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Wait a minute and try again.");
@@ -244,7 +244,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
   app.post("/v1/auth/web/email/verify", async (c) => {
     const secret = requireSecret(c.env);
     if (secret instanceof Response) return secret;
-    const limited = await limitAuth(c);
+    const limited = await limitAuth(c, "web-verify");
     if (limited) return limited;
     const body = await readJson(c);
     const email = normalizeEmail(body.email);
@@ -282,7 +282,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
   app.post("/v1/auth/app/token", async (c) => {
     const secret = requireSecret(c.env);
     if (secret instanceof Response) return secret;
-    const limited = await limitAuth(c);
+    const limited = await limitAuth(c, "app-token");
     if (limited) return limited;
     const body = await readJson(c);
     const code = typeof body.code === "string" ? body.code : "";
@@ -666,10 +666,14 @@ function setCookies(c: AuthContext, cookies: string[]) {
   for (const cookie of cookies) c.header("Set-Cookie", cookie, { append: true });
 }
 
-async function limitAuth(c: AuthContext): Promise<Response | null> {
+// Each step of a sign-in has its own bucket, so one person signing in (start, verify, app token) doesn't spend
+// three attempts of one bucket, and a classroom behind one IP can still sign in.
+type AuthStep = "oauth" | "identity" | "web-verify" | "app-token";
+
+async function limitAuth(c: AuthContext, step: AuthStep): Promise<Response | null> {
   const config = loadConfig(c.env);
   const ip = c.req.header("cf-connecting-ip") ?? "local";
-  const limit = await postGate(c.env, `auth-ip:${ip}`, "/rate", { limit: config.authPerHour, windowMs: 60 * 60 * 1000 });
+  const limit = await postGate(c.env, `${step}-ip:${ip}`, "/rate", { limit: config.authIpPerHour, windowMs: 60 * 60 * 1000 });
   // The window is an hour: the message says so rather than "a minute".
   if (!limit.ok) return fail(c, 429, "rate_limited", "Too many sign-in attempts. Try again in an hour.");
   return null;
@@ -678,9 +682,23 @@ async function limitAuth(c: AuthContext): Promise<Response | null> {
 async function startProvider(c: AuthContext, provider: "apple" | "google") {
   const secret = requireSecret(c.env);
   if (secret instanceof Response) return secret;
-  const limited = await limitAuth(c);
-  if (limited) return limited;
   const url = new URL(c.req.url);
+  const limited = await limitAuth(c, "oauth");
+  if (limited) {
+    // A browser that follows the button lands back on the sign-in page with a message, not on raw JSON.
+    if ((c.req.header("accept") ?? "").includes("text/html")) {
+      // Keep the app hand-off, so the next try from that page still opens the app.
+      const back = new URLSearchParams();
+      for (const key of ["next", "code_challenge", "app_state", "redirect_uri"]) {
+        const value = url.searchParams.get(key);
+        if (value) back.set(key, value);
+      }
+      back.set("error", "rate_limited");
+      back.set("provider", provider);
+      return c.redirect(`${loginPath(url.searchParams.get("lang"))}?${back.toString()}`, 302);
+    }
+    return limited;
+  }
   const result = await beginOAuth(
     c.env,
     repoFor(c.env),
@@ -716,7 +734,7 @@ async function postedIdentity(c: AuthContext, provider: "apple" | "google") {
   }
   const secret = requireSecret(c.env);
   if (secret instanceof Response) return secret;
-  const limited = await limitAuth(c);
+  const limited = await limitAuth(c, "identity");
   if (limited) return limited;
   const body = await readJson(c);
   const token = typeof body.identityToken === "string" ? body.identityToken : typeof body.idToken === "string" ? body.idToken : "";
