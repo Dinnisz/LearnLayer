@@ -25,7 +25,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql", "0008_deleted_usage.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql", "0008_deleted_usage.sql", "0009_promo_signups.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -182,10 +182,22 @@ describe("postgres repo on real Postgres", () => {
     await repo.recordPromoPayment(pay);
     await repo.recordPromoPayment(pay);
     await repo.recordPromoPayment({ ...pay, transactionId: "txn_2", currency: "USD", totalCents: 899 });
+    await repo.countPromoSignup("ANA20", now);
+    await repo.countPromoSignup("ANA20", now);
+    await repo.countPromoSignup("ANA20", new Date(now.getTime() + 86400000));
+    await repo.countPromoSignup("NOPE99", now);
     await repo.setPromoCodeActive("ANA20", false);
+    await repo.countPromoSignup("ANA20", now);
     expect(await repo.adminPromoStats()).toMatchObject([
-      { code: "ANA20", active: false, customers: 1, payments: 2, revenue: [{ currency: "EUR", cents: 799 }, { currency: "USD", cents: 899 }] },
+      { code: "ANA20", active: false, signups: 3, customers: 1, payments: 2, revenue: [{ currency: "EUR", cents: 799 }, { currency: "USD", cents: 899 }] },
     ]);
+  });
+
+  it("still lists codes on a database without the signups table", async () => {
+    await db.exec("alter table promo_signups rename to promo_signups_away");
+    expect((await repo.adminPromoStats())[0]).toMatchObject({ code: "ANA20", signups: null, customers: 1 });
+    await expect(repo.countPromoSignup("ANA20", now)).rejects.toThrow();
+    await db.exec("alter table promo_signups_away rename to promo_signups");
   });
 
   it("keeps an erased account's month against its mailbox, without the user (ronda 2, M1)", async () => {

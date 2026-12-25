@@ -547,7 +547,7 @@ import '../styles/global.css';
 
       type PromoCodeRow = {
         code: string; label: string; percent: number; months: number | null; active: boolean; inPaddle: boolean;
-        createdAt: string; customers: number; payments: number; revenue: Array<{ currency: string; cents: number }>;
+        createdAt: string; signups: number | null; customers: number; payments: number; revenue: Array<{ currency: string; cents: number }>;
       };
 
       const money = (cents: number, currency: string) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency }).format(cents / 100);
@@ -594,6 +594,7 @@ import '../styles/global.css';
             el('strong', {}, c.code),
             c.label,
             `${c.percent} % · ${lasts(c.months)}`,
+            c.signups == null ? '—' : int(c.signups),
             int(c.customers),
             int(c.payments),
             c.revenue.length ? c.revenue.map((r) => money(r.cents, r.currency)).join(' + ') : '—',
@@ -603,7 +604,7 @@ import '../styles/global.css';
         });
         $('[data-codes]').replaceChildren(
           codes.length
-            ? table(['Código', 'Para', 'Desconto', 'Clientes', 'Pagamentos', 'Receita', 'Estado', ''], rows, [3, 4, 5])
+            ? table(['Código', 'Para', 'Desconto', 'Registos', 'Clientes', 'Pagamentos', 'Receita', 'Estado', ''], rows, [3, 4, 5, 6])
             : el('p', { className: 'muted' }, 'Ainda sem códigos.'),
           el('div', { className: 'actions-box' }, form),
         );

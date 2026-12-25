@@ -81,6 +81,7 @@ export class MemoryRepo implements Repo {
   feedback: Feedback[] = [];
   promoCodes: PromoCode[] = [];
   promoPayments: PromoPayment[] = [];
+  promoSignups = new Map<string, number>();
 
   /** Usage before a reset no longer counts toward the caps. */
   private counts(row: UsageEntry): boolean {
@@ -113,6 +114,7 @@ export class MemoryRepo implements Repo {
     this.feedback = [];
     this.promoCodes = [];
     this.promoPayments = [];
+    this.promoSignups.clear();
   }
 
   async findUserByEmail(email: string): Promise<User | null> {
@@ -496,6 +498,11 @@ export class MemoryRepo implements Repo {
     this.promoPayments.push(payment);
   }
 
+  async countPromoSignup(code: string, _now: Date): Promise<void> {
+    if (!this.promoCodes.some((row) => row.code === code && row.active)) return;
+    this.promoSignups.set(code, (this.promoSignups.get(code) ?? 0) + 1);
+  }
+
   async adminPromoStats(): Promise<PromoStats[]> {
     return [...this.promoCodes]
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -505,6 +512,7 @@ export class MemoryRepo implements Repo {
         for (const p of payments) revenue.set(p.currency, (revenue.get(p.currency) ?? 0) + p.totalCents);
         return {
           ...code,
+          signups: this.promoSignups.get(code.code) ?? 0,
           customers: new Set(payments.map((p) => p.userId ?? `gone:${p.transactionId}`)).size,
           payments: payments.length,
           revenue: [...revenue].sort(([a], [b]) => a.localeCompare(b)).map(([currency, cents]) => ({ currency, cents })),

@@ -70,7 +70,7 @@ export async function linkSignIn(
     name: string | null;
     now: Date;
   },
-): Promise<{ ok: true; user: User } | { ok: false; code: "need_email" | "unverified" | "bad_token" }> {
+): Promise<{ ok: true; user: User; created: boolean } | { ok: false; code: "need_email" | "unverified" | "bad_token" }> {
   const subject = input.subject.trim();
   if (!subject || subject.length > 255) return { ok: false, code: "bad_token" };
   const existing = await repo.findIdentity(input.provider, subject);
@@ -78,11 +78,12 @@ export async function linkSignIn(
     const user = await repo.findUserById(existing.userId);
     if (!user) return { ok: false, code: "bad_token" };
     if (input.name) await repo.setDisplayNameIfEmpty(user.id, input.name);
-    return { ok: true, user: (await repo.findUserById(user.id)) ?? user };
+    return { ok: true, user: (await repo.findUserById(user.id)) ?? user, created: false };
   }
   if (!input.emailVerified) return { ok: false, code: "unverified" };
   if (!input.email) return { ok: false, code: "need_email" };
   let user = await repo.findUserByEmail(input.email);
+  const created = !user;
   if (!user) {
     user = { id: randomId(), email: input.email, displayName: input.name, createdAt: input.now };
     await repo.insertUser(user);
@@ -102,9 +103,9 @@ export async function linkSignIn(
     const winner = await repo.findIdentity(input.provider, subject);
     const owner = winner ? await repo.findUserById(winner.userId) : null;
     if (!owner) return { ok: false, code: "bad_token" };
-    return { ok: true, user: owner };
+    return { ok: true, user: owner, created: false };
   }
-  return { ok: true, user };
+  return { ok: true, user, created };
 }
 
 export async function issueSession(

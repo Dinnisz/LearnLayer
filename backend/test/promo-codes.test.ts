@@ -1,7 +1,7 @@
 import { fetchMock, SELF } from "cloudflare:test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MemoryRepo } from "../src/db/memory";
-import { normalizeCode } from "../src/growth";
+import { countSignup, normalizeCode } from "../src/growth";
 import { applyPaddleNotification, createPaddleDiscount, setPaddleDiscountActive } from "../src/paddle";
 import type { Env } from "../src/types";
 
@@ -28,11 +28,11 @@ async function code(email: string): Promise<string> {
   return (await mailbox.json<{ code: string }>()).code;
 }
 
-async function webSignIn(email: string): Promise<{ cookie: string; csrf: string }> {
+async function webSignIn(email: string, promo?: string): Promise<{ cookie: string; csrf: string }> {
   const verified = await SELF.fetch(`${base}/v1/auth/web/email/verify`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, code: await code(email) }),
+    body: JSON.stringify({ email, code: await code(email), promo }),
   });
   const cookie = (verified.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
   const csrf = decodeURIComponent(cookie.split("; ").find((p) => p.startsWith("ll_csrf="))?.slice(8) ?? "");
@@ -96,6 +96,30 @@ describe("influencer codes", () => {
 
     // Only the site's admin session can make codes.
     expect((await SELF.fetch(`${base}/v1/admin/codes`, { method: "POST", headers: { authorization: `Bearer ${student.accessToken}` }, body: "{}" })).status).toBe(404);
+  });
+
+  it("counts new accounts per code, once per account, and only for live codes", async () => {
+    const admin = await webSignIn(ADMIN);
+    for (const name of ["ANA20", "RUI20"]) await asAdmin(admin, "/v1/admin/codes", { code: name, label: name, percent: 20, months: 3 });
+    await asAdmin(admin, "/v1/admin/codes/RUI20/active", { active: false });
+
+    await webSignIn("new1@example.com", "ana20");
+    await webSignIn("new2@example.com", "ANA20");
+    await webSignIn("new1@example.com", "ANA20"); // signs in again: not a new account
+    await webSignIn("new3@example.com"); // no code
+    // A code that is off, unknown or malformed never gets in the way of the sign-in.
+    for (const [i, bad] of ["RUI20", "NOPE99", "<script>"].entries()) {
+      expect((await webSignIn(`other${i}@example.com`, bad)).cookie).toContain("ll_session=");
+    }
+
+    const growth = await (await asAdmin(admin, "/v1/admin/growth")).json<{ codes: Array<{ code: string; signups: number }> }>();
+    expect(Object.fromEntries(growth.codes.map((c) => [c.code, c.signups]))).toEqual({ ANA20: 2, RUI20: 0 });
+  });
+
+  it("signs people in even when the count can't be written", async () => {
+    const repo = new MemoryRepo();
+    repo.countPromoSignup = () => Promise.reject(new Error("relation does not exist"));
+    await expect(countSignup(repo, "ANA20", new Date())).resolves.toBeUndefined();
   });
 
   it("normalizes codes", () => {

@@ -16,7 +16,7 @@ import {
 import { clearFlagsCache, postGate } from "./gate";
 import { registerAdminRoutes } from "./admin";
 import { registerClientErrorRoutes } from "./clientErrors";
-import { normalizeCode, registerGrowthRoutes } from "./growth";
+import { countSignup, normalizeCode, registerGrowthRoutes } from "./growth";
 import { checkCostAlerts, testOutbox } from "./alerts";
 import { alert, emailDomain, log } from "./log";
 import { canonicalEmail } from "./email";
@@ -283,6 +283,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (!(await repo.consumeCodeOnce(row.id, now))) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
     const linked = await linkSignIn(repo, { provider: "email", subject: email, email, emailVerified: true, name: null, now });
     if (!linked.ok) return fail(c, 400, "bad_code", "That code didn’t work. Try again.");
+    if (linked.created) await countSignup(repo, body.promo, now);
     const web = await createWebSession(repo, linked.user.id, secret, now);
     const redirect = await appRedirectFor(repo, linked.user, handoff, secret, now);
     setCookies(c, sessionCookies(web.secret, web.csrf, cookieSecure(c.env, c.req.url)));
@@ -784,6 +785,7 @@ async function startProvider(c: AuthContext, provider: "apple" | "google") {
       codeChallenge: url.searchParams.get("code_challenge"),
       appState: url.searchParams.get("app_state"),
       redirectUri: url.searchParams.get("redirect_uri"),
+      promo: url.searchParams.get("promo"),
     },
     c.req.url,
     new Date(),

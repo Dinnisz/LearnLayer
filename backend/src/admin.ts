@@ -438,6 +438,7 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     active: s.active,
     inPaddle: !!s.paddleDiscountId,
     createdAt: iso(s.createdAt),
+    signups: s.signups,
     customers: s.customers,
     payments: s.payments,
     revenue: s.revenue,
@@ -610,7 +611,7 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
     if ((await admin.repo.createPromoCode(row)) === "exists") return h.fail(c, 409, "code_exists", "That code already exists.");
     await record(admin.repo, admin.userId, null, "code.create", { code, label, percent, months, paddleDiscountId: created.discountId });
     log("admin.code_created", { code, percent, months, paddle: !!created.discountId });
-    return c.json({ code: publicCode({ ...row, customers: 0, payments: 0, revenue: [] }) });
+    return c.json({ code: publicCode({ ...row, signups: 0, customers: 0, payments: 0, revenue: [] }) });
   });
 
   app.post("/v1/admin/codes/:code/active", async (c) => {

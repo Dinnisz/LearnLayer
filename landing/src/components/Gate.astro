@@ -65,10 +65,14 @@ const copy = {
 
 <script>
   import { api, errorCode, handoffQuery, readCopy, safeNext } from '../scripts/api';
+  import { savedCode } from '../scripts/promo';
 
   const copy = readCopy<{ errors: Record<string, string>; sent: string; account: string; lang: string }>("gate-copy");
   const params = handoffQuery();
   params.set("lang", copy.lang === "en" ? "en" : "pt");
+  // An influencer code counts the new account for whoever shared it.
+  const promo = savedCode();
+  if (promo) params.set("promo", promo);
   for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-provider]")) {
     const provider = link.dataset.provider;
     link.href = `/v1/auth/${provider}/start?${params.toString()}`;
@@ -155,6 +159,7 @@ const copy = {
       const code = String(data.get("code") ?? "").trim();
       const current = new URLSearchParams(location.search);
       const payload: Record<string, string> = { email, code };
+      if (promo) payload.promo = promo;
       if (current.get("code_challenge")) payload.codeChallenge = current.get("code_challenge") ?? "";
       if (current.get("state")) payload.appState = current.get("state") ?? "";
       if (current.get("redirect_uri")) payload.redirectUri = current.get("redirect_uri") ?? "";

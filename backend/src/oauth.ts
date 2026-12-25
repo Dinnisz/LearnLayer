@@ -11,6 +11,7 @@ import {
   type TokenBody,
 } from "./accounts";
 import { loadConfig } from "./config";
+import { countSignup, normalizeCode } from "./growth";
 import { randomToken, sha256Hex } from "./crypto";
 import { emailDomain, log } from "./log";
 import { cleanName, nonceMatches, verifyOidcToken, type OidcClaims } from "./oidc";
@@ -45,6 +46,8 @@ interface StartInput {
   codeChallenge?: unknown;
   appState?: unknown;
   redirectUri?: unknown;
+  /** The influencer code the visitor came with, if any. */
+  promo?: unknown;
 }
 
 export async function beginOAuth(
@@ -74,7 +77,9 @@ export async function beginOAuth(
     };
   }
   const origin = publicOrigin(env, requestUrl);
-  const state = randomToken(24);
+  // The influencer code travels in the state, which only counts if its hash was stored here: no cookie, no column.
+  const promo = normalizeCode(input.promo);
+  const state = promo ? `${randomToken(24)}.${promo}` : randomToken(24);
   const nonce = randomToken(24);
   const verifier = provider === "google" ? randomToken(32) : null;
   await repo.insertOAuthState({
@@ -93,6 +98,10 @@ export async function beginOAuth(
     ? await googleAuthorizeURL(env, origin, state, nonce, verifier ?? "")
     : appleAuthorizeURL(env, origin, state, nonce);
   return { ok: true, url };
+}
+
+function promoFromState(state: string): string | null {
+  return state.split(".")[1] ?? null;
 }
 
 export interface BrowserSuccess {
@@ -122,6 +131,7 @@ export async function finishGoogle(
   if (!idToken) return { ok: false, location: `${loginPath(stored.lang)}?error=bad_token&provider=google` };
   const accepted = await acceptIdentity(env, repo, secret, "google", idToken, stored.nonce, null, now);
   if (!accepted.ok) return { ok: false, location: `${loginPath(stored.lang)}?error=${accepted.code}&provider=google` };
+  if (accepted.created) await countSignup(repo, promoFromState(state), now);
   const session = await createWebSession(repo, accepted.user.id, secret, now);
   const handoff: Handoff = {
     codeChallenge: stored.codeChallenge,
@@ -149,6 +159,7 @@ export async function finishApple(
   if (!state || !idToken || !stored || stored.provider !== "apple") return { ok: false, location: `${loginPath(lang)}?error=bad_token&provider=apple` };
   const accepted = await acceptIdentity(env, repo, secret, "apple", idToken, stored.nonce, nameFromAppleForm(form.user), now);
   if (!accepted.ok) return { ok: false, location: `${loginPath(lang)}?error=${accepted.code}&provider=apple` };
+  if (accepted.created) await countSignup(repo, promoFromState(state), now);
   const session = await createWebSession(repo, accepted.user.id, secret, now);
   const appUrl = await appRedirectFor(repo, accepted.user, {
     codeChallenge: stored.codeChallenge,
@@ -194,7 +205,7 @@ async function acceptIdentity(
   nonce: string | null,
   name: string | null,
   now: Date,
-): Promise<{ ok: true; user: import("./types").User } | { ok: false; status: number; code: string; message: string }> {
+): Promise<{ ok: true; user: import("./types").User; created: boolean } | { ok: false; status: number; code: string; message: string }> {
   const audiences = provider === "google" ? [env.GOOGLE_CLIENT_ID?.trim() ?? ""].filter(Boolean) : appleAudiences(env);
   const verified = await verifyOidcToken(token, {
     jwksUrl: provider === "google" ? googleCerts : appleCerts,
@@ -239,7 +250,7 @@ async function acceptIdentity(
         : "That sign-in didn’t work. Try again.";
     return { ok: false, status: 401, code, message };
   }
-  return { ok: true, user: linked.user };
+  return { ok: true, user: linked.user, created: linked.created };
 }
 
 function providerEmail(

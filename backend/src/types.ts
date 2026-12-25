@@ -351,6 +351,8 @@ export interface PromoPayment {
 }
 
 export interface PromoStats extends PromoCode {
+  /** Accounts created with the code; null while migration 0009 is missing. */
+  signups: number | null;
   customers: number;
   payments: number;
   revenue: Array<{ currency: string; cents: number }>;
@@ -375,6 +377,8 @@ export interface Repo {
   findPromoCodeByDiscount(discountId: string): Promise<PromoCode | null>;
   setPromoCodeActive(code: string, active: boolean): Promise<void>;
   recordPromoPayment(payment: PromoPayment): Promise<void>;
+  /** Adds one new account to an active code's count for the day. An unknown or inactive code is ignored. */
+  countPromoSignup(code: string, now: Date): Promise<void>;
   adminPromoStats(): Promise<PromoStats[]>;
   adminRecordAction(action: AdminAction): Promise<void>;
   adminListActions(targetUserId: string | null, limit: number): Promise<AdminAction[]>;
