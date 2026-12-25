@@ -1057,7 +1057,7 @@ function Plan({ voice }: ScreenProps) {
       <button
         type="button"
         className="onboarding-plan upgrade"
-        onClick={() => (id === "pro" && currentID === "plus" ? model.openAccountSite() : model.upgrade(id))}
+        onClick={() => (id === "pro" && currentID === "plus" ? model.openProUpgrade() : model.upgrade(id))}
       >
         {body(title, cents, true, count, note)}
       </button>

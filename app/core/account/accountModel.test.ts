@@ -282,10 +282,12 @@ describe("AccountModel plan and usage", () => {
     model.upgradeMonthly();
     model.upgrade("pro");
     model.openAccountSite();
+    model.openProUpgrade();
     expect(opened).toEqual([
       "https://site.test/checkout?interval=month&plan=plus",
       "https://site.test/checkout?interval=month&plan=pro",
       "https://site.test/account",
+      "https://site.test/account?upgrade=pro",
     ]);
   });
 

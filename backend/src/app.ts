@@ -23,7 +23,19 @@ import { canonicalEmail } from "./email";
 import { registerProdRoutes } from "./prod";
 import { clearOidcCache } from "./oidc";
 import { acceptPostedIdentity, appleConfigured, beginOAuth, finishApple, finishGoogle, googleConfigured, postedName, providerFlags } from "./oauth";
-import { applyPaddleNotification, cancelSubscription, createCheckout, createCustomerPortal, gbpPriced, isSandboxPaddle, type PaddleNotification } from "./paddle";
+import {
+  applyPaddleNotification,
+  applySubscriptionState,
+  cancelSubscription,
+  createCheckout,
+  createCustomerPortal,
+  gbpPriced,
+  isSandboxPaddle,
+  previewUpgradeToPro,
+  upgradeToPro,
+  type PaddleNotification,
+  type UpgradeFailure,
+} from "./paddle";
 import { proxyModel, spendGateName } from "./proxy";
 import { repoFor, resetMemory } from "./db/repo";
 import type { Env, PlanId, Repo, Subscription, User } from "./types";
@@ -318,7 +330,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
     if (!plan) return fail(c, 400, "bad_request", "Choose the Plus or Pro plan.");
     const requested = typeof body.currency === "string" ? body.currency.toUpperCase() : "";
     const currency = chargeCurrency(c.env, requested, c.req.header("cf-ipcountry"));
-    // Changing between Plus and Pro goes through Paddle's portal, so one account never pays twice.
+    // Plus to Pro changes the subscription that exists (/v1/billing/upgrade), so one account never pays twice.
     if (opened.plan.id !== "free") return fail(c, 409, "already_subscribed", "You already have an active plan.");
     let promo: { code: string; discountId: string | null } | null = null;
     if (body.code != null && body.code !== "") {
@@ -342,6 +354,35 @@ export function createApp(): Hono<{ Bindings: Env }> {
     const url = await createCustomerPortal(c.env, sub.paddleCustomerId);
     if (!url) return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
     return c.json({ url });
+  });
+
+  // Plus to Pro on the subscription the account already has. The preview only asks Paddle for the amount.
+  app.post("/v1/billing/upgrade/preview", async (c) => {
+    const opened = await openUpgrade(c);
+    if (opened instanceof Response) return opened;
+    const result = await previewUpgradeToPro(c.env, opened.subscriptionId);
+    if (result.ok) return c.json(result.quote);
+    if (result.current) await applySubscriptionState(opened.repo, c.env, opened.user.id, result.current, new Date()).catch(() => false);
+    return refuseUpgrade(c, result.reason);
+  });
+
+  // `maxDueCents` is the amount the student saw and agreed to; the charge is never higher.
+  app.post("/v1/billing/upgrade", async (c) => {
+    const opened = await openUpgrade(c);
+    if (opened instanceof Response) return opened;
+    const body = await readJson(c);
+    const maxDueCents = body.maxDueCents;
+    if (typeof maxDueCents !== "number" || !Number.isInteger(maxDueCents) || maxDueCents < 0) {
+      return fail(c, 400, "bad_request", "Confirm the amount first.");
+    }
+    const result = await upgradeToPro(c.env, opened.subscriptionId, maxDueCents);
+    const state = result.ok ? result.subscription : result.current;
+    // Paddle's webhook applies the same change, so a failure here only delays it by seconds.
+    const applied = state ? await applySubscriptionState(opened.repo, c.env, opened.user.id, state, new Date()).catch(() => false) : false;
+    log("billing.upgrade", { userId: opened.user.id, result: result.ok ? "ok" : result.reason, applied });
+    if (result.ok) return c.json({ ok: true, active: applied });
+    if (result.reason === "unconfirmed") alert(c.env, "billing.upgrade.unconfirmed", { userId: opened.user.id }, c.executionCtx);
+    return refuseUpgrade(c, result.reason);
   });
 
   app.post("/v1/account/delete", async (c) => {
@@ -589,6 +630,37 @@ export function effectivePlan(sub: Subscription | null, plans: Record<PlanId, Pl
   if ((sub.status === "active" || sub.status === "trialing") && sub.paddleSubscriptionId) return paid;
   if (sub.currentPeriodEnd && sub.currentPeriodEnd > now) return paid;
   return plans.free;
+}
+
+/** The signed-in account and its Plus subscription, or the refusal. Free time given by an admin has nothing to change. */
+async function openUpgrade(c: AuthContext) {
+  const opened = await openAccount(c);
+  if (opened instanceof Response) return opened;
+  const sub = await opened.repo.getSubscription(opened.user.id);
+  if (opened.plan.id === "pro") return refuseUpgrade(c, "already_pro");
+  if (opened.plan.id !== "plus" || sub?.status !== "active" || !sub.paddleSubscriptionId) return refuseUpgrade(c, "not_upgradable");
+  const limit = await postGate(c.env, `upgrade:${opened.user.id}`, "/rate", { limit: 20, windowMs: 60 * 60 * 1000 });
+  if (!limit.ok) return fail(c, 429, "rate_limited", "Too many attempts. Try again in an hour.");
+  return { repo: opened.repo, user: opened.user, subscriptionId: sub.paddleSubscriptionId };
+}
+
+function refuseUpgrade(c: AuthContext, reason: UpgradeFailure): Response {
+  switch (reason) {
+    case "not_configured":
+      return fail(c, 503, "payments_not_configured", "Paddle isn’t configured yet.");
+    case "already_pro":
+      return fail(c, 409, "already_pro", "You already have Pro.");
+    case "not_upgradable":
+      return fail(c, 409, "not_upgradable", "There’s no active Plus subscription to change.");
+    case "amount_changed":
+      return fail(c, 409, "amount_changed", "The amount changed. Check it again.");
+    case "declined":
+      return fail(c, 402, "payment_declined", "The payment was declined. You’re still on Plus.");
+    case "unconfirmed":
+      return fail(c, 502, "upgrade_unconfirmed", "We couldn’t confirm the change. Reload before trying again.");
+    default:
+      return fail(c, 502, "upgrade_failed", "We couldn’t change your plan. Nothing was charged.");
+  }
 }
 
 export async function openAccount(c: AuthContext) {

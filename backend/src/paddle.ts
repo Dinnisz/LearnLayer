@@ -301,6 +301,180 @@ export async function cancelSubscription(env: Env, subscriptionId: string | null
   }
 }
 
+/** The live state of one subscription, as Paddle returns it. Amounts are strings in the smallest unit. */
+interface PaddleSubscription extends PaddleData {
+  updated_at?: string;
+  next_billed_at?: string | null;
+  scheduled_change?: { action?: string; effective_at?: string } | null;
+  items?: Array<{ price?: { id?: string }; price_id?: string; quantity?: number }>;
+}
+
+interface PaddlePreview extends PaddleSubscription {
+  immediate_transaction?: { details?: { totals?: PaddleTotals } } | null;
+  recurring_transaction_details?: { totals?: PaddleTotals } | null;
+  update_summary?: { result?: { action?: string } } | null;
+}
+
+interface PaddleTotals {
+  grand_total?: string;
+  currency_code?: string;
+}
+
+/** What moving to Pro costs, asked to Paddle for this subscription. Tax included, credit for the unused Plus time taken off. */
+export interface UpgradeQuote {
+  dueNowCents: number;
+  currency: string;
+  interval: "month" | "year";
+  /** What each renewal costs and when the next one is. Null when the subscription is set to end. */
+  renewalCents: number | null;
+  renewsAt: string | null;
+  /** Set when the student already canceled: Pro then runs until this date and does not renew. */
+  endsAt: string | null;
+}
+
+export type UpgradeFailure =
+  | "not_configured"
+  /** Not an active Plus subscription in Paddle (past due, paused, canceled, or some other product). */
+  | "not_upgradable"
+  /** Paddle already bills Pro. `current` carries its state so the account can catch up. */
+  | "already_pro"
+  /** The charge would be more than the student agreed to. */
+  | "amount_changed"
+  | "declined"
+  /** Paddle refused, so nothing changed and nothing was charged. */
+  | "failed"
+  /** No readable answer to the change itself: it may or may not have gone through. */
+  | "unconfirmed";
+
+type Refused = { ok: false; reason: UpgradeFailure; current?: PaddleSubscription };
+type UpgradePlan = { items: Array<{ price_id: string; quantity: number }>; interval: "month" | "year" };
+
+/** The Pro price billed like this Plus price: same interval and same currency. */
+function proPriceLike(env: Env, plusPriceId: string): { priceId: string; interval: "month" | "year" } | null {
+  for (const currency of ["EUR", "USD", "GBP"] as const) {
+    for (const interval of ["month", "year"] as const) {
+      if (priceFor(env, "plus", interval, currency) !== plusPriceId) continue;
+      const priceId = priceFor(env, "pro", interval, currency);
+      return priceId ? { priceId, interval } : null;
+    }
+  }
+  return null;
+}
+
+async function paddleSubscriptionCall(env: Env, path: string, method: "GET" | "PATCH", body?: unknown): Promise<{ status: number; data: unknown; code: string | null }> {
+  const response = await fetch(`${paddleBase(env)}/subscriptions/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${env.PADDLE_API_KEY}`, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const payload = (await response.json().catch(() => null)) as { data?: unknown; error?: { code?: string } } | null;
+  return { status: response.status, data: payload?.data ?? null, code: payload?.error?.code ?? null };
+}
+
+/** Reads the subscription from Paddle, not from our copy, and works out the items it would have on Pro. */
+async function planUpgrade(env: Env, subscriptionId: string): Promise<{ ok: true; plan: UpgradePlan } | Refused> {
+  const read = await paddleSubscriptionCall(env, encodeURIComponent(subscriptionId), "GET");
+  if (read.status !== 200 || !read.data) return { ok: false, reason: "failed" };
+  const current = read.data as PaddleSubscription;
+  if (current.status !== "active") return { ok: false, reason: "not_upgradable" };
+  const ids = eventPriceIds(current);
+  if (ids.some((id) => planForPrice(env, id) === "pro")) return { ok: false, reason: "already_pro", current };
+  const plusId = ids.find((id) => planForPrice(env, id) === "plus");
+  const pro = plusId ? proPriceLike(env, plusId) : null;
+  if (!pro) return { ok: false, reason: "not_upgradable" };
+  // Paddle replaces the whole list, so Plus becomes Pro and anything else stays as it is.
+  const items = (current.items ?? []).flatMap((item) => {
+    const id = item.price?.id ?? item.price_id;
+    return id ? [{ price_id: id === plusId ? pro.priceId : id, quantity: item.quantity ?? 1 }] : [];
+  });
+  return { ok: true, plan: { items, interval: pro.interval } };
+}
+
+/** The same body for the preview and for the change, so the amount shown is the amount charged. */
+function upgradeBody(plan: UpgradePlan) {
+  return { items: plan.items, proration_billing_mode: "prorated_immediately", on_payment_failure: "prevent_change" };
+}
+
+function cents(value: string | undefined): number | null {
+  return value != null && /^\d+$/.test(value) ? Number.parseInt(value, 10) : null;
+}
+
+async function quoteUpgrade(env: Env, subscriptionId: string, plan: UpgradePlan): Promise<{ ok: true; quote: UpgradeQuote } | Refused> {
+  const preview = await paddleSubscriptionCall(env, `${encodeURIComponent(subscriptionId)}/preview`, "PATCH", upgradeBody(plan));
+  if (preview.status !== 200 || !preview.data) return { ok: false, reason: "failed" };
+  const data = preview.data as PaddlePreview;
+  const now = data.immediate_transaction?.details?.totals;
+  // Without an amount from Paddle there is nothing honest to show, unless Paddle says the change leaves a credit.
+  const due = cents(now?.grand_total) ?? (!data.immediate_transaction && data.update_summary?.result?.action === "credit" ? 0 : null);
+  const renewal = data.recurring_transaction_details?.totals;
+  const currency = now?.currency_code ?? renewal?.currency_code ?? data.currency_code;
+  if (due == null || !currency) return { ok: false, reason: "failed" };
+  const ending = data.scheduled_change?.action === "cancel" || data.scheduled_change?.action === "pause";
+  return {
+    ok: true,
+    quote: {
+      dueNowCents: due,
+      currency,
+      interval: plan.interval,
+      renewalCents: ending ? null : cents(renewal?.grand_total),
+      renewsAt: ending ? null : data.next_billed_at ?? null,
+      endsAt: ending ? data.scheduled_change?.effective_at ?? null : null,
+    },
+  };
+}
+
+/** What moving this Plus subscription to Pro would cost now. Changes nothing and charges nothing. */
+export async function previewUpgradeToPro(env: Env, subscriptionId: string): Promise<{ ok: true; quote: UpgradeQuote } | Refused> {
+  if (!env.PADDLE_API_KEY || !paddleAllowed(env)) return { ok: false, reason: "not_configured" };
+  try {
+    const planned = await planUpgrade(env, subscriptionId);
+    return planned.ok ? await quoteUpgrade(env, subscriptionId, planned.plan) : planned;
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * Moves the existing subscription from Plus to Pro. It never creates a second one: the Plus price is swapped for the Pro
+ * price on the same subscription, Paddle takes off the unused Plus time and charges the rest to the payment method on
+ * file. A refused payment leaves the subscription on Plus. Asked again when it is already Pro, it charges nothing.
+ */
+export async function upgradeToPro(env: Env, subscriptionId: string, maxDueCents: number): Promise<{ ok: true; subscription: PaddleSubscription } | Refused> {
+  if (!env.PADDLE_API_KEY || !paddleAllowed(env)) return { ok: false, reason: "not_configured" };
+  let planned: Awaited<ReturnType<typeof planUpgrade>>;
+  try {
+    planned = await planUpgrade(env, subscriptionId);
+    if (!planned.ok) return planned;
+    const quoted = await quoteUpgrade(env, subscriptionId, planned.plan);
+    if (!quoted.ok) return quoted;
+    // The unused Plus time only shrinks the amount as the days go by; more than what was shown means a renewal came in between.
+    if (quoted.quote.dueNowCents > maxDueCents) return { ok: false, reason: "amount_changed" };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+  try {
+    const changed = await paddleSubscriptionCall(env, encodeURIComponent(subscriptionId), "PATCH", upgradeBody(planned.plan));
+    if (changed.status === 200 && changed.data) return { ok: true, subscription: changed.data as PaddleSubscription };
+    if (changed.code === "subscription_payment_declined") return { ok: false, reason: "declined" };
+    return { ok: false, reason: changed.status >= 400 && changed.status < 500 ? "failed" : "unconfirmed" };
+  } catch {
+    return { ok: false, reason: "unconfirmed" };
+  }
+}
+
+/**
+ * Applies the subscription Paddle just returned, through the same rules as its webhook, so Pro is on right away. The
+ * webhook for the same change arrives later and finds nothing left to do.
+ */
+export async function applySubscriptionState(repo: Repo, env: Env, userId: string, subscription: PaddleSubscription, now: Date): Promise<boolean> {
+  return applyPaddleNotification(
+    repo,
+    { event_type: "subscription.updated", occurred_at: subscription.updated_at, data: { ...subscription, custom_data: { user_id: userId } } },
+    now,
+    env,
+  );
+}
+
 export type RefundResult =
   | { ok: true; adjustmentId: string | null; transactionId: string; status: string | null }
   | { ok: false; reason: "no_subscription" | "not_configured" | "live_refused" | "no_transaction" | "failed" };
