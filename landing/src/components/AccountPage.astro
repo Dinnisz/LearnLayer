@@ -63,6 +63,23 @@ const copy = {
         <p class="muted small" data-comped hidden>{page.compedNote}</p>
         <p class="alert" role="status" data-past-due hidden>{page.pastDue}</p>
 
+        <div class="upgrade" data-upgrade hidden>
+          <div class="upgrade-offer" data-upgrade-offer>
+            <p>{page.upgradeToProBody.replace('{pro}', copy.credits.pro).replace('{plus}', copy.credits.plus)}</p>
+            <button type="button" class="button" data-upgrade-start>{page.upgradeToPro}</button>
+          </div>
+          <div class="upgrade-confirm" data-upgrade-confirm tabindex="-1" hidden>
+            <p class="upgrade-due" data-upgrade-due></p>
+            <p data-upgrade-then></p>
+            <p class="muted small">{page.upgradeSame}</p>
+            <div class="actions">
+              <button type="button" class="button" data-upgrade-pay></button>
+              <button type="button" class="button is-quiet" data-upgrade-cancel>{page.upgradeCancel}</button>
+            </div>
+          </div>
+        </div>
+        <p class="status" role="status" data-upgrade-status></p>
+
         <div class="meters">
           <h3 class="eyebrow">{page.usageTitle}</h3>
           <div class="meter" data-meter="monthly">
@@ -83,7 +100,7 @@ const copy = {
         </div>
 
         <div class="paid-actions" data-paid hidden>
-          <button type="button" class="button" data-manage>{page.manage}</button>
+          <button type="button" class="button is-quiet" data-manage>{page.manage}</button>
           <p class="muted small">{page.manageNote}</p>
         </div>
         <p class="status" role="status" data-manage-status></p>
@@ -97,11 +114,6 @@ const copy = {
           <a class="button is-ink" href={copy.checkoutPro}>{page.upgradePro.split('{price}')[0]}<span data-price="pro:month">{copy.prices.pro.month}</span>{page.upgradePro.split('{price}')[1] ?? ''}</a>
           <a class="link" href={copy.pricing}>{page.comparePlans}</a>
         </div>
-      </article>
-
-      <article class="card offer" data-offer-pro hidden>
-        <h3>{page.proTitle}</h3>
-        <p class="muted">{page.proBody.replace('{pro}', copy.credits.pro)}</p>
       </article>
 
       <article class="card">
@@ -130,13 +142,21 @@ const copy = {
 
 <script>
   import { api, errorCode, fill, paddleHost, readCopy } from '../scripts/api';
-  import { localizePrices, localPrice } from '../scripts/local-prices';
+  import { localizePrices, localPrice, money } from '../scripts/local-prices';
 
   type Window = { usedUsdMicros: number; limitUsdMicros: number; resetsAt: string };
   type Me = {
     user: { email: string };
     plan: { id: string; status?: string; interval?: 'month' | 'year' | null; renewsAt?: string | null };
     usage: { daily?: Window; weekly?: Window; monthly?: Window };
+  };
+  type Quote = {
+    dueNowCents: number;
+    currency: string;
+    renewalCents: number | null;
+    interval: 'month' | 'year';
+    renewsAt: string | null;
+    endsAt: string | null;
   };
   type Copy = Record<string, string> & {
     prices: Record<'plus' | 'pro', { month: string; year: string }>;
@@ -159,7 +179,12 @@ const copy = {
     show('[data-loading]', false);
     show('[data-signed-in]', false);
     show('[data-signed-out]', true);
+    // Come back to the same address after signing in: the app's "Upgrade to Pro" link carries ?upgrade=pro.
+    const link = $<HTMLAnchorElement>('[data-signed-out] a');
+    if (link && wantsPro()) link.href = `${copy.login}${encodeURIComponent('?upgrade=pro')}`;
   };
+
+  const wantsPro = () => new URLSearchParams(location.search).get('upgrade') === 'pro';
 
   const meter = (name: string, window: Window | undefined) => {
     const root = $(`[data-meter="${name}"]`);
@@ -211,7 +236,8 @@ const copy = {
     show('[data-past-due]', paid && status === 'past_due');
     show('[data-paid]', paid && !comped);
     show('[data-offer-free]', !paid);
-    show('[data-offer-pro]', plan === 'plus' && !comped);
+    // Only a running Plus subscription can move to Pro; an overdue one has to be paid first.
+    show('[data-upgrade]', plan === 'plus' && status === 'active');
 
     meter('monthly', me.usage.monthly);
     meter('weekly', me.usage.weekly);
@@ -233,6 +259,116 @@ const copy = {
       button.disabled = false;
     }
   };
+
+  // Plus to Pro changes the subscription the account already has. The first click only asks for the amount.
+  let agreedCents = 0;
+
+  const upgradeStatus = (text: string) => {
+    $('[data-upgrade-status]')!.textContent = text;
+  };
+
+  const closeQuote = () => {
+    show('[data-upgrade-confirm]', false);
+    show('[data-upgrade-offer]', true);
+  };
+
+  /** The page again with the plan the server has now. */
+  const refresh = async (): Promise<string | null> => {
+    const me = await api('/v1/me').then((r) => (r.ok ? (r.json() as Promise<Me>) : null)).catch(() => null);
+    if (!me) return null;
+    render(me);
+    return me.plan.id;
+  };
+
+  const quote = async (): Promise<boolean> => {
+    const response = await api('/v1/billing/upgrade/preview', { method: 'POST', body: '{}' }).catch(() => null);
+    const body = (await response?.json().catch(() => null)) as Quote | null;
+    if (!response?.ok || !body) {
+      closeQuote();
+      if (errorCode(body) === 'already_pro') {
+        await refresh();
+        upgradeStatus(copy.upgradeDone);
+      } else upgradeStatus(copy.upgradeFailed);
+      return false;
+    }
+    const amount = (cents: number) => money(copy.lang, body.currency, cents / 100);
+    const due = amount(body.dueNowCents);
+    agreedCents = body.dueNowCents;
+    $('[data-upgrade-due]')!.textContent = fill(copy.upgradeDue, { due });
+    $('[data-upgrade-pay]')!.textContent = body.dueNowCents > 0 ? fill(copy.upgradeConfirm, { due }) : copy.upgradeConfirmFree;
+    const then = $('[data-upgrade-then]')!;
+    then.textContent = body.endsAt
+      ? fill(copy.upgradeEnds, { date: fullDate.format(new Date(body.endsAt)) })
+      : body.renewsAt && body.renewalCents != null
+        ? fill(copy.upgradeThen, {
+            price: `${amount(body.renewalCents)}${body.interval === 'year' ? copy.perYear : copy.perMonth}`,
+            date: fullDate.format(new Date(body.renewsAt)),
+          })
+        : '';
+    then.hidden = !then.textContent;
+    show('[data-upgrade-offer]', false);
+    show('[data-upgrade-confirm]', true);
+    return true;
+  };
+
+  $<HTMLButtonElement>('[data-upgrade-start]')?.addEventListener('click', (event) => {
+    void busy(event.currentTarget as HTMLButtonElement, async () => {
+      upgradeStatus(copy.upgradeChecking);
+      if (await quote()) {
+        upgradeStatus('');
+        $('[data-upgrade-confirm]')!.focus();
+      }
+    });
+  });
+
+  $<HTMLButtonElement>('[data-upgrade-cancel]')?.addEventListener('click', () => {
+    closeQuote();
+    upgradeStatus('');
+    $('[data-upgrade-start]')!.focus();
+  });
+
+  $<HTMLButtonElement>('[data-upgrade-pay]')?.addEventListener('click', (event) => {
+    const cancel = $<HTMLButtonElement>('[data-upgrade-cancel]')!;
+    void busy(event.currentTarget as HTMLButtonElement, async () => {
+      cancel.disabled = true;
+      upgradeStatus(copy.upgradeWorking);
+      try {
+        const response = await api('/v1/billing/upgrade', {
+          method: 'POST',
+          body: JSON.stringify({ maxDueCents: agreedCents }),
+        }).catch(() => null);
+        const body: unknown = await response?.json().catch(() => null);
+        const code = response?.ok ? null : errorCode(body);
+        if (response?.ok || code === 'already_pro') {
+          closeQuote();
+          const plan = await refresh();
+          // Paddle has already changed it: never offer the button again while our copy catches up.
+          show('[data-upgrade]', false);
+          upgradeStatus(plan === 'pro' ? copy.upgradeDone : copy.upgradeSoon);
+          return;
+        }
+        if (code === 'amount_changed') {
+          if (await quote()) upgradeStatus(copy.upgradeChanged);
+          return;
+        }
+        if (code === 'payment_declined') {
+          closeQuote();
+          upgradeStatus(copy.upgradeDeclined);
+          return;
+        }
+        // No answer, or Paddle stopped halfway: the change may have gone through, so the page must not invite a retry.
+        if (code === 'network' || code === 'upgrade_unconfirmed') {
+          show('[data-upgrade]', false);
+          upgradeStatus(copy.upgradeUnconfirmed);
+          return;
+        }
+        closeQuote();
+        upgradeStatus(copy.upgradeFailed);
+      } finally {
+        cancel.disabled = false;
+      }
+    });
+  });
 
   $<HTMLButtonElement>('[data-manage]')?.addEventListener('click', (event) => {
     const status = $('[data-manage-status]')!;
@@ -304,6 +440,11 @@ const copy = {
       return;
     }
     render(body);
+    // From the app or the pricing page: show the amount straight away. Nothing is charged until it is confirmed.
+    if (wantsPro()) {
+      history.replaceState(null, '', location.pathname);
+      if (!$('[data-upgrade]')!.hidden) $<HTMLButtonElement>('[data-upgrade-start]')!.click();
+    }
   };
 
   load().catch(signedOut);
@@ -474,6 +615,36 @@ const copy = {
 
   .bar.is-high span {
     background: #c2410c;
+  }
+
+  .upgrade {
+    padding: 16px;
+    border-radius: var(--radius-ui);
+    background: var(--band);
+  }
+
+  .upgrade-offer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+  }
+
+  .upgrade-confirm {
+    display: grid;
+    gap: 10px;
+    outline: none;
+  }
+
+  .upgrade-due {
+    font-weight: 560;
+  }
+
+  .upgrade[hidden],
+  .upgrade-offer[hidden],
+  .upgrade-confirm[hidden] {
+    display: none;
   }
 
   .paid-actions {

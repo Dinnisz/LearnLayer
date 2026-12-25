@@ -341,12 +341,20 @@ export class AccountModel {
     this.deps.open(sitePage("/account", {}, this.deps.environment));
   }
 
+  /**
+   * Plus to Pro: the account page shows what is left to pay and changes the subscription the student already has.
+   * Never the checkout, which would start a second one.
+   */
+  openProUpgrade() {
+    this.deps.open(sitePage("/account", { upgrade: "pro" }, this.deps.environment));
+  }
+
   /** Checkout happens on the site, after the browser session exists. The app does not open Paddle itself. */
   upgradeMonthly() {
     this.upgrade("plus");
   }
 
-  /** `plan` is "plus" or "pro". Moving from Plus to Pro goes through the Paddle portal on the account page. */
+  /** `plan` is "plus" or "pro". Moving from Plus to Pro is `openProUpgrade`. */
   upgrade(plan: "plus" | "pro") {
     this.deps.open(sitePage("/checkout", { plan, interval: "month" }, this.deps.environment));
   }

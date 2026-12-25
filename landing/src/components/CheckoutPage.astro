@@ -87,6 +87,14 @@ const copy = {
       location.href = `${copy.login}?next=${encodeURIComponent(next)}`;
       return;
     }
+    // Plus to Pro changes the subscription that exists, on the account page. A second checkout would bill twice.
+    if (plan === "pro" && me.ok) {
+      const current = ((await me.json().catch(() => null)) as { plan?: { id?: string; status?: string } } | null)?.plan;
+      if (current?.id === "plus" && current.status === "active") {
+        location.replace(`${copy.account}?upgrade=pro`);
+        return;
+      }
+    }
     // An influencer code is checked first, so a stale or mistyped one never blocks the purchase.
     let code: string | null = savedCode();
     const promoLine = document.querySelector<HTMLElement>("[data-promo]");

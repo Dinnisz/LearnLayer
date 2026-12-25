@@ -33,6 +33,9 @@ export function PlanPane() {
   const planID = state.snapshot?.plan.id ?? "free";
   const currentID = planID === "paid" ? "plus" : planID;
 
+  // A Plus given by us has no subscription to change, so the site has nothing to offer there.
+  const canMoveToPro = currentID === "plus" && state.snapshot?.plan.status !== "comped";
+
   const price = (cents: number) =>
     new Intl.NumberFormat(language, { style: "currency", currency: plus?.currency ?? "EUR" }).format(cents / 100);
   const perk = (count: number) => t("%lld credits a month.", count);
@@ -68,6 +71,8 @@ export function PlanPane() {
             </div>
             {currentID === "free" ? (
               <SettingsButton onClick={() => model?.upgradeMonthly()}>{t("Upgrade")}</SettingsButton>
+            ) : canMoveToPro ? (
+              <SettingsButton onClick={() => model?.openProUpgrade()}>{t("Upgrade to Pro")}</SettingsButton>
             ) : null}
           </div>
           {state.isSignedIn && (day || week) ? (
@@ -172,9 +177,9 @@ export function PlanPane() {
             period={t("/ month")}
             perk={perk(pro?.monthlyCreditLimit ?? PlanDefaults.proMonthlyCredits)}
             isCurrent={currentID === "pro"}
-            isProminent={currentID !== "pro"}
-            // Plus to Pro is a plan change on the existing subscription, done in the Paddle portal.
-            onUpgrade={() => (currentID === "plus" ? model?.openAccountSite() : model?.upgrade("pro"))}
+            isProminent={currentID === "free" || canMoveToPro}
+            // Plus to Pro changes the existing subscription, on the site's account page.
+            onUpgrade={() => (currentID === "plus" ? model?.openProUpgrade() : model?.upgrade("pro"))}
           />
         </div>
       </section>

@@ -764,3 +764,12 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Dúvida:** o Mac (e esta app, até hoje) terminava a sessão com qualquer falha ao renovar o token. No teste de 2026-12-24 o servidor respondeu 503 durante uns minutos e o Dinis ficou sem sessão iniciada.
 - **Escolha:** só um 401 de `/v1/auth/refresh` termina a sessão. Sem resposta, com outro erro ou com uma resposta ilegível, os tokens ficam e a chamada seguinte tenta outra vez (as que chegam nos 5 segundos a seguir recebem o mesmo resultado, para não ficarem em fila). O aluno vê «Não foi possível contactar o LearnLayer», não o pedido para entrar.
 - **O que fica:** se o servidor trocar os tokens e a resposta se perder pelo caminho, o token antigo já foi gasto e o servidor recusa-o. Aí o aluno tem mesmo de entrar outra vez; só se resolve no backend.
+
+### 2026-12-25 · Passar do Plus para o Pro
+
+- **Dúvida:** o site mandava mudar de plano em «Gerir subscrição», mas a documentação do portal da Paddle só fala em cartão, faturas e cancelar. Quem tinha o Plus não tinha por onde passar a Pro.
+- **Escolha:** a página da conta tem o botão «Passar a Pro». O primeiro clique pede à Paddle o valor exato e não cobra nada. O segundo confirma e troca o preço na subscrição que já existe (`POST /v1/billing/upgrade`), com o mesmo intervalo e a mesma moeda. A Paddle desconta o que falta do Plus e cobra a diferença na hora.
+- **Nunca duas cobranças:** não se cria outra subscrição. O estado lê-se na Paddle antes de cobrar, e se já for Pro não se cobra. O servidor recusa um valor acima do que o aluno viu. Se o pagamento falhar, fica no Plus.
+- **Subscrição já cancelada:** pode passar a Pro, mas continua cancelada. A página diz até quando fica o Pro.
+- **Fora disto:** Plus oferecido (não há subscrição), pagamento em atraso (primeiro atualiza o cartão) e passar do Pro para o Plus (ainda não há botão).
+- **Chave da Paddle:** `PADDLE_API_KEY` precisa de ler e escrever subscrições (`subscription.read` e `subscription.write`).
