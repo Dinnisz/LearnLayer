@@ -26,7 +26,7 @@ const windows = ['month', 'week', 'day'] as const;
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-set="monthly">{p.monthly}</button>
         <button type="button" role="radio" aria-checked="true" data-set="annual">
           {p.annual}
-          {bestDiscount > 0 && <span class="period-offer">{p.annualOffer.replace('{discount}', percentage.format(-bestDiscount))}</span>}
+          {bestDiscount > 0 && <span class="period-offer" data-annual-offer={p.annualOffer}>{p.annualOffer.replace('{discount}', percentage.format(-bestDiscount))}</span>}
         </button>
       </div>
     </div>
