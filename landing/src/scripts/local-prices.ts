@@ -28,7 +28,18 @@ export function localPrice(plans: LocalPlans, lang: string, id: string, period: 
   return money(lang, plans.currency, period === "yearMonth" ? cents / 100 / 12 : cents / 100);
 }
 
-/** Rewrites every `[data-price="plan:period"]` when the visitor isn't charged in euros. */
+/** The largest saving of a yearly plan over twelve months, 0 to 1. It differs by currency, so the euro one can't be reused. */
+function bestAnnualDiscount({ plans }: LocalPlans): number {
+  return Math.max(
+    0,
+    ...plans.map(({ monthlyPriceCents: month, yearlyPriceCents: year }) => (month && year ? 1 - year / (month * 12) : 0)),
+  );
+}
+
+/**
+ * Rewrites every `[data-price="plan:period"]`, and the yearly saving in `[data-annual-offer]` (its text, with a
+ * {discount} placeholder), when the visitor isn't charged in euros.
+ */
 export async function localizePrices(lang = document.documentElement.lang): Promise<LocalPlans | null> {
   const plans = await localPlans();
   if (!plans || plans.currency === "EUR") return plans;
@@ -36,6 +47,12 @@ export async function localizePrices(lang = document.documentElement.lang): Prom
     const [id, period] = (node.dataset.price ?? "").split(":");
     const text = localPrice(plans, lang, id, period);
     if (text) node.textContent = text;
+  }
+  const discount = bestAnnualDiscount(plans);
+  const percentage = new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 1 });
+  for (const node of document.querySelectorAll<HTMLElement>("[data-annual-offer]")) {
+    if (discount === 0) node.remove();
+    else node.textContent = (node.dataset.annualOffer ?? "").replace("{discount}", percentage.format(-discount));
   }
   return plans;
 }

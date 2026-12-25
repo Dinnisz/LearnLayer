@@ -703,7 +703,7 @@
   },
   "pricingPage": {
     "title": "Preços",
-    "description": "Planos do LearnLayer: Plus a 23 € por mês ou 230 € por ano, Pro a 50 € por mês ou 480 € por ano.",
+    "description": "Planos do LearnLayer: Plus e Pro, pagos por mês ou por ano. Vê quanto pagas e o que cada plano inclui.",
     "lead": "Dois planos pagos. O mesmo preço na app e aqui.",
     "monthlyName": "Mensal",
     "monthlyPrice": "23 €",
