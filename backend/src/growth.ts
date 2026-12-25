@@ -26,6 +26,17 @@ export function normalizeCode(value: unknown): string | null {
   return CODE.test(code) ? code : null;
 }
 
+/** Counts a new account for the influencer code its visitor came with. Never gets in the way of the sign-in. */
+export async function countSignup(repo: Repo, code: unknown, now: Date): Promise<void> {
+  const normalized = normalizeCode(code);
+  if (!normalized) return;
+  try {
+    await repo.countPromoSignup(normalized, now);
+  } catch (error) {
+    log("promo.signup_failed", { code: normalized, reason: error instanceof Error ? error.name : "unknown" });
+  }
+}
+
 function tag(value: unknown): string | null {
   return typeof value === "string" && TAG.test(value.trim()) ? value.trim() : null;
 }

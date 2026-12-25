@@ -29,6 +29,13 @@ export function savedCode(): string | null {
   }
 }
 
+/** The same link with the visitor's code on it, for a link that is opened on another device. */
+export function withSavedCode(url: URL): URL {
+  const code = savedCode();
+  if (code) url.searchParams.set("code", code);
+  return url;
+}
+
 export function forgetCode(): void {
   try {
     localStorage.removeItem(KEY);

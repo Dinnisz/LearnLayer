@@ -2,6 +2,7 @@ import { env, fetchMock, SELF } from "cloudflare:test";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bytesToBase64Url } from "../src/crypto";
 import { pkceChallenge } from "../src/pkce";
+import { repoFor } from "../src/db/repo";
 import type { Env } from "../src/types";
 
 declare module "cloudflare:test" {
@@ -231,6 +232,40 @@ describe("browser sign-in", () => {
     const account = await me.json<{ user: { email: string; name: string | null } }>();
     expect(account.user.email).toBe("relay@privaterelay.appleid.com");
     expect(account.user.name).toBe("Ada Lovelace");
+  });
+
+  it("counts the influencer code of a new Google or Apple account, and only the first time", async () => {
+    const repo = repoFor(env);
+    await repo.createPromoCode({ code: "ANA20", label: "Ana", percent: 20, months: 3, paddleDiscountId: null, active: true, createdAt: new Date() });
+    const begin = async (provider: string) => {
+      const start = await SELF.fetch(`https://learnlayer.test/v1/auth/${provider}/start?lang=en&promo=ana20`, { redirect: "manual" });
+      const query = new URL(start.headers.get("location") ?? "").searchParams;
+      return { state: query.get("state") ?? "", nonce: query.get("nonce") ?? "" };
+    };
+    const google = async (tamper = (state: string) => state) => {
+      const { state, nonce } = await begin("google");
+      googleIdToken = await signJwt({ iss: "https://accounts.google.com", aud: clientId, sub: "google-promo", email: "promo-g@example.com", email_verified: true, nonce });
+      return SELF.fetch(`https://learnlayer.test/v1/auth/google/callback?code=c&state=${encodeURIComponent(tamper(state))}`, { redirect: "manual" });
+    };
+    const signups = async () => (await repo.adminPromoStats())[0].signups;
+
+    // A state whose code was changed on the way is not one we issued.
+    expect((await google((state) => state.replace("ANA20", "RUI20"))).headers.get("location")).toContain("error=bad_token");
+    expect(await signups()).toBe(0);
+    expect((await google()).headers.get("location")).toBe("/account");
+    expect((await google()).headers.get("location")).toBe("/account");
+    expect(await signups()).toBe(1);
+
+    const { state, nonce } = await begin("apple");
+    const token = await signJwt({ iss: "https://appleid.apple.com", aud: servicesId, sub: "apple-promo", email: "promo-a@example.com", email_verified: "true", nonce });
+    const callback = await SELF.fetch("https://learnlayer.test/v1/auth/apple/callback", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ state, id_token: token, code: "c" }),
+      redirect: "manual",
+    });
+    expect(callback.headers.get("location")).toBe("/account");
+    expect(await signups()).toBe(2);
   });
 
   it("rejects a PKCE verifier that does not match the challenge", async () => {

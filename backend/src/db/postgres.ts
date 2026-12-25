@@ -482,7 +482,17 @@ export function createPostgresRepo(connectionString: string): Repo {
         values (${payment.transactionId}, ${payment.code}, ${payment.userId}, ${payment.totalCents}, ${payment.currency}, ${ts(payment.createdAt)}::timestamptz)
         on conflict (transaction_id) do nothing`);
     },
+    async countPromoSignup(code, now) {
+      await orm.execute(sql`insert into promo_signups (code, day, signups)
+        select code, (${ts(now)}::timestamptz at time zone 'UTC')::date, 1 from promo_codes where code = ${code} and active
+        on conflict (code, day) do update set signups = promo_signups.signups + 1`);
+    },
     async adminPromoStats() {
+      // The panel keeps working on a database where migration 0009 has not run yet.
+      const [found] = (await orm.execute(sql`select to_regclass('promo_signups') is not null as ready`)) as unknown as Array<{ ready: boolean }>;
+      const signups = found?.ready
+        ? ((await orm.execute(sql`select code, sum(signups)::int as n from promo_signups group by 1`)) as unknown as Array<Record<string, unknown>>)
+        : null;
       const codes = (await orm.execute(sql`select c.*,
           (select count(distinct coalesce(p.user_id::text, p.transaction_id))::int from promo_payments p where p.code = c.code) as customers,
           (select count(*)::int from promo_payments p where p.code = c.code) as payments
@@ -491,6 +501,7 @@ export function createPostgresRepo(connectionString: string): Repo {
         from promo_payments group by 1, 2 order by 2`)) as unknown as Array<Record<string, unknown>>;
       return codes.map((row) => ({
         ...mapPromo(row),
+        signups: signups && Number(signups.find((r) => r.code === row.code)?.n ?? 0),
         customers: Number(row.customers ?? 0),
         payments: Number(row.payments ?? 0),
         revenue: revenue.filter((r) => r.code === row.code).map((r) => ({ currency: String(r.currency), cents: Number(r.cents) })),
