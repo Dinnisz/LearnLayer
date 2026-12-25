@@ -17,6 +17,3 @@ app/src-tauri/macos-native/.build/
 .wrangler/
 .dev.vars
 .astro/
-# Bulky local media kept outside git
-_videos-v01/
-apresentacao/
