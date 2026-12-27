@@ -35,7 +35,7 @@ No. Open the PDF on your computer and click the question while holding Alt (Opti
 
 ### Does it work on web pages such as Moodle?
 
-Yes. Click the question in your browser while holding Alt (Option on a Mac), with no extension to install. Don't use it in graded quizzes.
+Yes on web pages: click the question while holding Alt (Option on a Mac), with no extension to install. We tested it in Chrome, Edge and Brave. Moodle should work the same way, but every school sets up its own, so try it on the free plan first. Don't use it in graded quizzes.
 
 ## Subjects
 
