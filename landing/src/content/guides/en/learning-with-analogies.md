@@ -15,11 +15,11 @@ videos: [bread, balloons]
 
 You want the volume of a solid with a curved shape. There is no direct formula, but there is a simple idea: cut it like bread.
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
-  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
+  <source src="/guides/analogy-bread-voice.mp4" type="video/mp4" />
 </video>
 
-*LearnLayer explaining a volume of revolution. The video has no sound.*
+*LearnLayer explaining a volume of revolution. The video has sound.*
 
 | In the loaf | In the maths |
 |---|---|
@@ -35,11 +35,11 @@ See the [full solution of this exercise](/en/guides/volume-of-a-solid-of-revolut
 
 Why does SF₆ have 90° angles? Tie six balloons together at the neck and let go. They push each other away until they are as far apart as they can be.
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="LearnLayer explains the geometry of SF6 with six balloons tied to a knot">
-  <source src="/guides/analogy-balloons.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="LearnLayer explains the geometry of SF6 with six balloons tied to a knot">
+  <source src="/guides/analogy-balloons-voice.mp4" type="video/mp4" />
 </video>
 
-*LearnLayer explaining the geometry of SF₆. The video has no sound.*
+*LearnLayer explaining the geometry of SF₆. The video has sound.*
 
 | In the balloons | In the chemistry |
 |---|---|

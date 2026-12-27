@@ -15,11 +15,12 @@ videos: [bread, balloons]
 
 Queres o volume de um sólido com uma forma curva. Não há uma fórmula direta, mas há uma ideia simples: corta-o como um pão.
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="O LearnLayer explica o volume de um sólido com a imagem de um pão cortado às fatias">
-  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="O LearnLayer explica o volume de um sólido com a imagem de um pão cortado às fatias">
+  <source src="/guides/analogy-bread-voice.mp4" type="video/mp4" />
+  <track kind="subtitles" src="/guides/analogy-bread.pt.vtt" srclang="pt-PT" label="Português" default />
 </video>
 
-*O LearnLayer a explicar um volume de revolução. Vídeo sem som, gravado em inglês.*
+*O LearnLayer a explicar um volume de revolução. A voz está em inglês, com legendas em português.*
 
 | No pão | Na Matemática |
 |---|---|
@@ -35,11 +36,12 @@ Vê a [resolução completa deste exercício](/guias/volume-solido-de-revolucao/
 
 Porque é que o SF₆ tem ângulos de 90°? Ata seis balões pelo bico e larga-os. Eles empurram-se e ficam o mais afastados possível uns dos outros.
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="O LearnLayer explica a geometria do SF6 com seis balões atados a um nó">
-  <source src="/guides/analogy-balloons.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="O LearnLayer explica a geometria do SF6 com seis balões atados a um nó">
+  <source src="/guides/analogy-balloons-voice.mp4" type="video/mp4" />
+  <track kind="subtitles" src="/guides/analogy-balloons.pt.vtt" srclang="pt-PT" label="Português" default />
 </video>
 
-*O LearnLayer a explicar a geometria do SF₆. Vídeo sem som, gravado em inglês.*
+*O LearnLayer a explicar a geometria do SF₆. A voz está em inglês, com legendas em português.*
 
 | Nos balões | Na Química |
 |---|---|

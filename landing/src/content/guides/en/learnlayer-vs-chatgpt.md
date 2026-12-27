@@ -44,11 +44,11 @@ We make LearnLayer. We have tried to be fair, and we say below where ChatGPT win
 
 Press "Explain It to Me" and the mascot explains it out loud, with an analogy when that helps. In this video, a volume becomes a sliced loaf:
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
-  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
+  <source src="/guides/analogy-bread-voice.mp4" type="video/mp4" />
 </video>
 
-*The video has no sound. More examples in [Learning with analogies](/en/guides/learning-with-analogies/).*
+*The video has sound. More examples in [Learning with analogies](/en/guides/learning-with-analogies/).*
 
 ## Both can be wrong
 

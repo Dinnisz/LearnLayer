@@ -15,3 +15,7 @@
 /admin/*
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow
+
+# Static files lose the charset the page sets, and accents can be read wrong without it.
+/llms.txt
+  Content-Type: text/plain; charset=utf-8

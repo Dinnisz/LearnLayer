@@ -11,11 +11,11 @@ videos: [balloons]
 
 **Count the electron groups around the central atom, both bonds and lone pairs. They spread as far apart as they can, and that gives the shape.** This is valence shell electron pair repulsion theory, or VSEPR.
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="LearnLayer explains the geometry of SF6 with six balloons tied to a knot">
-  <source src="/guides/analogy-balloons.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="LearnLayer explains the geometry of SF6 with six balloons tied to a knot">
+  <source src="/guides/analogy-balloons-voice.mp4" type="video/mp4" />
 </video>
 
-*SF₆ explained with balloons, in LearnLayer. The video has no sound.*
+*SF₆ explained with balloons, in LearnLayer. The video has sound.*
 
 ## The three steps
 

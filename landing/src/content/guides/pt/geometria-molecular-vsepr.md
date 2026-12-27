@@ -11,11 +11,12 @@ videos: [balloons]
 
 **Conta os grupos de eletrões à volta do átomo central, ligações e pares não ligantes. Eles afastam-se o mais possível, e isso dá a forma.** É a teoria da repulsão dos pares de eletrões de valência, ou VSEPR.
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="O LearnLayer explica a geometria do SF6 com seis balões atados a um nó">
-  <source src="/guides/analogy-balloons.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-balloons-poster.webp" aria-label="O LearnLayer explica a geometria do SF6 com seis balões atados a um nó">
+  <source src="/guides/analogy-balloons-voice.mp4" type="video/mp4" />
+  <track kind="subtitles" src="/guides/analogy-balloons.pt.vtt" srclang="pt-PT" label="Português" default />
 </video>
 
-*SF₆ explicado com balões, no LearnLayer. Vídeo sem som, gravado em inglês.*
+*SF₆ explicado com balões, no LearnLayer. A voz está em inglês, com legendas em português.*
 
 ## Os três passos
 
