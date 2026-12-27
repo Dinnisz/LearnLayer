@@ -12,7 +12,7 @@ export const googleSiteVerification = 'Wz00dDb5y51dOfTwVtsQrCsicB5sQwwl1Z2G3UMjM
 const officialProfiles: string[] = [downloads.allVersions.replace(/\/releases\/latest$/, '')];
 
 /** The pages worth finding, by their key in `routes`. */
-export const publicPages = ['home', 'about', 'guides', 'pricing', 'download', 'privacy', 'terms'] as const satisfies readonly (keyof Dict['routes'])[];
+export const publicPages = ['home', 'about', 'questions', 'guides', 'pricing', 'download', 'privacy', 'terms'] as const satisfies readonly (keyof Dict['routes'])[];
 
 const absolute = (path: string) => new URL(path, siteUrl).href;
 
@@ -70,6 +70,19 @@ export function siteGraph(locale: Locale, isHome: boolean) {
     })),
   };
   return { '@context': 'https://schema.org', '@graph': [organization, website, app, faq] };
+}
+
+/** schema.org data for the page of specific questions. */
+export function questionsGraph(locale: Locale, items: { q: string; a: string }[]) {
+  const dict = useDict(locale);
+  const { '@graph': site } = siteGraph(locale, false);
+  const faq = {
+    '@type': 'FAQPage',
+    '@id': `${absolute(dict.routes.questions)}#faq`,
+    inLanguage: dict.lang,
+    mainEntity: items.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: item.a } })),
+  };
+  return { '@context': 'https://schema.org', '@graph': [...site, faq] };
 }
 
 /** The clips used in the guides: silent recordings of the app. */
