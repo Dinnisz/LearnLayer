@@ -5,6 +5,9 @@ import { planTerms } from './pricing';
 
 export const siteUrl = 'https://getlearnlayer.com';
 
+/** Proves to Google Search Console that the site is ours. Public by design; removing it ends the verification. */
+export const googleSiteVerification = 'Wz00dDb5y51dOfTwVtsQrCsicB5sQwwl1Z2G3UMjM2w';
+
 /** Official profiles elsewhere. Only addresses that exist and are ours. */
 const officialProfiles: string[] = [downloads.allVersions.replace(/\/releases\/latest$/, '')];
 
