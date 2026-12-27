@@ -3,6 +3,7 @@ title: "Exame de Física e Química A 2027: data, estrutura e como estudar"
 metaTitle: "Exame de Física e Química A 2027 (715): data e estrutura"
 description: "O exame de Física e Química A (715) é a 18 de junho de 2027, às 9h30. O que a prova avalia, o que vem em anexo e como estudar, com fontes oficiais."
 updated: 2026-12-27
+group: exams
 order: 2
 ---
 
@@ -55,7 +56,7 @@ Quando a pergunta pede uma explicação, escreve a ideia física ou química, ap
 
 A energia mecânica inicial é 29,4 J e a final é 16 J. A diferença, 13,4 J, é a energia dissipada pelo atrito ao longo de 3,0 m, o que dá uma força de 4,5 N.
 
-A resolução completa, passo a passo, está em [Plano inclinado com atrito](/guias/plano-inclinado-com-atrito/).
+A resolução completa, passo a passo, está em [Plano inclinado com atrito](/guias/plano-inclinado-com-atrito/). Para a Química, treina a [geometria molecular](/guias/geometria-molecular-vsepr/).
 
 ## Onde estão as provas oficiais
 

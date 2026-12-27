@@ -3,8 +3,10 @@ title: "LearnLayer or ChatGPT: which should you study with?"
 metaTitle: "LearnLayer vs ChatGPT for studying: which one to use"
 description: "ChatGPT does almost everything. LearnLayer explains exercises on top of the PDF you are studying from. What changes, with the strengths of both."
 updated: 2026-12-27
+group: compare
 order: 2
 translation: learnlayer-vs-chatgpt
+videos: [bread]
 ---
 
 **Use ChatGPT to talk about any topic, on any device. Use LearnLayer when you are at a computer, working through exercises in a PDF or on a web page, and want the explanation where you are reading.** Many students are better off with both.
@@ -23,7 +25,7 @@ We make LearnLayer. We have tried to be fair, and we say below where ChatGPT win
 | Devices | Windows 10 and 11, Macs with Apple silicon | Web, phone and computer |
 | Free plan | Yes, with monthly credits | Yes, with usage limits |
 
-![LearnLayer on top of a chemistry question, with the page blurred behind it.](/media/ex/chem-en-poster.jpg)
+![A solution in LearnLayer: the answer, three numbered steps with explanations, the formula and the solid in 3D.](/guides/solid-of-revolution.webp)
 
 ## Where ChatGPT is better
 
@@ -37,6 +39,16 @@ We make LearnLayer. We have tried to be fair, and we say below where ChatGPT win
 - **The explanation points at the question.** Hover over a step and the data it uses is underlined.
 - **You try before you look.** Type your answer and the app tells you whether it is right.
 - **The app checks the maths** whenever it can, before the solution appears.
+
+## When a step makes no sense
+
+Press "Explain It to Me" and the mascot explains it out loud, with an analogy when that helps. In this video, a volume becomes a sliced loaf:
+
+<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
+  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+</video>
+
+*The video has no sound. More examples in [Learning with analogies](/en/guides/learning-with-analogies/).*
 
 ## Both can be wrong
 

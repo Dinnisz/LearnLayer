@@ -938,11 +938,28 @@
   },
   "guidesPage": {
     "title": "Guias",
-    "metaTitle": "Guias de estudo: exames nacionais e apps de IA | LearnLayer",
-    "description": "Datas e estrutura dos exames nacionais de 2027, exercícios resolvidos passo a passo e comparações honestas entre apps de estudo com IA.",
-    "lead": "Exames nacionais, exercícios resolvidos e comparações entre apps de estudo.",
+    "metaTitle": "Guias de estudo: exames, exercícios resolvidos e apps de IA",
+    "description": "Exames nacionais de 2027, exercícios resolvidos passo a passo, analogias em vídeo e comparações honestas entre apps de estudo com IA.",
+    "lead": "Exames nacionais, exercícios resolvidos, analogias e comparações entre apps de estudo.",
     "byline": "Equipa do LearnLayer",
     "updated": "Verificado a",
-    "pitch": "O LearnLayer explica exercícios passo a passo por cima do PDF ou da página web onde estás a estudar. Há um plano grátis, para Windows e Mac."
+    "pitch": "O LearnLayer explica exercícios passo a passo por cima do PDF ou da página web onde estás a estudar. Há um plano grátis, para Windows e Mac.",
+    "related": "Continua com",
+    "groups": {
+      "exams": "Exames nacionais",
+      "study": "Aprender melhor",
+      "exercises": "Exercícios resolvidos",
+      "compare": "Comparações"
+    },
+    "videos": {
+      "bread": {
+        "name": "Volume de um sólido explicado com um pão às fatias",
+        "description": "O LearnLayer mostra que o volume de um sólido de revolução é a soma de fatias finas, como num pão."
+      },
+      "balloons": {
+        "name": "Geometria do SF₆ explicada com balões",
+        "description": "O LearnLayer usa seis balões atados a um nó para explicar os ângulos de 90° no SF₆."
+      }
+    }
   }
 }

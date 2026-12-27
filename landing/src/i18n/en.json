@@ -938,11 +938,28 @@
   },
   "guidesPage": {
     "title": "Guides",
-    "metaTitle": "Study guides: comparing AI study apps | LearnLayer",
-    "description": "Honest comparisons between AI study apps, with what each one does well and where it falls short.",
-    "lead": "Comparisons between AI study apps, including where ours falls short.",
+    "metaTitle": "Study guides: worked examples, analogies and AI study apps",
+    "description": "Worked examples in maths, physics, chemistry and Java, analogies on video, and honest comparisons between AI study apps.",
+    "lead": "Worked examples, analogies and comparisons between AI study apps, including where ours falls short.",
     "byline": "The LearnLayer team",
     "updated": "Checked on",
-    "pitch": "LearnLayer explains exercises step by step on top of the PDF or web page you are studying from. There is a free plan, for Windows and Mac."
+    "pitch": "LearnLayer explains exercises step by step on top of the PDF or web page you are studying from. There is a free plan, for Windows and Mac.",
+    "related": "Keep going",
+    "groups": {
+      "exams": "Exams",
+      "study": "Learn better",
+      "exercises": "Worked examples",
+      "compare": "Comparisons"
+    },
+    "videos": {
+      "bread": {
+        "name": "The volume of a solid explained with a sliced loaf",
+        "description": "LearnLayer shows that the volume of a solid of revolution is a sum of thin slices, like a loaf of bread."
+      },
+      "balloons": {
+        "name": "The geometry of SF₆ explained with balloons",
+        "description": "LearnLayer uses six balloons tied to a knot to explain the 90° angles in SF₆."
+      }
+    }
   }
 }

@@ -3,7 +3,9 @@ title: "Plano inclinado com atrito: exercício resolvido passo a passo"
 metaTitle: "Plano inclinado com atrito: exercício resolvido (energia)"
 description: "Exercício resolvido de Física A: calcular a força de atrito numa rampa pela variação da energia mecânica, e confirmar o resultado com a 2.ª lei de Newton."
 updated: 2026-12-27
-order: 4
+group: exercises
+order: 2
+translation: inclined-plane-with-friction
 ---
 
 > Um bloco de massa 2,0 kg é largado do repouso no topo de uma rampa com 3,0 m de comprimento e 1,5 m de altura. Chega à base com velocidade de módulo 4,0 m s⁻¹. Considera *g* = 9,80 m s⁻². Determina a intensidade da força de atrito, suposta constante.

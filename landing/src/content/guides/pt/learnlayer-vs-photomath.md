@@ -3,7 +3,8 @@ title: "LearnLayer ou Photomath: qual usar para Matemática?"
 metaTitle: "LearnLayer vs Photomath: diferenças e qual usar"
 description: "O Photomath resolve equações a partir da câmara do telemóvel. O LearnLayer explica exercícios com enunciado, em PDF, no computador. Qual escolher."
 updated: 2026-12-27
-order: 7
+group: compare
+order: 3
 translation: learnlayer-vs-photomath
 ---
 
@@ -32,6 +33,8 @@ Para confirmar contas. Resolver uma equação, simplificar uma expressão, deriv
 Quando a dificuldade está no enunciado. Num exame nacional, quase nunca te dão a equação: tens de a descobrir a partir de um texto ou de uma figura. O Photomath indica que os problemas com texto [só têm solução se já existir uma correspondência, e com a app em inglês](https://support.google.com/photomath/answer/14334648?hl=en).
 
 O LearnLayer lê a pergunta inteira, mostra os passos com uma nota a explicar cada um e deixa-te perguntar «porquê?» sobre qualquer deles. Usa IA e pode errar, por isso confirma os resultados importantes.
+
+![O LearnLayer a resolver uma pergunta de Química: quatro grupos de eletrões, a geometria e a molécula em 3D.](/guides/ammonia-geometry.webp)
 
 ## Um exemplo
 

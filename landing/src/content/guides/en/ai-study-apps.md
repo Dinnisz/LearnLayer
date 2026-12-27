@@ -3,6 +3,7 @@ title: "AI study apps in 2027: which one to use for what"
 metaTitle: "AI study apps in 2027: ChatGPT, Gemini, NotebookLM and more"
 description: "ChatGPT, Gemini, NotebookLM, Photomath and LearnLayer: what each AI study app does best, where it falls short, and which to pick for your task."
 updated: 2026-12-27
+group: compare
 order: 1
 translation: apps-ia-para-estudar
 ---
@@ -42,6 +43,8 @@ You point the camera at an equation and see the steps. The core features [are fr
 ## LearnLayer
 
 You click the question while holding Alt (Option on a Mac) and the explanation opens on top of the page. You choose a hint, a try of your own or the solution. When it helps, the app draws a graph or a figure. The [free plan](/en/pricing/) has a monthly credit limit.
+
+![LearnLayer on top of a PDF exam: the question stays on screen, with four options below it: hint, try, see the solution or ask.](/guides/menu.webp)
 
 It is the wrong choice if you study only on a phone or an iPad, or want a whole book summarised.
 

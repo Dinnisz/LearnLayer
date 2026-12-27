@@ -3,7 +3,9 @@ title: "Estudo de uma função passo a passo: monotonia, extremos, concavidade e
 metaTitle: "Estudo de uma função passo a passo (exercício resolvido)"
 description: "Exercício resolvido de Matemática A: monotonia, extremos, concavidade, ponto de inflexão e assíntotas de f(x) = x e^(−x), com quadros de sinais."
 updated: 2026-12-27
-order: 3
+group: exercises
+order: 1
+translation: curve-sketching
 ---
 
 > Seja *f* a função definida em ℝ por *f*(*x*) = *x* e<sup>−*x*</sup>. Estuda a função quanto à monotonia, extremos, sentido das concavidades, pontos de inflexão e assíntotas.

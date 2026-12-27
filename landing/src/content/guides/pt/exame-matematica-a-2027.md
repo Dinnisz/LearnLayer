@@ -3,6 +3,7 @@ title: "Exame de Matemática A 2027: data, estrutura e como estudar"
 metaTitle: "Exame de Matemática A 2027 (635): data, estrutura e plano"
 description: "O exame de Matemática A (635) é a 23 de junho de 2027, às 9h30. O que sai, os temas opcionais, onde estão as provas oficiais e um plano de estudo."
 updated: 2026-12-27
+group: exams
 order: 1
 ---
 
@@ -56,7 +57,7 @@ Cuidado com as provas mais antigas: o programa mudou, e alguns exercícios já n
 
 A derivada é *f* ′(*x*) = (1 − *x*) e<sup>−*x*</sup>. Como e<sup>−*x*</sup> é sempre positiva, o sinal depende só de 1 − *x*. Logo *f* cresce até *x* = 1, decresce a partir daí e tem um máximo igual a 1/e.
 
-A resolução completa, com o quadro de sinais, a concavidade e as assíntotas, está em [Estudo de uma função passo a passo](/guias/estudo-de-uma-funcao/).
+A resolução completa, com o quadro de sinais, a concavidade e as assíntotas, está em [Estudo de uma função passo a passo](/guias/estudo-de-uma-funcao/). Se o teu tema opcional for primitivas e integrais, vê também a [área entre duas curvas](/guias/area-entre-curvas/).
 
 ## Onde estão as provas oficiais
 

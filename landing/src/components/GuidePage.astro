@@ -2,7 +2,7 @@
 // One guide: the Markdown text, when it was last checked, and the way to the app.
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { guidePaths, type Guide } from '../guides';
+import { guidePaths, relatedGuides, type Guide } from '../guides';
 import { useDict, type Locale } from '../i18n';
 import { articleGraph } from '../seo';
 
@@ -14,18 +14,27 @@ interface Props {
 const { locale, guide } = Astro.props;
 const dict = useDict(locale);
 const page = dict.guidesPage;
-const { title, metaTitle, description, updated } = guide.data;
+const { title, metaTitle, description, updated, videos } = guide.data;
+const related = await relatedGuides(locale, guide);
 const { path, altPath } = guidePaths(locale, guide);
 const { Content } = await render(guide);
 const date = new Intl.DateTimeFormat(dict.lang, { dateStyle: 'long', timeZone: 'UTC' }).format(updated);
 ---
 
-<Base locale={locale} title={metaTitle} description={description} path={path} altPath={altPath} graph={articleGraph(locale, { title, description, path, updated })}>
+<Base locale={locale} title={metaTitle} description={description} path={path} altPath={altPath} graph={articleGraph(locale, { title, description, path, updated, videos })}>
   <article class="wrap guide">
     <p class="small"><a href={dict.routes.guides}>{page.title}</a></p>
     <h1>{title}</h1>
     <p class="small byline">{page.byline} · {page.updated} <time datetime={updated.toISOString().slice(0, 10)}>{date}</time></p>
     <div class="text"><Content /></div>
+    {related.length > 0 && (
+      <nav class="related" aria-labelledby="related">
+        <h2 id="related">{page.related}</h2>
+        <ul>
+          {related.map((other) => <li><a href={guidePaths(locale, other).path}>{other.data.title}</a></li>)}
+        </ul>
+      </nav>
+    )}
     <aside>
       <p>{page.pitch}</p>
       <p class="actions">
@@ -95,9 +104,34 @@ const date = new Intl.DateTimeFormat(dict.lang, { dateStyle: 'long', timeZone: '
     margin-top: 8px;
   }
 
-  .text :global(img) {
+  .text :global(img),
+  .text :global(video) {
+    width: auto;
     height: auto;
     border-radius: var(--radius-ui);
+  }
+
+  .text :global(video) {
+    width: 100%;
+    background: #101010;
+  }
+
+  .text :global(pre) {
+    padding: 16px 20px;
+    overflow-x: auto;
+    border-radius: var(--radius-ui);
+    font-family: var(--font-code);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .text :global(code) {
+    font-family: var(--font-code);
+    font-size: 0.9em;
+  }
+
+  .text :global(pre code) {
+    font-size: inherit;
   }
 
   /* Wide tables scroll inside themselves on a phone. */
@@ -132,6 +166,28 @@ const date = new Intl.DateTimeFormat(dict.lang, { dateStyle: 'long', timeZone: '
       min-width: 0;
       padding-right: 10px;
     }
+  }
+
+  .related {
+    margin-top: 56px;
+  }
+
+  .related h2 {
+    font-size: var(--step-lead);
+  }
+
+  .related ul {
+    margin-top: 12px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .related li + li {
+    margin-top: 8px;
+  }
+
+  .related a {
+    color: var(--accent);
   }
 
   aside {

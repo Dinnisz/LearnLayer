@@ -1,7 +1,7 @@
 ---
 // The list of guides.
 import Base from '../layouts/Base.astro';
-import { guidePaths, guidesIn } from '../guides';
+import { guideGroups, guidePaths, guidesIn } from '../guides';
 import { otherLocale, useDict, type Locale } from '../i18n';
 
 interface Props {
@@ -12,20 +12,28 @@ const { locale } = Astro.props;
 const dict = useDict(locale);
 const page = dict.guidesPage;
 const guides = await guidesIn(locale);
+const groups = guideGroups
+  .map((group) => ({ group, items: guides.filter((guide) => guide.data.group === group) }))
+  .filter(({ items }) => items.length > 0);
 ---
 
 <Base locale={locale} title={page.metaTitle} description={page.description} path={dict.routes.guides} altPath={useDict(otherLocale(locale)).routes.guides}>
   <div class="wrap guides">
     <h1>{page.title}</h1>
     <p class="lead">{page.lead}</p>
-    <ul>
-      {guides.map((guide) => (
-        <li>
-          <h2><a href={guidePaths(locale, guide).path}>{guide.data.title}</a></h2>
-          <p>{guide.data.description}</p>
-        </li>
-      ))}
-    </ul>
+    {groups.map(({ group, items }) => (
+      <section>
+        <h2>{page.groups[group]}</h2>
+        <ul>
+          {items.map((guide) => (
+            <li>
+              <h3><a href={guidePaths(locale, guide).path}>{guide.data.title}</a></h3>
+              <p>{guide.data.description}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
   </div>
 </Base>
 
@@ -40,8 +48,16 @@ const guides = await guidesIn(locale);
     margin-top: 20px;
   }
 
+  section {
+    margin-top: 56px;
+  }
+
+  h2 {
+    font-size: var(--step-h3);
+  }
+
   ul {
-    margin-top: 40px;
+    margin-top: 20px;
     padding: 0;
     list-style: none;
   }
@@ -51,17 +67,17 @@ const guides = await guidesIn(locale);
     border-top: 1px solid var(--line);
   }
 
-  h2 {
+  h3 {
     font-size: var(--step-lead);
     line-height: 1.25;
   }
 
-  h2 a {
+  h3 a {
     color: var(--accent);
     text-decoration: none;
   }
 
-  h2 a:hover {
+  h3 a:hover {
     text-decoration: underline;
   }
 

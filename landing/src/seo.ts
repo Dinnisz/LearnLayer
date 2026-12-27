@@ -72,8 +72,14 @@ export function siteGraph(locale: Locale, isHome: boolean) {
   return { '@context': 'https://schema.org', '@graph': [organization, website, app, faq] };
 }
 
-/** schema.org data for one guide: the article, who wrote it and where it sits on the site. */
-export function articleGraph(locale: Locale, article: { title: string; description: string; path: string; updated: Date }) {
+/** The clips used in the guides: silent recordings of the app. */
+const guideVideos = {
+  bread: { duration: 'PT29S', uploadDate: '2026-12-27T00:00:00Z' },
+  balloons: { duration: 'PT25S', uploadDate: '2026-12-27T00:00:00Z' },
+};
+
+/** schema.org data for one guide: the article, its clips, who wrote it and where it sits on the site. */
+export function articleGraph(locale: Locale, article: { title: string; description: string; path: string; updated: Date; videos: (keyof typeof guideVideos)[] }) {
   const dict = useDict(locale);
   const { '@graph': site } = siteGraph(locale, false);
   const url = absolute(article.path);
@@ -93,6 +99,13 @@ export function articleGraph(locale: Locale, article: { title: string; descripti
         author: { '@id': `${siteUrl}/#organization` },
         publisher: { '@id': `${siteUrl}/#organization` },
       },
+      ...article.videos.map((key) => ({
+        '@type': 'VideoObject',
+        ...dict.guidesPage.videos[key],
+        ...guideVideos[key],
+        contentUrl: absolute(`/guides/analogy-${key}.mp4`),
+        thumbnailUrl: absolute(`/guides/analogy-${key}-poster.webp`),
+      })),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [

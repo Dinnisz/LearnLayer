@@ -3,7 +3,8 @@ title: "Apps de IA para estudar em 2027: qual escolher para cada caso"
 metaTitle: "Apps de IA para estudar em 2027: ChatGPT, Gemini e outras"
 description: "ChatGPT, Gemini, NotebookLM, Photomath e LearnLayer: o que cada app de IA faz melhor, onde falha e qual escolher para exercícios, resumos ou fórmulas."
 updated: 2026-12-27
-order: 5
+group: compare
+order: 1
 translation: ai-study-apps
 ---
 
@@ -42,6 +43,8 @@ Apontas a câmara a uma equação e vês os passos. As funções principais [sã
 ## LearnLayer
 
 Clicas na pergunta com a tecla Alt premida (Option, no Mac) e a explicação abre por cima da página. Escolhes entre uma pista, tentar primeiro ou ver a resolução. Quando ajuda, desenha um gráfico ou uma figura. O [plano grátis](/pricing/) tem um limite mensal de créditos.
+
+![O LearnLayer sobre um exame em PDF: a pergunta fica no ecrã e por baixo aparecem quatro opções, pista, tentar, ver a resolução ou perguntar.](/guides/menu.webp)
 
 Não serve se estudas só no telemóvel ou no iPad, nem para resumir um livro inteiro.
 
