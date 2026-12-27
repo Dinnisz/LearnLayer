@@ -35,7 +35,7 @@ Não. Abres o PDF no computador e clicas na pergunta com a tecla Alt premida (Op
 
 ### Funciona em páginas web, como o Moodle?
 
-Sim. Clicas na pergunta no browser, com a tecla Alt premida (Option, no Mac), sem instalar uma extensão. Não o uses em testes que contam para nota.
+Sim em páginas web: clicas na pergunta com a tecla Alt premida (Option, no Mac), sem instalar uma extensão. Testámos no Chrome, no Edge e no Brave. No Moodle deve funcionar da mesma forma, mas cada escola configura o seu, por isso experimenta primeiro com o plano grátis. Não o uses em testes que contam para nota.
 
 ## Disciplinas
 
