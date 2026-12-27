@@ -1,0 +1,8 @@
+---
+import GuidePage from '../../components/GuidePage.astro';
+import { guideStaticPaths } from '../../guides';
+
+export const getStaticPaths = () => guideStaticPaths('pt');
+---
+
+<GuidePage locale="pt" guide={Astro.props.guide} />

@@ -1,0 +1,206 @@
+---
+// One guide: the Markdown text, when it was last checked, and the way to the app.
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { guidePaths, relatedGuides, type Guide } from '../guides';
+import { useDict, type Locale } from '../i18n';
+import { articleGraph } from '../seo';
+
+interface Props {
+  locale: Locale;
+  guide: Guide;
+}
+
+const { locale, guide } = Astro.props;
+const dict = useDict(locale);
+const page = dict.guidesPage;
+const { title, metaTitle, description, updated, videos } = guide.data;
+const related = await relatedGuides(locale, guide);
+const { path, altPath } = guidePaths(locale, guide);
+const { Content } = await render(guide);
+const date = new Intl.DateTimeFormat(dict.lang, { dateStyle: 'long', timeZone: 'UTC' }).format(updated);
+---
+
+<Base locale={locale} title={metaTitle} description={description} path={path} altPath={altPath} graph={articleGraph(locale, { title, description, path, updated, videos })}>
+  <article class="wrap guide">
+    <p class="small"><a href={dict.routes.guides}>{page.title}</a></p>
+    <h1>{title}</h1>
+    <p class="small byline">{page.byline} · {page.updated} <time datetime={updated.toISOString().slice(0, 10)}>{date}</time></p>
+    <div class="text"><Content /></div>
+    {related.length > 0 && (
+      <nav class="related" aria-labelledby="related">
+        <h2 id="related">{page.related}</h2>
+        <ul>
+          {related.map((other) => <li><a href={guidePaths(locale, other).path}>{other.data.title}</a></li>)}
+        </ul>
+      </nav>
+    )}
+    <aside>
+      <p>{page.pitch}</p>
+      <p class="actions">
+        <a class="button" href={dict.routes.download}>{dict.aboutPage.download}</a>
+        <a href={dict.routes.about}>{dict.aboutPage.title}</a>
+      </p>
+    </aside>
+  </article>
+</Base>
+
+<style>
+  .guide {
+    max-width: calc(760px + 2 * var(--margin));
+    padding-top: 56px;
+    padding-bottom: 96px;
+  }
+
+  h1 {
+    margin-top: 16px;
+    font-size: clamp(34px, 5vw, 52px);
+  }
+
+  .byline {
+    margin-top: 16px;
+    color: var(--muted);
+  }
+
+  .text {
+    margin-top: 32px;
+  }
+
+  .text :global(> * + *) {
+    margin-top: 16px;
+  }
+
+  .text :global(h2) {
+    margin-top: 48px;
+    font-size: var(--step-h3);
+  }
+
+  .text :global(h3) {
+    margin-top: 32px;
+    font-size: var(--step-lead);
+  }
+
+  .text :global(a) {
+    color: var(--accent);
+  }
+
+  .text :global(ul),
+  .text :global(ol) {
+    padding-left: 1.4em;
+  }
+
+  .text :global(li + li) {
+    margin-top: 8px;
+  }
+
+  .text :global(blockquote) {
+    margin-inline: 0;
+    padding: 16px 20px;
+    border-radius: var(--radius-ui);
+    background: var(--band);
+  }
+
+  .text :global(blockquote p + p) {
+    margin-top: 8px;
+  }
+
+  .text :global(img),
+  .text :global(video) {
+    width: auto;
+    height: auto;
+    border-radius: var(--radius-ui);
+  }
+
+  .text :global(video) {
+    width: 100%;
+    background: #101010;
+  }
+
+  .text :global(pre) {
+    padding: 16px 20px;
+    overflow-x: auto;
+    border-radius: var(--radius-ui);
+    font-family: var(--font-code);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .text :global(code) {
+    font-family: var(--font-code);
+    font-size: 0.9em;
+  }
+
+  .text :global(pre code) {
+    font-size: inherit;
+  }
+
+  /* Wide tables scroll inside themselves on a phone. */
+  .text :global(table) {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .text :global(th),
+  .text :global(td) {
+    min-width: 130px;
+    padding: 10px 16px 10px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .text :global(sup) {
+    line-height: 0;
+  }
+
+  @media (max-width: 560px) {
+    .text :global(table) {
+      font-size: var(--step-small);
+    }
+
+    .text :global(th),
+    .text :global(td) {
+      min-width: 0;
+      padding-right: 10px;
+    }
+  }
+
+  .related {
+    margin-top: 56px;
+  }
+
+  .related h2 {
+    font-size: var(--step-lead);
+  }
+
+  .related ul {
+    margin-top: 12px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .related li + li {
+    margin-top: 8px;
+  }
+
+  .related a {
+    color: var(--accent);
+  }
+
+  aside {
+    margin-top: 56px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 24px;
+    margin-top: 20px;
+  }
+</style>

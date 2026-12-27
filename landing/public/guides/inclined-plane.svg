@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -30 560 310" width="560" height="310" font-family="-apple-system,Inter,Segoe UI,sans-serif" font-size="16" fill="#15151a">
+<rect y="-30" width="560" height="310" fill="#fff"/>
+<path d="M90 250V30.0L471.1 250Z" fill="#f1eee7" stroke="#45444b" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="166.2,74.0 221.6,106.0 241.6,71.4 186.2,39.4" fill="#fff" stroke="#15151a" stroke-width="2"/>
+<path d="M203.9 72.7L203.9 150.7" stroke="#0863d6" stroke-width="3"/><path d="M203.9 150.7L208.4 140.6L199.4 140.6z" fill="#0863d6"/><text x="213.9" y="150.7" text-anchor="start">weight</text><path d="M203.9 72.7L237.7 14.2" stroke="#0863d6" stroke-width="3"/><path d="M237.7 14.2L228.8 20.6L236.6 25.1z" fill="#0863d6"/><text x="247.7" y="18.2" text-anchor="start">normal</text><path d="M166.2 74.0L150.8 65.1" stroke="#0863d6" stroke-width="3"/><path d="M150.8 65.1L157.3 74.0L161.7 66.2z" fill="#0863d6"/><text x="150.8" y="45.1" text-anchor="middle">friction</text>
+<text x="80" y="145.0" text-anchor="end">1.5 m</text>
+<text x="376.1" y="160">3.0 m</text><text x="393.1" y="241">30°</text>
+</svg>

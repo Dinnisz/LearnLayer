@@ -19,6 +19,10 @@ npm run preview    # serves dist/
 - `src/seo.ts` holds the list of public pages and the structured data. `/sitemap.xml` and `/llms.txt` are built from it.
 - A new public page goes in `publicPages`; a page with nothing to find gets `noindex` on `<Base>`.
 - After a deploy, `npm run indexnow` tells Bing (which DuckDuckGo also uses) that the public pages changed.
+- Guides (`/guias/`, `/en/guides/`) are Markdown files in `src/content/guides/pt` and `/en`: a new file is a new page, and enters
+  the list, the sitemap and `llms.txt` by itself. `updated` is the day its facts were last checked, not the day of a typo fix.
+  `group` and `order` place it in the list; `videos` names the clips in the text, for the structured data (`src/seo.ts`).
+  Set `translation` on both files when a guide exists in both languages. Every claim about another product links its source.
 - When the TikTok, Instagram or other official profiles exist, add their addresses to `officialProfiles` in `src/seo.ts`.
 
 ## What's where

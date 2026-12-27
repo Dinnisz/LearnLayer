@@ -12,7 +12,7 @@ export const googleSiteVerification = 'Wz00dDb5y51dOfTwVtsQrCsicB5sQwwl1Z2G3UMjM
 const officialProfiles: string[] = [downloads.allVersions.replace(/\/releases\/latest$/, '')];
 
 /** The pages worth finding, by their key in `routes`. */
-export const publicPages = ['home', 'about', 'pricing', 'download', 'privacy', 'terms'] as const satisfies readonly (keyof Dict['routes'])[];
+export const publicPages = ['home', 'about', 'guides', 'pricing', 'download', 'privacy', 'terms'] as const satisfies readonly (keyof Dict['routes'])[];
 
 const absolute = (path: string) => new URL(path, siteUrl).href;
 
@@ -70,4 +70,49 @@ export function siteGraph(locale: Locale, isHome: boolean) {
     })),
   };
   return { '@context': 'https://schema.org', '@graph': [organization, website, app, faq] };
+}
+
+/** The clips used in the guides: silent recordings of the app. */
+const guideVideos = {
+  bread: { duration: 'PT29S', uploadDate: '2026-12-27T00:00:00Z' },
+  balloons: { duration: 'PT25S', uploadDate: '2026-12-27T00:00:00Z' },
+};
+
+/** schema.org data for one guide: the article, its clips, who wrote it and where it sits on the site. */
+export function articleGraph(locale: Locale, article: { title: string; description: string; path: string; updated: Date; videos: (keyof typeof guideVideos)[] }) {
+  const dict = useDict(locale);
+  const { '@graph': site } = siteGraph(locale, false);
+  const url = absolute(article.path);
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      ...site,
+      {
+        '@type': 'Article',
+        '@id': `${url}#article`,
+        headline: article.title,
+        description: article.description,
+        url,
+        inLanguage: dict.lang,
+        dateModified: article.updated.toISOString().slice(0, 10),
+        image: absolute('/og-image.png'),
+        author: { '@id': `${siteUrl}/#organization` },
+        publisher: { '@id': `${siteUrl}/#organization` },
+      },
+      ...article.videos.map((key) => ({
+        '@type': 'VideoObject',
+        ...dict.guidesPage.videos[key],
+        ...guideVideos[key],
+        contentUrl: absolute(`/guides/analogy-${key}.mp4`),
+        thumbnailUrl: absolute(`/guides/analogy-${key}-poster.webp`),
+      })),
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: dict.guidesPage.title, item: absolute(dict.routes.guides) },
+          { '@type': 'ListItem', position: 2, name: article.title, item: url },
+        ],
+      },
+    ],
+  };
 }
