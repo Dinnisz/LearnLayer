@@ -19,11 +19,29 @@ const copy = {
 ---
 
 <Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.checkout} altPath={other.routes.checkout}>
-  <section class="sheet">
-    <h1>{page.title}</h1>
-    <p class="lead" data-status>{page.lead}</p>
-    <p class="promo" data-promo hidden></p>
-    <p><a data-back href={dict.routes.pricing}>{page.back}</a></p>
+  <section class="pay" data-pay>
+    <div class="summary">
+      <p class="back"><a data-back href={dict.routes.pricing}>{page.back}</a></p>
+      <h1 data-title>{page.title}</h1>
+      <p class="lead" data-status role="status">{page.lead}</p>
+      <p class="promo" data-promo hidden></p>
+      <div data-order hidden>
+        <p class="note" data-period></p>
+        <p class="price"><span data-price></span> <small data-per></small></p>
+        <p class="note" data-renewal></p>
+        <dl>
+          <div><dt>{page.subtotal}</dt><dd data-subtotal></dd></div>
+          <div data-discount-row hidden><dt>{page.discount}</dt><dd data-discount></dd></div>
+          <div><dt data-tax-label>{page.vat}</dt><dd data-tax></dd></div>
+          <div class="total"><dt>{page.total}</dt><dd data-total></dd></div>
+        </dl>
+        <p class="note">{page.cancel}</p>
+        <p class="note">{page.refund} <a href={dict.routes.terms}>{page.terms}</a></p>
+      </div>
+    </div>
+    <div class="form" data-form role="region" aria-label={page.formLabel} hidden>
+      <div class="checkout-form"></div>
+    </div>
   </section>
   <script type="application/json" id="checkout-copy" set:html={JSON.stringify(copy)} />
 </Base>
@@ -31,11 +49,17 @@ const copy = {
 <script>
   import { api, paddleHost, readCopy } from '../scripts/api';
   import { forgetCode, savedCode } from '../scripts/promo';
+  import { orderSummary, type CheckoutData } from '../scripts/checkout-summary';
 
+  type PaddleEvent = { name?: string; data?: CheckoutData };
   type PaddleJs = {
     Environment: { set: (env: string) => void };
-    Initialize: (options: { token: string; eventCallback?: (event: { name?: string }) => void }) => void;
-    Checkout: { open: (options: { transactionId: string; settings?: Record<string, unknown> }) => void };
+    Initialize: (options: {
+      token: string;
+      checkout?: { settings: Record<string, unknown> };
+      eventCallback?: (event: PaddleEvent) => void;
+    }) => void;
+    Checkout: { open: (options: { transactionId: string; customer?: { email: string } }) => void };
   };
 
   const loadPaddle = () =>
@@ -49,11 +73,72 @@ const copy = {
       document.head.append(script);
     });
 
+  const find = <T extends HTMLElement = HTMLElement>(name: string) => document.querySelector<T>(`[data-${name}]`);
+  const put = (name: string, text: string) => {
+    const node = find(name);
+    if (node) node.textContent = text;
+  };
+
+  /** The order beside the form. Paddle sends the amounts, again whenever a country or a discount code changes them. */
+  const showOrder = (data: CheckoutData, copy: Record<string, string>, renewsFrom: Date | null) => {
+    const order = orderSummary(data, copy, document.documentElement.lang, renewsFrom);
+    if (!order) return;
+    for (const [name, text] of Object.entries(order.text)) put(name, text);
+    find("discount-row")?.toggleAttribute("hidden", !order.discounted);
+    const box = find("order");
+    if (!box?.hidden) return;
+    // Only the first time: later the line may be saying that the payment went through.
+    box.hidden = false;
+    find("status")?.setAttribute("hidden", "");
+  };
+
+  /** Starts Paddle.js with its form inside this page. The colours and sizes come from the Paddle account. */
+  const startPaddle = (
+    paddle: PaddleJs,
+    client: { environment?: string; token: string },
+    copy: Record<string, string>,
+    renewsFrom: Date | null,
+    completed: () => void,
+  ) => {
+    if (client.environment === "sandbox") paddle.Environment.set("sandbox");
+    // Paddle.js draws into this box, so it has to be on the page before the checkout opens.
+    find("form")?.removeAttribute("hidden");
+    find("pay")?.classList.add("is-open");
+    paddle.Initialize({
+      token: client.token,
+      checkout: {
+        settings: {
+          displayMode: "inline",
+          variant: "one-page",
+          theme: "light",
+          // Paddle knows "pt", not "pt-PT": the region would leave the form in English.
+          locale: document.documentElement.lang.split("-")[0] || "pt",
+          frameTarget: "checkout-form",
+          frameInitialHeight: "450",
+          frameStyle: "width: 100%; min-width: 286px; background-color: transparent; border: none;",
+        },
+      },
+      eventCallback: (event) => {
+        if (event.data) showOrder(event.data, copy, renewsFrom);
+        if (event.name === "checkout.completed") completed();
+      },
+    });
+  };
+
   const startCheckout = async () => {
     const copy = readCopy<Record<string, string>>("checkout-copy");
     const status = document.querySelector<HTMLElement>("[data-status]");
     const say = (text: string) => {
-      if (status) status.textContent = text;
+      if (!status) return;
+      status.textContent = text;
+      status.hidden = false;
+    };
+    const offerAccount = () => {
+      const back = find<HTMLAnchorElement>("back");
+      if (!back) return;
+      back.href = copy.account;
+      back.textContent = copy.alreadyAccount;
+      back.className = "button";
     };
     const query = new URLSearchParams(location.search);
     // Paddle's own links (card update, a payment it retries by email) come back here with ?_ptxn=…: Paddle.js opens
@@ -64,14 +149,9 @@ const copy = {
         | null;
       const paddle = site?.paddle?.clientToken ? await loadPaddle() : null;
       if (!paddle || !site?.paddle?.clientToken) return say(copy.paddleMissing);
-      if (site.paddle.environment === "sandbox") paddle.Environment.set("sandbox");
-      paddle.Initialize({
-        token: site.paddle.clientToken,
-        eventCallback: (event) => {
-          if (event.name === "checkout.completed") say(copy.done);
-        },
-      });
       say(copy.opening);
+      // This one may be an old payment, so the date it renews on isn't ours to work out.
+      startPaddle(paddle, { environment: site.paddle.environment, token: site.paddle.clientToken }, copy, null, () => say(copy.done));
       return;
     }
     const interval = query.get("interval") === "year" ? "year" : "month";
@@ -87,13 +167,13 @@ const copy = {
       location.href = `${copy.login}?next=${encodeURIComponent(next)}`;
       return;
     }
+    const account = me.ok
+      ? ((await me.json().catch(() => null)) as { user?: { email?: string }; plan?: { id?: string; status?: string } } | null)
+      : null;
     // Plus to Pro changes the subscription that exists, on the account page. A second checkout would bill twice.
-    if (plan === "pro" && me.ok) {
-      const current = ((await me.json().catch(() => null)) as { plan?: { id?: string; status?: string } } | null)?.plan;
-      if (current?.id === "plus" && current.status === "active") {
-        location.replace(`${copy.account}?upgrade=pro`);
-        return;
-      }
+    if (plan === "pro" && account?.plan?.id === "plus" && account.plan.status === "active") {
+      location.replace(`${copy.account}?upgrade=pro`);
+      return;
     }
     // An influencer code is checked first, so a stale or mistyped one never blocks the purchase.
     let code: string | null = savedCode();
@@ -125,12 +205,7 @@ const copy = {
     if (response.status === 409 && body.error?.code === "yearly_unpriced") return say(copy.yearlyClosed);
     if (response.status === 409) {
       say(copy.already);
-      const back = document.querySelector<HTMLAnchorElement>("[data-back]");
-      if (back) {
-        back.href = copy.account;
-        back.textContent = copy.alreadyAccount;
-        back.className = "button";
-      }
+      offerAccount();
       return;
     }
     if (body.stub || (!body.url && !body.transactionId)) return say(copy.paddleMissing);
@@ -138,18 +213,14 @@ const copy = {
     if (body.transactionId && token) {
       const paddle = await loadPaddle();
       if (paddle) {
-        if (body.paddle?.environment === "sandbox") paddle.Environment.set("sandbox");
-        paddle.Initialize({
-          token,
-          eventCallback: (event) => {
-            if (event.name === "checkout.completed") {
-              forgetCode();
-              say(copy.done);
-            }
-          },
-        });
         say(copy.opening);
-        paddle.Checkout.open({ transactionId: body.transactionId, settings: { locale: document.documentElement.lang || "pt" } });
+        startPaddle(paddle, { environment: body.paddle?.environment, token }, copy, new Date(), () => {
+          forgetCode();
+          say(copy.done);
+          offerAccount();
+        });
+        const email = account?.user?.email;
+        paddle.Checkout.open({ transactionId: body.transactionId, ...(email ? { customer: { email } } : {}) });
         return;
       }
     }
@@ -160,14 +231,30 @@ const copy = {
 </script>
 
 <style>
-  .sheet {
+  .pay {
     max-width: 640px;
-    margin: clamp(28px, 6vw, 72px) auto 80px;
+    margin: clamp(20px, 3.4vw, 44px) auto 80px;
     padding-inline: var(--margin);
   }
 
+  .pay.is-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: clamp(28px, 4.4vw, 60px);
+    align-items: start;
+    max-width: calc(1040px + 2 * var(--margin));
+  }
+
+  .back,
+  .note {
+    color: var(--muted);
+    font-size: 1rem;
+  }
+
   h1 {
+    margin-top: 14px;
     font-size: var(--step-head);
+    margin-bottom: 6px;
     letter-spacing: -0.03em;
   }
 
@@ -177,7 +264,80 @@ const copy = {
   }
 
   .promo {
-    margin: -10px 0 22px;
+    margin: 8px 0 0;
     font-weight: 600;
+  }
+
+  .price {
+    margin: 20px 0 4px;
+    font-size: clamp(2.25rem, 1.7rem + 1.8vw, 3rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .price small {
+    color: var(--muted);
+    font-size: var(--step-body);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  dl {
+    display: grid;
+    gap: 10px;
+    margin: 24px 0 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  dl .total {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-weight: 600;
+  }
+
+  .form {
+    padding: 24px 28px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  @media (max-width: 860px) {
+    .pay.is-open {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 640px;
+    }
+
+    .form {
+      padding: 18px;
+    }
+  }
+
+  /* Paddle's form needs 286px. */
+  @media (max-width: 362px) {
+    .pay {
+      padding-inline: 16px;
+    }
+
+    .form {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
   }
 </style>
