@@ -22,7 +22,7 @@ const copy = {
 };
 ---
 
-<Base locale={locale} title={`${title} · LearnLayer`} description={lead} path={path} altPath={altPath}>
+<Base locale={locale} title={`${title} · LearnLayer`} description={mode === 'login' ? dict.gate.loginDescription : lead} path={path} altPath={altPath} noindex={mode === 'signup'}>
   <section class="sheet">
     <h1>{title}</h1>
     <p class="lead">{lead}</p>

@@ -4,6 +4,7 @@ import '../styles/global.css';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
 import { useDict, type Locale } from '../i18n';
+import { siteGraph } from '../seo';
 
 interface Props {
   locale: Locale;
@@ -13,9 +14,11 @@ interface Props {
   path: string;
   /** The same page in the other language. */
   altPath: string;
+  /** Pages with nothing to find (account, checkout): out of search engines. */
+  noindex?: boolean;
 }
 
-const { locale, title, description, path, altPath } = Astro.props;
+const { locale, title, description, path, altPath, noindex = false } = Astro.props;
 const dict = useDict(locale);
 const isHome = path === dict.routes.home;
 const site = Astro.site ?? new URL('https://getlearnlayer.com');
@@ -30,6 +33,7 @@ const enPath = locale === 'en' ? path : altPath;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={new URL(path, site)} />
     <link rel="alternate" hreflang="pt-PT" href={new URL(ptPath, site)} />
     <link rel="alternate" hreflang="en" href={new URL(enPath, site)} />
@@ -50,6 +54,7 @@ const enPath = locale === 'en' ? path : altPath;
     <meta property="og:image:alt" content="LearnLayer" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={new URL('/og-image.png', site)} />
+    {!noindex && <script is:inline type="application/ld+json" set:html={JSON.stringify(siteGraph(locale, isHome)).replaceAll('<', '\\u003c')} />}
     <script is:inline>
       // Which download to offer (src/components/DownloadCta.astro). Before the first paint so the button doesn't jump.
       // ?os=windows|mac|mobile forces one, for checking. Unknown systems get no value and see both options.

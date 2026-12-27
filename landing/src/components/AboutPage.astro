@@ -1,0 +1,79 @@
+---
+// "What is LearnLayer?": the plain answer, for people, search engines and AI assistants. Copy lives in the i18n files
+// and may contain plain links, so paragraphs are rendered as HTML.
+import Base from '../layouts/Base.astro';
+import { aboutSections } from '../about';
+import { useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const other = useDict(locale === 'pt' ? 'en' : 'pt');
+const page = dict.aboutPage;
+---
+
+<Base locale={locale} title={page.metaTitle} description={page.description} path={dict.routes.about} altPath={other.routes.about}>
+  <article class="wrap about">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    {aboutSections(locale).map((section) => (
+      <section>
+        <h2>{section.h}</h2>
+        {section.p.map((paragraph) => <p set:html={paragraph} />)}
+      </section>
+    ))}
+    <p class="actions">
+      <a class="button" href={dict.routes.download}>{page.download}</a>
+      <a href={dict.routes.pricing}>{page.pricing}</a>
+    </p>
+  </article>
+</Base>
+
+<style>
+  .about {
+    max-width: calc(760px + 2 * var(--margin));
+    padding-top: 72px;
+    padding-bottom: 96px;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(40px, 6vw, 64px);
+    letter-spacing: -0.025em;
+  }
+
+  .lead {
+    margin-top: 20px;
+    font-size: var(--step-lead);
+    line-height: 1.45;
+  }
+
+  section {
+    margin-top: 40px;
+  }
+
+  h2 {
+    margin-bottom: 12px;
+    font-size: var(--step-lead);
+    letter-spacing: -0.02em;
+  }
+
+  section p + p {
+    margin-top: 12px;
+  }
+
+  section :global(a) {
+    color: var(--accent);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px 24px;
+    margin-top: 48px;
+  }
+</style>

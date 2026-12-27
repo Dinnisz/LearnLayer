@@ -1,8 +1,8 @@
 {
   "lang": "en",
   "meta": {
-    "title": "LearnLayer · A tutor inside your PDF",
-    "description": "Click any question, equation or piece of code in a PDF. LearnLayer shows the answer, then walks you through it step by step on the page, asking first and giving at most one hint. For Windows and Mac.",
+    "title": "LearnLayer: the AI study app that explains PDF exercises",
+    "description": "Click a question in a PDF or on a web page and LearnLayer explains it step by step, on top of the page. A study app for Windows and Mac, free to start.",
     "ogLocale": "en_GB"
   },
   "nav": {
@@ -226,6 +226,8 @@
     "body": "macOS 13 or later (Apple Silicon) · Windows 10 and 11"
   },
   "footer": {
+    "about": "What is LearnLayer",
+    "product": "LearnLayer",
     "privacy": "Privacy",
     "terms": "Terms",
     "complaints": "Complaints book (Livro de Reclamações)",
@@ -237,6 +239,7 @@
     "language": "Language"
   },
   "routes": {
+    "about": "/en/what-is-learnlayer/",
     "home": "/en/",
     "privacy": "/en/privacy/",
     "terms": "/en/terms/",
@@ -619,6 +622,7 @@
     "loginTitle": "Sign in",
     "signupTitle": "Create an account",
     "loginLead": "The same account in the app and on the site.",
+    "loginDescription": "Sign in to LearnLayer, the study app for Windows and Mac that explains PDF exercises step by step.",
     "signupLead": "It’s the same account in the app and on the site.",
     "google": "Sign in with Google",
     "apple": "Sign in with Apple",
@@ -879,5 +883,55 @@
         "body": "Light and natural. The most economical voice."
       }
     }
+  },
+  "aboutPage": {
+    "title": "What is LearnLayer?",
+    "metaTitle": "What is LearnLayer? The study app that explains PDF exercises",
+    "description": "LearnLayer is an AI study app for Windows and Mac. Click a question in a PDF or on a web page and it explains it step by step, on top of the page.",
+    "lead": "LearnLayer is an AI study app for Windows and Mac that explains exercises step by step. Click a question in a PDF or on a web page and the explanation opens on top, without leaving what you're reading.",
+    "sections": [
+      {
+        "h": "How it works",
+        "p": [
+          "Hold the Alt key (Option on a Mac) and click the question. A menu opens with four choices: get a hint, try it first, see the solution or ask your own question.",
+          "The solution shows the answer and numbered steps, with the formulas used. When it helps, the app draws a graph or a 3D figure. The mascot can also explain it all out loud."
+        ]
+      },
+      {
+        "h": "Who it's for",
+        "p": [
+          "Secondary-school students preparing for tests and exams, university students, and anyone learning on their own from PDFs, textbooks or courses.",
+          "It works with maths, physics, chemistry, programming and reading-comprehension questions."
+        ]
+      },
+      {
+        "h": "How it differs from an AI chat",
+        "p": [
+          "In a chat you copy the question or take a screenshot and switch back and forth. In LearnLayer you click the question and the explanation appears where you're studying.",
+          "You can ask for just a hint, or try before you see the solution. The app checks the maths where it can, but it uses AI and can make mistakes."
+        ]
+      },
+      {
+        "h": "What it costs",
+        "p": [
+          "There is a free plan with {free} credits a month. Plus costs {plus} a month and Pro costs {pro} a month (euro prices). You can cancel at any time."
+        ]
+      },
+      {
+        "h": "Where it works",
+        "p": [
+          "On Windows 10 and 11 (64-bit) and on Macs with Apple Silicon (macOS 13 or later). There is no iPad, phone or Chromebook version yet."
+        ]
+      },
+      {
+        "h": "Who makes LearnLayer",
+        "p": [
+          "LearnLayer is made in Portugal by Dinis Santos. The official site is getlearnlayer.com and the contact is <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a>.",
+          "Another company shares the name: LearnLayer Workforce (learnlayer.io), a human-resources software. We are not affiliated."
+        ]
+      }
+    ],
+    "download": "Download LearnLayer",
+    "pricing": "See pricing"
   }
 }
