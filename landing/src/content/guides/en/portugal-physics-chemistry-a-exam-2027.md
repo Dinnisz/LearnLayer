@@ -66,7 +66,7 @@ The full solution, step by step, is in [Inclined plane with friction](/en/guides
 All of these are in Portuguese.
 
 - [Informação-Prova, Física e Química A 2027](https://eduqa.pt/wp-content/uploads/2026/11/IP-EX-FQA715-2027.pdf) (EduQA)
-- [Second-sitting paper, 2026, version 1](https://iave.pt/wp-content/uploads/2026/07/EX-FQA715-F2-2026-V1_net.pdf) (IAVE)
+- [Second-sitting paper, 2026, version 1](https://eduqa.pt/wp-content/uploads/2026/07/EX-FQA715-F2-2026-V1_net.pdf) (EduQA)
 - [Full calendar of the 2027 exams](https://uniarea.com/exames-nacionais-2027-datas-confirmadas-ve-o-calendario-e-os-prazos-de-inscricao/) (Uniarea)
 
 Taking Matemática A too? See the [guide to exam 635](/en/guides/portugal-maths-a-exam-2027/).

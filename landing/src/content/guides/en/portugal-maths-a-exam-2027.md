@@ -66,8 +66,8 @@ The full solution, with the sign table, concavity and asymptotes, is in [Curve s
 
 All of these are in Portuguese.
 
-- [Informação-Prova, Matemática A 2027](https://eduqa.pt/wp-content/uploads/2026/11/IP-EX-MatA635-2027.pdf) (EduQA)
-- [First-sitting paper, 2026](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_enunciado.pdf) and its [marking criteria](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_cc.pdf)
+- [Informação-Prova, Matemática A 2027](https://eduqa.pt/wp-content/uploads/2026/12/IP-EX-MatA635-2027.pdf) (EduQA)
+- [First-sitting paper, 2026](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_enunciado.pdf) and its [marking criteria](https://eduqa.pt/wp-content/uploads/2026/07/matematica_a_prova_635_cc.pdf)
 - [Full calendar of the 2027 exams](https://uniarea.com/exames-nacionais-2027-datas-confirmadas-ve-o-calendario-e-os-prazos-de-inscricao/) (Uniarea)
 
 Taking Física e Química A too? See the [guide to exam 715](/en/guides/portugal-physics-chemistry-a-exam-2027/).

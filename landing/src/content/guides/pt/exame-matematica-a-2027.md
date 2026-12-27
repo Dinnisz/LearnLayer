@@ -62,8 +62,8 @@ A resolução completa, com o quadro de sinais, a concavidade e as assíntotas, 
 
 ## Onde estão as provas oficiais
 
-- [Informação-Prova de Matemática A 2027](https://eduqa.pt/wp-content/uploads/2026/11/IP-EX-MatA635-2027.pdf) (EduQA)
-- [Prova da 1.ª fase de 2026](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_enunciado.pdf) e os seus [critérios de classificação](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_cc.pdf)
+- [Informação-Prova de Matemática A 2027](https://eduqa.pt/wp-content/uploads/2026/12/IP-EX-MatA635-2027.pdf) (EduQA)
+- [Prova da 1.ª fase de 2026](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_enunciado.pdf) e os seus [critérios de classificação](https://eduqa.pt/wp-content/uploads/2026/07/matematica_a_prova_635_cc.pdf)
 - [Calendário completo dos exames de 2027](https://uniarea.com/exames-nacionais-2027-datas-confirmadas-ve-o-calendario-e-os-prazos-de-inscricao/) (Uniarea)
 
 Também fazes Física e Química A? Vê o [guia do exame 715](/guias/exame-fisica-quimica-a-2027/).
