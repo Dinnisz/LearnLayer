@@ -1,0 +1,72 @@
+---
+// The list of guides.
+import Base from '../layouts/Base.astro';
+import { guidePaths, guidesIn } from '../guides';
+import { otherLocale, useDict, type Locale } from '../i18n';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const dict = useDict(locale);
+const page = dict.guidesPage;
+const guides = await guidesIn(locale);
+---
+
+<Base locale={locale} title={page.metaTitle} description={page.description} path={dict.routes.guides} altPath={useDict(otherLocale(locale)).routes.guides}>
+  <div class="wrap guides">
+    <h1>{page.title}</h1>
+    <p class="lead">{page.lead}</p>
+    <ul>
+      {guides.map((guide) => (
+        <li>
+          <h2><a href={guidePaths(locale, guide).path}>{guide.data.title}</a></h2>
+          <p>{guide.data.description}</p>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Base>
+
+<style>
+  .guides {
+    max-width: calc(760px + 2 * var(--margin));
+    padding-top: 72px;
+    padding-bottom: 96px;
+  }
+
+  .lead {
+    margin-top: 20px;
+  }
+
+  ul {
+    margin-top: 40px;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    padding-block: 24px;
+    border-top: 1px solid var(--line);
+  }
+
+  h2 {
+    font-size: var(--step-lead);
+    line-height: 1.25;
+  }
+
+  h2 a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  h2 a:hover {
+    text-decoration: underline;
+  }
+
+  li p {
+    margin-top: 8px;
+    color: var(--muted);
+  }
+</style>
