@@ -12,7 +12,7 @@ const other = useDict(locale === 'pt' ? 'en' : 'pt');
 const page = dict.successPage;
 ---
 
-<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.checkoutSuccess} altPath={other.routes.checkoutSuccess}>
+<Base locale={locale} title={`${page.title} · LearnLayer`} description={page.description} path={dict.routes.checkoutSuccess} altPath={other.routes.checkoutSuccess} noindex>
   <section class="sheet">
     <h1>{page.title}</h1>
     <p class="lead">{page.lead}</p>

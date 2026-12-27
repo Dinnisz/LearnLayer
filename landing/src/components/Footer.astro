@@ -22,6 +22,14 @@ const year = 2026;
         </a>
         <p class="statement">{f.statement}</p>
       </div>
+      <nav class="col" aria-label={f.product}>
+        <p class="label">{f.product}</p>
+        <ul>
+          <li><a href={dict.routes.about}>{f.about}</a></li>
+          <li><a href={dict.routes.pricing}>{dict.nav.pricing}</a></li>
+          <li><a href={dict.routes.download}>{dict.nav.download}</a></li>
+        </ul>
+      </nav>
       <nav class="col" aria-label={f.legal}>
         <p class="label">{f.legal}</p>
         <ul>
@@ -50,8 +58,8 @@ const year = 2026;
 
   .top {
     display: grid;
-    grid-template-columns: 1fr auto auto;
-    gap: 20px clamp(48px, 8vw, 128px);
+    grid-template-columns: 1fr auto auto auto;
+    gap: 20px clamp(28px, 4vw, 64px);
     align-items: start;
   }
 
@@ -78,8 +86,8 @@ const year = 2026;
 
   .col ul {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px 20px;
+    flex-direction: column;
+    gap: 6px;
     padding: 0;
     list-style: none;
   }
@@ -109,11 +117,6 @@ const year = 2026;
 
     .brand {
       grid-column: 1 / -1;
-    }
-
-    .col ul {
-      flex-direction: column;
-      gap: 6px;
     }
 
     .statement {

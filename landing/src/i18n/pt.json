@@ -1,8 +1,8 @@
 {
   "lang": "pt-PT",
   "meta": {
-    "title": "LearnLayer · Um explicador dentro do teu PDF",
-    "description": "Clica numa pergunta, equação ou bloco de código de um PDF. O LearnLayer mostra a resposta e depois percorre os passos contigo, em cima da página: pergunta primeiro e dá, no máximo, uma pista. Para Windows e Mac.",
+    "title": "LearnLayer: app de estudo com IA que explica exercícios em PDF",
+    "description": "Clica numa pergunta de um PDF ou de uma página web e o LearnLayer explica-a passo a passo, por cima da página. App de estudo para Windows e Mac, grátis para começar.",
     "ogLocale": "pt_PT"
   },
   "nav": {
@@ -226,6 +226,8 @@
     "body": "macOS 13 ou mais recente (Apple Silicon) · Windows 10 e 11"
   },
   "footer": {
+    "about": "O que é o LearnLayer",
+    "product": "LearnLayer",
     "privacy": "Privacidade",
     "terms": "Termos",
     "complaints": "Livro de Reclamações Eletrónico",
@@ -237,6 +239,7 @@
     "language": "Idioma"
   },
   "routes": {
+    "about": "/o-que-e-o-learnlayer/",
     "home": "/",
     "privacy": "/privacidade/",
     "terms": "/termos/",
@@ -619,6 +622,7 @@
     "loginTitle": "Entrar",
     "signupTitle": "Criar conta",
     "loginLead": "A mesma conta na app e no site.",
+    "loginDescription": "Entra na tua conta do LearnLayer, a app de estudo para Windows e Mac que explica exercícios de um PDF passo a passo.",
     "signupLead": "É a mesma conta na app e no site.",
     "google": "Iniciar sessão com o Google",
     "apple": "Iniciar sessão com a Apple",
@@ -879,5 +883,55 @@
         "body": "Leve e natural. A voz mais económica."
       }
     }
+  },
+  "aboutPage": {
+    "title": "O que é o LearnLayer?",
+    "metaTitle": "O que é o LearnLayer? A app de estudo que explica exercícios em PDF",
+    "description": "O LearnLayer é uma app de estudo com IA para Windows e Mac. Clicas numa pergunta de um PDF ou de uma página web e ela explica-a passo a passo, por cima da página.",
+    "lead": "O LearnLayer é uma app de estudo com IA para Windows e Mac que explica exercícios passo a passo. Clicas numa pergunta, num PDF ou numa página web, e a explicação abre por cima, sem saíres do que estás a ler.",
+    "sections": [
+      {
+        "h": "Como funciona",
+        "p": [
+          "Manténs a tecla Alt (Option, no Mac) premida e clicas na pergunta. Abre-se um menu com quatro opções: pedir uma pista, tentar primeiro, ver a resolução ou fazer a tua própria pergunta.",
+          "A resolução mostra a resposta e os passos numerados, com as fórmulas usadas. Quando ajuda, a app desenha um gráfico ou uma figura em 3D. A mascote também pode explicar tudo em voz alta."
+        ]
+      },
+      {
+        "h": "Para quem é",
+        "p": [
+          "Para alunos do secundário que se preparam para testes e exames nacionais, para estudantes do ensino superior e para quem está a aprender sozinho com PDFs, manuais ou cursos.",
+          "Funciona com Matemática, Física, Química, Programação e também com perguntas de interpretação de texto."
+        ]
+      },
+      {
+        "h": "Em que é diferente de um chat de IA",
+        "p": [
+          "Num chat tens de copiar a pergunta ou tirar uma captura e andar de um lado para o outro. No LearnLayer clicas na pergunta e a explicação aparece no sítio onde estás a estudar.",
+          "Podes pedir só uma pista ou tentar antes de ver a resolução. A app verifica as contas sempre que pode, mas usa IA e pode errar."
+        ]
+      },
+      {
+        "h": "Quanto custa",
+        "p": [
+          "Há um plano grátis com {free} créditos por mês. O Plus custa {plus} por mês e o Pro custa {pro} por mês. Podes cancelar quando quiseres."
+        ]
+      },
+      {
+        "h": "Onde funciona",
+        "p": [
+          "No Windows 10 e 11 (64 bits) e em Macs com Apple Silicon (macOS 13 ou mais recente). Ainda não há versão para iPad, telemóvel ou Chromebook."
+        ]
+      },
+      {
+        "h": "Quem faz o LearnLayer",
+        "p": [
+          "O LearnLayer é feito em Portugal por Dinis Santos. O site oficial é getlearnlayer.com e o contacto é <a href=\"mailto:ola@getlearnlayer.com\">ola@getlearnlayer.com</a>.",
+          "Há outra empresa com um nome igual: o LearnLayer Workforce (learnlayer.io), um software de recursos humanos. Não temos qualquer ligação."
+        ]
+      }
+    ],
+    "download": "Descarregar o LearnLayer",
+    "pricing": "Ver preços"
   }
 }

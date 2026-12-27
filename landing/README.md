@@ -14,6 +14,13 @@ npm run build      # static output in dist/
 npm run preview    # serves dist/
 ```
 
+## Search engines and AI assistants
+
+- `src/seo.ts` holds the list of public pages and the structured data. `/sitemap.xml` and `/llms.txt` are built from it.
+- A new public page goes in `publicPages`; a page with nothing to find gets `noindex` on `<Base>`.
+- After a deploy, `npm run indexnow` tells Bing (which DuckDuckGo also uses) that the public pages changed.
+- When the TikTok, Instagram or other official profiles exist, add their addresses to `officialProfiles` in `src/seo.ts`.
+
 ## What's where
 
 | Path | What |

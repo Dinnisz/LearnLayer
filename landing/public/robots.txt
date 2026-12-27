@@ -1,0 +1,5 @@
+# Search engines and AI assistants are welcome on every page. Private pages carry their own noindex.
+User-agent: *
+Allow: /
+
+Sitemap: https://getlearnlayer.com/sitemap.xml
