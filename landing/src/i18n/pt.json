@@ -195,10 +195,12 @@
     "title": "Perguntas frequentes.",
     "items": [
       {
+        "id": "answers",
         "q": "Isto não é só dar-me as respostas?",
         "a": "A resposta está à vista, por isso sabes para onde vais, mas o que se aprende está nos passos. O LearnLayer pergunta primeiro, dá no máximo uma pista e mostra os passos um a um. Foi feito para perceberes, não para copiares."
       },
       {
+        "id": "pdfs",
         "q": "Funciona com os meus PDFs?",
         "a": "Sim: fichas, manuais, sebentas, materiais de cursos e preparação para certificações. PDFs com texto selecionável dão os melhores resultados. Os digitalizados também funcionam, mas são mais lentos."
       },
@@ -208,14 +210,17 @@
         "a": "Não. Para explicar um exercício, o LearnLayer envia só esse excerto (o texto e, se for preciso, a imagem dessa zona) ao serviço de IA, sem o teu nome. O nosso servidor não guarda o texto. Sem publicidade e sem rastreio na app."
       },
       {
+        "id": "systems",
         "q": "Funciona no Windows, iPad ou telemóvel?",
         "a": "No Windows 10 e 11 (64 bits) e no Mac com Apple Silicon (macOS 13 ou mais recente). No iPad e no telemóvel ainda não."
       },
       {
+        "id": "right",
         "q": "As respostas estão sempre certas?",
         "a": "Nenhuma IA é infalível. O LearnLayer verifica as contas sempre que pode antes de mostrar a resolução e volta a tentar com mais cuidado quando uma verificação falha. Se algo parecer errado, diz-nos."
       },
       {
+        "id": "cancel",
         "q": "Posso cancelar?",
         "a": "Sim, a qualquer momento. Manténs o acesso até ao fim do período pago e as tuas revisões ficam no teu computador. O pagamento é processado pela Paddle."
       }
@@ -226,6 +231,7 @@
     "body": "macOS 13 ou mais recente (Apple Silicon) · Windows 10 e 11"
   },
   "footer": {
+    "questions": "Perguntas",
     "about": "O que é o LearnLayer",
     "product": "LearnLayer",
     "privacy": "Privacidade",
@@ -239,6 +245,7 @@
     "language": "Idioma"
   },
   "routes": {
+    "questions": "/perguntas/",
     "about": "/o-que-e-o-learnlayer/",
     "home": "/",
     "privacy": "/privacidade/",

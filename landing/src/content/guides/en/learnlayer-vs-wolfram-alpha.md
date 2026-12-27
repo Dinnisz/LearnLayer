@@ -27,7 +27,7 @@ LearnLayer is ours. What we say about Wolfram|Alpha comes from its own pages, re
 
 It is a [computation engine](https://www.wolframalpha.com/tour), not a chat. You type `integrate x from 0 to 4` and it calculates with algorithms. For checking a calculation, it is the tool we trust most on this list, ours included.
 
-The free plan gives you the result. [Step-by-step solutions are part of Pro](https://wolframalpha.com/pricing).
+The free plan gives you the result. [Step-by-step solutions are part of Pro](https://www.wolframalpha.com/pro/pricing).
 
 ## What LearnLayer does well
 

@@ -195,10 +195,12 @@
     "title": "Frequently asked questions.",
     "items": [
       {
+        "id": "answers",
         "q": "Isn't this just giving me the answers?",
         "a": "The answer is in view, so you know where you're heading, but the learning is in the steps. LearnLayer asks first, gives at most one hint and reveals the steps one at a time. It's made for understanding, not copying."
       },
       {
+        "id": "pdfs",
         "q": "Will it work with my PDFs?",
         "a": "Yes: worksheets, textbooks, lecture notes, handouts and certification materials. PDFs with selectable text work best. Scanned ones work too, but more slowly."
       },
@@ -208,14 +210,17 @@
         "a": "No. To explain an exercise, LearnLayer sends just that excerpt (its text and, if needed, an image of that area) to the AI service, without your name. Our server doesn’t store the text. No ads, and no tracking in the app."
       },
       {
+        "id": "systems",
         "q": "Does it work on Windows, iPad or phone?",
         "a": "On Windows 10 and 11 (64-bit) and on Macs with Apple Silicon (macOS 13 or later). Not on iPad or phones yet."
       },
       {
+        "id": "right",
         "q": "Are the answers always right?",
         "a": "No AI is infallible. LearnLayer checks the maths where it can before showing a solution, and tries again more carefully when a check fails. If something looks wrong, tell us."
       },
       {
+        "id": "cancel",
         "q": "Can I cancel?",
         "a": "Yes, at any time. You keep access until the end of the period you paid for, and your reviews stay on your computer. Payment is handled by Paddle."
       }
@@ -226,6 +231,7 @@
     "body": "macOS 13 or later (Apple Silicon) · Windows 10 and 11"
   },
   "footer": {
+    "questions": "Questions",
     "about": "What is LearnLayer",
     "product": "LearnLayer",
     "privacy": "Privacy",
@@ -239,6 +245,7 @@
     "language": "Language"
   },
   "routes": {
+    "questions": "/en/questions/",
     "about": "/en/what-is-learnlayer/",
     "home": "/en/",
     "privacy": "/en/privacy/",
@@ -946,7 +953,7 @@
     "pitch": "LearnLayer explains exercises step by step on top of the PDF or web page you are studying from. There is a free plan, for Windows and Mac.",
     "related": "Keep going",
     "groups": {
-      "exams": "Exams",
+      "exams": "Portuguese national exams",
       "study": "Learn better",
       "exercises": "Worked examples",
       "compare": "Comparisons"

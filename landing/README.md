@@ -23,6 +23,10 @@ npm run preview    # serves dist/
   the list, the sitemap and `llms.txt` by itself. `updated` is the day its facts were last checked, not the day of a typo fix.
   `group` and `order` place it in the list; `videos` names the clips in the text, for the structured data (`src/seo.ts`).
   Set `translation` on both files when a guide exists in both languages. Every claim about another product links its source.
+- `/perguntas/` and `/en/questions/` answer specific questions about the app: Markdown in `src/content/questions`. Plan numbers come from
+  `src/pricing.ts` (`{plus}`, `{freeMonth}`) and answers shared with the home page FAQ from `src/i18n` (`{faq.pdfs}`), filled in by
+  `src/questions.ts`. Only write what the app does today, and change it when the app changes.
+- People and AI assistants get the same pages: no copies made only for bots.
 - When the TikTok, Instagram or other official profiles exist, add their addresses to `officialProfiles` in `src/seo.ts`.
 
 ## What's where

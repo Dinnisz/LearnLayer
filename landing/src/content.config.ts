@@ -19,4 +19,15 @@ const guides = defineCollection({
   }),
 });
 
-export const collections = { guides };
+/** Specific questions about the app: one file per language, "## group" and "### question" (src/questions.ts). */
+const questions = defineCollection({
+  loader: glob({ pattern: '*.md', base: './src/content/questions' }),
+  schema: z.object({
+    title: z.string(),
+    metaTitle: z.string(),
+    description: z.string(),
+    updated: z.coerce.date(),
+  }),
+});
+
+export const collections = { guides, questions };

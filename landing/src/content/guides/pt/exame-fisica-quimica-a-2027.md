@@ -5,6 +5,7 @@ description: "O exame de Física e Química A (715) é a 18 de junho de 2027, à
 updated: 2026-12-27
 group: exams
 order: 2
+translation: portugal-physics-chemistry-a-exam-2027
 ---
 
 **A 1.ª fase do exame nacional de Física e Química A (prova 715) é na sexta-feira, 18 de junho de 2027, às 9h30. A 2.ª fase é na quarta-feira, 21 de julho, às 9h30.** Nos Açores começa uma hora mais cedo, pela hora local.
@@ -61,7 +62,7 @@ A resolução completa, passo a passo, está em [Plano inclinado com atrito](/gu
 ## Onde estão as provas oficiais
 
 - [Informação-Prova de Física e Química A 2027](https://eduqa.pt/wp-content/uploads/2026/11/IP-EX-FQA715-2027.pdf) (EduQA)
-- [Prova da 2.ª fase de 2026, versão 1](https://iave.pt/wp-content/uploads/2026/07/EX-FQA715-F2-2026-V1_net.pdf) (IAVE)
+- [Prova da 2.ª fase de 2026, versão 1](https://eduqa.pt/wp-content/uploads/2026/07/EX-FQA715-F2-2026-V1_net.pdf) (EduQA)
 - [Calendário completo dos exames de 2027](https://uniarea.com/exames-nacionais-2027-datas-confirmadas-ve-o-calendario-e-os-prazos-de-inscricao/) (Uniarea)
 
 Também fazes Matemática A? Vê o [guia do exame 635](/guias/exame-matematica-a-2027/).

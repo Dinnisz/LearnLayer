@@ -5,6 +5,7 @@ description: "O exame de Matemática A (635) é a 23 de junho de 2027, às 9h30.
 updated: 2026-12-27
 group: exams
 order: 1
+translation: portugal-maths-a-exam-2027
 ---
 
 **A 1.ª fase do exame nacional de Matemática A (prova 635) é na quarta-feira, 23 de junho de 2027, às 9h30. A 2.ª fase é na quinta-feira, 22 de julho, também às 9h30.** Nos Açores começa uma hora mais cedo, pela hora local.
@@ -61,8 +62,8 @@ A resolução completa, com o quadro de sinais, a concavidade e as assíntotas, 
 
 ## Onde estão as provas oficiais
 
-- [Informação-Prova de Matemática A 2027](https://eduqa.pt/wp-content/uploads/2026/11/IP-EX-MatA635-2027.pdf) (EduQA)
-- [Prova da 1.ª fase de 2026](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_enunciado.pdf) e os seus [critérios de classificação](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_cc.pdf)
+- [Informação-Prova de Matemática A 2027](https://eduqa.pt/wp-content/uploads/2026/12/IP-EX-MatA635-2027.pdf) (EduQA)
+- [Prova da 1.ª fase de 2026](https://eduqa.pt/wp-content/uploads/2026/06/matematica_a_prova_635_enunciado.pdf) e os seus [critérios de classificação](https://eduqa.pt/wp-content/uploads/2026/07/matematica_a_prova_635_cc.pdf)
 - [Calendário completo dos exames de 2027](https://uniarea.com/exames-nacionais-2027-datas-confirmadas-ve-o-calendario-e-os-prazos-de-inscricao/) (Uniarea)
 
 Também fazes Física e Química A? Vê o [guia do exame 715](/guias/exame-fisica-quimica-a-2027/).
