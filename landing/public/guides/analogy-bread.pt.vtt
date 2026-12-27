@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:05.400 line:4%
+Pensa no sólido como um pão de forma inteiro:
+o volume que queremos é o pão todo.
+
+00:00:05.600 --> 00:00:10.900 line:4%
+Cortamos o pão em fatias finas.
+Cada fatia representa um disco fino do sólido.
+
+00:00:11.100 --> 00:00:16.500 line:4%
+Cada fatia é quase um cilindro, fácil de medir,
+com raio igual à raiz de x nesse ponto.
+
+00:00:16.700 --> 00:00:22.000 line:4%
+Só com fatias infinitamente finas é que
+a soma fica exata, e não apenas próxima.
+
+00:00:22.200 --> 00:00:29.200 line:4%
+As fatias têm de ser perpendiculares ao eixo,
+e o valor só é exato quando a espessura
+tende para zero.

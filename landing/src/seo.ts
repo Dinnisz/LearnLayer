@@ -85,10 +85,10 @@ export function questionsGraph(locale: Locale, items: { q: string; a: string }[]
   return { '@context': 'https://schema.org', '@graph': [...site, faq] };
 }
 
-/** The clips used in the guides: silent recordings of the app. */
+/** The clips used in the guides: recordings of the app, with its English voice. */
 const guideVideos = {
-  bread: { duration: 'PT29S', uploadDate: '2026-12-27T00:00:00Z' },
-  balloons: { duration: 'PT25S', uploadDate: '2026-12-27T00:00:00Z' },
+  bread: { duration: 'PT29S', inLanguage: 'en', uploadDate: '2026-12-27T00:00:00Z' },
+  balloons: { duration: 'PT28S', inLanguage: 'en', uploadDate: '2026-12-27T00:00:00Z' },
 };
 
 /** schema.org data for one guide: the article, its clips, who wrote it and where it sits on the site. */
@@ -116,7 +116,7 @@ export function articleGraph(locale: Locale, article: { title: string; descripti
         '@type': 'VideoObject',
         ...dict.guidesPage.videos[key],
         ...guideVideos[key],
-        contentUrl: absolute(`/guides/analogy-${key}.mp4`),
+        contentUrl: absolute(`/guides/analogy-${key}-voice.mp4`),
         thumbnailUrl: absolute(`/guides/analogy-${key}-poster.webp`),
       })),
       {

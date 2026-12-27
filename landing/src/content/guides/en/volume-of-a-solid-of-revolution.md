@@ -17,11 +17,11 @@ videos: [bread]
 
 ## The idea: cut it into slices
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
-  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="LearnLayer explains the volume of a solid with a loaf of bread cut into slices">
+  <source src="/guides/analogy-bread-voice.mp4" type="video/mp4" />
 </video>
 
-*The video has no sound.*
+*The video has sound.*
 
 Each cut perpendicular to the axis gives a disc. Its radius is the height of the curve at that point, *f*(*x*), so its area is π[*f*(*x*)]². Adding up all the discs means integrating:
 

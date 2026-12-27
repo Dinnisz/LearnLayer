@@ -17,11 +17,12 @@ videos: [bread]
 
 ## A ideia: cortar às fatias
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="O LearnLayer explica o volume de um sólido com a imagem de um pão cortado às fatias">
-  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="O LearnLayer explica o volume de um sólido com a imagem de um pão cortado às fatias">
+  <source src="/guides/analogy-bread-voice.mp4" type="video/mp4" />
+  <track kind="subtitles" src="/guides/analogy-bread.pt.vtt" srclang="pt-PT" label="Português" default />
 </video>
 
-*Vídeo sem som, gravado em inglês.*
+*A voz está em inglês, com legendas em português.*
 
 Cada corte perpendicular ao eixo dá um disco. O raio do disco é a altura da curva nesse ponto, *f*(*x*), e a área é π[*f*(*x*)]². Somar todos os discos é integrar:
 

@@ -44,11 +44,12 @@ Somos nós que fazemos o LearnLayer. Tentámos ser justos e dizemos abaixo onde 
 
 Carregas em «Explica-me» e a mascote explica em voz alta, com uma analogia quando ajuda. Neste vídeo, um volume passa a ser um pão às fatias:
 
-<video controls muted playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="O LearnLayer explica o volume de um sólido com a imagem de um pão cortado às fatias">
-  <source src="/guides/analogy-bread.mp4" type="video/mp4" />
+<video controls playsinline preload="none" width="1104" height="894" poster="/guides/analogy-bread-poster.webp" aria-label="O LearnLayer explica o volume de um sólido com a imagem de um pão cortado às fatias">
+  <source src="/guides/analogy-bread-voice.mp4" type="video/mp4" />
+  <track kind="subtitles" src="/guides/analogy-bread.pt.vtt" srclang="pt-PT" label="Português" default />
 </video>
 
-*Vídeo sem som, gravado em inglês. Mais exemplos em [Estudar com analogias](/guias/analogias-para-estudar/).*
+*A voz está em inglês, com legendas em português. Mais exemplos em [Estudar com analogias](/guias/analogias-para-estudar/).*
 
 ## Os dois podem errar
 
