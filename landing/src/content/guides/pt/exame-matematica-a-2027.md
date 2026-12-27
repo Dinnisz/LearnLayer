@@ -5,6 +5,7 @@ description: "O exame de Matemática A (635) é a 23 de junho de 2027, às 9h30.
 updated: 2026-12-27
 group: exams
 order: 1
+translation: portugal-maths-a-exam-2027
 ---
 
 **A 1.ª fase do exame nacional de Matemática A (prova 635) é na quarta-feira, 23 de junho de 2027, às 9h30. A 2.ª fase é na quinta-feira, 22 de julho, também às 9h30.** Nos Açores começa uma hora mais cedo, pela hora local.
