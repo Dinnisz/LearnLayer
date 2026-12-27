@@ -27,7 +27,7 @@ O LearnLayer é nosso. O que dizemos do Wolfram|Alpha vem das páginas oficiais,
 
 É um [motor de cálculo](https://www.wolframalpha.com/tour), não um chat. Escreves `integrate x from 0 to 4` e ele calcula com algoritmos. Para confirmar uma conta, é a ferramenta em que mais confiamos nesta lista, incluindo a nossa.
 
-O plano grátis dá o resultado. As [soluções passo a passo fazem parte do Pro](https://wolframalpha.com/pricing).
+O plano grátis dá o resultado. As [soluções passo a passo fazem parte do Pro](https://www.wolframalpha.com/pro/pricing).
 
 ## O que o LearnLayer faz bem
 
