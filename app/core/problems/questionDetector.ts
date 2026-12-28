@@ -395,6 +395,7 @@ export function questionsOn(page: PageText): ExamQuestion[] {
       if (last) found = withCarriedStatement(found, last, previous.index);
     }
   }
+  found = withUnnumberedStatement(found, page);
   found = withPagePreamble(found, page);
   cache.set(page, found);
   return found;
@@ -454,6 +455,65 @@ function withPagePreamble(found: ExamQuestion[], page: PageText): ExamQuestion[]
       ? question
       : { ...question, statementBounds: bounds, statementPageIndex: null, groupText: text + "\n" + question.groupText },
   );
+}
+
+/**
+ * Parts whose question has no number in the text («(a)», «(b)» under «A 6 Ω resistor and…», its «1.» drawn but lost
+ * from the text layer by a program that saved the PDF again, or never printed): the paragraph right over the first
+ * part is their statement. Without it a click on (b) lifted «(b) Find the total current…» alone, with no circuit
+ * (Dinis, 2026-12-28). Only that paragraph, down to the part with no blank between, and only when it reads as a
+ * sentence: never the page's title, its «Name:» line, nor a line of another question.
+ */
+function withUnnumberedStatement(found: ExamQuestion[], page: PageText): ExamQuestion[] {
+  const orphan = (question: ExamQuestion) =>
+    question.pageIndex === page.index &&
+    question.label === `(${question.group})` &&
+    /^[a-z]$/u.test(question.group) &&
+    !question.statementBounds &&
+    !question.startsOnPreviousPage;
+  if (!found.some((question) => orphan(question) && question.group === "a") || columnLayout(page)) return found;
+  const lines = linesOf(page, 0, page.text.length).filter((line) => line.text.trim() !== "");
+  let statement: { text: string; bounds: Rect } | null = null;
+  return found.map((question) => {
+    if (!orphan(question)) {
+      statement = null;
+      return question;
+    }
+    if (question.group === "a") statement = paragraphOver(question, found, lines);
+    if (!statement) return question;
+    return {
+      ...question,
+      statementBounds: statement.bounds,
+      groupText: statement.text + "\n" + question.groupText,
+    };
+  });
+}
+
+/** The paragraph printed right over `part`, when it reads as a statement; null otherwise. */
+function paragraphOver(
+  part: ExamQuestion,
+  questions: readonly ExamQuestion[],
+  lines: readonly { text: string; bounds: Rect }[],
+): { text: string; bounds: Rect } | null {
+  const label = part.labelBounds;
+  const above = lines
+    .filter((line) => Rects.midY(line.bounds) > Rects.maxY(label) && Rects.maxX(line.bounds) > Rects.minX(label))
+    .sort((a, b) => Rects.minY(a.bounds) - Rects.minY(b.bounds));
+  const kept: { text: string; bounds: Rect }[] = [];
+  let floor = Rects.maxY(label);
+  for (const line of above) {
+    const height = Math.min(line.bounds.height, label.height);
+    if (Rects.minY(line.bounds) - floor > height * 0.9 || formLine.test(line.text)) break;
+    const middle = { x: Rects.midX(line.bounds), y: Rects.midY(line.bounds) };
+    if (questions.some((other) => other !== part && Rects.contains(other.bounds, middle))) break;
+    kept.push(line);
+    floor = Math.max(floor, Rects.maxY(line.bounds));
+  }
+  kept.reverse();
+  const text = normalizeText(kept.map((line) => line.text.trim()).join("\n")).trim();
+  if ([...text].length < 20 || [...text].length > 1_200 || !/[.:;?!]$/u.test(text)) return null;
+  const union = kept.reduce<Rect | null>((all, line) => Rects.union(all, line.bounds), null)!;
+  return { text, bounds: Rects.inset(union, -6, -4) };
 }
 
 function withoutFooters(text: string): string {
