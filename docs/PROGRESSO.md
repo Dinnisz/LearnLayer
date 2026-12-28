@@ -4,6 +4,12 @@
 
 ## Estado atual
 
+### 2026-12-28 — alíneas sem o número da pergunta (ramo `fix/lettered-parts-statement`)
+- Num PDF em que o «1.» se vê mas não existe como texto (regravado por outro programa), o clique na (b) levantava só a
+  (b), sem o enunciado. `withUnnumberedStatement` em `core/problems/questionDetector.ts` junta-lhe agora o parágrafo
+  logo por cima da (a), nunca o título nem a linha do nome. Testes em `unnumberedStatement.test.ts`.
+- Vale para uma coluna. **Falta** ver na app a correr.
+
 ### 2026-12-24 — mudar a resolução por voz ou por escrito (ramo `claude/change-solution-by-asking`)
 - Outro método para tudo ou para um passo, mais detalhe num passo e voltar à anterior: `core/problems/solutionChange.ts`,
   `QuestionSession.requestChange`, ligado à voz (`VoiceUI.tsx`) e ao campo «Pergunta sobre este exercício…».
