@@ -1,0 +1,96 @@
+name: Microsoft Store package
+
+# Builds the MSIX for the Microsoft Store and tries it: installs it with a throwaway certificate, opens it, and checks
+# that Windows gave it the learnlayer:// link and that it still runs. No secrets. By hand, or on a pull request that
+# changes the package. The identity comes from the repository variables MSIX_NAME, MSIX_PUBLISHER and
+# MSIX_PUBLISHER_NAME (Partner Center > Product identity); without them the package is only good for testing.
+# The artifact "msix-store" is unsigned on purpose: the Store signs it.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "app/packaging/**"
+      - "app/scripts/msix.mjs"
+      - "app/src-tauri/src/platform/windows/package.rs"
+      - ".github/workflows/msix.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+        shell: pwsh
+    env:
+      LEARNLAYER_BUILD_API_BASE: https://api.getlearnlayer.com
+      LEARNLAYER_BUILD_SITE_BASE: https://getlearnlayer.com
+      MSIX_NAME: ${{ vars.MSIX_NAME }}
+      MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
+      MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
+      MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Build the app, without the updater
+        run: npx tauri build --no-bundle
+
+      - name: Pack
+        run: node scripts/msix.mjs out
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: msix-store
+          path: app/out/LearnLayer.msix
+          if-no-files-found: error
+
+      - name: Install a signed copy and open it
+        run: |
+          $ErrorActionPreference = "Stop"
+          [xml]$manifest = Get-Content out/layout/AppxManifest.xml
+          $identity = $manifest.Package.Identity
+          Copy-Item out/LearnLayer.msix out/test.msix
+          $certificate = New-SelfSignedCertificate -Type Custom -Subject $identity.Publisher -KeyUsage DigitalSignature `
+            -CertStoreLocation Cert:\CurrentUser\My -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          Export-Certificate $certificate -FilePath out/test.cer | Out-Null
+          Import-Certificate out/test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $signtool.FullName sign /fd SHA256 /sha1 $certificate.Thumbprint out/test.msix
+          if ($LASTEXITCODE -ne 0) { throw "signtool failed." }
+          Add-AppxPackage out/test.msix
+          $package = Get-AppxPackage -Name $identity.Name
+          if (-not $package) { throw "The package is not installed." }
+
+          Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!LearnLayer"
+          Start-Sleep 20
+          $running = @(Get-Process LearnLayer -ErrorAction SilentlyContinue)
+          if (-not $running) { throw "LearnLayer closed right after opening." }
+          if ($running[0].Path -notlike "$($package.InstallLocation)*") { throw "Not the packaged app: $($running[0].Path)" }
+
+          # The link reaches the app that is already open, and no second one stays.
+          Start-Process "learnlayer://auth/callback?code=test&state=test"
+          Start-Sleep 8
+          $after = @(Get-Process LearnLayer -ErrorAction SilentlyContinue)
+          if ($after.Count -ne 1 -or $after[0].Id -ne $running[0].Id) { throw "The link opened another LearnLayer ($($after.Count) running)." }
+          Write-Host "Installed, open, and the link stays in the same app."
