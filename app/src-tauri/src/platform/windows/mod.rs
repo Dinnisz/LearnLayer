@@ -2,10 +2,7 @@
 
 pub mod anywhere;
 pub mod credentials;
-<<<<<<< HEAD
 pub mod package;
-=======
->>>>>>> 1aa00d05 (Version 0.1.4)
 pub mod pill;
 pub mod pill_geometry;
 
@@ -66,7 +63,6 @@ impl super::Platform for WindowsPlatform {
         pill::show(app);
     }
 
-<<<<<<< HEAD
     fn package_startup(&self) -> Option<bool> {
         package::startup()
     }
@@ -75,8 +71,6 @@ impl super::Platform for WindowsPlatform {
         package::set_startup(on)
     }
 
-=======
->>>>>>> 1aa00d05 (Version 0.1.4)
     fn start_anywhere(&self, app: &AppHandle, enabled: bool) -> Result<(), String> {
         anywhere::start(app, enabled)
     }

@@ -1,11 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LearnLayer",
-<<<<<<< HEAD
-  "version": "0.1.2",
-=======
   "version": "0.1.4",
->>>>>>> 1aa00d05 (Version 0.1.4)
   "identifier": "si.learnlayer.LearnLayer",
   "build": {
     "beforeDevCommand": "npm run dev",

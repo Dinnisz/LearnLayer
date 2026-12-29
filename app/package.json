@@ -1,11 +1,7 @@
 {
   "name": "learnlayer-app",
   "private": true,
-<<<<<<< HEAD
-  "version": "0.1.2",
-=======
   "version": "0.1.4",
->>>>>>> 1aa00d05 (Version 0.1.4)
   "type": "module",
   "scripts": {
     "dev": "vite",

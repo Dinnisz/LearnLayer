@@ -2223,11 +2223,7 @@ dependencies = [
 
 [[package]]
 name = "learnlayer"
-<<<<<<< HEAD
-version = "0.1.2"
-=======
 version = "0.1.4"
->>>>>>> 1aa00d05 (Version 0.1.4)
 dependencies = [
  "chrono",
  "keyring",

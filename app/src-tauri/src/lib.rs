@@ -336,11 +336,8 @@ pub fn run() {
             platform::pill_drag,
             platform::pill_hide_for,
             platform::pill_show,
-<<<<<<< HEAD
             platform::package_startup,
             platform::package_startup_set,
-=======
->>>>>>> 1aa00d05 (Version 0.1.4)
             platform::anywhere_set_enabled,
             platform::anywhere_picture,
             platform::anywhere_pdf,
