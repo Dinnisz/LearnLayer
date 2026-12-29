@@ -1,6 +1,10 @@
 [package]
 name = "learnlayer"
+<<<<<<< HEAD
 version = "0.1.2"
+=======
+version = "0.1.4"
+>>>>>>> 1aa00d05 (Version 0.1.4)
 description = "LearnLayer desktop (Windows, and macOS in progress)"
 edition = "2021"
 rust-version = "1.80"
@@ -37,7 +41,10 @@ tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
 # The version Tauri itself already uses (Cargo.lock), with the parts Alt-click needs: hooks, UI Automation, the
 # window's picture, the OCR.
 windows = { version = "0.62", features = [
+<<<<<<< HEAD
   "ApplicationModel",
+=======
+>>>>>>> 1aa00d05 (Version 0.1.4)
   "Foundation",
   "Foundation_Collections",
   "Globalization",

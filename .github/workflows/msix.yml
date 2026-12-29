@@ -2,8 +2,8 @@ name: Microsoft Store package
 
 # Builds the MSIX for the Microsoft Store and tries it: installs it with a throwaway certificate, opens it, and checks
 # that Windows gave it the learnlayer:// link and that it still runs. No secrets. By hand, or on a pull request that
-# changes the package. The identity comes from the repository variables MSIX_NAME, MSIX_PUBLISHER and
-# MSIX_PUBLISHER_NAME (Partner Center > Product identity); without them the package is only good for testing.
+# changes the package. The identity is the one Partner Center gave LearnLayer (Product identity, Store ID 9PDJ0SD7V58N); it
+# isn't secret, and the repository variables MSIX_NAME, MSIX_PUBLISHER and MSIX_PUBLISHER_NAME replace it.
 # The artifact "msix-store" is unsigned on purpose: the Store signs it.
 
 on:
@@ -32,9 +32,9 @@ jobs:
     env:
       LEARNLAYER_BUILD_API_BASE: https://api.getlearnlayer.com
       LEARNLAYER_BUILD_SITE_BASE: https://getlearnlayer.com
-      MSIX_NAME: ${{ vars.MSIX_NAME }}
-      MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
-      MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME }}
+      MSIX_NAME: ${{ vars.MSIX_NAME || 'DinisSantos.LearnLayer' }}
+      MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER || 'CN=24D40327-0886-4419-A8E8-80407D623760' }}
+      MSIX_PUBLISHER_NAME: ${{ vars.MSIX_PUBLISHER_NAME || 'Dinis Santos' }}
       MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

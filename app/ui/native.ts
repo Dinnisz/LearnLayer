@@ -495,6 +495,7 @@ export async function requestPermission(which: "accessibility" | "screenRecordin
 
 // MARK: Start with Windows and updates (src-tauri/src/updates.rs)
 
+<<<<<<< HEAD
 /**
  * Whether Windows starts LearnLayer at sign-in. Off by default. The app from the Microsoft Store has a startup task in
  * its package (Windows ignores the Run key a package writes); every other build uses the autostart plugin's Run key.
@@ -503,16 +504,24 @@ export async function startsWithSystem(): Promise<boolean> {
   if (!isTauri) return false;
   const packaged = await invoke<boolean | null>("package_startup").catch(() => null);
   if (packaged !== null) return packaged;
+=======
+/** Whether Windows starts LearnLayer at sign-in (the Run key the autostart plugin writes). Off by default. */
+export async function startsWithSystem(): Promise<boolean> {
+  if (!isTauri) return false;
+>>>>>>> 1aa00d05 (Version 0.1.4)
   const { isEnabled } = await import("@tauri-apps/plugin-autostart");
   return isEnabled().catch(() => false);
 }
 
 export async function setStartsWithSystem(on: boolean): Promise<void> {
   if (!isTauri) return;
+<<<<<<< HEAD
   const packaged = await invoke<boolean | null>("package_startup_set", { on });
   if (packaged === on) return;
   // Windows keeps it off once the student turned it off in Task Manager.
   if (packaged !== null) throw new Error("Windows did not change the startup task");
+=======
+>>>>>>> 1aa00d05 (Version 0.1.4)
   const { enable, disable } = await import("@tauri-apps/plugin-autostart");
   await (on ? enable() : disable());
 }
