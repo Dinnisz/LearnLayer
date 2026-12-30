@@ -777,5 +777,7 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 ### 2026-12-30 · Reportar uma explicação errada
 
 - **Dúvida:** a Microsoft Store (política 11.16) exige que uma app com conteúdo gerado por IA tenha forma de o denunciar. Para onde vão as denúncias?
-- **Escolha:** «Reportar um problema», no palco, no excerto de texto e no explicador de fórmulas, abre no programa de email do aluno uma mensagem já escrita para ola@getlearnlayer.com, com a pergunta, a resposta que está no ecrã, a versão da app e o sistema.
-- **Porquê:** não mexe no backend e nada sai do computador sem o aluno ler e enviar. O endereço aparece ao lado do botão, para quem não tem programa de email. A resposta só vai no email se o aluno já a viu.
+- **Escolha (pedido do Dinis):** «Reportar um problema» abre um menu para escolher o que está errado e escrever mais. O report vai para o servidor (`POST /v1/reports`) e aparece no separador «Reports» do admin, com o enunciado, a resolução completa, a disciplina, a versão, o sistema e o email da conta. Substitui a primeira versão, que abria um email.
+- **Privacidade:** só sai o que o aluno envia, e o menu diz o que vai. Vai texto, sem a imagem da página. É apagado com a conta e entra na exportação dos dados. A política de privacidade diz isto em pt e en.
+- **Sem servidor ou sem sessão:** a app diz que não conseguiu enviar e mostra ola@getlearnlayer.com. O texto escrito não se perde.
+- **Ordem no lançamento:** a migração `0010_explanation_reports.sql` antes do deploy do Worker (a exportação da conta lê a tabela), e o deploy antes da app nova.

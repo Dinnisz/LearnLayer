@@ -1,5 +1,6 @@
 import { canonicalEmail, mailboxKey } from "../email";
 import type {
+  ExplanationReport,
   Feedback,
   PromoCode,
   PromoPayment,
@@ -79,6 +80,7 @@ export class MemoryRepo implements Repo {
   modelErrors: ModelError[] = [];
   waitlist: WaitlistEntry[] = [];
   feedback: Feedback[] = [];
+  reports: ExplanationReport[] = [];
   promoCodes: PromoCode[] = [];
   promoPayments: PromoPayment[] = [];
   promoSignups = new Map<string, number>();
@@ -112,6 +114,7 @@ export class MemoryRepo implements Repo {
     this.modelErrors = [];
     this.waitlist = [];
     this.feedback = [];
+    this.reports = [];
     this.promoCodes = [];
     this.promoPayments = [];
     this.promoSignups.clear();
@@ -351,6 +354,7 @@ export class MemoryRepo implements Repo {
     this.quotaResets.delete(userId);
     this.modelErrors = this.modelErrors.filter((row) => row.userId !== userId);
     this.feedback = this.feedback.filter((row) => row.userId !== userId);
+    this.reports = this.reports.filter((row) => row.userId !== userId);
     this.promoPayments = this.promoPayments.map((row) => (row.userId === userId ? { ...row, userId: null } : row));
     if (user) {
       this.codes = this.codes.filter((row) => row.email !== user.email);
@@ -470,6 +474,28 @@ export class MemoryRepo implements Repo {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
       .slice(0, limit)
       .map((row) => ({ ...row, email: this.users.find((u) => u.id === row.userId)?.email ?? null }));
+  }
+
+  async insertReport(report: ExplanationReport): Promise<void> {
+    this.reports.push({ ...report });
+  }
+
+  async adminListReports(resolved: boolean, limit: number) {
+    return {
+      open: this.reports.filter((row) => row.resolvedAt === null).length,
+      reports: this.reports
+        .filter((row) => (row.resolvedAt !== null) === resolved)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .slice(0, limit)
+        .map((row) => ({ ...row, email: this.users.find((u) => u.id === row.userId)?.email ?? null })),
+    };
+  }
+
+  async adminResolveReport(id: string, at: Date | null): Promise<boolean> {
+    const row = this.reports.find((report) => report.id === id);
+    if (!row) return false;
+    row.resolvedAt = at;
+    return true;
   }
 
   async createPromoCode(code: PromoCode): Promise<"added" | "exists"> {
@@ -668,6 +694,7 @@ export class MemoryRepo implements Repo {
       feedback: this.feedback
         .filter((row) => row.userId === userId)
         .map(({ userId: _u, ...rest }) => rest),
+      reports: this.reports.filter((row) => row.userId === userId).map(({ userId: _u, ...rest }) => rest),
       waitlist: this.waitlist
         .filter((row) => row.email.toLowerCase() === user.email.toLowerCase())
         .map(({ id: _id, ...rest }) => rest),

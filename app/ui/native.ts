@@ -61,17 +61,6 @@ export async function openExternal(url: string): Promise<void> {
   }
 }
 
-/** Opens a written email in the student's mail app, which is what sends it. */
-export async function openMail(link: string): Promise<void> {
-  if (!link.startsWith("mailto:")) return;
-  if (isTauri) {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(link);
-  } else {
-    window.location.href = link;
-  }
-}
-
 /**
  * The app's files in its data folder (src-tauri/src/data_files.rs). In a browser they live in this page's storage,
  * under a prefix, so interface work never touches the student's real files.

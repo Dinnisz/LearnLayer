@@ -217,9 +217,18 @@
   "That way didn’t reach a result I could check, so the solution stays as it was.": "That way didn’t reach a result I could check, so the solution stays as it was.",
   "Back to the previous solution": "Back to the previous solution",
   "Upgrade to Pro": "Upgrade to Pro",
-  "Problem with a LearnLayer explanation": "Problem with a LearnLayer explanation",
-  "What is wrong with this explanation?": "What is wrong with this explanation?",
   "Report a problem": "Report a problem",
-  "Tell us what is wrong in the email that opens, or write to %@.": "Tell us what is wrong in the email that opens, or write to %@.",
-  "Question": "Question"
+  "What is wrong?": "What is wrong?",
+  "The answer or a step is wrong": "The answer or a step is wrong",
+  "It read the question wrong": "It read the question wrong",
+  "I can’t follow the explanation": "I can’t follow the explanation",
+  "The figure is wrong": "The figure is wrong",
+  "It’s offensive or unsuitable": "It’s offensive or unsuitable",
+  "Something else": "Something else",
+  "Tell us more (optional)": "Tell us more (optional)",
+  "We receive the exercise, its solution and your account’s email.": "We receive the exercise, its solution and your account’s email.",
+  "Couldn’t send it. Try again, or write to %@.": "Couldn’t send it. Try again, or write to %@.",
+  "Thank you. We’ll look at it.": "Thank you. We’ll look at it.",
+  "Send": "Send",
+  "Sending…": "Sending…"
 }

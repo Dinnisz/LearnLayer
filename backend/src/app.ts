@@ -17,6 +17,7 @@ import { clearFlagsCache, postGate } from "./gate";
 import { registerAdminRoutes } from "./admin";
 import { registerClientErrorRoutes } from "./clientErrors";
 import { countSignup, normalizeCode, registerGrowthRoutes } from "./growth";
+import { registerReportRoutes } from "./reports";
 import { checkCostAlerts, testOutbox } from "./alerts";
 import { alert, emailDomain, log } from "./log";
 import { canonicalEmail } from "./email";
@@ -453,6 +454,7 @@ export function createApp(): Hono<{ Bindings: Env }> {
   registerProdRoutes(app, { openAccount, fail, readJson });
   registerAdminRoutes(app, { openAccount, fail, readJson });
   registerGrowthRoutes(app, { openAccount, fail, readJson });
+  registerReportRoutes(app, { openAccount, fail, readJson });
   registerClientErrorRoutes(app, { fail, readJson });
 
   app.post("/v1/test/reset", async (c) => {

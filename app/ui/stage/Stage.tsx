@@ -131,6 +131,7 @@ import { StageScale, cssZoom } from "./stageScale";
 import { SYSTEM_BLUE_DARK } from "../styles/accent";
 import { boxAround, bracketedBlock, textInSpot, type InkMap } from "./focusTint";
 import { QuestionFigure } from "@core/problems/questionFigure";
+import { solutionText } from "@core/support/report";
 
 const base64Bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
@@ -3987,9 +3988,12 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
         {mode !== null && session.part !== null && (
           <ReportButton
             className="stage-link quiet"
-            question={session.statementText}
-            // Never the answer before the student has it on screen.
-            answer={solved || session.showsAnswer ? session.part.answer.text : ""}
+            subject={() => ({
+              question: session.statementText,
+              // The whole solution, also when only a hint is on screen: it goes to us, the student isn't shown it.
+              solution: session.part ? solutionText(session.part) : "",
+              subject: session.solution?.subject ?? null,
+            })}
           />
         )}
       </div>

@@ -263,7 +263,7 @@
     "guides": "/guias/"
   },
   "legal": {
-    "updated": "Última atualização: 4 de dezembro de 2026",
+    "updated": "Última atualização: 30 de dezembro de 2026",
     "back": "Voltar à página inicial",
     "privacy": {
       "title": "Política de privacidade",
@@ -280,11 +280,12 @@
           "h": "Que dados tratamos e porquê",
           "p": [
             "<strong>Conta.</strong> O teu email e, se entrares com a Google ou a Apple, o identificador e o email que essa conta nos dá. Guardamos também o teu plano, a referência de cliente na Paddle e os aparelhos com sessão iniciada. Servem para criar a conta, entrar e gerir o plano (execução do contrato).",
-            "<strong>Explicações.</strong> Quando pedes para explicar um exercício, a app envia esse excerto (o texto e, se for preciso, a imagem dessa zona da página), sem o teu nome, para o serviço de IA gerar a resposta. O nosso servidor passa o pedido e a resposta, mas não guarda o texto de nenhum dos dois. Fica só um registo de utilização: data, modelo usado, tamanho do pedido e custo. Este registo serve para aplicar os limites do teu plano e controlar custos (execução do contrato).",
+            "<strong>Explicações.</strong> Quando pedes para explicar um exercício, a app envia esse excerto (o texto e, se for preciso, a imagem dessa zona da página), sem o teu nome, para o serviço de IA gerar a resposta. O nosso servidor passa o pedido e a resposta, mas não guarda o texto de nenhum dos dois, a não ser que reportes um problema (ver abaixo). Fica só um registo de utilização: data, modelo usado, tamanho do pedido e custo. Este registo serve para aplicar os limites do teu plano e controlar custos (execução do contrato).",
             "<strong>Voz.</strong> A app só grava o microfone enquanto manténs a tecla de falar premida. Essa gravação é enviada, sem o teu nome, através do nosso servidor para um modelo da Google (Gemini) que a passa a texto. Não guardamos a gravação nem o texto. Quando o tutor fala, o texto da resposta é enviado ao serviço de voz para gerar o áudio.",
             "<strong>Memória.</strong> As perguntas e explicações que a app lembra ficam no teu computador. Se ligares a sincronização entre aparelhos, são cifradas no computador antes de sair e o servidor guarda apenas dados cifrados que não consegue ler. Podes desligar, exportar ou apagar a memória nas Definições da app.",
             "<strong>Segurança.</strong> O endereço IP e o identificador do aparelho, para limitar abusos (por exemplo, muitos pedidos de código seguidos) e proteger a conta. Os registos técnicos do servidor não têm o conteúdo dos pedidos (interesse legítimo).",
             "<strong>Erros da app.</strong> Quando a app tem um erro inesperado, envia ao nosso servidor uma descrição técnica: a mensagem do erro, o sítio do código onde aconteceu, a versão da app e o sistema. Não leva o texto das perguntas, das explicações nem dados da conta. Fica nos registos do servidor durante poucos dias e serve só para corrigir falhas (interesse legítimo).",
+            "<strong>Problemas que reportas.</strong> Se carregares em «Reportar um problema» e enviares, guardamos o que escreveste, o enunciado e a resolução desse exercício, a versão da app e o sistema, ligados à tua conta. Só a nossa equipa os lê, para corrigir as explicações. Nada é enviado sem carregares em Enviar (interesse legítimo). São apagados com a conta.",
             "<strong>Pagamentos.</strong> A Paddle cobra em nosso nome e é ela quem trata os dados do cartão e de faturação. Nós só recebemos o estado da subscrição (ativa, cancelada, em atraso).",
             "<strong>Estatísticas anónimas.</strong> Só se ligares «Share anonymous usage» nas Definições: contagens de utilização, nunca o texto de uma pergunta ou de uma explicação (consentimento, que podes retirar quando quiseres)."
           ]

@@ -24,6 +24,7 @@ import '../styles/global.css';
         <button role="tab" data-tab="costs" aria-selected="false">Custos e margem</button>
         <button role="tab" data-tab="usage" aria-selected="false">Utilização</button>
         <button role="tab" data-tab="users" aria-selected="false">Utilizadores</button>
+        <button role="tab" data-tab="reports" aria-selected="false">Reports</button>
         <button role="tab" data-tab="growth" aria-selected="false">Crescimento</button>
         <button role="tab" data-tab="control" aria-selected="false">Controlo</button>
       </nav>
@@ -92,6 +93,15 @@ import '../styles/global.css';
         <div class="grid-users">
           <div class="card" data-user-list></div>
           <div class="card" data-user-detail><p class="muted">Escolhe uma conta para ver o plano e o uso.</p></div>
+        </div>
+      </section>
+
+      <section data-panel="reports" hidden>
+        <div class="card">
+          <h2>Problemas reportados <small data-reports-open></small></h2>
+          <label class="check"><input type="checkbox" data-reports-resolved /> Mostrar os resolvidos</label>
+          <p class="status" data-reports-status></p>
+          <div data-reports></div>
         </div>
       </section>
 
@@ -644,6 +654,59 @@ import '../styles/global.css';
         );
       }
 
+      const REPORT_KIND: Record<string, string> = {
+        wrong_answer: 'Resposta ou passo errado', misread: 'Leu mal o enunciado', unclear: 'Não se percebe a explicação',
+        figure: 'Figura errada', inappropriate: 'Ofensivo ou impróprio', other: 'Outra coisa',
+      };
+      type Report = {
+        id: string; userId: string; email: string | null; kind: string; details: string | null; question: string; solution: string;
+        subject: string | null; version: string | null; platform: string | null; at: string; resolvedAt: string | null;
+      };
+
+      async function loadReports() {
+        const resolved = $<HTMLInputElement>('[data-reports-resolved]').checked;
+        const status = $('[data-reports-status]');
+        status.textContent = '';
+        const response = await api(`/v1/admin/reports${resolved ? '?resolved=1' : ''}`);
+        if (!response.ok) {
+          status.textContent = await errorText(response);
+          return;
+        }
+        const { open, reports } = (await response.json()) as { open: number; reports: Report[] };
+        $('[data-reports-open]').textContent = `${int(open)} por resolver`;
+        if (reports.length === 0) {
+          $('[data-reports]').replaceChildren(el('p', { className: 'muted' }, resolved ? 'Ainda não há reports resolvidos.' : 'Não há reports por resolver.'));
+          return;
+        }
+        // Every text comes from a student or a model: always text, never HTML.
+        $('[data-reports]').replaceChildren(
+          el('ul', { className: 'feedback' }, ...reports.map((r) => {
+            const who = el('button', { className: 'link', type: 'button' }, r.email ?? 'conta');
+            who.addEventListener('click', () => openUser(r.userId));
+            const done = el('button', { className: 'button is-quiet small', type: 'button' }, r.resolvedAt ? 'Reabrir' : 'Marcar como resolvido');
+            done.addEventListener('click', async () => {
+              done.disabled = true;
+              const saved = await api(`/v1/admin/reports/${encodeURIComponent(r.id)}/resolved`, { method: 'POST', body: JSON.stringify({ resolved: !r.resolvedAt }) });
+              if (saved.ok) return loadReports();
+              done.disabled = false;
+              status.textContent = await errorText(saved);
+            });
+            return el('li', {},
+              el('p', {}, el('strong', {}, REPORT_KIND[r.kind] ?? r.kind), r.subject ? ` · ${r.subject}` : ''),
+              ...(r.details ? [el('p', {}, r.details)] : []),
+              el('h3', {}, 'Enunciado'),
+              el('p', {}, r.question),
+              el('details', {}, el('summary', {}, 'Ver a resolução'), el('p', {}, r.solution || 'Sem resolução.')),
+              el('div', { className: 'action' },
+                el('small', {}, who, ` · ${[when(r.at), r.version, r.platform].filter(Boolean).join(' · ')}`),
+                done,
+              ),
+            );
+          })),
+        );
+      }
+      $('[data-reports-resolved]').addEventListener('change', () => loadReports());
+
       async function loadAudit() {
         const response = await api('/v1/admin/actions');
         if (!response.ok) return;
@@ -690,6 +753,7 @@ import '../styles/global.css';
         if (tab === 'control' && !loaded.has('control')) { loaded.add('control'); loadStatus(); }
         if (tab === 'users' && !loaded.has('users')) { loaded.add('users'); search(''); }
         if (tab === 'growth') loadGrowth();
+        if (tab === 'reports') loadReports();
       }
       for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) button.addEventListener('click', () => select(button.dataset.tab ?? 'overview'));
       $('[data-days]').addEventListener('change', () => loadDashboard());
@@ -702,7 +766,7 @@ import '../styles/global.css';
         .then((ok) => {
           if (ok === false) return;
           const initial = location.hash.slice(1);
-          select(['overview', 'costs', 'usage', 'users', 'growth', 'control'].includes(initial) ? initial : 'overview');
+          select(['overview', 'costs', 'usage', 'users', 'reports', 'growth', 'control'].includes(initial) ? initial : 'overview');
         })
         .catch(() => denied(0));
     </script>
@@ -788,6 +852,9 @@ import '../styles/global.css';
       .feedback li { padding: 12px 0; border-top: 1px solid var(--line); }
       .feedback li:first-child { border-top: 0; padding-top: 0; }
       .feedback p { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .feedback details { margin: 8px 0; }
+      .feedback summary { cursor: pointer; color: var(--accent); }
+      .feedback .action { border-top: 0; padding: 4px 0 0; }
       .feedback small { color: var(--muted); font-size: 0.8125rem; }
       .action { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
       .action p.muted { font-size: 0.8125rem; margin: 2px 0 0; }

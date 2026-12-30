@@ -1,46 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { reportAddress, reportLink, reportLinkLimit, type ReportMail } from "./report";
+import type { Card } from "../problems/problemSolution";
+import { solutionText } from "./report";
 
-const mail = (over: Partial<ReportMail> = {}): ReportMail => ({
-  subject: "Explicação errada",
-  prompt: "O que está errado?",
-  excerpts: [
-    { title: "Pergunta", text: "Calcula a área & o perímetro." },
-    { title: "Resposta", text: "A = 12 cm²" },
-  ],
-  footer: "LearnLayer 0.1.4 · windows",
+const card = (over: Partial<Card>): Card => ({
+  title: "Passo",
+  note: null,
+  latex: "",
+  branches: null,
+  quotes: null,
+  say: null,
+  highlight: null,
+  focus: null,
+  yaw: null,
+  figureHighlight: null,
+  assembleStep: null,
   ...over,
 });
+const answer = { text: "a = 4 m/s²", expression: "4" };
 
-const body = (link: string) => new URL(link).searchParams.get("body") ?? "";
-
-describe("reportLink", () => {
-  it("writes to support with the question, the answer and the version", () => {
-    const link = reportLink(mail());
-    expect(link.startsWith(`mailto:${reportAddress}?subject=`)).toBe(true);
-    expect(new URL(link).searchParams.get("subject")).toBe("Explicação errada");
-    expect(body(link)).toContain("Calcula a área & o perímetro.");
-    expect(body(link)).toContain("A = 12 cm²");
-    expect(body(link)).toContain("LearnLayer 0.1.4 · windows");
-  });
-
-  it("leaves out an excerpt with no text", () => {
-    const link = reportLink(mail({ excerpts: [{ title: "Resposta", text: "  " }] }));
-    expect(body(link)).not.toContain("Resposta");
-  });
-
-  it("shortens long excerpts so the mail app accepts the link", () => {
-    const long = "ação ∫ 😀 ".repeat(2000);
-    const link = reportLink(
-      mail({
-        excerpts: [
-          { title: "Pergunta", text: long },
-          { title: "Resposta", text: long },
-        ],
-      }),
+describe("solutionText", () => {
+  it("writes the answer, then each card with its formula and reason", () => {
+    const cards = [
+      card({ title: "Variação da velocidade", latex: "\\Delta v = 20", note: "Parte do repouso." }),
+      card({ title: "Aceleração", latex: "a = 4" }),
+    ];
+    expect(solutionText({ answer, cards, steps: ["ignored"], paragraphs: null })).toBe(
+      "a = 4 m/s²\n\n1. Variação da velocidade\n\\Delta v = 20\nParte do repouso.\n\n2. Aceleração\na = 4",
     );
-    expect(link.length).toBeLessThanOrEqual(reportLinkLimit);
-    expect(body(link)).toContain("Resposta");
-    expect(body(link)).toContain("…");
+  });
+
+  it("falls back to the text steps, and adds a written answer's paragraphs", () => {
+    expect(
+      solutionText({ answer, cards: [], steps: ["Divide."], paragraphs: [{ text: "O narrador.", uses: [] }] }),
+    ).toBe("a = 4 m/s²\n\n1. Divide.\n\nO narrador.");
   });
 });

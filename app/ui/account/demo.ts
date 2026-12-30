@@ -75,6 +75,7 @@ const answers: Record<string, unknown> = {
     accessExpiresAt: "2099-01-01T00:00:00.000Z",
     user,
   },
+  "POST /v1/reports": { ok: true },
   "GET /v1/account/export": { user, note: "demo" },
 };
 

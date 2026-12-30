@@ -130,7 +130,10 @@ export function PassageStage({ source, close }: { source: PassageSource; close: 
               {session.showsGraph ? t("Hide Graph") : t("Graph")}
             </button>
           )}
-          <ReportButton className="stage-link quiet" question={source.text} answer={session.shown.join("\n")} />
+          <ReportButton
+            className="stage-link quiet"
+            subject={() => ({ question: source.text, solution: session.shown.join("\n\n"), subject: null })}
+          />
         </div>
       </div>
     );

@@ -57,6 +57,15 @@ describe("BackendClient", () => {
     expect(isCheckoutURL(link.url ?? "")).toBe(true);
   });
 
+  it("sends a reported problem with the session's token", async () => {
+    const script = scripted(() => [200, '{"ok":true}']);
+    const report = { kind: "misread" as const, details: "", question: "Q", solution: "S", subject: null };
+    await script.client.report({ ...report, version: "0.1.4", platform: "windows" }, "access");
+    expect(new URL(script.last().url).pathname).toBe("/v1/reports");
+    expect(script.last().init.headers["Authorization"]).toBe("Bearer access");
+    expect(JSON.parse(script.last().init.body ?? "")).toMatchObject(report);
+  });
+
   it("fractional dates, stub checkout and error body", async () => {
     const me =
       '{"user":{"id":"u1","email":"ana@escola.pt"},"plan":{"id":"free","status":"active","interval":null,"renewsAt":null},"usage":{"dailyRequests":1,"dailyLimit":8,"monthlyRequests":2,"monthlyLimit":40,"monthlyCostUsdMicros":10,"monthlyCostLimitUsdMicros":400000,"resetsDailyAt":"2026-10-27T00:00:00.000Z","resetsMonthlyAt":"2026-11-01T00:00:00Z"}}';
