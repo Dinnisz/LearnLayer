@@ -216,5 +216,10 @@
   "This is the first solution. There is none before it.": "Esta é a primeira resolução. Não há nenhuma antes.",
   "That way didn’t reach a result I could check, so the solution stays as it was.": "Por esse caminho não cheguei a um resultado que pudesse confirmar, por isso a resolução fica como estava.",
   "Back to the previous solution": "Voltar à resolução anterior",
-  "Upgrade to Pro": "Passar a Pro"
+  "Upgrade to Pro": "Passar a Pro",
+  "Problem with a LearnLayer explanation": "Problema numa explicação do LearnLayer",
+  "What is wrong with this explanation?": "O que está errado nesta explicação?",
+  "Report a problem": "Reportar um problema",
+  "Tell us what is wrong in the email that opens, or write to %@.": "Diz-nos o que está errado no email que se abre, ou escreve para %@.",
+  "Question": "Pergunta"
 }

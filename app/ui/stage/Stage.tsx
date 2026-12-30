@@ -97,6 +97,7 @@ import { MathText, MathView, NoteText, untypesetMath } from "../components/Math"
 import { AnswerText } from "../components/AnswerText";
 import { NoteMath } from "@core/math/noteMath";
 import { MorphView } from "../components/MorphView";
+import { ReportButton } from "../components/ReportButton";
 import { AnswerLanguageProvider, useAnswerT, useLanguage, useT } from "../i18n";
 import {
   LessonContext,
@@ -3982,6 +3983,14 @@ function ActionsFooter({ session }: { session: QuestionSession }) {
               </button>
             ))}
           </span>
+        )}
+        {mode !== null && session.part !== null && (
+          <ReportButton
+            className="stage-link quiet"
+            question={session.statementText}
+            // Never the answer before the student has it on screen.
+            answer={solved || session.showsAnswer ? session.part.answer.text : ""}
+          />
         )}
       </div>
     </footer>

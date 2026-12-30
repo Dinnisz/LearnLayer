@@ -2483,3 +2483,9 @@
 .answer-text-list li::marker {
   color: var(--stage-accent);
 }
+
+/* After «Report a problem»: where the report goes, for a computer with no mail app (components/ReportButton.tsx). */
+.report-note {
+  color: var(--stage-muted);
+  font-size: 14px;
+}

@@ -773,3 +773,9 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Subscrição já cancelada:** pode passar a Pro, mas continua cancelada. A página diz até quando fica o Pro.
 - **Fora disto:** Plus oferecido (não há subscrição), pagamento em atraso (primeiro atualiza o cartão) e passar do Pro para o Plus (ainda não há botão).
 - **Chave da Paddle:** `PADDLE_API_KEY` precisa de ler e escrever subscrições (`subscription.read` e `subscription.write`).
+
+### 2026-12-30 · Reportar uma explicação errada
+
+- **Dúvida:** a Microsoft Store (política 11.16) exige que uma app com conteúdo gerado por IA tenha forma de o denunciar. Para onde vão as denúncias?
+- **Escolha:** «Reportar um problema», no palco, no excerto de texto e no explicador de fórmulas, abre no programa de email do aluno uma mensagem já escrita para ola@getlearnlayer.com, com a pergunta, a resposta que está no ecrã, a versão da app e o sistema.
+- **Porquê:** não mexe no backend e nada sai do computador sem o aluno ler e enviar. O endereço aparece ao lado do botão, para quem não tem programa de email. A resposta só vai no email se o aluno já a viu.
