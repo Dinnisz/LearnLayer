@@ -347,8 +347,11 @@ export function ExplanationStage({
                 </button>
               )}
               <ReportButton
-                question={session.equation.text}
-                answer={session.currentGroup.map((step) => step.text ?? "").join("\n")}
+                subject={() => ({
+                  question: session.equation.text,
+                  solution: session.steps.map((step) => step.text ?? "").join("\n\n"),
+                  subject: null,
+                })}
               />
             </footer>
           </div>

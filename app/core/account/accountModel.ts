@@ -1,5 +1,6 @@
 // Port of LearnLayer/Account/AccountModel.swift @ ref 2026-11-04
 
+import type { ExplanationReport } from "../support/report";
 import { siteBase, sitePage, type Environment } from "../ai/aiGateway";
 import {
   BackendFailure,
@@ -189,6 +190,14 @@ export class AccountModel {
       this.update({ banner: unreachable });
       return null;
     }
+  }
+
+  /** Sends a reported problem; false when signed out. Throws when the server can't be reached or refuses it. */
+  async report(report: ExplanationReport): Promise<boolean> {
+    const token = await this.deps.session.accessToken(false);
+    if (!token) return false;
+    await this.deps.client.report(report, token);
+    return true;
   }
 
   // MARK: Consents, devices, export, delete

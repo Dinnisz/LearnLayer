@@ -1,41 +1,60 @@
-/** Where reports of a wrong or unsuitable explanation go: the support inbox, sent by the student's own mail app. */
-export const reportAddress = "ola@getlearnlayer.com";
+import type { Part } from "../problems/problemSolution";
 
-/** Mail apps on Windows cut or refuse a longer link. */
-export const reportLinkLimit = 1900;
-
-export interface ReportMail {
-  subject: string;
-  /** Where the student writes what is wrong, already in the app's language. */
-  prompt: string;
-  /** Titled excerpts, such as the question and the answer shown. Empty ones are left out. */
-  excerpts: { title: string; text: string }[];
-  /** The app's version and system, to find the problem. */
-  footer: string;
-}
-
-function clipped(text: string, limit: number): string {
-  // By code point: half a surrogate pair can't be put in a link.
-  const characters = [...text.trim()];
-  return characters.length <= limit ? characters.join("") : `${characters.slice(0, limit).join("").trimEnd()}…`;
-}
-
-function link(mail: ReportMail, limit: number): string {
-  const excerpts = mail.excerpts
-    .filter(({ text }) => text.trim() !== "")
-    .map(({ title, text }) => `${title}\n${clipped(text, limit)}`);
-  const body = [`${mail.prompt}\n\n`, ...excerpts, mail.footer].join("\n\n").replace(/\r?\n/g, "\r\n");
-  return `mailto:${reportAddress}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(body)}`;
-}
+/** For a student who can't send from the app. */
+export const supportAddress = "ola@getlearnlayer.com";
 
 /**
- * The link that opens the report in the student's mail app. Nothing is sent by LearnLayer: the student reads it, adds
- * to it and sends it. Long excerpts are shortened until the link fits.
+ * What can be wrong with an explanation, in the order of the menu; the label is its translation key. The server
+ * refuses any other kind (backend/src/reports.ts).
  */
-export function reportLink(mail: ReportMail): string {
-  for (let limit = 800; limit > 20; limit = Math.floor(limit * 0.8)) {
-    const candidate = link(mail, limit);
-    if (candidate.length <= reportLinkLimit) return candidate;
-  }
-  return link({ ...mail, excerpts: [] }, 0);
+export const reportKinds = [
+  ["wrong_answer", "The answer or a step is wrong"],
+  ["misread", "It read the question wrong"],
+  ["unclear", "I can’t follow the explanation"],
+  ["figure", "The figure is wrong"],
+  ["inappropriate", "It’s offensive or unsuitable"],
+  ["other", "Something else"],
+] as const;
+
+export type ReportKind = (typeof reportKinds)[number][0];
+
+/** The server's limit on the student's own words. */
+export const maxReportDetails = 2000;
+
+/** The exercise a report is about: its statement and the explanation, as plain text. */
+export interface ReportSubject {
+  question: string;
+  solution: string;
+  subject: string | null;
+}
+
+export interface ExplanationReport extends ReportSubject {
+  kind: ReportKind;
+  details: string;
+  version: string;
+  platform: string;
+}
+
+/** A solution as text to read in the admin panel: the answer, then each step with its formula and its reason. */
+export function solutionText(part: Pick<Part, "answer" | "cards" | "steps" | "paragraphs">): string {
+  const steps =
+    part.cards && part.cards.length > 0
+      ? part.cards.map((card) =>
+          [
+            card.title,
+            card.latex,
+            ...(card.branches ?? []).map((branch) => `${branch.title}: ${branch.latex}`),
+            card.note ?? "",
+          ]
+            .filter((line) => line.trim() !== "")
+            .join("\n"),
+        )
+      : part.steps;
+  return [
+    part.answer.text,
+    ...steps.map((step, index) => `${index + 1}. ${step}`),
+    ...(part.paragraphs ?? []).map((paragraph) => paragraph.text),
+  ]
+    .filter((block) => block.trim() !== "")
+    .join("\n\n");
 }

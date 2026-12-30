@@ -330,6 +330,23 @@ export interface Feedback {
   createdAt: Date;
 }
 
+export type ReportKind = "wrong_answer" | "misread" | "unclear" | "figure" | "inappropriate" | "other";
+
+/** A problem a student reported in an explanation, with the exercise and the solution shown. */
+export interface ExplanationReport {
+  id: string;
+  userId: string;
+  kind: ReportKind;
+  details: string | null;
+  question: string;
+  solution: string;
+  subject: string | null;
+  version: string | null;
+  platform: string | null;
+  createdAt: Date;
+  resolvedAt: Date | null;
+}
+
 export interface PromoCode {
   code: string;
   label: string;
@@ -372,6 +389,11 @@ export interface Repo {
   insertFeedback(feedback: Feedback): Promise<void>;
   adminWaitlist(since: Date, limit: number): Promise<{ total: number; byDay: Array<{ day: string; count: number }>; latest: WaitlistEntry[] }>;
   adminListFeedback(limit: number): Promise<Array<Feedback & { email: string | null }>>;
+  insertReport(report: ExplanationReport): Promise<void>;
+  /** The newest reports, open or resolved, with the student's email, and how many are open in all. */
+  adminListReports(resolved: boolean, limit: number): Promise<{ open: number; reports: Array<ExplanationReport & { email: string | null }> }>;
+  /** False when no report has that id. */
+  adminResolveReport(id: string, at: Date | null): Promise<boolean>;
   createPromoCode(code: PromoCode): Promise<"added" | "exists">;
   findPromoCode(code: string): Promise<PromoCode | null>;
   findPromoCodeByDiscount(discountId: string): Promise<PromoCode | null>;
@@ -461,6 +483,8 @@ export interface UserExport {
   memoryDeviceKeys: MemoryDeviceKey[];
   /** What the account wrote in the feedback form (ronda 2, B12). */
   feedback: Array<Omit<Feedback, "userId">>;
+  /** The problems the account reported in explanations. */
+  reports: Array<Omit<ExplanationReport, "userId">>;
   /** The waitlist entry with the account's address, if it signed up before the launch (ronda 2, B12). */
   waitlist: Array<Omit<WaitlistEntry, "id">>;
 }

@@ -25,7 +25,7 @@ const now = new Date("2026-10-27T12:00:00Z");
 
 beforeAll(async () => {
   db = new PGlite();
-  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql", "0008_deleted_usage.sql", "0009_promo_signups.sql"]) {
+  for (const f of ["0001_init.sql", "0002_accounts.sql", "0003_prod_readiness.sql", "0004_admin.sql", "0005_usage_context.sql", "0006_growth.sql", "0007_promo_codes.sql", "0008_deleted_usage.sql", "0009_promo_signups.sql", "0010_explanation_reports.sql"]) {
     await db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   server = new PGLiteSocketServer({ db, port: PORT, maxConnections: 20 });
@@ -174,6 +174,21 @@ describe("postgres repo on real Postgres", () => {
     expect((await repo.adminListFeedback(5))[0]).toMatchObject({ message: "ok", rating: 4, email: "a.b+x@gmail.com" });
   });
 
+  it("keeps reported explanations until they are resolved", async () => {
+    const report = {
+      id: "00000000-0000-4000-8000-000000000901", userId, kind: "wrong_answer" as const, details: "O sinal está trocado",
+      question: "Calcula 2 − 5.", solution: "3", subject: "Matemática", version: "0.1.4", platform: "windows", createdAt: now, resolvedAt: null,
+    };
+    await repo.insertReport(report);
+    expect(await repo.adminListReports(false, 10)).toEqual({ open: 1, reports: [{ ...report, email: "a.b+x@gmail.com" }] });
+    expect(await repo.adminResolveReport(report.id, now)).toBe(true);
+    expect(await repo.adminListReports(false, 10)).toEqual({ open: 0, reports: [] });
+    expect((await repo.adminListReports(true, 10)).reports[0]?.resolvedAt).toEqual(now);
+    expect(await repo.adminResolveReport(report.id, null)).toBe(true);
+    expect((await repo.adminListReports(false, 10)).open).toBe(1);
+    expect(await repo.adminResolveReport("00000000-0000-4000-8000-000000000999", now)).toBe(false);
+  });
+
   it("keeps influencer codes and their payments, once per transaction", async () => {
     await repo.createPromoCode({ code: "ANA20", label: "Ana", percent: 20, months: 3, paddleDiscountId: "dsc_1", active: true, createdAt: now });
     expect(await repo.createPromoCode({ code: "ANA20", label: "x", percent: 5, months: null, paddleDiscountId: null, active: true, createdAt: now })).toBe("exists");
@@ -275,8 +290,10 @@ describe("postgres repo on real Postgres", () => {
     expect(exported?.devices).toHaveLength(2);
     expect(exported?.memoryBlobs).toHaveLength(1);
     expect(exported?.consents).toHaveLength(1);
+    expect(exported?.reports).toMatchObject([{ kind: "wrong_answer", question: "Calcula 2 − 5." }]);
     await repo.deleteAccount(userId);
     expect(await repo.findUserById(userId)).toBeNull();
+    expect((await repo.adminListReports(false, 10)).open).toBe(0);
     // Ronda 2, B12: the waitlist entry with the same address goes too (it has no user id to cascade from).
     const waiting = await db.query<{ n: number }>("select count(*)::int n from waitlist where lower(email) = 'a.b+x@gmail.com'");
     expect(waiting.rows[0].n).toBe(0);

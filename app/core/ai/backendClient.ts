@@ -1,5 +1,6 @@
 // Port of LearnLayer/AI/BackendClient.swift and LearnLayer/Account/AccountAPI.swift @ ref 2026-11-04
 
+import type { ExplanationReport } from "../support/report";
 import { endpoint } from "./aiGateway";
 
 export interface AccountUser {
@@ -383,6 +384,11 @@ export class BackendClient {
     const { status, body } = await this.raw("/v1/account/export", "GET", null, accessToken);
     if (status < 200 || status >= 300) throw new BackendFailure(status, "http", "");
     return body;
+  }
+
+  /** A problem the student reports in an explanation, for the admin panel. */
+  async report(report: ExplanationReport, accessToken: string): Promise<void> {
+    await this.send("/v1/reports", "POST", { ...report }, accessToken);
   }
 
   async deleteAccount(confirmEmail: string, accessToken: string): Promise<void> {

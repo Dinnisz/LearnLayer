@@ -30,6 +30,7 @@ interface Helpers {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const PLAN_IDS: PlanId[] = ["free", "plus", "pro"];
 
 export function adminEmails(env: Env): Set<string> {
@@ -588,6 +589,27 @@ export function registerAdminRoutes(app: Hono<{ Bindings: Env }>, h: Helpers): v
       codes: codes.map(publicCode),
       paddleConnected: !!c.env.PADDLE_API_KEY,
     });
+  });
+
+  app.get("/v1/admin/reports", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const { open, reports } = await admin.repo.adminListReports(c.req.query("resolved") === "1", 100);
+    return c.json({
+      open,
+      reports: reports.map(({ createdAt, resolvedAt, ...report }) => ({ ...report, at: iso(createdAt), resolvedAt: resolvedAt ? iso(resolvedAt) : null })),
+    });
+  });
+
+  app.post("/v1/admin/reports/:id/resolved", async (c) => {
+    const admin = await openAdmin(c);
+    if (admin instanceof Response) return admin;
+    const id = c.req.param("id");
+    const body = await h.readJson(c);
+    if (typeof body.resolved !== "boolean") return h.fail(c, 400, "bad_request", "Say whether it is resolved.");
+    const found = UUID.test(id) && (await admin.repo.adminResolveReport(id, body.resolved ? new Date() : null));
+    if (!found) return h.fail(c, 404, "not_found", "No report with that id.");
+    return c.json({ ok: true });
   });
 
   // Influencer codes: a Paddle discount per code. Paddle is asked first, so a code never exists

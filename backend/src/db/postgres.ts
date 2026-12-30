@@ -17,6 +17,7 @@ import {
   webSessions,
 } from "./schema";
 import type {
+  ExplanationReport,
   PromoCode,
   AdminAction,
   AdminBreakdownRow,
@@ -460,6 +461,24 @@ export function createPostgresRepo(connectionString: string): Repo {
         createdAt: asDate(row.created_at), email: row.email == null ? null : String(row.email),
       }));
     },
+    async insertReport(report) {
+      await orm.execute(sql`insert into explanation_reports (id, user_id, kind, details, question, solution, subject, version, platform, created_at)
+        values (${report.id}, ${report.userId}, ${report.kind}, ${report.details}, ${report.question}, ${report.solution}, ${report.subject},
+          ${report.version}, ${report.platform}, ${ts(report.createdAt)}::timestamptz)`);
+    },
+    async adminListReports(resolved, limit) {
+      const open = (await orm.execute(sql`select count(*)::int as n from explanation_reports where resolved_at is null`)) as unknown as Array<{ n: number }>;
+      const rows = (await orm.execute(sql`select r.*, u.email from explanation_reports r left join users u on u.id = r.user_id
+        where (r.resolved_at is not null) = ${resolved} order by r.created_at desc limit ${limit}`)) as unknown as Array<Record<string, unknown>>;
+      return {
+        open: Number(open[0]?.n ?? 0),
+        reports: rows.map((row) => ({ ...mapReport(row), userId: String(row.user_id), email: row.email == null ? null : String(row.email) })),
+      };
+    },
+    async adminResolveReport(id, at) {
+      const rows = (await orm.execute(sql`update explanation_reports set resolved_at = ${at ? ts(at) : null}::timestamptz where id = ${id} returning id`)) as unknown as unknown[];
+      return rows.length > 0;
+    },
     async createPromoCode(code) {
       const rows = (await orm.execute(sql`insert into promo_codes (code, label, percent, months, paddle_discount_id, active, created_at)
         values (${code.code}, ${code.label}, ${code.percent}, ${code.months}, ${code.paddleDiscountId}, ${code.active}, ${ts(code.createdAt)}::timestamptz)
@@ -709,6 +728,9 @@ export function createPostgresRepo(connectionString: string): Repo {
           context: row.context == null ? null : String(row.context),
           createdAt: new Date(row.created_at as string | Date),
         })),
+        reports: (
+          (await orm.execute(sql`select * from explanation_reports where user_id = ${userId} order by created_at`)) as unknown as Array<Record<string, unknown>>
+        ).map(mapReport),
         waitlist: (
           (await orm.execute(sql`select email, source, locale, created_at from waitlist where lower(email) = lower(${found[0].email})`)) as unknown as Array<Record<string, unknown>>
         ).map((row) => ({
@@ -799,5 +821,21 @@ function mapKey(row: Record<string, unknown>): MemoryDeviceKey {
     publicKey: String(row.public_key),
     wrappedKey: row.wrapped_key == null ? null : String(row.wrapped_key),
     createdAt: asDate(row.created_at),
+  };
+}
+
+function mapReport(row: Record<string, unknown>): Omit<ExplanationReport, "userId"> {
+  const text = (value: unknown) => (value == null ? null : String(value));
+  return {
+    id: String(row.id),
+    kind: String(row.kind) as ExplanationReport["kind"],
+    details: text(row.details),
+    question: String(row.question),
+    solution: String(row.solution),
+    subject: text(row.subject),
+    version: text(row.version),
+    platform: text(row.platform),
+    createdAt: new Date(row.created_at as string | Date),
+    resolvedAt: row.resolved_at == null ? null : new Date(row.resolved_at as string | Date),
   };
 }
