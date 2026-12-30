@@ -8,6 +8,7 @@ import { SelectionSession, type SelectionMode } from "@core/problems/selectionSe
 import { textHelpProvider } from "../ai/solver";
 import { MathText } from "../components/Math";
 import { AnswerText } from "../components/AnswerText";
+import { ReportButton } from "../components/ReportButton";
 import { CurveGraph } from "../figures/CurveGraph";
 import { useT } from "../i18n";
 import { showMain } from "../native";
@@ -129,6 +130,7 @@ export function PassageStage({ source, close }: { source: PassageSource; close: 
               {session.showsGraph ? t("Hide Graph") : t("Graph")}
             </button>
           )}
+          <ReportButton className="stage-link quiet" question={source.text} answer={session.shown.join("\n")} />
         </div>
       </div>
     );

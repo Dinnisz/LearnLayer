@@ -780,3 +780,9 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Escolha:** pacote MSIX na Microsoft Store, com conta de particular (decisão do Dinis). O instalador do site continua como está.
 - **Arranque com o Windows:** o registo de um pacote é virtual, por isso o plugin de arranque não funciona lá. O pacote declara uma tarefa de arranque, desligada por defeito, e a mesma opção das Definições muda-a (`platform/windows/package.rs`). Se o aluno a desligar no Gestor de Tarefas, só a pode voltar a ligar aí.
 - **Falta verificação:** instalar e usar o pacote num Windows real (Alt-clique, voz, entrada na conta).
+
+### 2026-12-30 · Reportar uma explicação errada
+
+- **Dúvida:** a Microsoft Store (política 11.16) exige que uma app com conteúdo gerado por IA tenha forma de o denunciar. Para onde vão as denúncias?
+- **Escolha:** «Reportar um problema», no palco, no excerto de texto e no explicador de fórmulas, abre no programa de email do aluno uma mensagem já escrita para ola@getlearnlayer.com, com a pergunta, a resposta que está no ecrã, a versão da app e o sistema.
+- **Porquê:** não mexe no backend e nada sai do computador sem o aluno ler e enviar. O endereço aparece ao lado do botão, para quem não tem programa de email. A resposta só vai no email se o aluno já a viu.

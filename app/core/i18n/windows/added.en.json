@@ -216,5 +216,10 @@
   "This is the first solution. There is none before it.": "This is the first solution. There is none before it.",
   "That way didn’t reach a result I could check, so the solution stays as it was.": "That way didn’t reach a result I could check, so the solution stays as it was.",
   "Back to the previous solution": "Back to the previous solution",
-  "Upgrade to Pro": "Upgrade to Pro"
+  "Upgrade to Pro": "Upgrade to Pro",
+  "Problem with a LearnLayer explanation": "Problem with a LearnLayer explanation",
+  "What is wrong with this explanation?": "What is wrong with this explanation?",
+  "Report a problem": "Report a problem",
+  "Tell us what is wrong in the email that opens, or write to %@.": "Tell us what is wrong in the email that opens, or write to %@.",
+  "Question": "Question"
 }
