@@ -2,6 +2,7 @@
 
 pub mod anywhere;
 pub mod credentials;
+pub mod package;
 pub mod pill;
 pub mod pill_geometry;
 
@@ -60,6 +61,14 @@ impl super::Platform for WindowsPlatform {
 
     fn show_pill(&self, app: &AppHandle) {
         pill::show(app);
+    }
+
+    fn package_startup(&self) -> Option<bool> {
+        package::startup()
+    }
+
+    fn set_package_startup(&self, on: bool) -> Option<Result<bool, String>> {
+        package::set_startup(on)
     }
 
     fn start_anywhere(&self, app: &AppHandle, enabled: bool) -> Result<(), String> {

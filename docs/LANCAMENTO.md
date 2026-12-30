@@ -86,6 +86,20 @@ Com o Azure Trusted Signing (a conta Azure é tua e tem custo mensal), guarda es
 `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` e `AZURE_TENANT_ID`. A release
 instala o `trusted-signing-cli` e assina o `LearnLayer.exe` e o instalador. Sem eles, o SmartScreen avisa.
 
+### Microsoft Store (MSIX)
+
+A Store assina o pacote, por isso não é preciso certificado e não há avisos. O Azure só aceita particulares dos Estados
+Unidos e do Canadá.
+
+1. O nome LearnLayer está reservado no Partner Center (Store ID `9PDJ0SD7V58N`, desde 2026-12-29; a reserva perde-se se a
+   app não for enviada em três meses). A identidade está em `.github/workflows/msix.yml`; as variáveis do repositório
+   `MSIX_NAME`, `MSIX_PUBLISHER`, `MSIX_PUBLISHER_NAME` e `MSIX_DISPLAY_NAME` substituem-na, se um dia mudar.
+2. Em GitHub › Actions, corre «Microsoft Store package». Constrói o pacote, instala uma cópia de teste e abre-a.
+3. Descarrega o artefacto `msix-store` e carrega o `LearnLayer.msix` no Partner Center.
+
+A Store não aceita versões que comecem por 0: a 0.1.4 vai como 1.1.4.0 (`app/scripts/msix.mjs`). Esta versão não leva o
+atualizador da app, porque é a Store que a atualiza.
+
 ## 5. Publicar uma versão
 
 1. Sobe a versão em `package.json`, `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` (as três iguais).

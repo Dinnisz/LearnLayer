@@ -85,6 +85,15 @@ pub trait Platform: Send + Sync + 'static {
     fn hide_pill_for(&self, _app: &AppHandle, _minutes: u64) {}
     /// Brings a hidden pill back before its time is up.
     fn show_pill(&self, _app: &AppHandle) {}
+    /// Whether the system starts the app at sign-in, where the package itself declares that (the Microsoft Store's
+    /// MSIX). None everywhere else: the autostart plugin answers then.
+    fn package_startup(&self) -> Option<bool> {
+        None
+    }
+    /// Turns the package's start at sign-in on or off; answers what the system left it at. None as above.
+    fn set_package_startup(&self, _on: bool) -> Option<Result<bool, String>> {
+        None
+    }
 }
 
 #[cfg(windows)]
@@ -130,6 +139,16 @@ pub fn pill_hide_for(app: AppHandle, minutes: u64) {
 #[tauri::command]
 pub fn pill_show(app: AppHandle) {
     current().show_pill(&app);
+}
+
+#[tauri::command(async)]
+pub fn package_startup() -> Option<bool> {
+    current().package_startup()
+}
+
+#[tauri::command(async)]
+pub fn package_startup_set(on: bool) -> Result<Option<bool>, String> {
+    current().set_package_startup(on).transpose()
 }
 
 #[tauri::command]

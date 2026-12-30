@@ -774,6 +774,13 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Fora disto:** Plus oferecido (não há subscrição), pagamento em atraso (primeiro atualiza o cartão) e passar do Pro para o Plus (ainda não há botão).
 - **Chave da Paddle:** `PADDLE_API_KEY` precisa de ler e escrever subscrições (`subscription.read` e `subscription.write`).
 
+### 2026-12-29 · Windows pela Microsoft Store
+
+- **Dúvida:** sem assinatura, o SmartScreen avisa. O Azure Artifact Signing não aceita particulares em Portugal.
+- **Escolha:** pacote MSIX na Microsoft Store, com conta de particular (decisão do Dinis). O instalador do site continua como está.
+- **Arranque com o Windows:** o registo de um pacote é virtual, por isso o plugin de arranque não funciona lá. O pacote declara uma tarefa de arranque, desligada por defeito, e a mesma opção das Definições muda-a (`platform/windows/package.rs`). Se o aluno a desligar no Gestor de Tarefas, só a pode voltar a ligar aí.
+- **Falta verificação:** instalar e usar o pacote num Windows real (Alt-clique, voz, entrada na conta).
+
 ### 2026-12-30 · Reportar uma explicação errada
 
 - **Dúvida:** a Microsoft Store (política 11.16) exige que uma app com conteúdo gerado por IA tenha forma de o denunciar. Para onde vão as denúncias?
