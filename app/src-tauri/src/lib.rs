@@ -286,6 +286,10 @@ pub fn run() {
     let context = tauri::generate_context!();
     let updates_on = updates::configured(&context);
     let builder = tauri::Builder::default()
+        // No raw input: tao registers this process for raw keyboard and mouse input, which nothing here reads, and
+        // Windows stops calling a process's own low-level keyboard hook while one of its windows is in front. The
+        // talk key was then never seen with the stage open (platform/windows/anywhere/hook.rs).
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         // First, so a second launch (a click on a `learnlayer://` link) hands its link to this one and exits.
         .plugin(tauri_plugin_single_instance::init(|app, _arguments, _directory| {
             show_main_window(app, None);
