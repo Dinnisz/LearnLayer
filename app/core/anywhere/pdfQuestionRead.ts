@@ -914,7 +914,7 @@ export const PDFQuestionReading = {
         ),
       ].sort((a, b) => minX(a.bounds) - minX(b.bounds));
       let reach = maxX(label);
-      for (const line of row) if (minX(line.bounds) <= reach + 40) reach = Math.max(reach, maxX(line.bounds));
+      for (const line of row) if (minX(line.bounds) <= reach + 28) reach = Math.max(reach, maxX(line.bounds));
       over = over.filter((line) => minX(line.bounds) <= reach);
       if (over.length === 0) break;
       raised = Math.max(...over.map((line) => maxY(line.bounds))) + 1;

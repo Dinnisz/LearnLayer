@@ -118,6 +118,24 @@ describe("where a question ends", () => {
     expect(areaOf(page, "1").y).toBeLessThan(660);
   });
 
+  it("does not give a line to the next part for a circuit's values beside it", () => {
+    const words = "d) Com base nos resultados, desenhe o";
+    const alone = drawnTestPage([{ text: words, x: 76, y: 413 }], 12);
+    const end = Rects.maxX(linesOf(alone, 0, alone.text.length)[0]!.bounds);
+    const page = drawnTestPage(
+      [
+        { text: "5. Considere o circuito da figura.", x: 60, y: 480 },
+        { text: "c) Determine a contribuição da fonte para a", x: 76, y: 444 },
+        { text: "tensão Vab.", x: 96, y: 430 },
+        { text: words, x: 76, y: 413 },
+        { text: "circuito equivalente de Norton.", x: 96, y: 399 },
+        { text: "VS = 4 V IS = 3 mA", x: end + 36, y: 423 },
+      ],
+      12,
+    );
+    expect(areaOf(page, "5(c)").y).toBeLessThan(430);
+  });
+
   it("goes to the end of options that are drawings", () => {
     const page = drawnTestPage([
       { text: "7.3. Qual dos esquemas representa as linhas de campo?", x: 60, y: 780 },
