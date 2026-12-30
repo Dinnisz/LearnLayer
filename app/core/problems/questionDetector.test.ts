@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
-import { Rects, selectionIn, type Rect } from "../pdf/page";
+import { Rects, selectionIn, type PageText, type Rect } from "../pdf/page";
 import { drawnTestPage, framedTestPage, pdfPages, twoColumnTestPage } from "../testing/testPages";
 import { normalizeText } from "./textNormalizer";
 import {
@@ -541,5 +541,68 @@ GRUPO II — Multiplicadores de Lagrange
     const next = questions.find((q) => q.label === "2.1")!;
     expect(next.statementBounds).toBeNull();
     expect(next.groupText).not.toContain("Considera");
+  });
+});
+
+describe("numbering of foreign papers and of tests without a mark after the number (audit of 2026-12-30)", () => {
+  const labels = (page: PageText) => questionsOn(page).map((question) => question.label);
+
+  it("reads «QUESTÃO 91» in capitals and past 99, each with its own text", () => {
+    const page = framedTestPage(
+      "QUESTÃO 99\nUm corpo cai de uma altura de vinte metros.\nQual é o tempo de queda?\nQUESTãO 100\nUma lâmpada consome sessenta watts.\nQual é a energia gasta?",
+    );
+    const found = questionsOn(page);
+    expect(found.map((question) => question.label)).toEqual(["99", "100"]);
+    expect(found[0]!.text).toContain("altura");
+    expect(found[0]!.text).not.toContain("watts");
+  });
+
+  it("leaves «Questões de 91 a 135» and a question named inside a sentence alone", () => {
+    expect(labels(framedTestPage("Questões de 91 a 135\nQUESTÃO 91 a 95 em branco serão anuladas."))).toEqual([]);
+  });
+
+  it("reads «1.3 [0,5val]» as a part, and not a decimal number in a text", () => {
+    const page = framedTestPage(
+      "1. Um esquiador desce uma rampa.\n1.1 [1val] A velocidade no fim da rampa é\n1.2 [0,5val] O ângulo com a pista é",
+    );
+    const parts = questionsOn(page).filter((question) => question.label !== "1");
+    expect(parts.map((question) => question.label)).toEqual(["1.1", "1.2"]);
+    expect(parts[0]!.text).not.toContain("ângulo");
+    expect(labels(framedTestPage("1. A altura do muro é de\n1.5 metros acima do chão, e o muro é reto."))).toEqual([
+      "1",
+    ]);
+  });
+
+  /** A page as the SAT prints it: a number alone over each question, in two columns. */
+  const lone = (left: readonly number[], right: readonly number[]) => {
+    const column = (numbers: readonly number[], x: number) =>
+      numbers.flatMap((number, index) => {
+        const y = 640 - index * 220;
+        return [
+          { text: String(number), x, y },
+          { text: `Which choice is right for ${number}?`, x: x + 14, y: y - 20 },
+          { text: "A) the first of them", x: x + 14, y: y - 40 },
+          { text: "B) the second of them", x: x + 14, y: y - 60 },
+        ];
+      });
+    return drawnTestPage([...column(left, 40), ...column(right, 320)], 10);
+  };
+
+  it("reads a number alone over each question, column by column", () => {
+    const found = questionsOn(lone([1, 2], [3, 4]));
+    expect(found.map((question) => question.label)).toEqual(["1", "2", "3", "4"]);
+    for (const question of found) expect(question.text.match(/right for \d/g)).toEqual([`right for ${question.label}`]);
+  });
+
+  it("does not read numbers that skip, or a paper with only a few of them", () => {
+    expect(labels(lone([1, 5], [9, 14]))).toEqual([]);
+    expect(labels(lone([1], [2]))).toEqual([]);
+  });
+
+  it("never reads a number alone in a paper that marks its labels", () => {
+    const page = framedTestPage(
+      "1. Calcule a soma dos termos.\n1\nEsta linha é uma nota de rodapé do texto.\n2. Calcule o produto dos termos.\n3. Calcule o quociente dos termos.\n4. Calcule a diferença dos termos.",
+    );
+    expect(labels(page)).toEqual(["1", "2", "3", "4"]);
   });
 });

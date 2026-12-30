@@ -50,6 +50,10 @@ const isPartKind = (kind: Kind) =>
 /** "2.1." / "2.3." at the start of a line. The trailing period may be glued to the next glyph. "2.3.1" is not a part. */
 export const decimalPartExpression = /^[ \t]*((\d{1,2})\.\d{1,2}\.)(?!\d)/gm;
 
+/** "1.3 [0,5val] O ângulo…": a part with no mark after its number, its marks right behind it. */
+const markedPartExpression =
+  /^[ \t]*((\d{1,2})\.\d{1,2})(?=[ \t]+[[(]\d+(?:[.,]\d+)?[ \t]?(?:val|v\b|pontos?\b|pts?\b|points?\b|marks?\b))/gmu;
+
 /** Lower-case roman part numbers, i to x; none of them is a letter a–h. */
 export const romanSubPattern = "i{1,3}|iv|vi{0,3}|ix|x";
 const romanValues = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
@@ -70,6 +74,10 @@ const patterns: [Kind, RegExp][] = [
     "named",
     /^[ \t]*((?:Questão|Questao|Pergunta|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(\d{1,2}(?:\.\d{1,2})*))(?![\p{L}\p{N}_])(?!\.\d)(?![ \t]+\d)(?!\s+[a-h]\)\s+\d)/gmu,
   ],
+  // QUESTÃO 91   QUESTãO 15   Questão 123: a heading alone on its line, in capitals or numbered past 99 (ENEM).
+  ["named", /^[ \t]*((?:QUEST(?:Ã|ã|A)O|Quest(?:ã|a)o|QUESTION|Question)\s+(\d{1,3}))[ \t]*$/gmu],
+  // 1.3 [0,5val] O ângulo…
+  ["nested", markedPartExpression],
   // (1)   1.   2)  …  1o)   2.º)
   ["top", QuestionLabels.topPattern],
   ["top", QuestionLabels.midLineOrdinalExpression],
@@ -530,6 +538,9 @@ function detect(
   const visual = withVisualLineBreaks(questionText(page), page);
   const text = visual.text;
   let marks = candidateMarks(text, visual.breaks);
+  // Null: not such a page, and its columns are found as always.
+  const lone = marks.length === 0 && numbersAlone(page) ? loneNumbers(text, page) : null;
+  if (lone) marks = lone.marks;
   const headings = matchesOf(headingPattern, text).map((match) => {
     const exec = new RegExp(headingPattern.source, "u").exec(text.slice(match.index, match.end));
     return { location: match.index, name: exec?.[1] ?? exec?.[2] ?? null };
@@ -558,14 +569,15 @@ function detect(
     )
     .map((mark) => mark.location);
   marks = withoutNumberedLists(marks, restarting ? sectionOf : () => null);
-  marks = withoutMidLineNumbers(marks, page);
+  // A number alone was already checked against its column's edge, and the rule between columns touches the right one.
+  if (!lone) marks = withoutMidLineNumbers(marks, page);
   marks = withoutRepeatedLabels(marks, text, restarting ? sectionOf : () => null);
   // A group that numbers on from the one before keeps plain numbers.
   const prefixOf = (location: number) => {
     const section = sectionOf(location);
     return section !== null && numbering.continuing.has(section) ? null : section;
   };
-  return labelledQuestions(page, text, marks, headings, alternativeHeadings, restarting, prefixOf, carried);
+  return labelledQuestions(page, text, marks, headings, alternativeHeadings, restarting, prefixOf, carried, lone);
 }
 
 /**
@@ -718,6 +730,102 @@ function candidateMarks(text: string, separated: ReadonlySet<number> = new Set()
   return withoutOptions(marks, text, separated);
 }
 
+const numbersAloneCache = new WeakMap<PageText, boolean>();
+
+/**
+ * Whether the paper numbers its questions with a number alone over each (SAT). Decided on the whole paper: none of its
+ * labels has a mark after the number («1.», «2)», «Questão 3»), and it has four such numbers or more. Any other paper
+ * is read as before, and a stray number in it is never a question.
+ */
+function numbersAlone(page: PageText): boolean {
+  const first = page.index === 0 ? page : page.page(0);
+  if (!first) return false;
+  const known = numbersAloneCache.get(first);
+  if (known !== undefined) return known;
+  let marked = 0;
+  let alone = 0;
+  for (let index = 0; index < first.pageCount() && marked < 4; index++) {
+    const each = index === 0 ? first : first.page(index);
+    if (!each) continue;
+    const text = questionText(each);
+    const labels = candidateMarks(text).filter((mark) => ["top", "decimal", "nested", "named"].includes(mark.kind));
+    marked += labels.length;
+    if (labels.length === 0) alone += loneNumbers(text, each).marks.length;
+  }
+  const result = marked < 4 && alone >= 4;
+  numbersAloneCache.set(first, result);
+  return result;
+}
+
+/**
+ * The numbers alone on a line at the left edge of the text or of a column, each over a question's worth of text, and
+ * the page's columns. No marks at all unless they run one by one down the page, and none when numbers stand side by
+ * side on a page whose columns can't be told apart: a click would then open the neighbour.
+ */
+function loneNumbers(text: string, page: PageText): { marks: Mark[]; columns: ColumnLayout | null } {
+  const none = { marks: [], columns: null };
+  const box = page.mediaBox;
+  // The running head and the page number are no question's; a line past the page's edge is a rule set sideways.
+  const inBody = (bounds: Rect) =>
+    Rects.maxY(bounds) < box.y + box.height * 0.87 &&
+    Rects.minY(bounds) > box.y + box.height * 0.08 &&
+    Rects.maxX(bounds) <= box.x + box.width;
+  const lines = linesOf(page, 0, page.text.length)
+    .filter((line) => line.text.trim() !== "" && inBody(line.bounds))
+    .map((line) => line.bounds);
+  const middle = box.x + box.width / 2;
+  const isRight = (bounds: Rect) => bounds.x >= middle - 12;
+  const edge = (right: boolean) => Math.min(...lines.filter((line) => isRight(line) === right).map(Rects.minX));
+  const edges = { left: edge(false), right: edge(true) };
+  const found = matchesOf(/^[ \t]*(0?(\d{1,2}))[ \t]*\n(?=[ \t]*\S)/gmu, text).flatMap((match) => {
+    const label = match.group1;
+    const bounds = label && selectionBounds(page, label[0], label[1] - label[0]);
+    if (!label || !bounds || !inBody(bounds)) return [];
+    const right = isRight(bounds);
+    if (Math.abs(bounds.x - (right ? edges.right : edges.left)) > 6) return [];
+    const mark: Mark = {
+      kind: "top",
+      location: match.index,
+      labelStart: label[0],
+      labelEnd: label[1],
+      number: match.group2,
+    };
+    return [{ mark, bounds, right }];
+  });
+  if (found.length === 0) return none;
+  found.sort((a, b) => Number(a.right) - Number(b.right) || b.bounds.y - a.bounds.y);
+  const inOrder = found.every(
+    (item, index) => index === 0 || Number(item.mark.number) === Number(found[index - 1]!.mark.number) + 1,
+  );
+  if (!inOrder) return none;
+  // Rows of a table or lines of code are numbered too, with little text to each.
+  const marks = found.map((item) => item.mark).sort((a, b) => a.location - b.location);
+  const textOf = (mark: Mark, index: number) => text.slice(mark.labelEnd, marks[index + 1]?.location ?? text.length);
+  if (!marks.every((mark, index) => textOf(mark, index).trim().length >= 15)) return none;
+
+  // Directions printed across the page, over the first number, say nothing of the columns.
+  const top = Math.max(...found.map((item) => Rects.maxY(item.bounds)));
+  const under = lines.filter((line) => Rects.maxY(line) <= top + 2);
+  let columns = Columns.layout(under, box.width);
+  const rightNumbers = found.filter((item) => item.right);
+  if (!columns && rightNumbers.length > 0) {
+    // Too few lines to tell by them alone (a short maths page): the right column starts at its numbers.
+    const gutter = Math.min(...rightNumbers.map((item) => item.bounds.x)) - 6;
+    const across = under.filter((line) => Rects.minX(line) < gutter && Rects.maxX(line) > gutter);
+    const left = under.filter((line) => Rects.maxX(line) <= gutter);
+    const right = under.filter((line) => Rects.minX(line) >= gutter);
+    if (across.length > 1 || left.length === 0) return none;
+    columns = {
+      gutter,
+      left: [Math.min(...left.map(Rects.minX)), gutter],
+      right: [gutter, Math.max(...right.map(Rects.maxX))],
+      leftBottom: Math.min(...left.map(Rects.minY)),
+      rightBottom: Math.min(...right.map(Rects.minY)),
+    };
+  }
+  return { marks, columns };
+}
+
 /** Labels, and which group, of the questions marked on the page. */
 function labelledQuestions(
   page: PageText,
@@ -728,12 +836,13 @@ function labelledQuestions(
   restarting: boolean,
   sectionOf: (location: number) => string | null,
   carried: { label: string; text: string } | null,
+  lone: { columns: ColumnLayout | null } | null,
 ): ExamQuestion[] {
   let marks = found.map((mark) => placed(mark, text, page));
   if (marks.length === 0) return [];
   const pageIndex = page.index;
   // Two columns: the questions are read down the left one, then down the right one.
-  const columns = columnLayout(page);
+  const columns = lone ? lone.columns : columnLayout(page);
   if (columns) {
     marks = Columns.readingOrder(marks, columns, (mark) => {
       const bounds = selectionBounds(page, mark.labelStart, mark.labelEnd - mark.labelStart);
@@ -1084,6 +1193,7 @@ function scannedPartBoundaries(location: number, kind: Kind, text: string, numbe
   if (kind === "sub") add(subSiblingPattern);
   if (kind === "sub" || kind === "decimal" || kind === "nested") {
     add(decimalPartExpression);
+    add(markedPartExpression);
     add(QuestionLabels.nestedExpression);
   }
   if (kind === "sub" || kind === "decimal" || kind === "nested" || kind === "top") {
