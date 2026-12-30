@@ -81,7 +81,7 @@ export const MascotLessonPromptV15 = {
 import { lessonPromptV18, lessonEnglishSwapsV18, lessonSchemaV18 } from "./mascotLessonPromptV18";
 export const MascotLessonPrompt = {
   ...MascotLessonPromptV15,
-  version: "18",
+  version: "19",
   maxTokens: 9000,
   schema: lessonSchemaV18,
   system(language: TutorLanguage) {

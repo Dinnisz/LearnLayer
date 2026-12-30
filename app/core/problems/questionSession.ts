@@ -42,6 +42,7 @@ import type { ExamQuestion } from "./questionDetector";
 import { decodeBlocks, Transcriptions, type QuestionTranscription } from "./questionTranscription";
 import { keepingSpelling } from "./printedSpelling";
 import { PDFQuestionReading } from "../anywhere/pdfQuestionRead";
+import { normalizeText } from "./textNormalizer";
 import { SolutionLanguageCheck, tutorLanguageOf } from "./solutionLanguageCheck";
 import { TutorLanguage } from "./solutionRequest";
 import { QuestionText } from "./textChecks";
@@ -259,7 +260,9 @@ export const QuestionSessionRules = {
       "\\b(sujeito poetico|eu (poetico|lirico)|poema|poesia|estrofes?|estancias?|versos?|excertos?|fragmentos?|passagem|" +
         "(texto|estancias?|versos?|excertos?|passagem|fragmentos?) (transcrit|apresentad|acima)[oa]s?|cantigas?|sonetos?|narrador|cronista|autora?|" +
         "(d?o|no|deste|neste|desse|nesse) texto|textos? [ab12]\\b|(linhas?|ll?\\.|vv?\\.) ?\\d|" +
-        "the (text|passage|poem|extract|excerpt|speaker|narrator)|stanzas?|lines? \\d)",
+        "(the|this|both) (texts?|passages?|poems?|extracts?|excerpts?|speaker|narrator|writer|author)|stanzas?|lines? \\d|" +
+        "paragraphs? (\\d|one|two|three|four|five|six|seven|eight)|in column a with the corresponding paragraph|" +
+        "(le|du|ce|au) (texte|poeme|passage|recit)|l.extrait|l.auteure?|(narrateur|narratrice)|alineas? (\\d|\\(?[a-d]\\b))",
     );
     return pattern.test(folded);
   },
@@ -340,6 +343,13 @@ export const QuestionSessionRules = {
       else if (others.some((label) => starts(line, label))) inOther = true;
       return !inOther;
     });
+  },
+
+  /** `lines` (the pages sent) already print the support text: its longest line is one of theirs. */
+  holdsSupport(lines: readonly PassageLine[], support: readonly PassageLine[]): boolean {
+    const plain = (text: string) => normalizeText(text).replace(/\s+/gu, "");
+    const longest = support.reduce((best, line) => (line.text.length > best.length ? line.text : best), "");
+    return longest === "" || lines.some((line) => plain(line.text).includes(plain(longest)));
   },
 
   /** «5\tNum trem de praça…» back to a numbered line. */
@@ -622,13 +632,13 @@ export class QuestionSession {
     this.timing = init.timing ?? null;
     // A reading question's quotes are looked for in the poem or excerpt it is sent with, then in its own words.
     const support = QuestionSessionRules.supportPassage(this.supportText, init.question.groupText);
+    const supportLines = support ? QuestionSessionRules.passageLinesOfSupport(support) : [];
+    const given = init.passageLines ?? [];
     this.passageLines =
-      init.passageLines && init.passageLines.length > 0
-        ? init.passageLines
-        : [
-            ...(support ? QuestionSessionRules.passageLinesOfSupport(support) : []),
-            ...QuestionSessionRules.ownLines(init.question).map((text) => ({ number: null, text })),
-          ];
+      given.length > 0
+        ? // The pages sent may not hold the text (the poem on the page before): it goes in front of their lines.
+          [...(QuestionSessionRules.holdsSupport(given, supportLines) ? [] : supportLines), ...given]
+        : [...supportLines, ...QuestionSessionRules.ownLines(init.question).map((text) => ({ number: null, text }))];
     this.services = services;
     this.subjectHint = services.subject ?? null;
     // `sendsMaterial` is kept by the Mac for the evaluation log only.

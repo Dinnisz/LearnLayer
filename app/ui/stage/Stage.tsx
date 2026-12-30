@@ -31,6 +31,7 @@ import { quoteRects } from "./typesetUnderlines";
 import { springDuration, springEasing, Springs } from "../styles/springs";
 import { bodyFontSize, linesOf, Rects, type PageText, type Rect } from "@core/pdf/page";
 import { passageLinesOfPages } from "@core/pdf/passageLines";
+import { PDFQuestionReading } from "@core/anywhere/pdfQuestionRead";
 import { ChoiceCheck } from "@core/problems/choiceCheck";
 import { formulasFor, type Card, type Focus, type Part } from "@core/problems/problemSolution";
 import { StepFocusGeometry, StepFocusMarks, type Box } from "@core/problems/stepFocus";
@@ -232,6 +233,9 @@ async function prepare(
       images,
       hasFigure: images.length > 0 && figure,
       passageLines: passageLinesOfPages(pages),
+      // The poem or excerpt printed before the question goes with it: without it, «as estâncias transcritas» reached the
+      // model with no stanzas (test of 0.1.4). The session sends it only when the question refers to a text.
+      supportText: PDFQuestionReading.supportText(question, page),
       sendsMaterial: QuestionPages.sendsMaterial(pages, question),
       timing,
     },

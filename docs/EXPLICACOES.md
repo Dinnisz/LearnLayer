@@ -528,3 +528,11 @@ Medido antes, com 67 perguntas novas: a cena certa era oferecida em 36 das 43 qu
 - **Passam a ser oferecidas** (`cues.ts`): contagens («de quantas maneiras»), extrações «sem os repor», seno com o quadrante dado, complexos na forma exponencial, condução de calor, espécie que «se oxida», formalização de argumentos, limites laterais e volumes de revolução.
 - **Ao vivo** (12 perguntas com o modelo real, aulas em inglês): nas 9 que deviam ter analogia, 7 aulas trouxeram a cena certa. No seno com o quadrante dado o modelo recusou a cena, por o catálogo a excluir das identidades trigonométricas; nos pares de sapatos escolheu-a, mas a app não a desenhou, porque não confirma a estrutura. As 3 que não deviam ter ficaram sem nenhuma.
 - **Falta**: esses dois casos, e uma amostra ao vivo maior em português.
+
+## Correções do teste da 0.1.4 (2026-12-30)
+
+- **Perguntas sobre um texto** (`pdfQuestionRead.supportText`, `Stage.tsx`): o poema ou excerto passa a ir com a pergunta. A app já o lia, mas o ecrã nunca o entregava. Procura-o até três páginas atrás, em português, inglês e francês, sem as perguntas do meio, e não o envia quando a pergunta traz o seu próprio texto ou começa um grupo novo.
+- **Valores no gráfico** (`functionGraph.ts`): o valor de uma expressão maior («F(4) − F(0) = 4² − 0²») já não é escrito como se fosse de F(0). Um valor que a curva não tem nesse ponto também não é escrito.
+- **Lição v19** (`mascotLesson.ts`, `mascotLessonPromptV18.ts`): a mascote nunca risca uma linha certa da resolução, e só diz a que leva um erro depois de o confirmar.
+- **Letras gregas** (`spaceFigure.ts`): um plano a que o modelo chama «alpha» aparece como α.
+- **Falta:** ver as três correções na app com respostas novas do modelo.

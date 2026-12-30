@@ -203,6 +203,18 @@ describe("SpaceFigure checks", () => {
     expect(drawing.names.some((name) => name.text.includes("\\"))).toBe(false);
   });
 
+  test("a plane named by the letter's name is drawn with the letter (test of 0.1.4)", () => {
+    for (const [name, drawn] of [
+      ["alpha", "α"],
+      ["alphabet", "alphabet"],
+      ["mu", "μ"],
+    ] as const) {
+      const named: SpaceFigure = { ...figure, plane: { ...figure.plane!, name } };
+      const drawing = draw(SpaceFigures.validated(named)!, frames[0]!);
+      expect(nameOf(drawing, drawn), name).not.toBeNull();
+    }
+  });
+
   test("a plane that misses a point it names, or a line that misses its points, is not drawn", () => {
     const decoded = decodeSpaceFigure(JSON.parse(pyramid))!;
     const kept = SpaceFigures.validated(decoded)!;
