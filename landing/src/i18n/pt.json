@@ -782,10 +782,10 @@
       ],
       "install": [
         "Abre o ficheiro LearnLayer-Mac.dmg e arrasta o LearnLayer para a pasta Aplicações.",
-        "Abre o LearnLayer. Se o macOS disser que não consegue verificar a app, vai a Definições do Sistema › Privacidade e Segurança e carrega em «Abrir mesmo assim».",
+        "Abre o LearnLayer. Na primeira vez, o macOS pode dizer que a app veio da internet: carrega em «Abrir».",
         "Dá as autorizações que a app pede (Acessibilidade e Gravação de Ecrã) e entra com a tua conta."
       ],
-      "warning": "A app ainda não está notarizada pela Apple, por isso o macOS pede esta confirmação na primeira vez."
+      "warning": "A app está assinada e foi verificada pela Apple."
     },
     "versions": "Notas da versão e versões anteriores",
     "open": "Já tens a app? Entrar"

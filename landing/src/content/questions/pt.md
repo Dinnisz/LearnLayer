@@ -2,7 +2,7 @@
 title: "Perguntas antes de instalar o LearnLayer"
 metaTitle: "LearnLayer: compatibilidade, preço, privacidade e exames"
 description: "Funciona no Moodle, em PDFs digitalizados ou num Chromebook? Quantos créditos tem o plano grátis? É batota? Respostas diretas, para alunos e pais."
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 ## Compatibilidade
@@ -21,7 +21,7 @@ Não para as explicações: são geradas por IA num servidor e precisam de liga�
 
 ### O Windows ou o Mac mostra um aviso ao instalar. É normal?
 
-Sim. O instalador para Windows ainda não tem assinatura digital e a app para Mac ainda não está notarizada pela Apple. A [página de download](/download/) mostra o que fazer em cada caso.
+No Windows, sim: o instalador ainda não tem assinatura digital, e a [página de download](/download/) mostra o que fazer. No Mac, a app está assinada e foi verificada pela Apple: na primeira vez, o macOS só pode pedir para confirmares que a queres abrir.
 
 ## Ficheiros e sites
 
