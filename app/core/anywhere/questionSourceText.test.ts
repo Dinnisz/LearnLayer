@@ -156,3 +156,65 @@ describe.runIf(existsSync(testPDF("port639-parte-b.pdf")))("the source text of a
     expect(system).toContain("v. 5");
   });
 });
+
+// Test of 0.1.4 and the audit of 2026-12-30: the text goes with every question about it, however far down, and with no
+// other. The exams are not in git (`exames/`): the cases on them run where they are.
+const exam = (name: string) => `../exames/${name}`;
+describe("which questions get the source text", () => {
+  const support = async (file: string, label: string, pageNumber: number) => {
+    const page = (await pdfPages(exam(file)))[pageNumber - 1]!;
+    const question = questionsOn(page).find((found) => found.label === label);
+    if (!question) throw new Error(`missing ${label}`);
+    return QuestionSessionRules.supportPassage(PDFQuestionReading.supportText(question, page), question.groupText);
+  };
+
+  it.runIf(existsSync(exam("EX-Port639-F1-2026-V1_net.pdf")))(
+    "from two pages back, without the questions between",
+    async () => {
+      const text = await support("EX-Port639-F1-2026-V1_net.pdf", "II.7", 12);
+      expect(text?.startsWith("Leia o texto e as notas.")).toBe(true);
+      expect(text).not.toContain("Nos dois parágrafos iniciais");
+      // «GRUPO III» is a new group: its essay is not about Grupo II's text.
+      expect(await support("EX-Port639-F1-2026-V1_net.pdf", "III.1", 13)).toBeNull();
+    },
+  );
+
+  it.runIf(existsSync(exam("EX-Fr517-F1-2026_net.pdf")))("in French and English", async () => {
+    expect((await support("EX-Fr517-F1-2026_net.pdf", "3.1", 9))?.startsWith("Lisez le texte.")).toBe(true);
+    expect((await support("EX-Ing550-F1-2026_net.pdf", "4.1", 11))?.startsWith("You are going to read")).toBe(true);
+    // «1. Read the text below»: it prints its own.
+    expect(await support("EX-Ing550-F1-2026_net.pdf", "B.1", 7)).toBeNull();
+  });
+
+  it.runIf(existsSync(exam("EX-Fil714-F1-2026_V1_net.pdf")))("never another question's", async () => {
+    expect(await support("EX-Fil714-F1-2026_V1_net.pdf", "10", 5)).toBeNull();
+    expect((await support("EX-Fil714-F1-2026_V1_net.pdf", "13", 6))?.startsWith("Leia o texto seguinte")).toBe(true);
+  });
+
+  it.runIf(existsSync(exam("EX-FQA715-F1-2026-V1_net.pdf")))("never a physics question's data", async () => {
+    expect(await support("EX-FQA715-F1-2026-V1_net.pdf", "4.1", 7)).toBeNull();
+  });
+
+  it("knows a question about a text in three languages, and a maths one", () => {
+    for (const asked of [
+      "3.2. D’après le texte, l’expression « apport » signifie",
+      "4.3. In paragraph 4, the writer suggests her digital detox was",
+      "5. Based on this passage, what can be inferred?",
+      "2. Segundo o autor do texto, …",
+    ])
+      expect(QuestionSessionRules.refersToText(asked)).toBe(true);
+    for (const asked of [
+      "3. Determine the area under the curve between x = 1 and x = 4.",
+      "2. Calculez la dérivée de f au point d’abscisse 2.",
+      "1. Considere a reta r e o plano α.",
+    ])
+      expect(QuestionSessionRules.refersToText(asked)).toBe(false);
+  });
+
+  it("starts a group anew at its heading, not at a label", () => {
+    for (const heading of ["GRUPO II", "Parte B", "PART C – Writing", "Part B – Use of English and Reading"])
+      expect(PDFQuestionReading.isGroupHeading(heading)).toBe(true);
+    for (const line of ["Parte do texto", "Part of the solution", "Grupo de alunos"])
+      expect(PDFQuestionReading.isGroupHeading(line)).toBe(false);
+  });
+});

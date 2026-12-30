@@ -287,8 +287,12 @@ export const MascotLessons = {
           (correctOption === null || show.option?.toUpperCase() !== correctOption),
       )
       .slice(0, MascotLessons.maximumShowsPerBeat);
-    // A «Watch out» tag needs its step, the mistake and the reason, and a lesson has one at most.
-    beat.show = beat.show.flatMap((show) => {
+    // A «Watch out» tag needs its step, the mistake and the reason, and a lesson has one at most. A strike that carries
+    // all three is that tag under another verb: struck, it crossed out the step's own line, which is right («f_x(1, 1) =
+    // −2(1) = −2» for the mistake of not evaluating it, test of 0.1.4).
+    beat.show = beat.show.flatMap((given) => {
+      const tag = { ...given, op: "pitfall", term: null };
+      const show = given.op === "crossOut" && !given.option && LessonShows.pitfall(tag) ? tag : given;
       if (show.op !== "pitfall") return [show];
       const pitfall = LessonShows.pitfall(show);
       if (!pitfall || counters.pitfalls > 0) return [];

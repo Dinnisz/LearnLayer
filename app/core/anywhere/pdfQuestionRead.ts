@@ -1202,16 +1202,79 @@ export const PDFQuestionReading = {
    * characters (`PDFQuestionRead.supportText(before:on:)` @ 5701363).
    */
   supportText(question: ExamQuestion, page: PageText): string | null {
-    const ownLines = PDFQuestionReading.linesBefore(question, passageLinesOf(page));
-    let lines = ownLines;
-    // The passage is on the page before (the left page of a spread) when this page introduces none before the
-    // question and has little text above it: only the group's earlier questions.
-    const ownLength = characterCount(ownLines.map((line) => line.text).join("\n"));
-    if (!ownLines.some((line) => PDFQuestionReading.isSourceStart(line.text)) && ownLength < 1_500 && page.index > 0) {
-      const previous = page.page(page.index - 1);
-      if (previous) lines = [...passageLinesOf(previous), ...ownLines];
+    // «5. Considere o texto seguinte.», «1. Read the text below and decide…»: the question prints its own text, and
+    // what comes before it is another question's.
+    if (PDFQuestionReading.printsItsText(question) && !PDFQuestionReading.refersToSeveralTexts(question.groupText))
+      return null;
+    const several = PDFQuestionReading.refersToSeveralTexts(question.groupText);
+    const own = PDFQuestionReading.linesBefore(question, passageLinesOf(page));
+    // «Considere o espectro do carbono», inside the question before: its data, not a text.
+    const unasked = new Set(PDFQuestionReading.beforeQuestions(own, page));
+    const isStart = (line: PassageLine) =>
+      PDFQuestionReading.isSourceStart(line.text) &&
+      (unasked.has(line) || !/^(considere|observe|atente)\b/.test(folded(line.text.trim())));
+    let lines = own;
+    // The passage is on a page before (the left page of a spread, or two pages back with other questions between)
+    // when this page introduces none before the question.
+    for (let back = 1; back <= PDFQuestionReading.supportPagesBack && !lines.some(isStart); back += 1) {
+      const previous = page.page(page.index - back);
+      if (!previous) break;
+      lines = [...passageLinesOf(previous), ...lines];
+      // The question's group starts here with no text: the ones further back are another group's.
+      if (lines.some((line) => PDFQuestionReading.isGroupHeading(line.text))) break;
     }
-    return PDFQuestionReading.supportTextFrom(lines, question.groupText);
+    const start = lines.findLastIndex(isStart);
+    if (start < 0) {
+      // No text is introduced: what the page prints before its first question, never the questions before this one.
+      const preamble = PDFQuestionReading.beforeQuestions(own, page);
+      return preamble.length > 0 ? PDFQuestionReading.supportTextFrom(preamble, question.groupText) : null;
+    }
+    if (several) return PDFQuestionReading.supportTextFrom(lines, question.groupText);
+    // A group that starts after the text («GRUPO III», «Parte C») is not about it.
+    const after = lines.slice(start + 1);
+    if (after.some((line) => PDFQuestionReading.isGroupHeading(line.text))) return null;
+    return PDFQuestionReading.supportTextFrom(
+      [lines[start]!, ...PDFQuestionReading.beforeQuestions(after, page)],
+      question.groupText,
+    );
+  },
+
+  /** How many pages back the text a question reads may be: a long text, then a page of questions on it, then another. */
+  supportPagesBack: 3,
+
+  /** «GRUPO II», «Parte B», «PART C – Writing»: a new group, whose questions are not about the text before it. */
+  isGroupHeading(line: string): boolean {
+    return /^(grupo|parte|part|partie|section|seccao|secao) ([ivx]+|[a-h]|\d)\b(?![.)]?\d)/.test(folded(line.trim()));
+  },
+
+  /** The question's own first lines introduce a text it prints itself. */
+  printsItsText(question: ExamQuestion): boolean {
+    const label = question.label.split(".").pop() ?? question.label;
+    const lines = question.text.split(/\r\n|\n|\r/u).map((line) => folded(line.trim()));
+    const at = Math.max(
+      0,
+      lines.findIndex((line) => line.startsWith(label + ".") || line.startsWith(label + ")")),
+    );
+    const intro = lines.slice(at, at + 2).join(" ");
+    // A question that only names the text («Leia o texto seguinte e responda») prints more than those lines.
+    if (characterCount(question.text) < 250) return false;
+    return /\b(considere|leia|le|atente|observe|read|lisez|consider)\b.{0,60}\b(seguintes?|below|following|suivante?s?|que se segue|ci-dessous)\b/.test(
+      intro,
+    );
+  },
+
+  /** `lines` up to the first question printed in them (the labels of `page` and of the pages before it). */
+  beforeQuestions(lines: readonly PassageLine[], page: PageText): PassageLine[] {
+    const labels = new Set<string>();
+    for (let back = 0; back <= PDFQuestionReading.supportPagesBack; back += 1) {
+      const other = back === 0 ? page : page.page(page.index - back);
+      if (other) for (const found of questionsOn(other)) labels.add(found.label.replace(/^[IVX]+\.|^[A-Z]\./u, ""));
+    }
+    const first = lines.findIndex((line) => {
+      const label = /^(\d{1,2}(?:\.\d{1,2})*)[.)]\s+\S/u.exec(line.text.trim())?.[1];
+      return label !== undefined && labels.has(label);
+    });
+    return first < 0 ? [...lines] : lines.slice(0, first);
   },
 
   /**
@@ -1268,6 +1331,8 @@ export const PDFQuestionReading = {
       /^(leia|le|leiam|read|lisez|lee|atente|observe|considere) (o|a|os|as|com|atentamente|the|this|these|carefully|le|la|les|el)\b/.test(
         lowered,
       ) ||
+      // «You are going to read a text about social media.», «Vai ler um texto…»
+      /^(you (are going to|will) read|vai ler|vous allez lire)\b/.test(lowered) ||
       /^(texto|text|documento|document|excerto|extract|passage|poema|poem) ?([a-d1-4]|i{1,3}|iv)?\.?$/.test(lowered)
     );
   },

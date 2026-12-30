@@ -73,7 +73,7 @@ it("rejects repeated intervals and forbids a cut during ordinary beats", () => {
   expect(beats[2].scene).toBeNull();
 });
 it("keeps the v18 schema strict, compact and stable", async () => {
-  expect(MascotLessonPrompt.version).toBe("18");
+  expect(MascotLessonPrompt.version).toBe("19");
   function strict(value: unknown) {
     if (!value || typeof value !== "object") return;
     if ("properties" in value) {

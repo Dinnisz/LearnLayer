@@ -4,8 +4,16 @@
 import { latexToUnicode } from "../math/latexText";
 import { LabelPlacer, Rect, type Point } from "./labelPlacer";
 
-/** A name as drawn: the model sometimes names a plane in LaTeX («\alpha»), which the figure shows as «α» (test of 2026-12-12, X02). */
-const drawnName = (name: string) => (name.includes("\\") ? latexToUnicode(name) : name);
+const greekName = /^(alpha|beta|gamma|delta|theta|lambda|mu|pi|rho|sigma|phi|omega)(?=$|[_\d'′])/i;
+
+/**
+ * A name as drawn: the model sometimes names a plane in LaTeX («\alpha», test of 2026-12-12, X02) or spells the letter
+ * out («alpha», test of 0.1.4), which the figure shows as «α».
+ */
+const drawnName = (name: string) => {
+  const written = name.trim().replace(greekName, (letter) => "\\" + letter);
+  return written.includes("\\") ? latexToUnicode(written) : name;
+};
 
 export class Vector3 {
   constructor(

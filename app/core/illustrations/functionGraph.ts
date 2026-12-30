@@ -170,6 +170,20 @@ function format(number: number): string {
 
 const parseNumber = (text: string) => Number(text.replace(",", "."));
 
+/**
+ * The call at `start` is only the last term of a longer expression («F(4) − F(0) = 4² − 0²», «f(x) − g(x) = 2x»): what
+ * follows the «=» is the whole expression's value, not the call's. Taken for F(0)'s, the graph said «F(0) = 4² − 0² > 0»
+ * (test of 0.1.4). A dash that opens the line with a space after it is a bullet.
+ */
+function endsLongerExpression(start: number, text: string): boolean {
+  const line = text.slice(text.lastIndexOf("\n", start - 1) + 1, start);
+  if (/^\s*[-−–—•*]\s+$/u.test(line)) return false;
+  const before = line.trimEnd();
+  if (/(?:[-+−–*/^·×⋅÷∘|]|\\(?:cdot|times|div|circ|pm|mp))\s*[([]?$/u.test(before)) return true;
+  // A factor set right against it («2f(1) = 6»); with a space the number may be the end of something else.
+  return before === line && /[\d)\]}]$/u.test(line);
+}
+
 function evaluations(name: string, pieces: readonly Piece[]): Sample[] {
   const pattern = new RegExp(
     `(?<![A-Za-z])${escapeRegExp(name)}\\s*\\(\\s*(-?\\d+(?:[.,]\\d+)?)\\s*\\)\\s*=\\s*((?:\\\\.|[^\\n;<>])+)`,
@@ -178,6 +192,7 @@ function evaluations(name: string, pieces: readonly Piece[]): Sample[] {
   const samples: Sample[] = [];
   for (const piece of pieces) {
     for (const match of piece.text.matchAll(pattern)) {
+      if (endsLongerExpression(match.index, piece.text)) continue;
       const x = parseNumber(match[1]!);
       if (!Number.isFinite(x)) continue;
       const raw = cut(match[2]!);
@@ -223,6 +238,7 @@ function definitions(pieces: readonly Piece[]): Definition | null {
   const found: Definition[] = [];
   for (const piece of pieces) {
     for (const match of piece.text.matchAll(pattern)) {
+      if (endsLongerExpression(match.index, piece.text)) continue;
       const variable = match[2]!.toLowerCase();
       const ascii = formulaASCII(cut(match[3]!));
       if (!hasOnly(ascii, variable)) continue;
@@ -514,7 +530,11 @@ export const FunctionGraph = {
     const flat = pieces.map((piece) => ({ text: flatten(piece.text), step: piece.step }));
     const definition = definitions(flat);
     if (!definition) return null;
-    const samples = evaluations(definition.name, flat);
+    // A value the curve doesn't have at that point is not written on it.
+    const samples = evaluations(definition.name, flat).filter((sample) => {
+      const onCurve = value(definition.expression, definition.variable, sample.x);
+      return onCurve === null || Math.abs(onCurve - sample.y) <= Math.max(0.05 * Math.abs(onCurve), 0.05);
+    });
     const window = domain(
       flat.map((piece) => piece.text).join("\n"),
       samples.map((sample) => sample.x),

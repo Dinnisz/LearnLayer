@@ -794,3 +794,12 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Escolha:** o servidor repete até duas vezes (200 e 800 ms) as leituras que falham por causa da ligação (`backend/src/db/retry.ts`). As escritas nunca se repetem, porque podem ter passado. Cada pedido com sessão começa por ler a conta, por isso a base de dados já está acordada quando chega a uma escrita.
 - **Alternativa posta de parte:** não deixar a base de dados adormecer, que gasta as horas do plano grátis da Neon.
 - **Como confirmar:** o registo `db.retry` nos logs do Worker traz o código do erro.
+
+### 2026-12-30 · Que texto vai com uma pergunta de leitura
+- **Dúvida:** a pergunta «as estâncias transcritas» chegava ao modelo sem o poema. Enviar tudo o que está antes da pergunta mandava também perguntas que não interessam.
+- **Escolha:** vai só o texto apresentado por «Leia…», «Texto B», «Read…» ou «Lisez…», até à primeira pergunta. Um grupo novo depois do texto, ou uma pergunta que traz o seu próprio texto, não o recebe.
+- **Medido:** nos 9 exames nacionais de 2026, as perguntas de Francês e de Inglês sobre um texto da página anterior passaram a recebê-lo, e as de Filosofia, Biologia e FQA deixaram de receber perguntas alheias.
+
+### 2026-12-30 · Instruções da lição, versão 19
+- **Dúvida:** a mascote riscou «f_x(1, 1) = −2», que está certo, e disse que um erro «dá um plano que falha o ponto», o que é falso.
+- **Escolha:** duas frases novas nas instruções, e a app troca o risco por um aviso quando ele vem com o passo, o erro e a razão. A versão nova impede que lições antigas guardadas sejam reutilizadas.

@@ -166,6 +166,22 @@ describe("MascotLesson", () => {
     expect(MascotLessons.sanitized(lesson(beats)).beats).toHaveLength(3);
   });
 
+  it("never strikes out a line of the solution for a mistake it explains (test of 0.1.4)", () => {
+    const strike = {
+      op: "crossOut",
+      step: 2,
+      term: "f_x(1, 1) = -2(1) = -2",
+      mistake: "deixar as derivadas em x e y",
+      why: "o plano precisa de números",
+    };
+    const shown = (show: LessonBeat["show"]) =>
+      MascotLessons.sanitized(lesson([beat("Repara neste passo."), beat("Cuidado aqui.", { show })])).beats[1]?.show ??
+      [];
+    expect(shown([strike]).map((show) => [show.op, show.step, show.term ?? null])).toEqual([["pitfall", 2, null]]);
+    // An option struck out is still struck out.
+    expect(shown([{ op: "crossOut", option: "B" }]).map((show) => show.op)).toEqual(["crossOut"]);
+  });
+
   it("never lets the voice read LaTeX", () => {
     expect(MascotLessons.spokenWithoutLatex("o termo A\\bar{B}, e o que sobra?")).toBe(
       "o termo A B negado, e o que sobra?",
