@@ -34,6 +34,7 @@ import { useT } from "../i18n";
 import type { ReaderDocument } from "../reader/readerDocument";
 import { stageInk } from "../stage/stageInk";
 import { HandDrawnMark } from "../components/HandDrawnMark";
+import { ReportButton } from "../components/ReportButton";
 import "../stage/stage.css";
 import "./explanation.css";
 
@@ -345,6 +346,13 @@ export function ExplanationStage({
                   {t("I still don’t get it")}
                 </button>
               )}
+              <ReportButton
+                subject={() => ({
+                  question: session.equation.text,
+                  solution: session.steps.map((step) => step.text ?? "").join("\n\n"),
+                  subject: null,
+                })}
+              />
             </footer>
           </div>
         )}
