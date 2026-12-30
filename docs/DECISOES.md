@@ -788,3 +788,9 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Privacidade:** só sai o que o aluno envia, e o menu diz o que vai. Vai texto, sem a imagem da página. É apagado com a conta e entra na exportação dos dados. A política de privacidade diz isto em pt e en.
 - **Sem servidor ou sem sessão:** a app diz que não conseguiu enviar e mostra ola@getlearnlayer.com. O texto escrito não se perde.
 - **Ordem no lançamento:** a migração `0010_explanation_reports.sql` antes do deploy do Worker (a exportação da conta lê a tabela), e o deploy antes da app nova.
+
+### 2026-12-30 · Erro 500 quando a base de dados está a acordar
+- **Dúvida:** no teste no Windows, o primeiro pedido deu 500 às 02:23:03 UTC. A Neon arrancou a base de dados às 02:23:02, depois de a ter adormecido às 02:22:31. A causa é a mais provável, mas os registos do Worker não foram vistos.
+- **Escolha:** o servidor repete até duas vezes (200 e 800 ms) as leituras que falham por causa da ligação (`backend/src/db/retry.ts`). As escritas nunca se repetem, porque podem ter passado. Cada pedido com sessão começa por ler a conta, por isso a base de dados já está acordada quando chega a uma escrita.
+- **Alternativa posta de parte:** não deixar a base de dados adormecer, que gasta as horas do plano grátis da Neon.
+- **Como confirmar:** o registo `db.retry` nos logs do Worker traz o código do erro.
