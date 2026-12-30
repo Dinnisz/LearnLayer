@@ -21,6 +21,11 @@ const top = Number(process.env.CLICK_TOP ?? "0");
 /** Labels start left of this, or of this past the middle of a page of two columns. */
 const indent = Number(process.env.CLICK_INDENT ?? "1000");
 const columns = process.env.CLICK_COLUMNS === "2";
+/** Labels run 1, 2, 3… and start again at 1 in a new section: other numbers of the page are not labels. */
+const sequence = process.env.CLICK_SEQUENCE === "1";
+let last = 0;
+/** The foot of the page (page number, copyright line), in points: never a question's, and never clicked. */
+const bottom = Number(process.env.CLICK_BOTTOM ?? "40");
 const scale = 1.5;
 
 it.runIf(path !== "" && out !== "" && existsSync(path))(
@@ -47,9 +52,18 @@ it.runIf(path !== "" && out !== "" && existsSync(path))(
         .map((line) => ({ text: line.text.trim(), rect: toScreen(line.bounds) }));
       const middle = media.width / 2;
       const right = (line: { rect: Rect }) => columns && line.rect.x > middle - 12;
-      const starts = lines.filter(
+      const found = lines.filter(
         (line) => labels.test(line.text) && line.rect.y > top && line.rect.x - (right(line) ? middle : 0) < indent,
       );
+      const starts = found
+        .sort((a, b) => Number(right(a)) - Number(right(b)) || a.rect.y - b.rect.y)
+        .filter((line) => {
+          if (!sequence) return true;
+          const number = Number(/\d+/.exec(line.text)?.[0]);
+          if (!(number > last && number <= last + 4) && !(number === 1 && last >= 20)) return false;
+          last = number;
+          return true;
+        });
       if (starts.length === 0) continue;
       const viewport = (await document.getPage(page.index + 1)).getViewport({ scale });
       const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
@@ -70,7 +84,7 @@ it.runIf(path !== "" && out !== "" && existsSync(path))(
       const image = greyImage(bgra, canvas.width, canvas.height, frame.width, frame.height);
       for (const start of starts) {
         const end = Math.min(
-          media.height - 40,
+          media.height - bottom,
           ...starts
             .filter((other) => right(other) === right(start) && other.rect.y > start.rect.y + 2)
             .map((other) => other.rect.y),
@@ -80,7 +94,10 @@ it.runIf(path !== "" && out !== "" && existsSync(path))(
             right(line) === right(start) && line.rect.y >= start.rect.y - 2 && line.rect.y + line.rect.height / 2 < end,
         );
         if (own.length === 0) own.push(start);
-        const target = own.find((line) => line !== start && line.text.length > 12) ?? start;
+        const target =
+          own
+            .filter((line) => line.rect.y > start.rect.y + 2 && line.text.length > 12)
+            .sort((a, b) => a.rect.y - b.rect.y)[0] ?? start;
         const point = {
           x: target.rect.x + Math.min(target.rect.width / 2, 60),
           y: target.rect.y + target.rect.height / 2,
@@ -129,12 +146,12 @@ it.runIf(path !== "" && out !== "" && existsSync(path))(
         context.strokeStyle = "#0a0";
         const left = Math.min(...own.map((line) => line.rect.x)) - 6;
         const far = Math.max(...own.map((line) => line.rect.x + line.rect.width)) + 6;
-        const last = Math.max(...own.map((line) => line.rect.y + line.rect.height));
+        const foot = Math.max(...own.map((line) => line.rect.y + line.rect.height));
         context.strokeRect(
           left * scale,
           (start.rect.y - 3) * scale,
           (far - left) * scale,
-          (last - start.rect.y + 6) * scale,
+          (foot - start.rect.y + 6) * scale,
         );
         context.strokeStyle = "#e00";
         context.lineWidth = 1.5;
