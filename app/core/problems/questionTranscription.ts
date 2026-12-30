@@ -5,7 +5,7 @@
 // the figures are. The app typesets it, so the student never sees the raw crop or the computer's own (garbled)
 // reading of it.
 
-import type { Rect } from "../pdf/page";
+import { Rects, type Rect } from "../pdf/page";
 import { imagesFingerprint } from "../ai/diskCache";
 
 export interface TranscriptionBlock {
@@ -118,6 +118,28 @@ export const Transcriptions = {
     const height = Math.min(Math.max(box[3]!, 0), 1 - y);
     if (width <= 0.01 || height <= 0.005) return null;
     return { x, y, width, height };
+  },
+
+  /**
+   * Where the figure of block `index` is in the picture: the model's box, grown to the whole figure the app found in
+   * the ink when the box covers part of it (a circuit was shown without its left side and its base, live test
+   * 2026-12-30). Not when another figure of the reading is in the same ink: the model told them apart. A block without
+   * a box takes the figure found in its turn.
+   */
+  figureRect(transcription: QuestionTranscription, index: number, found: readonly Rect[]): Rect | null {
+    const figures = transcription.blocks.flatMap((block, at) => (block.type === "figure" ? [at] : []));
+    const block = transcription.blocks[index];
+    if (!block) return null;
+    const box = Transcriptions.rect(block);
+    if (!box) return found[figures.indexOf(index)] ?? null;
+    const shared = (a: Rect, b: Rect) => {
+      const both = Rects.intersection(a, b);
+      return both ? (both.width * both.height) / Math.min(a.width * a.height, b.width * b.height) : 0;
+    };
+    const others = figures.flatMap((at) => (at === index ? [] : [Transcriptions.rect(transcription.blocks[at]!)]));
+    return found
+      .filter((ink) => shared(box, ink) >= 0.5 && !others.some((other) => other && shared(other, ink) > 0.1))
+      .reduce((whole, ink) => Rects.union(whole, ink) ?? whole, box);
   },
 
   /** What is worth showing: at least one block with something in it. */

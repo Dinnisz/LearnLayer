@@ -4,7 +4,7 @@
 // It also holds the clock cases of QuestionReadingLatencyTests.swift: the deadline that waits for the first words, the
 // stalled call given up on time, the placeholder giving way, and the first accepted reading.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { DiskCache, type DataFiles } from "../ai/diskCache";
 import { ModelError, type ModelClient } from "../ai/modelClient";
 import { FastTranscription } from "../prompts/problemPrompt";
@@ -433,6 +433,50 @@ describe("the fast model's timings", () => {
     expect(timing!.firstWord).not.toBeNull();
     expect(timing!.end).toBeGreaterThanOrEqual(timing!.firstWord!);
     expect(JSON.stringify(timing)).not.toContain("circuito");
+  });
+
+  it("lets a slow first provider finish, with another beside it, and keeps the first to answer", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = async (quickest: number, any: number) => {
+        vi.clearAllTimers();
+        const timings: FastTiming[] = [];
+        const reader = new FastTranscriptionReader({
+          cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+          isAvailable: () => true,
+          now: () => Date.now() / 1000,
+          client: ({ sortsByLatency }) =>
+            ({
+              complete: (request: { signal?: AbortSignal }) =>
+                new Promise((resolve, reject) => {
+                  request.signal?.addEventListener("abort", () => reject(new Error("stopped")));
+                  const served = sortsByLatency ? "quick/model" : "any/model";
+                  setTimeout(
+                    () => resolve({ content: fastReply, cost: 0, served, provider: "SomeHost" }),
+                    (sortsByLatency ? quickest : any) * 1000,
+                  );
+                }),
+            }) as unknown as ModelClient,
+          timing: (entry) => timings.push(entry),
+        });
+        let found: QuestionTranscription | null | undefined;
+        void reader.transcription(picture()).then((value) => (found = value));
+        // The key is a digest, computed outside the fake clock.
+        await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+        await vi.advanceTimersByTimeAsync(25_000);
+        return { found, replies: timings.filter((each) => each.outcome === "reply").map((each) => each.served) };
+      };
+      // 8 s to answer: given up at 6 s before, and asked again from the start.
+      const slow = await read(8, 9);
+      expect(slow.found).not.toBeNull();
+      expect(slow.replies).toEqual(["quick/model"]);
+      const stuck = await read(60, 3);
+      expect(stuck.found).not.toBeNull();
+      expect(stuck.replies).toEqual(["any/model"]);
+      expect((await read(60, 60)).found).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("records the busy provider and the retry with any provider apart", async () => {

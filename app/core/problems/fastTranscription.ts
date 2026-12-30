@@ -367,15 +367,17 @@ export class FastTranscriptionReader {
     return this.accepted(images, (found) => rejects(found) === null);
   }
 
-  /** The fast model's reply: the quickest provider first, by the clock; a busy one is given up for any other. */
-  private async reply(images: readonly Uint8Array[], limit: number = Prompt.placeholderLimit): Promise<string> {
+  /** The fast model's reply: the quickest provider first, by the clock, and any other beside it when it is slow. */
+  private async reply(images: readonly Uint8Array[], limit: number = Prompt.readingLimit): Promise<string> {
     const sent = (await this.services.fitted?.(images)) ?? [...images];
     if (this.services.fetcher) return this.services.fetcher(sent);
     return firstWholeQuestion((onContent) => this.fastQuestion(sent, limit, onContent));
   }
 
-  /** `OpenRouterClient.fastQuestion`: no word within `timeout` and the quickest provider is given up; words coming,
-   * it has the whole limit. A provider's hiccup (429, 5xx, a timeout) is asked once more with default routing. */
+  /** `OpenRouterClient.fastQuestion`, with one difference: no word within `timeout` asks any provider as well, and the
+   * first of the two to answer is kept. The Mac gave the first one up there; the model thinks before its first word, so
+   * a question with a long formula was thrown away and begun again at 6 s, and never came (live test 2026-12-30). A
+   * provider's hiccup (429, 5xx, a timeout) is asked once more with default routing. */
   private async fastQuestion(
     images: readonly Uint8Array[],
     limit: number,
@@ -406,7 +408,8 @@ export class FastTranscriptionReader {
       client: ModelClient,
       timeout: number,
       within: number,
-      firstContent: number | null,
+      stop: AbortSignal,
+      onFirstWord?: () => void,
     ) => {
       const asked = now();
       let firstWord: number | null = null;
@@ -424,11 +427,16 @@ export class FastTranscriptionReader {
       try {
         const content = await FastDeadline.run(
           within,
-          firstContent,
-          async (progress, signal) => {
+          null,
+          async (progress, deadline) => {
+            const signal = AbortSignal.any([deadline, stop]);
             try {
               completion = await ask(client, timeout, signal, (content) => {
-                if (firstWord === null) firstWord = now() - asked;
+                if (stop.aborted) return;
+                if (firstWord === null) {
+                  firstWord = now() - asked;
+                  onFirstWord?.();
+                }
                 progress.sawContent = true;
                 onContent(content);
               });
@@ -445,26 +453,47 @@ export class FastTranscriptionReader {
         return content;
       } catch (error) {
         timed(
-          error instanceof ModelError && error.failure.kind === "network" && error.failure.reason === "timedOut"
+          stop.aborted ||
+            (error instanceof ModelError && error.failure.kind === "network" && error.failure.reason === "timedOut")
             ? "gaveUp"
             : "error",
         );
         throw error;
       }
     };
+    const stop = new AbortController();
+    const any = (left: number) =>
+      attempt("any", this.services.client({ sortsByLatency: false }), left, left, stop.signal);
+    let quickestSpoke = false;
+    const quickest = attempt(
+      "quickest",
+      this.services.client({ sortsByLatency: true }),
+      limit,
+      limit,
+      stop.signal,
+      () => (quickestSpoke = true),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise<"slow">((resolve) => {
+      timer = setTimeout(() => resolve("slow"), Prompt.timeout * 1000);
+    });
     try {
-      return await attempt(
-        "quickest",
-        this.services.client({ sortsByLatency: true }),
-        Prompt.timeout,
-        limit,
-        Prompt.timeout,
-      );
+      const first = await Promise.race([quickest.then((content) => ({ content })), slow]);
+      if (first !== "slow") return first.content;
+      const left = limit - (now() - start);
+      if (quickestSpoke || left < 1) return await quickest;
+      // Both run; one that fails leaves the other.
+      return await Promise.any([quickest, any(left)]).catch((error: unknown) => {
+        throw error instanceof AggregateError ? error.errors[0] : error;
+      });
     } catch (error) {
       if (!isProviderHiccup(error)) throw error;
       const left = limit - (now() - start);
-      if (left < 1) throw error;
-      return attempt("any", this.services.client({ sortsByLatency: false }), left, left, null);
+      if (left < 1 || now() - start >= Prompt.timeout) throw error;
+      return await any(left);
+    } finally {
+      clearTimeout(timer);
+      stop.abort();
     }
   }
 }

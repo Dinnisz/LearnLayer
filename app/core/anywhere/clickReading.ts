@@ -92,6 +92,13 @@ export function knownFrame(found: ScreenQuestion | null, window: Rect): Rect | n
   return tall && characterCount(found.text) < 600 ? null : found.frame;
 }
 
+/** Whether `text` has the first words of the region's text, where the shared statement comes first. */
+function holdsStatement(text: string, region: QuestionRegion): boolean {
+  const letters = (value: string) => value.toLowerCase().replace(/[^\p{L}]+/gu, "");
+  const start = letters(region.text).slice(0, 24);
+  return start.length < 12 || letters(text).includes(start);
+}
+
 export function readClick(read: ClickRead): ClickOutcome {
   let found = read.found;
   let region: QuestionRegion | null = null;
@@ -144,7 +151,13 @@ export function readClick(read: ClickRead): ClickOutcome {
         // A figure, or text the app didn't expose (options drawn apart, a formula as a picture): the region too.
         const missesText =
           characterCount(region.text) > 80 && characterCount(trimmed.text) < characterCount(region.text) / 2;
-        if (region.hasFigure || wantsFigure || missesText || isGarbled(trimmed.text)) sendsPicture = true;
+        // The statement the item shares with its siblings («2. Seja f…» above 2.2) stands only in the region.
+        const missesStatement = region.crops.length > 1 && !holdsStatement(trimmed.text, region);
+        // The window shows a PDF whose own text has no such line: a scanned page. What the app exposes was itself
+        // read from the picture (Preview's Live Text gave «]−∞, 3[» as «1-o0, 3l»), so the picture is read instead.
+        const isScanned = read.pdf !== null;
+        if (region.hasFigure || wantsFigure || missesText || missesStatement || isScanned || isGarbled(trimmed.text))
+          sendsPicture = true;
       } else if (characterCount(region.text) >= 12) {
         // Nothing readable through UI Automation: the region's text, and its picture to check that text against.
         found = ScreenQuestions.make({

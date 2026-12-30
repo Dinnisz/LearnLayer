@@ -163,3 +163,25 @@ describe("an arrow piece of an answer (live test 2026-11-24, MatA 12)", () => {
     expect(AnswerLines.clauses(String.raw`x = 1\\; y = 2`)).toHaveLength(2);
   });
 });
+
+describe("an arrow inside a formula", () => {
+  const whole = (latex: string) =>
+    AnswerLines.clauses(latex)
+      .flatMap((clause) => AnswerTextLayout.pieces(clause))
+      .map((piece) => piece.line)
+      .join("\n");
+
+  it("stays: an implication, a reaction, a limit (Filosofia 714, question 3, live test 2026-12-30)", () => {
+    const logic = whole(String.raw`\text{(A) } P, P \to (Q \land \neg R) \therefore \neg R`);
+    expect(logic).toMatch(/\\to|→/u);
+    expect(whole(String.raw`2\,H_2 + O_2 \to 2\,H_2O`)).toMatch(/\\to|→/u);
+    expect(whole(String.raw`P \Rightarrow (Q \lor R)`)).toMatch(/\\Rightarrow|⇒/u);
+  });
+
+  it("still breaks the lines of a calculation at «⇒»", () => {
+    const lines = AnswerLines.clauses(String.raw`2x = 6 \Rightarrow x = 3`)
+      .flatMap((clause) => AnswerTextLayout.pieces(clause))
+      .map((piece) => piece.line);
+    expect(lines).toHaveLength(2);
+  });
+});

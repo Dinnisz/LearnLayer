@@ -816,3 +816,15 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Também:** símbolos perdidos no texto do PDF mandam a imagem; um expoente com ponto final já não acaba a pergunta; as opções que são desenhos vão até ao fim da última fila; os traços e as linhas de pontos não contam para a margem do SAT.
 - **Medido:** SAT 4 de 65 para 80 em 90; GCSE Matemática de 13 para 19 em 27, e nas que sobram falta quase sempre só a linha «Answer»; as quatro provas AP passam a abrir cada parte com o enunciado. Nos exames nacionais as 203 perguntas ficaram; mudaram só Filosofia 714 (3) e Geografia 719 (5), que passaram a levar a imagem, e a FQ 715 (7.3), que deixou de ser cortada.
 - **Fica de fora:** PDF digitalizados sem texto, que só se leem pela imagem.
+
+### 2026-12-30 · Páginas que só se leem pela imagem, testadas na app aberta
+- **Dúvida:** o que mudar depois do teste ao vivo com sete páginas em imagem, sem piorar o recorte das outras.
+- **Escolha:**
+  - Numa página com duas colunas de texto, só conta a coluna do clique. Um número sozinho por cima do texto só é número de pergunta nessas páginas e quando não há outra numeração.
+  - Uma página digitalizada é sempre transcrita da imagem, mesmo que o leitor de PDF exponha texto: esse texto também foi lido da imagem (o Pré-visualização leu «]−∞, 3[» como «1-o0, 3l»).
+  - «9.(AE2023)» é reconhecido com o parêntese ou a estrela mal lidos. «0.45.» deixa de ser uma alínea.
+  - A leitura rápida já não é abandonada aos 6 s. A partir daí pede-se também a outro fornecedor, fica a primeira que chegar, e o limite passa a 20 s. O recorte está no ecrã entretanto. Diferença em relação ao Mac, que desistia e recomeçava. Custo: no pior caso são dois pedidos ao mesmo tempo, em vez de dois seguidos.
+  - A caixa de uma figura dada pelo modelo cresce até à figura inteira encontrada na imagem.
+  - «→» nunca parte uma linha da resposta, e «⇒» também não numa fórmula de lógica.
+- **Medido sem gastar:** 1893 cliques simulados em 82 imagens de ecrã. Mudaram só as páginas em duas colunas (SAT e a página 4 do ENEM 2025); nas de exames nacionais, fichas, GCSE e ICSE a região ficou igual.
+- **Por confirmar:** estas correções não foram vistas na app aberta. O caso «9.(AE…)» não se repetiu fora dela, por isso a causa é a mais provável, não uma certeza.

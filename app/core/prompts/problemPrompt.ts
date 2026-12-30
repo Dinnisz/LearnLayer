@@ -132,8 +132,10 @@ export const FastTranscription = {
   model: swiftText("FastTranscription", "model#0"),
   promptVersion: swiftText("FastTranscription", "promptVersion#0"),
   maxTokens: 1200,
-  /** Seconds before the quickest provider is given up for any other, when no word has come. */
+  /** Seconds without a word before any other provider is asked as well. */
   timeout: 6,
+  /** Seconds a reading may take in all. The crop is on the stage meanwhile. */
+  readingLimit: 20,
   /** Seconds the placeholder waits for the fast reading at most. */
   placeholderLimit: 12,
   maxImagePixels: 1000,

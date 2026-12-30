@@ -27,6 +27,7 @@ Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (
 | 2026-12-22 | Analogias 3D, 90 cenas | Aulas reais com e sem resolução, perguntas novas, voz de 54 frases e repetição com o guião v18 | DeepSeek, Haiku, Sonnet, Gemini TTS | ~0,93 (estimativa) | por somar |
 | 2026-12-24 | Mudar a resolução (PR 121) | Direto à OpenRouter, com as regras do Worker copiadas de `backend/src/routing.ts` (o Dinis autorizou, porque o Worker de teste recusava tudo com 1102): 4 resoluções, cerca de 40 decisões do Haiku, 9 resoluções novas e 7 passos reescritos | Haiku, Gemini, 3 vezes o Sonnet | 0,138 (medido) | por somar |
 | 2026-12-24 | Analogias 3D, quando aparecem | 12 resoluções e 12 lições reais pelo Worker de teste, sem voz | Gemini Flash e outros da rota; DeepSeek nas lições | 0,055 nas resoluções (medido); lições não medidas (estimativa: alguns cêntimos) | por somar |
+| 2026-12-30 | Transcrições na app aberta, com páginas em imagem | 1 resolução (Filosofia 714, 3) e 15 pedidos de leitura rápida (7 com resposta, 8 desistências aos 6 s) pelo Worker de teste | Gemini Flash na resolução; Haiku na leitura rápida | 0,0115 na resolução (medido); leituras não medidas (estimativa: até 0,04) | por somar |
 
 **Teste de 2026-11-24 em detalhe** (os tempos contam desde o pedido; «resposta» é a primeira palavra da resposta):
 

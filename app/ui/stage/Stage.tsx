@@ -4511,20 +4511,16 @@ function TypesetQuestion({
       : compact
         ? 14 / 17
         : 1;
-  // The i-th figure block without a box of its own takes the i-th figure found on the picture.
-  const figureOrder = transcription.blocks.map(
-    (_, index) => transcription.blocks.slice(0, index).filter((block) => block.type === "figure").length,
-  );
   const figureBoxes = transcription.blocks.flatMap((block, index) => {
     if (block.type !== "figure") return [];
-    const box = Transcriptions.rect(block) ?? source.figureBoxes[figureOrder[index]!] ?? null;
+    const box = Transcriptions.figureRect(transcription, index, source.figureBoxes);
     return box ? [box] : [];
   });
   return (
     <div className="stage-typeset" ref={container} style={{ zoom: scale }}>
       {transcription.blocks.map((block, index) => {
         if (block.type === "figure") {
-          const box = Transcriptions.rect(block) ?? source.figureBoxes[figureOrder[index]!] ?? null;
+          const box = Transcriptions.figureRect(transcription, index, source.figureBoxes);
           if (!picture || !box) return null;
           const width = box.width * picture.width;
           const height = box.height * picture.height;
