@@ -808,4 +808,11 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Dúvida:** a app não reconhecia «QUESTÃO 91» em maiúsculas, «1.3 [0,5val]» nem o número sozinho por cima da pergunta (SAT). Aceitar qualquer número sem ponto podia estragar provas que já se leem bem.
 - **Escolha (pedido do Dinis):** os dois primeiros formatos contam sempre, por serem muito específicos. O número sozinho só conta numa prova sem outra numeração, com quatro ou mais desses números, encostados à margem da coluna, em sequência e com texto por baixo.
 - **Medido** (`scripts/click-audit.test.ts`, perguntas que abrem inteiras e com uma linha a mais no máximo): SAT 11 de 0 para 80 em 91, SAT 4 de 1 para 65 em 90, ENEM 2024 de 0 para 62 em 90, ENEM 2025 de 0 para 62 em 91. As 203 perguntas dos exames nacionais ficaram iguais; nas fichas só mudou o teste de Mecânica de 2021, que era o alvo.
-- **Fica de fora:** «12 Here is…» (GCSE), porque se confunde com os títulos numerados de apontamentos.
+- **Fica de fora:** «12 Here is…» (GCSE), porque se confunde com os títulos numerados de apontamentos (resolvido na entrada seguinte).
+
+### 2026-12-30 · Números do GCSE, partes das provas AP e perguntas cortadas
+- **Dúvida:** como ler «12 Here is…» e «Part A» sem os confundir com títulos de apontamentos e com as partes de um exame.
+- **Escolha:** o número sem marca só conta numa prova com pelo menos cinco cotações «[3 marks]», sem outra numeração, encostado à margem e em sequência desde o 1. «Part A» só é parte de uma pergunta numa prova onde «Part A» aparece pelo menos duas vezes; num exame com secções aparece uma.
+- **Também:** símbolos perdidos no texto do PDF mandam a imagem; um expoente com ponto final já não acaba a pergunta; as opções que são desenhos vão até ao fim da última fila; os traços e as linhas de pontos não contam para a margem do SAT.
+- **Medido:** SAT 4 de 65 para 80 em 90; GCSE Matemática de 13 para 19 em 27, e nas que sobram falta quase sempre só a linha «Answer»; as quatro provas AP passam a abrir cada parte com o enunciado. Nos exames nacionais as 203 perguntas ficaram; mudaram só Filosofia 714 (3) e Geografia 719 (5), que passaram a levar a imagem, e a FQ 715 (7.3), que deixou de ser cortada.
+- **Fica de fora:** PDF digitalizados sem texto, que só se leem pela imagem.

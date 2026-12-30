@@ -44,6 +44,7 @@ export interface ExamQuestion {
 type Kind = "roman" | "alternative" | "decimal" | "nested" | "top" | "named" | "sub";
 
 /** A part of a group that has its own statement ("I.2", "2.1", "(b)"). */
+const isNumbered = (mark: Mark) => ["top", "decimal", "nested", "named"].includes(mark.kind);
 const isPartKind = (kind: Kind) =>
   kind === "sub" || kind === "roman" || kind === "decimal" || kind === "nested" || kind === "alternative";
 
@@ -76,6 +77,8 @@ const patterns: [Kind, RegExp][] = [
   ],
   // QUESTÃO 91   QUESTãO 15   Questão 123: a heading alone on its line, in capitals or numbered past 99 (ENEM).
   ["named", /^[ \t]*((?:QUEST(?:Ã|ã|A)O|Quest(?:ã|a)o|QUESTION|Question)\s+(\d{1,3}))[ \t]*$/gmu],
+  // 7 - (3 valores): a number, a dash and its marks.
+  ["named", /^[ \t]*((\d{1,2})) ?[-–—] ?(?=\(\d+(?:[.,]\d+)? ?(?:val|valor|valores|pontos?|points?|marks?)\.?\))/gmu],
   // 1.3 [0,5val] O ângulo…
   ["nested", markedPartExpression],
   // (1)   1.   2)  …  1o)   2.º)
@@ -84,6 +87,8 @@ const patterns: [Kind, RegExp][] = [
   // (a)   a)   (i)   (ii)   (iv) as well, kept only when they run as a roman sequence.
   // j) … q): a letter past h is kept only after the letter before it (`inLetterSequence`).
   ["sub", new RegExp("^[ \\t]*(\\(?([a-z]|" + romanSubPattern + ")\\))\\s+", "gm")],
+  // (f ) y′ = …: TeX's slanted f, its bracket set a little apart.
+  ["sub", /^[ \t]*(\(([a-z]) \))\s+/gm],
   // (f)x+cos x   (i)ex: a part in a grid of formulas, its formula set right against the label.
   ["sub", /^[ \t]*(\(([a-z])\))(?=[\p{L}\d(|√])/gmu],
   // g)3 √x−1   i)3 √x2: a TeX grid's label with a root's index glued on. Kept only inside a run of letters.
@@ -369,7 +374,10 @@ export function questionWithLabelAt(point: { x: number; y: number }, page: PageT
 export function questionsOn(page: PageText): ExamQuestion[] {
   const cached = cache.get(page);
   if (cached) return cached;
-  const previous = page.index > 0 ? page.page(page.index - 1) : null;
+  let previous = page.index > 0 ? page.page(page.index - 1) : null;
+  // A page of graph paper stands between «Part B» and «Part C».
+  if (previous && previous.index > 0 && hasLetteredParts(page) && questionsOn(previous).length === 0)
+    previous = page.page(previous.index - 1) ?? previous;
   // Parts at the top of a page ("b)", "c)") continue the last question of the page before; carry its label and statement.
   let carried: { label: string; text: string } | null = null;
   if (previous) {
@@ -541,7 +549,16 @@ function detect(
   // Null: not such a page, and its columns are found as always.
   const lone = marks.length === 0 && numbersAlone(page) ? loneNumbers(text, page) : null;
   if (lone) marks = lone.marks;
-  const headings = matchesOf(headingPattern, text).map((match) => {
+  const bare = bareNumbers(page);
+  if (bare.length > 0) {
+    marks = [
+      ...marks.filter((mark) => !bare.some((other) => Math.abs(other.labelStart - mark.labelStart) < 3)),
+      ...bare,
+    ];
+    marks.sort((a, b) => a.location - b.location);
+  }
+  if (hasLetteredParts(page)) marks = withLetteredParts(marks, matchesOf(letteredPart, text));
+  const headings = headingMatches(page, text).map((match) => {
     const exec = new RegExp(headingPattern.source, "u").exec(text.slice(match.index, match.end));
     return { location: match.index, name: exec?.[1] ?? exec?.[2] ?? null };
   });
@@ -552,12 +569,13 @@ function detect(
   // Decided on the whole paper, not page by page: a group whose items are all on one page numbers like the others.
   const numbering = documentNumbering(page);
   const restarting =
-    numbering.restarts ||
-    numberingRestarts(
-      marks
-        .filter((mark) => mark.kind === "top")
-        .map((mark) => ({ number: mark.number, section: sectionOf(mark.location) })),
-    );
+    !hasLetteredParts(page) &&
+    (numbering.restarts ||
+      numberingRestarts(
+        marks
+          .filter((mark) => mark.kind === "top")
+          .map((mark) => ({ number: mark.number, section: sectionOf(mark.location) })),
+      ));
   // "13." over items in alternative isn't a question, but it still ends the one before.
   const alternativeHeadings = marks
     .filter(
@@ -617,7 +635,7 @@ function documentNumbering(page: PageText): Numbering {
     const each = index === 0 ? first : first.page(index);
     if (!each) continue;
     const text = questionText(each);
-    const headings = headingSections(text);
+    const headings = headingSections(each, text);
     const carried = section;
     const sectionOf = (location: number) =>
       [...headings].reverse().find((heading) => heading.location < location)?.name ?? carried;
@@ -697,6 +715,8 @@ function candidateMarks(text: string, separated: ReadonlySet<number> = new Set()
   for (const [kind, pattern] of patterns) {
     for (const match of matchesOf(pattern, text)) {
       if (!match.group1) continue;
+      // «0.45.», the end of a sentence that wrapped: no question is numbered zero.
+      if (kind === "decimal" && /^0\./.test(text.slice(match.group1[0], match.group1[1]))) continue;
       marks.push({
         kind,
         location: match.index,
@@ -748,13 +768,117 @@ function numbersAlone(page: PageText): boolean {
     const each = index === 0 ? first : first.page(index);
     if (!each) continue;
     const text = questionText(each);
-    const labels = candidateMarks(text).filter((mark) => ["top", "decimal", "nested", "named"].includes(mark.kind));
+    const labels = candidateMarks(text).filter(isNumbered);
     marked += labels.length;
     if (labels.length === 0) alone += loneNumbers(text, each).marks.length;
   }
   const result = marked < 4 && alone >= 4;
   numbersAloneCache.set(first, result);
   return result;
+}
+
+/** «Part A», alone on its line: a part of a question in an AP paper, a section in others. */
+const letteredPart = /^[ \t]*(Part[ \t]+([A-H]))[ \t]*$/gm;
+const letteredPartsCache = new WeakMap<PageText, boolean>();
+
+/** The paper starts its parts from «Part A» again under each question; a paper with sections has only one. */
+function hasLetteredParts(page: PageText): boolean {
+  const first = page.index === 0 ? page : page.page(0);
+  if (!first) return false;
+  const known = letteredPartsCache.get(first);
+  if (known !== undefined) return known;
+  let starts = 0;
+  for (let index = 0; index < first.pageCount(); index++) {
+    const text = (index === 0 ? first : first.page(index))?.text ?? "";
+    starts += matchesOf(letteredPart, text).filter((match) => match.group2 === "A").length;
+  }
+  letteredPartsCache.set(first, starts >= 2);
+  return starts >= 2;
+}
+
+/** The marks with the paper's lettered parts, and «Question 2: Version J» over «2.» read as one question. */
+function withLetteredParts(marks: readonly Mark[], parts: ReturnType<typeof matchesOf>): Mark[] {
+  const lettered = parts.flatMap((match): Mark[] =>
+    match.group1
+      ? [
+          {
+            kind: "sub",
+            location: match.index,
+            labelStart: match.group1[0],
+            labelEnd: match.group1[1],
+            number: match.group2,
+          },
+        ]
+      : [],
+  );
+  // A numbered list in the statement («2. The axles of the toys…» under question 4) is no question either.
+  let last = 0;
+  const numbered = marks.filter((mark) => {
+    if (mark.kind !== "top" && mark.kind !== "named") return true;
+    if (Number(mark.number) <= last) return false;
+    last = Number(mark.number);
+    return true;
+  });
+  return [...numbered, ...lettered].sort((a, b) => a.location - b.location);
+}
+
+const bareNumbersCache = new WeakMap<PageText, Map<number, Mark[]>>();
+
+/**
+ * «12 Here is a right-angled triangle.», «0 1 Read again…»: numbers with no mark after them, in a paper that prints
+ * each question's marks («[3 marks]») and marks no label. Only at the page's left edge and running 1, 2, 3… through the
+ * whole paper, so a list, a table or the numbered titles of a student's notes are never questions.
+ */
+function bareNumbers(page: PageText): Mark[] {
+  const first = page.index === 0 ? page : page.page(0);
+  if (!first) return [];
+  let found = bareNumbersCache.get(first);
+  if (!found) {
+    found = new Map();
+    let next = 1;
+    const pages = Array.from({ length: first.pageCount() }, (_, index) => (index === 0 ? first : first.page(index)));
+    const texts = pages.map((each) => (each ? questionText(each) : ""));
+    const priced = texts.reduce((sum, text) => sum + [...text.matchAll(/\[\d{1,2} marks?\]/g)].length, 0);
+    const marked = priced < 5 ? 4 : texts.flatMap((text) => candidateMarks(text)).filter(isNumbered).length;
+    if (marked < 4) {
+      pages.forEach((each, index) => {
+        if (!each) return;
+        const text = texts[index]!;
+        // «box» is the end of «Do not write outside the box», printed at the right and stored before the number.
+        // «10(a) Work out…» is a part of 10; so is «10(b)», which says its number again.
+        for (const match of matchesOf(/^[ \t]*(?:box)?((\d ?\d|\d))(?=[ \t]*\([a-h]\)[ \t]|[ \t]+\S)/gm, text)) {
+          const label = match.group1;
+          const bounds = label && selectionBounds(each, label[0], label[1] - label[0]);
+          if (!label || !bounds || bounds.x > each.mediaBox.x + each.mediaBox.width * 0.13) continue;
+          const number = Number(match.group2.replace(" ", ""));
+          const part = /^[ \t]*(\(([a-h])\))/.exec(text.slice(label[1]));
+          const isNext = number === next;
+          if (!isNext && !(part && number === next - 1)) continue;
+          const marks = found!.get(index) ?? [];
+          found!.set(index, marks);
+          if (isNext) {
+            marks.push({
+              kind: "top",
+              location: label[0],
+              labelStart: label[0],
+              labelEnd: label[1],
+              number: String(next),
+            });
+            next += 1;
+          }
+          if (part) {
+            const end = label[1] + part[0].length;
+            const start = end - part[1]!.length;
+            const location = isNext ? start : label[0];
+            marks.push({ kind: "sub", location, labelStart: start, labelEnd: end, number: part[2]! });
+          }
+        }
+      });
+      if (next <= 5) found.clear();
+    }
+    bareNumbersCache.set(first, found);
+  }
+  return found.get(page.index) ?? [];
 }
 
 /**
@@ -770,12 +894,17 @@ function loneNumbers(text: string, page: PageText): { marks: Mark[]; columns: Co
     Rects.maxY(bounds) < box.y + box.height * 0.87 &&
     Rects.minY(bounds) > box.y + box.height * 0.08 &&
     Rects.maxX(bounds) <= box.x + box.width;
-  const lines = linesOf(page, 0, page.text.length)
-    .filter((line) => line.text.trim() !== "" && inBody(line.bounds))
+  // Rules and dotted lines, stored as «-----» and «.....», start left of the numbers and cross the columns.
+  const printed = linesOf(page, 0, page.text.length).filter(
+    (line) => /[\p{L}\p{N}]/u.test(line.text) && inBody(line.bounds),
+  );
+  const lines = printed.map((line) => line.bounds);
+  const starts = printed
+    .filter((line) => /\p{L}{3}/u.test(line.text) || /^\s*\d{1,2}\s*$/u.test(line.text))
     .map((line) => line.bounds);
   const middle = box.x + box.width / 2;
   const isRight = (bounds: Rect) => bounds.x >= middle - 12;
-  const edge = (right: boolean) => Math.min(...lines.filter((line) => isRight(line) === right).map(Rects.minX));
+  const edge = (right: boolean) => Math.min(...starts.filter((line) => isRight(line) === right).map(Rects.minX));
   const edges = { left: edge(false), right: edge(true) };
   const found = matchesOf(/^[ \t]*(0?(\d{1,2}))[ \t]*\n(?=[ \t]*\S)/gmu, text).flatMap((match) => {
     const label = match.group1;
@@ -1251,13 +1380,21 @@ function withoutRepeatedLabels(
 
 /** Where each group heading ("Grupo II", "Secção II") is printed on `page`. */
 export function headingBounds(page: PageText): Rect[] {
-  return matchesOf(headingPattern, page.text)
+  // A paper of numbers alone (the SAT) has no groups: its lone «I» is a stroke of a graph, and cut the question there.
+  if (numbersAlone(page)) return [];
+  return headingMatches(page, page.text)
     .map((match) => selectionBounds(page, match.index, match.end - match.index))
     .filter((bounds): bounds is Rect => bounds !== null && !Rects.isEmpty(bounds));
 }
 
-function headingSections(text: string): { name: string; location: number }[] {
-  return matchesOf(headingPattern, text)
+/** The group headings in `text`, the page's words; a question's own «Part A» is not one. */
+function headingMatches(page: PageText, text: string): ReturnType<typeof matchesOf> {
+  const parts = hasLetteredParts(page) ? matchesOf(letteredPart, text) : [];
+  return matchesOf(headingPattern, text).filter((match) => !parts.some((part) => part.index === match.index));
+}
+
+function headingSections(page: PageText, text: string): { name: string; location: number }[] {
+  return headingMatches(page, text)
     .map((match) => {
       const exec = new RegExp(headingPattern.source, "u").exec(text.slice(match.index, match.end));
       const name = exec?.[1] ?? exec?.[2];
@@ -1269,7 +1406,7 @@ function headingSections(text: string): { name: string; location: number }[] {
 
 /** The name of the last group heading printed on `page`, if any. */
 export function lastHeadingName(page: PageText): string | null {
-  const sections = headingSections(page.text);
+  const sections = headingSections(page, page.text);
   return sections[sections.length - 1]?.name ?? null;
 }
 
@@ -1278,7 +1415,7 @@ export function lastHeadingName(page: PageText): string | null {
  * page's text, page number left out) belongs to the items at the top of the next page.
  */
 export function trailingHeading(page: PageText): { name: string; bounds: Rect; text: string } | null {
-  const sections = headingSections(page.text);
+  const sections = headingSections(page, page.text);
   const last = sections[sections.length - 1];
   if (!last) return null;
   const questions = questionsOn(page);

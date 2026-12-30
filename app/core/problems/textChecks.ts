@@ -128,6 +128,11 @@ export const TextLayerMath = {
   looksGarbled(text: string): boolean {
     if (bracketPieces.test(text)) return true;
     if (TextLayerMath.lostTeXSymbols(text)) return true;
+    // A control character stands for a symbol the font has no letter for: «x \u0000 ℝ» is x ∈ ℝ, «y \u0000 a» is y ⇔ a.
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u0008\u000E-\u001F\uFFFD]/.test(text)) return true;
+    // Logic set in a font of its own (Filosofia 714, item 3): «P “ (Q / JR)» is P → (Q ∧ ¬R).
+    if (/(?<![\p{L}\p{N}_])[A-Z] ["“”/] ?(?:\(|J?[A-Z](?![\p{L}\p{N}_]))/u.test(text)) return true;
     // A backslash before a digit, a space or a bracket is a matrix's bracket, not LaTeX («\{0}» is a set).
     if (/\\(?=[\s\d)]|$)/.test(text)) return true;
     // An exponent set on the line: «eAt», «= x2», «(2−x2)», «(−1)n», «(x+1)2».
