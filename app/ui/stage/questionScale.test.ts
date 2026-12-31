@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { assumedBody, bodySize, cropLayout, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
+import {
+  assumedBody,
+  bodySize,
+  cropLayout,
+  largestSize,
+  questionScale,
+  QuestionSplit,
+  StageGeometry,
+} from "./questionScale";
 
 // A question set in 10 pt body text, 400 pt wide and 200 pt tall on its page, on a 956 pt stage.
 const base = { body: 10, fits: 3, height: 200, available: 956 };
@@ -61,6 +69,23 @@ describe("questionScale (Stage.init)", () => {
       compactWindow: true,
     });
     expect(scale).toBeCloseTo(0.68);
+  });
+});
+
+describe("a typeset question whose lines break differently at each zoom", () => {
+  // WebKit, circuit question at 1470 × 956: 451 tall at one zoom, 457 at the other, back and forth for ever.
+  const heightAt = (scale: number) => (scale > 0.945 ? 457 : 451);
+  const scaleOf = (height: number) => questionScale({ body: 17, compact: false, fits: 2, height, available: 956 });
+
+  it("settles on one size", () => {
+    let size = { width: 0, height: 0 };
+    const scales: number[] = [];
+    for (let frame = 0; frame < 20; frame += 1) {
+      size = largestSize(size, { width: 720, height: heightAt(scales.at(-1) ?? 1) });
+      scales.push(scaleOf(size.height));
+    }
+    expect(new Set(scales.slice(2)).size).toBe(1);
+    expect(largestSize(size, { width: 720, height: 451 })).toBe(size);
   });
 });
 

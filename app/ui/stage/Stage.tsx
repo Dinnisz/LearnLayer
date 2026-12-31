@@ -24,7 +24,7 @@ import {
 import { createPortal } from "react-dom";
 import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
-import { cropLayout, questionRoom, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
+import { cropLayout, largestSize, questionRoom, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
 import { sidePlacement, solutionGrid } from "./solutionGrid";
 import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
@@ -4683,18 +4683,32 @@ function TypesetQuestion({
   useLayoutEffect(() => {
     const element = container.current;
     if (!element) return;
-    // In its own pixels, which its zoom does not change: no loop.
-    const measure = () =>
-      setNatural((now) =>
-        now.width === element.offsetWidth && now.height === element.offsetHeight
-          ? now
-          : { width: element.offsetWidth, height: element.offsetHeight },
-      );
+    // In its own pixels, but WebKit breaks the lines a little differently at each zoom: the height, and the zoom that
+    // comes from it, went back and forth on every frame and the question shook (Dinis, 2026-12-31). For one reading in
+    // one layout the largest size measured stands, so it settles.
+    let largest = { width: 0, height: 0 };
+    const measure = () => {
+      const next = largestSize(largest, { width: element.offsetWidth, height: element.offsetHeight });
+      if (next === largest) return;
+      largest = next;
+      setNatural(next);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    let gone = false;
+    // The formulas' fonts change the size for good: measured afresh once they are in.
+    if (document.fonts.status !== "loaded")
+      void document.fonts.ready.then(() => {
+        if (gone) return;
+        largest = { width: 0, height: 0 };
+        measure();
+      });
+    return () => {
+      gone = true;
+      observer.disconnect();
+    };
+  }, [transcription, compact, columnWidth]);
   const panel = useContext(PanelHeight).height;
   const available = stageHeight();
   const scale =
