@@ -163,8 +163,11 @@ export const Transcriptions = {
       .join("\n");
   },
 
+  /** The numbers in a text, an exponent or index written as «³» or «₂» among them, as in `x^{3}` («12x³ − 5x³» read by
+   * the computer as «12x3 - 5x3» was set aside as if every 3 were lost: SAT question 3, live test 2026-12-31). */
   numbers(text: string): string[] {
-    return [...text.matchAll(numberPattern)].map((match) => match[0].replaceAll(",", "."));
+    const plain = text.replace(/[⁰¹²³⁴-⁹₀-₉]+/gu, (digits) => ` ${digits.normalize("NFKC")} `);
+    return [...plain.matchAll(numberPattern)].map((match) => match[0].replaceAll(",", "."));
   },
 
   /**

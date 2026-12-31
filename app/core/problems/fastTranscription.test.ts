@@ -579,6 +579,18 @@ describe("a formula the reading left out", () => {
   });
 });
 
+describe("a power written with a raised digit", () => {
+  it("counts as the number the computer read", () => {
+    const blocks = ["Which expression is equivalent to 12x³ − 5x³ ?", "A) 7x⁶", "B) 17x³", "C) 7x³", "D) 17x⁶"].map(
+      (text) => decodeBlock({ type: "text", text }),
+    );
+    const read = "3\nWhich expression is equivalent to 12x3 - 5x3 ?\nA) 7x6\nB) 17x3\nC) 7x3\nD) 17x6";
+    expect(Transcriptions.rejection({ blocks }, null, read)).toBeNull();
+    const wrong = { blocks: blocks.map((block) => ({ ...block, text: block.text!.replace(/[³⁶]/gu, "²") })) };
+    expect(Transcriptions.agrees(wrong, read)).toBe(false);
+  });
+});
+
 describe("several formulas on one line", () => {
   it("are a line of text, not one formula", () => {
     const line = String.raw`i) $\frac{e^x}{x^2}$, ii) $\ln(x)$`;

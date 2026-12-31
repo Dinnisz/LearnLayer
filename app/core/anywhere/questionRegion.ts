@@ -216,13 +216,28 @@ export class InkMap {
     return { left, right };
   }
 
-  /** Walks up from `y` through ink until a blank strip `gap` high. */
-  blockTop(y: number, gap: number, x: [number, number]): number {
+  /** Ink from one edge of the page to the other, margins included: the window's bar over the page, never a table or a
+   * grey bar printed on it. */
+  private isBar(y: number, page: [number, number]): boolean {
+    let inked = 0;
+    let total = 0;
+    for (let column = Math.max(0, Math.ceil(page[0])); column <= Math.min(this.width - 1, page[1]); column += 2) {
+      total += 1;
+      if (this.isInk(column, y)) inked += 1;
+    }
+    return total > 0 && inked / total >= 0.97;
+  }
+
+  /** Walks up from `y` through ink until a blank strip `gap` high, or the window's bar over the `page`: a question near
+   * the top of an enlarged page was lifted with Preview's toolbar (GCSE question 5, live test 2026-12-31). */
+  blockTop(y: number, gap: number, x: [number, number], page: [number, number]): number {
     let row = Math.min(this.height - 1, Math.max(0, Math.floor(y)));
     let blank = 0;
     while (row > 0) {
-      if (this.rowHasInk(row, x)) blank = 0;
-      else blank += 1;
+      if (this.rowHasInk(row, x)) {
+        if (this.isBar(row, page)) return row + 1 + Math.min(blank, 2);
+        blank = 0;
+      } else blank += 1;
       if (blank >= gap) return row + blank;
       row -= 1;
     }
@@ -395,6 +410,7 @@ export const QuestionLocator = {
     // The page's own edges: the window around it is ink to the map, and a crop that reaches it would make the
     // whole crop one "figure".
     const edges = ink.pageEdges(p.x);
+    const page: [number, number] = [(edges.left ?? 0) + 2, (edges.right ?? size.width - 1) - 2];
     const nearLeftEdge = near.length ? Math.min(...near.map((line) => minX(line.rect))) : null;
     const left = Math.max(
       edges.left ?? 0,
@@ -422,7 +438,7 @@ export const QuestionLocator = {
     const start = band ? lines.find((line) => minY(line.rect) === band.top) : undefined;
     let top = band
       ? band.top - lineHeight * 0.4
-      : ink.blockTop(Math.min(p.y, knownLocal ? minY(knownLocal) : p.y), 2.5 * lineHeight, span);
+      : ink.blockTop(Math.min(p.y, knownLocal ? minY(knownLocal) : p.y), 2.5 * lineHeight, span, page);
 
     let bottom: number;
     // A labelled question whose page runs on past the window's bottom edge, with no next label nor footer in sight: it
@@ -478,7 +494,7 @@ export const QuestionLocator = {
           top = Math.min(top, minY(above.rect) - lineHeight * 0.4);
           break;
         }
-        top = Math.min(top, ink.blockTop(midY(above.rect), gap, span));
+        top = Math.min(top, ink.blockTop(midY(above.rect), gap, span, page));
       }
     }
     if (footerTop !== null && footerTop > p.y) bottom = Math.min(bottom, footerTop - lineHeight * 0.3);

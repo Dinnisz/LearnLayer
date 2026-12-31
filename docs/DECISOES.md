@@ -848,3 +848,9 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Causa:** o recorte era ampliado como se a letra da página tivesse sempre 13 pt no ecrã (valor da app Swift). Com o PDF ampliado a letra tem 20 a 30 pt, o recorte aparecia com letra de 26 a 39 pt, e encolhia de repente para 17 pt quando a leitura chegava.
 - **Escolha:** o tamanho da letra mede-se nas linhas lidas no recorte (altura da linha a dividir por 1,17, medido em oito provas a dois tamanhos: 1,03 a 1,38). O recorte e a leitura ficam ambos perto dos 17 pt. Sem linhas lidas, continuam os 13 pt. Diferença em relação ao Mac.
 - **Troca:** o texto novo aparece com um fade e a altura desliza em 240 ms, para o menu não saltar. Com as animações reduzidas, só o fade.
+
+### 2026-12-31 · Recorte sem a barra da janela, e potências escritas com «³»
+
+- **Dúvida:** numa página ampliada, a pergunta 5 do GCSE abria com a barra de ferramentas da Pré-visualização. E a leitura certa da pergunta 3 do SAT era recusada.
+- **Escolha:** ao subir à procura do início de uma pergunta sem número reconhecido, o recorte para numa linha toda preenchida de uma margem da página à outra: é a barra da janela. Uma tabela ou uma barra cinzenta impressa deixam margem, por isso não contam. Nos números de uma leitura, «³» e «₂» contam como `^{3}` e `_{2}`.
+- **Medido sem gastar:** 1893 cliques simulados. Mudaram 214, todos em recortes que chegavam ao topo da janela. Três passaram a abrir, nenhum deixou de abrir, o fundo ficou igual em todos e nenhum perdeu texto.
