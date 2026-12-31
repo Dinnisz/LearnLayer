@@ -757,6 +757,7 @@
     "mobile": "You’re on a phone. LearnLayer installs on a computer: send yourself this link and open it there.",
     "started": "Your download has started. If it doesn’t,",
     "startedLink": "click here",
+    "store": "On the Microsoft Store",
     "requirementsTitle": "Requirements",
     "installTitle": "Install",
     "windows": {
@@ -767,11 +768,10 @@
         "An internet connection for explanations"
       ],
       "install": [
-        "Open the LearnLayer-Windows-Setup.exe file you downloaded.",
-        "If you see “Windows protected your PC”, click “More info”, then “Run anyway”.",
-        "Follow the installer and open LearnLayer. Sign in with your account."
+        "On the Microsoft Store page, click the button to download and install.",
+        "Open LearnLayer and sign in with your account."
       ],
-      "warning": "The installer isn’t digitally signed yet, which is why Windows shows this warning. It’s safe to continue."
+      "warning": "The app was checked by Microsoft and updates through the Store."
     },
     "mac": {
       "name": "Mac",

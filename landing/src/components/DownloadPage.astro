@@ -1,7 +1,7 @@
 ---
-// The download page: one card per system, the visitor's own first and marked. Buttons are direct links to the files
-// (src/downloads.ts). Arriving with ?get=windows|mac (the buttons on the home page) starts that file and points at its
-// install steps. On a phone it offers to send the link to the computer.
+// The download page: one card per system, the visitor's own first and marked. The Windows button opens the
+// Microsoft Store and the Mac one is a direct link to the file (src/downloads.ts). Arriving with ?get=mac (the button on
+// the home page) starts that file and points at its install steps; ?get=windows only points at the Windows card. On a phone it offers to send the link to the computer.
 import Base from '../layouts/Base.astro';
 import OsIcon from './OsIcon.astro';
 import { downloads, type Os } from '../downloads';
@@ -41,16 +41,16 @@ const systems: Os[] = ['windows', 'mac'];
           const copy = page[os];
           const file = downloads[os];
           return (
-            <article class={`card card-${os}`} id={os} data-card={os} data-file={file.url}>
+            <article class={`card card-${os}`} id={os} data-card={os} data-file={file.file ? file.url : undefined}>
               <header>
                 <OsIcon os={os} size={30} />
                 <h2>{copy.name}</h2>
                 <span class="yours" data-for={os}>{page.yours}</span>
               </header>
-              <a class="button is-big" href={file.url} download={file.file}>
+              <a class="button is-big" href={file.url} download={file.file ?? undefined}>
                 {copy.button}
               </a>
-              <p class="file">{file.file}</p>
+              <p class="file">{file.file ?? page.store}</p>
               <h3>{page.requirementsTitle}</h3>
               <ul>
                 {copy.requirements.map((line) => <li>{line}</li>)}
@@ -79,19 +79,22 @@ const systems: Os[] = ['windows', 'mac'];
 
   wireShareButtons();
 
-  // ?get=windows|mac: start that file, bring its card into view and offer a link in case the download doesn't start.
+  // ?get=windows|mac: bring that card into view. When it has a file, start it and offer a link in case it doesn't start.
   const wanted = new URLSearchParams(location.search).get('get');
   const card = wanted === 'windows' || wanted === 'mac' ? document.querySelector<HTMLElement>(`[data-card="${wanted}"]`) : null;
   const file = card?.dataset.file;
-  if (card && file && document.documentElement.dataset.os !== 'mobile') {
+  if (card) {
     card.classList.add('is-chosen');
+    card.scrollIntoView({ block: 'nearest' });
+  }
+  if (card && file && document.documentElement.dataset.os !== 'mobile') {
     const notice = document.querySelector<HTMLElement>('[data-started]');
     const link = document.querySelector<HTMLAnchorElement>('[data-started-link]');
     if (notice && link) {
       link.href = file;
       notice.hidden = false;
+      card.scrollIntoView({ block: 'nearest' });
     }
-    card.scrollIntoView({ block: 'nearest' });
     window.setTimeout(() => {
       window.location.href = file;
     }, 400);

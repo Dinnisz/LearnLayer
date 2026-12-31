@@ -4,9 +4,11 @@
 // - Mac: the reverse.
 // - Phone or tablet: no file to install there, so both systems as choices and a way to send the link to the computer.
 // - Anything else (or no JavaScript): one button to the download page, which shows both.
-// The buttons go to the download page with ?get=, which starts the file and shows the install steps.
+// Windows goes straight to the Microsoft Store. Mac goes to the download page with ?get=mac, which starts the file and
+// shows the install steps.
 import type { Dict } from '../i18n';
 import OsIcon from './OsIcon.astro';
+import { downloads } from '../downloads';
 
 interface Props {
   dict: Dict;
@@ -17,12 +19,13 @@ interface Props {
 const { dict, note } = Astro.props;
 const c = dict.cta;
 const page = dict.routes.download;
-const get = (os: 'windows' | 'mac') => `${page}?get=${os}`;
+const store = downloads.windows.url;
+const getMac = `${page}?get=mac`;
 ---
 
 <div class="dl">
-  <a class="button is-big" data-for="windows" href={get('windows')}><OsIcon os="windows" />{c.windows}</a>
-  <a class="button is-big" data-for="mac" href={get('mac')}><OsIcon os="mac" />{c.mac}</a>
+  <a class="button is-big" data-for="windows" href={store}><OsIcon os="windows" />{c.windows}</a>
+  <a class="button is-big" data-for="mac" href={getMac}><OsIcon os="mac" />{c.mac}</a>
   <a class="button is-big" data-for="other" href={page}>{c.generic}</a>
 
   <div class="dl-mobile" data-for="mobile">
@@ -39,8 +42,8 @@ const get = (os: 'windows' | 'mac') => `${page}?get=${os}`;
 
   <p class="dl-note">
     {note && <span>{note}</span>}
-    <a data-for="windows" href={get('mac')}>{c.alsoMac}</a>
-    <a data-for="mac" href={get('windows')}>{c.alsoWindows}</a>
+    <a data-for="windows" href={getMac}>{c.alsoMac}</a>
+    <a data-for="mac" href={store}>{c.alsoWindows}</a>
     <span data-for="other">{c.both}</span>
   </p>
 </div>
