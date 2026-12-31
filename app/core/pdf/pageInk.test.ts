@@ -60,6 +60,22 @@ describe("the page's colours on the dark stage", () => {
     expect(at(5)[3]).toBe(0);
   });
 
+  it("keeps two blues of one chart apart, and a chart of one blue as it was", () => {
+    // Geografia A 2026, figure 1A: dark blue and light blue bars, and one stray blend at an edge.
+    const bars = (...colours: [number, number, number, number][]) =>
+      new Uint8ClampedArray(colours.flatMap(([r, g, b, n]) => Array.from({ length: n }, () => [r, g, b, 255]).flat()));
+    const two = bars([37, 64, 143, 200], [100, 140, 190, 1], [140, 205, 235, 200]);
+    PageInk.recolour(two, theme);
+    const at = (data: Uint8ClampedArray, index: number) => [...data.slice(index * 4, index * 4 + 3)];
+    // The dark one darker than the light one, on every channel, and both still blue.
+    for (const channel of [0, 1, 2]) expect(at(two, 300)[channel]).toBeGreaterThan(at(two, 0)[channel]! + 50);
+    for (const index of [0, 300]) expect(at(two, index)[2]).toBeGreaterThan(at(two, index)[0]! + 100);
+    const one = bars([140, 205, 235, 200], [37, 64, 143, 5]);
+    PageInk.recolour(one, theme);
+    expect(at(one, 0)).toEqual([theme.accent.r, theme.accent.g, theme.accent.b]);
+    expect(at(one, 202)).toEqual(at(one, 0));
+  });
+
   it("a mid grey stroke is half ink", () => {
     expect(PageInk.pixel({ r: 0.4, g: 0.4, b: 0.4 }, theme)?.alpha).toBeCloseTo(0.5, 2);
     expect(PageInk.pixel({ r: 0.2, g: 0.2, b: 0.2 }, theme)?.alpha).toBe(1);

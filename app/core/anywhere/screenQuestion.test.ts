@@ -89,6 +89,24 @@ describe("the part clicked, from where the lines stand on the picture", () => {
     expect(examQuestionFromScreen({ ...screen(text, ""), clickedPart: null }).label).toBe("5");
   });
 
+  it("is found inside a text that lost its line breaks", () => {
+    // A scanned page in Preview: its text comes joined by spaces, and the click on b) was solved as a).
+    const text =
+      "Considere o circuito da figura. a) Indique o número de nós, ramos e malhas elementares do circuito. " +
+      "b) Determine a resistência de Thévenin vista dos terminais a-b. c) Determine a contribuição da fonte (a tensão). " +
+      "d) Desenhe o circuito equivalente de Norton.";
+    const question = examQuestionFromScreen({ ...screen(text, text), clickedPart: "b" });
+    expect(question.label).toBe("b)");
+    expect(question.groupLabels).toEqual(["a)", "b)", "c)", "d)"]);
+    // Only a) starts a line, the others don't.
+    const half = text.replace(" a) Indique", "\na) Indique");
+    expect(examQuestionFromScreen({ ...screen(half, half), clickedPart: "b" }).label).toBe("b)");
+    // On the statement, as before; and options in one line are still options.
+    expect(examQuestionFromScreen({ ...screen(text, text), clickedPart: null }).groupLabels).toEqual(["Q"]);
+    const options = "3. Qual das seguintes é a aceleração? a) 2 m/s² b) 3 m/s² c) 4 m/s² d) 5 m/s²";
+    expect(examQuestionFromScreen({ ...screen(options, ""), clickedPart: "b" }).label).toBe("3");
+  });
+
   it("never takes an answer option for a part", () => {
     const text = "3. Qual das seguintes é a aceleração do corpo?\na) 2 m/s²\nb) 3 m/s²\nc) 4 m/s²\nd) 5 m/s²";
     const question = examQuestionFromScreen({ ...screen(text, "b) 3 m/s²"), clickedPart: "b" });

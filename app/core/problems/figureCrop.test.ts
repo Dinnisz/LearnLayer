@@ -3,6 +3,7 @@
 
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { linesOf } from "../pdf/page";
 import { pdfPages } from "../testing/testPages";
 import { figureOnPage, figuresElsewhere, namedFigures } from "./figureCrop";
 import { examPath } from "../testing/exams";
@@ -32,6 +33,21 @@ describe.skipIf(!existsSync(exam))("a figure on another page", () => {
     expect(b.y + b.height).toBeLessThan(494);
     expect(b.y + b.height).toBeGreaterThan(400);
     expect(figureOnPage(page, "figura 2")).toBeNull();
+  });
+});
+
+describe.skipIf(!existsSync(exam))("a source printed over two lines", () => {
+  it("goes whole with its figure", async () => {
+    const page = (await pdfPages(exam))[7]!;
+    const lines = linesOf(page, 0, page.text.length);
+    const from = lines.findIndex((line) => /^\s*Fonte: DGEG/u.test(line.text));
+    const last = lines.find((line, index) => index > from && line.text.includes("(Adaptado)"))!;
+    expect(last.bounds.y).toBeLessThan(lines[from]!.bounds.y);
+    const figure = figureOnPage(page, "figura 4")!;
+    expect(figure.y).toBeLessThan(last.bounds.y);
+    // And nothing of question 4.1, right under it.
+    const next = lines.find((line) => line.text.includes("4.1."))!;
+    expect(figure.y).toBeGreaterThan(next.bounds.y + next.bounds.height);
   });
 });
 

@@ -189,6 +189,22 @@ function partLabels(text: string): { label: string; location: number }[] {
   return matches.flatMap((match, index) => (kept[index] ? [{ label: match[1]!, location: match.index }] : []));
 }
 
+/**
+ * The lettered parts of a text that lost its line breaks («… malhas. b) Determine… c) Usando…», as Preview gives a
+ * scanned page): "a", "b", "c"… in order, each after the one before, up to the first letter that is missing.
+ */
+function inlineParts(text: string): { label: string; location: number }[] {
+  const parts: { label: string; location: number }[] = [];
+  let from = 0;
+  for (const letter of "abcdefgh") {
+    const match = new RegExp(`(?<![\\p{L}\\p{N}(])\\(?${letter}\\)(?=\\s)`, "u").exec(text.slice(from));
+    if (!match) break;
+    parts.push({ label: match[0], location: from + match.index });
+    from += match.index + match[0].length;
+  }
+  return parts;
+}
+
 /** A group's numbered items at the start of a line («2.1.», «★ 2.2.»), under its number `top` («2»). */
 function decimalItems(text: string, top: string): { label: string; location: number }[] {
   if (!/^\d{1,2}$/u.test(top)) return [];
@@ -259,14 +275,19 @@ export function examQuestionFromScreen(screen: ScreenQuestion): ExamQuestion {
   // Its parts ("a)", "b)"…, or a group's numbered items «2.1.», «2.2.»), and the one under the pointer: that is the part
   // to work on, with the rest as context. Without the numbered items, MatA 2026 2.1 read from the screen kept the label
   // «2», and the model's part «2», the definition of f, was shown as its answer (Dinis, 2026-11-25).
-  const letters = partLabels(text);
+  const atLineStarts = partLabels(text);
+  const bare = (part: { label: string }) => part.label.replace(/[()]/gu, "");
+  // The clicked part's letter, seen on the picture, that starts no line of the text: the letters inside its lines.
+  const seen = screen.clickedPart ?? null;
+  const inline = seen !== null && !atLineStarts.some((part) => bare(part) === seen) ? inlineParts(text) : [];
+  const letters = inline.some((part) => bare(part) === seen) ? inline : atLineStarts;
   const lettered = areAnswerOptions(text, letters) ? [] : letters;
   const parts = lettered.length > 0 ? lettered : decimalItems(text, top);
   let label = top;
   if (parts.length > 0 && !(parts === lettered && answeredTogether.test(text))) {
     // Where the click fell on the picture says it best: the app's own focus can be the whole block, or nothing.
-    const letter = parts === lettered && parts.length > 1 ? (screen.clickedPart ?? null) : null;
-    const clicked = letter === null ? [] : parts.filter((part) => part.label.replace(/[()]/gu, "") === letter);
+    const letter = parts === lettered && parts.length > 1 ? seen : null;
+    const clicked = letter === null ? [] : parts.filter((part) => bare(part) === letter);
     const focus = normalizeText(screen.focus).trim();
     const at = focus === "" ? -1 : text.indexOf(Array.from(focus).slice(0, 60).join(""));
     if (clicked.length === 1) {

@@ -40,4 +40,8 @@ Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (
 | MatA 2026, 11 (complexos) | claude-haiku-5.5 | 0,0021 | 11,8 s | 11,8 s | 17,9 s | **não**: leu 2e^{i(−5π/6)} como 2e^{i5π/6}, w = 1 | sim (`StepAlgebra`). A 1.ª tentativa do Sonnet falhou; a 2.ª deu a resposta certa (0,0368) |
 | MatA 2026, 9 (AE2023), bissecção | claude-haiku-5.5 | 0,0026 | 18,0 s | 18,1 s | 23,5 s | sim, x ≈ 1,35 | não |
 
-**Total estimado do projeto: ~1,81 USD**, dentro do limite de 3 USD.
+### 2026-12-31 · Verificação da 0.1.5 na app aberta
+
+Geografia 1.3 (0,0144 USD) e a alínea b) do problema 5 de circuitos (0,0129 USD), as duas com o Gemini, e três leituras rápidas que não registam o custo (até 0,01 USD). Total até 0,04 USD.
+
+**Total estimado do projeto: ~1,85 USD**, dentro do limite de 3 USD.
