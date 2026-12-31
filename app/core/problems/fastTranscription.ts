@@ -135,18 +135,23 @@ export function withLatexEscapesRepaired(text: string): string {
   return text.replace(latexEscape, "\\\\$1");
 }
 
-/** A subscript written as code in the prose («a tensão V_[ab]», «V_{ab}»), as maths: outside `$` it would be shown with
- * its brackets (circuit question 5, live test 2026-12-30). */
-export function withSubscriptsTypeset(text: string): string {
+/** A subscript or a power written as code in the prose («a tensão V_[ab]», «12x^3»), as maths: outside `$` it would be
+ * shown with its brackets or its caret (circuit question 5 and SAT question 3, live tests of 2026-12-30 and 31). */
+export function withScriptsTypeset(text: string): string {
   return text
     .split("$")
     .map((piece, index) =>
       index % 2 === 1
         ? piece
-        : piece.replace(
-            /(?<![\p{L}\p{N}_])(\p{L})_(?:\[([\p{L}\p{N}]{1,4})\]|\{([\p{L}\p{N}]{1,4})\})/gu,
-            (_, letter: string, square?: string, curly?: string) => `\u0000${letter}_{${square ?? curly}}\u0000`,
-          ),
+        : piece
+            .replace(
+              /(?<![\p{L}\p{N}_])(\p{L})_(?:\[([\p{L}\p{N}]{1,4})\]|\{([\p{L}\p{N}]{1,4})\})/gu,
+              (_, letter: string, square?: string, curly?: string) => `\u0000${letter}_{${square ?? curly}}\u0000`,
+            )
+            .replace(
+              /(?<![\p{L}\p{N}_^\\])(\d*\p{L}|\d+)\^(?:\{([^{}$^]{1,8})\}|([-−]?\d{1,3}|\p{L}))(?![\p{L}\p{N}^])/gu,
+              (_, base: string, braced?: string, plain?: string) => `\u0000${base}^{${braced ?? plain}}\u0000`,
+            ),
     )
     .join("$")
     .replaceAll("\u0000", "$");
@@ -179,12 +184,14 @@ export function transcriptionFromContent(content: string): QuestionTranscription
   for (const block of blocks) {
     block.box = block.box ? shareOfCorners(block.box) : null;
     if (block.type === "figure") block.text = null;
-    if (block.type === "text" && block.text) block.text = withSubscriptsTypeset(block.text);
     // A text line that is only maths, written as bare LaTeX with no `$`, is typeset only once it is marked as maths.
     const latex = block.text?.trim();
     if (block.type === "text" && latex && !latex.includes("$") && /\\[A-Za-z]+/u.test(latex) && isOnlyLatex(latex)) {
       block.text = "$" + latex + "$";
     }
+    // Not where a command stands outside `$`: that is LaTeX the check on what can be typeset looks at.
+    if (block.type === "text" && block.text && !/\\[A-Za-z]/u.test(block.text.replace(/\$[^$]*\$/gu, "")))
+      block.text = withScriptsTypeset(block.text);
   }
   return { blocks };
 }

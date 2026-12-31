@@ -182,7 +182,23 @@ export const QuestionBand = {
         .map((line) => line.text),
     );
     if (numbers.size === 0) return null;
-    return selectWith(column, point, (text) => (numbers.has(text) ? QuestionBand.bareNumber(text) : null));
+    const band = selectWith(column, point, (text) => (numbers.has(text) ? QuestionBand.bareNumber(text) : null));
+    const over = band && band.end === null ? afterOptions(column, band, h) : null;
+    if (!band || over === null) return band;
+    // The next question's number was not read (white on black, at a small zoom): this one ends with its options, and
+    // a click under them is on a question whose number is unknown.
+    if (point.y > over) return null;
+    const inside = band.lines.filter((index) => midY(column[index]!.rect) < over);
+    return {
+      ...band,
+      lines: inside,
+      end: over,
+      text: QuestionBand.readingOrder(
+        inside.map((index) => column[index]!),
+        h,
+      ),
+      frame: inside.reduce<Rect | null>((sum, index) => Rects.union(sum, column[index]!.rect), null),
+    };
   },
 
   /** The largest share of the page one question may take before the span is distrusted. */
@@ -320,6 +336,27 @@ function listStem(
     reachedStatement = true;
   }
   return stem.reverse();
+}
+
+/** Where a question's list of options (A to D, all read, in order) is over and other text begins after a gap; null when the
+ * text goes on to the band's end without one. */
+function afterOptions(lines: readonly BandLine[], band: Band, h: number): number | null {
+  let expected = 0;
+  let last: Rect | null = null;
+  for (const index of band.lines) {
+    const { text, rect } = lines[index]!;
+    const letter = QuestionBand.isOption(text)
+      ? text
+          .replace(/^\s*\(?/u, "")[0]!
+          .toUpperCase()
+          .charCodeAt(0) - 65
+      : null;
+    if (letter !== null && letter === expected) {
+      expected += 1;
+      last = rect;
+    } else if (last && expected >= 4 && minY(rect) - maxY(last) > 3 * h) return maxY(last) + 1.2 * h;
+  }
+  return null;
 }
 
 function selectWith(

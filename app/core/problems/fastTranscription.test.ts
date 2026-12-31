@@ -556,13 +556,47 @@ describe("a reply that can't be kept", () => {
   });
 });
 
-describe("a subscript written as code in the prose", () => {
+describe("a formula the reading left out", () => {
+  const blocks = (...texts: string[]) => ({ blocks: texts.map((text) => decodeBlock({ type: "text", text })) });
+  // What the Mac read of Calculus question 3 at two zoom levels, and the reading that was shown without the integral.
+  const statement = "3. Determine, usando a mudança de variável, t = eˣ, o valor do integral (4,0)";
+  const first = "3. Determine, usando a mudança de variável, t = e*, o valor do integral (4,0)";
+
+  it("is not shown", () => {
+    for (const formula of ["2\n4 - 02x - d.x.", "2\n- d.x .\n4 - 22x", "2\nd.x."])
+      expect(Transcriptions.rejection(blocks(statement), null, `${first}\n${formula}`)).toBe("missesFormula");
+  });
+
+  it("does not set aside a reading that has it, badly as the computer read it", () => {
+    const integral = decodeBlock({ type: "formula", text: String.raw`\int_0^{\frac12} \frac{2}{4-e^{2x}} \, dx` });
+    const whole = { blocks: [...blocks(statement).blocks, integral] };
+    expect(Transcriptions.missesFormula(whole, `${first}\n2\n4 - 02x - d.x.`)).toBe(false);
+    const inline = blocks(statement, String.raw`$\int_0^{\frac{1}{2}} \frac{2}{4-e^{2x}} \, dx$`);
+    expect(Transcriptions.missesFormula(inline, `${first}\n2\n4 - 22x - d.x.`)).toBe(false);
+    const sat = blocks("3", "Which expression is equivalent to $12x^{3}$ − $5x^{3}$ ?", "A) $7x^{6}$");
+    expect(Transcriptions.missesFormula(sat, "3\nWhich expression is equivalent to 12x3- - 5x3?\nA) 7x°")).toBe(false);
+    expect(Transcriptions.missesFormula(blocks("9.(AE2018) Mostre que"), "* 9.(AE2018)]\nMostre que")).toBe(false);
+  });
+});
+
+describe("several formulas on one line", () => {
+  it("are a line of text, not one formula", () => {
+    const line = String.raw`i) $\frac{e^x}{x^2}$, ii) $\ln(x)$`;
+    expect(decodeBlock({ type: "formula", text: line })).toMatchObject({ type: "text", text: line });
+    expect(decodeBlock({ type: "formula", text: "$x^2$" })).toMatchObject({ type: "formula", text: "x^2" });
+  });
+});
+
+describe("a subscript or a power written as code in the prose", () => {
   it("is typeset, and what is already maths or a file name is left as it is", () => {
     const read = (text: string) =>
       transcriptionFromContent(JSON.stringify({ question: [{ type: "text", text, box: null, caption: null }] }))
         ?.blocks[0]?.text;
     expect(read("a contribuição para a tensão V_[ab].")).toBe("a contribuição para a tensão $V_{ab}$.");
     expect(read("a tensão V_{ab} e $R_{1}$")).toBe("a tensão $V_{ab}$ e $R_{1}$");
+    expect(read("equivalent to 12x^3 − 5x^3 ?")).toBe("equivalent to $12x^{3}$ − $5x^{3}$ ?");
+    expect(read("A) 7x^6")).toBe("A) $7x^{6}$");
+    expect(read("2,5 × 10^{-3} %")).toBe("2,5 × $10^{-3}$ %");
     expect(read("o ficheiro dados_[1].txt e x[1]")).toBe("o ficheiro dados_[1].txt e x[1]");
   });
 });
