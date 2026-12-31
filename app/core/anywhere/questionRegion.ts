@@ -365,7 +365,7 @@ export const QuestionLocator = {
     known?: Rect | null;
     wantsFigure?: boolean;
   }): QuestionRegion | null {
-    const { image, window, lines } = options;
+    const { image, window } = options;
     const size = { width: window.width, height: window.height };
     const p = { x: options.point.x - window.x, y: options.point.y - window.y };
     if (size.width <= 40 || size.height <= 40) return null;
@@ -375,15 +375,18 @@ export const QuestionLocator = {
     const knownClipped = options.known ? Rects.intersection(offset(options.known, -window.x, -window.y), bounds) : null;
     const knownLocal = knownClipped && !Rects.isEmpty(knownClipped) ? knownClipped : null;
 
+    // On a page of two columns, only the clicked one: the question beside it is another question.
+    const sideColumn = pageColumn(options.lines, p);
+    const lines = sideColumn ? sideColumn.lines : options.lines;
     const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
     const lineHeight = heights.length === 0 ? 16 : Math.max(8, heights[Math.floor(heights.length / 2)]!);
 
     // The question's lines: from its label to the next question's or a new section, in its column; never the
     // exam's header or the footer.
-    const band = QuestionBand.select(lines, p);
+    const band = QuestionBand.select(lines, p) ?? (sideColumn ? QuestionBand.selectBare(lines, p) : null);
     // Above the first of several numbered questions is the exam's header: not a question.
     if (band === null) {
-      const labelled = lines.filter((line) => QuestionBand.label(line.text) !== null);
+      const labelled = options.lines.filter((line) => QuestionBand.label(line.text) !== null);
       if (labelled.length >= 2 && labelled.every((line) => minY(line.rect) > p.y)) return null;
     }
 
@@ -395,12 +398,13 @@ export const QuestionLocator = {
     const nearLeftEdge = near.length ? Math.min(...near.map((line) => minX(line.rect))) : null;
     const left = Math.max(
       edges.left ?? 0,
+      sideColumn?.left ?? 0,
       band ? Math.max(0, band.columnLeft) : Math.max(0, nearLeftEdge ?? (knownLocal ? minX(knownLocal) : p.x - 200)),
     );
     // Past the scroll bar, or the next column; never left of the column's own start.
     const pageRight = Math.max(
       left + 40,
-      Math.min(size.width - 14, band?.columnRight ?? Infinity, edges.right ?? Infinity),
+      Math.min(size.width - 14, band?.columnRight ?? Infinity, edges.right ?? Infinity, sideColumn?.right ?? Infinity),
     );
     const span: [number, number] = [left, pageRight];
 
@@ -478,6 +482,11 @@ export const QuestionLocator = {
       }
     }
     if (footerTop !== null && footerTop > p.y) bottom = Math.min(bottom, footerTop - lineHeight * 0.3);
+    // Never into the header or the footer that run across both columns.
+    if (sideColumn && sideColumn.top < p.y && sideColumn.bottom > p.y) {
+      top = Math.max(top, sideColumn.top);
+      bottom = Math.min(bottom, sideColumn.bottom);
+    }
     bottom = Math.max(bottom, Math.min(size.height, p.y + lineHeight));
     top = Math.max(0, Math.min(top, p.y - lineHeight));
 
@@ -749,6 +758,61 @@ export const QuestionLocator = {
     return boxes;
   },
 };
+
+/**
+ * The column under `p` on a page set in two columns of text, or null. Two columns are a gutter near the middle that no
+ * line crosses down a good part of the page, with lines of prose that start together on both sides: the words of a
+ * figure beside a question are short and scattered, and a table's cells are not a third of the page wide.
+ */
+export function pageColumn(
+  lines: readonly LocatorLine[],
+  p: { x: number; y: number },
+): { lines: LocatorLine[]; left: number; right: number; top: number; bottom: number } | null {
+  if (lines.length < 10) return null;
+  const pageLeft = Math.min(...lines.map((line) => minX(line.rect)));
+  const pageRight = Math.max(...lines.map((line) => maxX(line.rect)));
+  const width = pageRight - pageLeft;
+  const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
+  const h = Math.max(8, heights[Math.floor(heights.length / 2)]!);
+  // Lines that start together, two of them or more prose a quarter of the page wide.
+  const isColumn = (side: readonly LocatorLine[]) => {
+    const wide = side.filter((line) => line.rect.width >= 0.25 * width);
+    const together = (from: readonly LocatorLine[], line: LocatorLine) =>
+      from.filter((other) => Math.abs(minX(other.rect) - minX(line.rect)) < 1.5 * h).length;
+    return wide.some((line) => together(wide, line) >= 2 && together(side, line) >= 5);
+  };
+  let best: { x: number; top: number; bottom: number; zone: LocatorLine[]; reach: number; room: number } | null = null;
+  for (let x = pageLeft + 0.35 * width; x <= pageLeft + 0.65 * width; x += 4) {
+    const crossing = lines.filter((line) => minX(line.rect) < x && maxX(line.rect) > x);
+    const above = crossing.filter((line) => midY(line.rect) <= p.y).map((line) => maxY(line.rect));
+    const below = crossing.filter((line) => midY(line.rect) > p.y).map((line) => minY(line.rect));
+    const top = Math.max(-Infinity, ...above);
+    const bottom = Math.min(Infinity, ...below);
+    const zone = lines.filter((line) => midY(line.rect) > top && midY(line.rect) < bottom);
+    if (zone.length < 10) continue;
+    const reach = Math.max(...zone.map((line) => maxY(line.rect))) - Math.min(...zone.map((line) => minY(line.rect)));
+    const before = zone.filter((line) => maxX(line.rect) <= x);
+    const after = zone.filter((line) => minX(line.rect) >= x);
+    if (reach < 12 * h || !isColumn(before) || !isColumn(after)) continue;
+    const room = Math.min(
+      x - Math.max(...before.map((line) => maxX(line.rect))),
+      Math.min(...after.map((line) => minX(line.rect))) - x,
+    );
+    // The tallest stretch, then the middle of its gutter.
+    if (!best || reach > best.reach + h || (reach >= best.reach - h && room > best.room))
+      best = { x, top, bottom, zone, reach, room };
+  }
+  if (!best) return null;
+  const { x, top, bottom, zone } = best;
+  const onLeft = p.x < x;
+  return {
+    lines: zone.filter((line) => (onLeft ? maxX(line.rect) <= x : minX(line.rect) >= x)),
+    left: onLeft ? 0 : x,
+    right: onLeft ? x : Infinity,
+    top,
+    bottom,
+  };
+}
 
 /** The figures as shares of the stacked picture: the crops one under another, 8 points apart. */
 function shares(figures: readonly Rect[][], crops: readonly Rect[]): Rect[] {

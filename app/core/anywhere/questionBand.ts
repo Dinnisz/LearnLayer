@@ -49,8 +49,11 @@ const labelPattern =
   /^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(?:\d{1,2}\b|[Il]\b|\|)(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[.)](?=\s|$))/du;
 
 /** A numbered part of question N: "2.1.", "★ 2.2)", or one of two alternative items, "5.(AE2018)". It needs the
- * closing dot or parenthesis, so a measure ("2.5 m") is not one. */
-const partPattern = /^\s*(?:[*★✱•▪■]\s*)?(\d{1,2})\.(?:(\d{1,2})(?:\.|\))|\((AE\d{4})\))(?=\s|$)/du;
+ * closing dot or parenthesis, so a measure ("2.5 m") is not one, and never a zero in front ("0.45." is an option's
+ * value). The year of an alternative item is read loosely, as is the star before it: a picture's "9.(AE2023)" came as
+ * "9.(AE2023]", and the item was opened together with the one above it (live test 2026-12-30). */
+const partPattern =
+  /^\s*(?:[^\p{L}\p{N}\s(]\s*)?([1-9]\d?)\.(?:(\d{1,2})(?:\.|\))|\s?[([{]\s?A[EF]\s?([\dO]{4})\s?[)\]}|lIJ]?)(?=\s|$)/du;
 
 const sectionPattern =
   /^\s*(?:GRUPO|Grupo|Group|GROUP|PARTE|Parte|Part|PART|Section|SECTION|Secção|Seccao|SECÇÃO|SECCAO)\s+(?:[IVX]+|[A-D]|\d{1,2})\b/u;
@@ -79,7 +82,7 @@ export const QuestionBand = {
   partLabel(text: string, number: number): string | null {
     const match = partPattern.exec(text);
     if (!match || Number(match[1]) !== number) return null;
-    const tail = match[2] !== undefined ? match[2] : `(${match[3]})`;
+    const tail = match[2] !== undefined ? match[2] : `(AE${match[3]!.replaceAll("O", "0")})`;
     return `${match[1]}.${tail}`;
   },
 
@@ -104,6 +107,11 @@ export const QuestionBand = {
     const start = match?.indices?.[1]?.[0];
     if (start === undefined || line.text.length === 0 || start <= 0) return minX(line.rect);
     return minX(line.rect) + (line.rect.width * start) / line.text.length;
+  },
+
+  /** "3", alone on its line: a question's number in exams that print it in a box over the question (the SAT). */
+  bareNumber(text: string): string | null {
+    return /^\s*([1-9]\d?)\s*$/u.exec(text)?.[1] ?? null;
   },
 
   /** An answer option ("A. 3 kΩ", "(B) 3e", "c) x = 2"). */
@@ -148,6 +156,32 @@ export const QuestionBand = {
     return (
       selectWith(lines, point, plain) ?? selectWith(lines, point, (text) => plain(text) ?? QuestionBand.anyPart(text))
     );
+  },
+
+  /**
+   * The question at `point` in one column of a page whose questions carry only a number in a box over them: the number
+   * stands alone at the column's left edge, is no taller than a line of text and a half, and has text of its column
+   * right under it (an axis' or a table's numbers have not).
+   */
+  selectBare(column: readonly BandLine[], point: { x: number; y: number }): Band | null {
+    const h = QuestionBand.lineHeight(column);
+    const words = column.filter((line) => QuestionBand.bareNumber(line.text) === null);
+    if (words.length === 0) return null;
+    const edge = Math.min(...words.map((line) => minX(line.rect)));
+    const numbers = new Set(
+      column
+        .filter(
+          (line) =>
+            QuestionBand.bareNumber(line.text) !== null &&
+            line.rect.height <= 1.6 * h &&
+            Math.abs(minX(line.rect) - edge) <= 2 * h &&
+            words.some((other) => minY(other.rect) > midY(line.rect) && minY(other.rect) - maxY(line.rect) < 3 * h) &&
+            !words.some((other) => Math.abs(midY(other.rect) - midY(line.rect)) < 0.5 * h),
+        )
+        .map((line) => line.text),
+    );
+    if (numbers.size === 0) return null;
+    return selectWith(column, point, (text) => (numbers.has(text) ? QuestionBand.bareNumber(text) : null));
   },
 
   /** The largest share of the page one question may take before the span is distrusted. */

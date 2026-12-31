@@ -65,6 +65,12 @@ export const QuestionLabels = {
     if (QuestionLabels.lettersAreOptions.test(instructions)) return false;
     // "(c) g(x)": a formula is a whole part, however few letters it has.
     if (letters < 3) return QuestionLabels.isShortFormula(firstLine);
+    // «b) Indique o número mínimo de bits…» under «a) Preencha a tabela…»: a whole order of its own, never a row to match.
+    if (
+      letters >= 40 &&
+      /^(?:indique|determine|calcule|justifique|explique|mostre|prove|demonstre)(?!\p{L})/iu.test(trimmed)
+    )
+      return true;
     if (numbered && letters < 80 && !QuestionLabels.isMathLike(firstLine)) return !optionsIntroduction(instructions);
     return true;
   },

@@ -663,6 +663,7 @@ export const PDFQuestionReading = {
     // The last question of its column goes on through the lines right under its block: the options «(6)», «(7)» of a
     // matching item's column B ran past the end of column A, and were left out (review of 2026-11-23, B21).
     if (column.length === 0 && page) bottom = PDFQuestionReading.continuedDown(page, question, bottom, typical);
+    if (column.length === 0 && page) bottom = PDFQuestionReading.belowDrawnOptions(page, question, bottom);
     // The last question ends where the paper does ("FIM", "COTAÇÕES"), not at the marking table under it.
     const end = page ? PDFQuestionReading.endMarkTop(page, top) : null;
     if (end !== null && end > bottom) bottom = end + 2;
@@ -741,7 +742,8 @@ export const PDFQuestionReading = {
     }
     if (!band && page) bottomEdge = PDFQuestionReading.withoutFooterBelow(question, page, left, right, top, bottomEdge);
     if (!band && page) {
-      top = PDFQuestionReading.withTallMathAbove(label, typical, page, left, right, top);
+      const labels = sameColumn.map((other) => lineBox(other.labelBounds));
+      top = PDFQuestionReading.withTallMathAbove(label, typical, page, left, right, top, labels);
       // The next question's own maths over its line (its vector's arrow) is its, not this one's last line.
       const next = column.reduce<ExamQuestion | null>(
         (nearest, other) => (!nearest || maxY(other.labelBounds) > maxY(nearest.labelBounds) ? other : nearest),
@@ -749,7 +751,15 @@ export const PDFQuestionReading = {
       );
       if (next) {
         const nextLabel = lineBox(next.labelBounds);
-        const raised = PDFQuestionReading.withTallMathAbove(nextLabel, typical, page, left, right, maxY(nextLabel) + 3);
+        const raised = PDFQuestionReading.withTallMathAbove(
+          nextLabel,
+          typical,
+          page,
+          left,
+          right,
+          maxY(nextLabel) + 3,
+          labels,
+        );
         if (raised > bottomEdge && raised < top) bottomEdge = raised;
       }
       bottomEdge = PDFQuestionReading.withoutStrayBelow(question, page, left, right, top, bottomEdge, typical);
@@ -765,9 +775,20 @@ export const PDFQuestionReading = {
    */
   aboveLoneNumber(question: ExamQuestion, page: PageText, left: number, right: number, bottom: number): number {
     const own = maxY(question.labelBounds);
-    const lone = linesOf(page, 0, page.text.length).filter(
+    const lines = linesOf(page, 0, page.text.length).filter((line) => line.text.trim() !== "");
+    // «classe C¹.»: the exponent and the full stop, a piece of the line it is printed on. It cut 1(a) in half.
+    const endsAWord = (line: { bounds: Rect }) =>
+      lines.some(
+        (other) =>
+          other !== line &&
+          minX(other.bounds) < minX(line.bounds) &&
+          Math.abs(maxX(other.bounds) - minX(line.bounds)) < 6 &&
+          Math.abs(midY(other.bounds) - midY(line.bounds)) < line.bounds.height * 0.6,
+      );
+    const lone = lines.filter(
       (line) =>
-        /^\d+(?:\.\d+)*\.$/u.test(line.text.trim()) &&
+        /^(?!0)\d+(?:\.\d+)*\.$/u.test(line.text.trim()) &&
+        !endsAWord(line) &&
         midY(line.bounds) > bottom &&
         maxY(line.bounds) < own - 1 &&
         minX(line.bounds) >= left - 2 &&
@@ -775,6 +796,25 @@ export const PDFQuestionReading = {
     );
     if (lone.length === 0) return bottom;
     return Math.max(bottom, Math.max(...lone.map((line) => maxY(line.bounds))) + 2);
+  },
+
+  /**
+   * `bottom` lowered to the end of options that are drawings, set in rows: the last row is as tall as the one above it
+   * (FQ 715 2026, item 7.3: the field lines of (C) and (D) were cut at their ions' names). Never into the footer.
+   */
+  belowDrawnOptions(page: PageText, question: ExamQuestion, bottom: number): number {
+    const lines = linesOf(page, 0, page.text.length).filter((line) => line.text.trim() !== "");
+    const rows = lines
+      .filter((line) => /^\([A-H]\)$/u.test(line.text.trim()) && maxY(line.bounds) < minY(question.labelBounds))
+      .map((line) => maxY(line.bounds))
+      .sort((a, b) => b - a)
+      .filter((top, index, all) => index === 0 || all[index - 1]! - top > 6);
+    if (rows.length < 2) return bottom;
+    const height = rows[rows.length - 2]! - rows[rows.length - 1]!;
+    if (height < 60) return bottom;
+    const end = rows[rows.length - 1]! - height + 4;
+    const under = lines.filter((line) => maxY(line.bounds) <= bottom + 1).map((line) => maxY(line.bounds) + 4);
+    return Math.min(bottom, Math.max(end, page.mediaBox.y + 40, ...under));
   },
 
   /**
@@ -814,9 +854,18 @@ export const PDFQuestionReading = {
    * («0 0 −1» over «A = (…)»), a fraction's numerator, a vector's arrow. Cut at the label's line, the matrix read as
    * 2×3 and «dx\u20D7/dt» lost its arrow (review of 2026-11-23, an ODE exercise). Only short lines set to the right of the
    * label, touching the area or a few points over it, count: never the previous question's text, which starts at the
-   * margin or the text's indent and sits a line's leading away.
+   * margin or the text's indent and sits a line's leading away. `labels`: the column's labels; maths nearer the one
+   * above is that question's: the denominator of «(b) y′ = ty/(1 + t²)» was taken for (c)'s, and (b) lost it.
    */
-  withTallMathAbove(label: Rect, typical: number, page: PageText, left: number, right: number, top: number): number {
+  withTallMathAbove(
+    label: Rect,
+    typical: number,
+    page: PageText,
+    left: number,
+    right: number,
+    top: number,
+    labels: readonly Rect[] = [],
+  ): number {
     const lines = linesOf(page, 0, page.text.length).filter((line) => line.text.trim() !== "");
     // One pass from the area's own top: what straddles it, never what sits on what straddles it (a vector's arrow on
     // the part's line, then the previous part's matrix over that arrow).
@@ -834,10 +883,19 @@ export const PDFQuestionReading = {
           midY(other.bounds) >= minY(line.bounds) &&
           midY(other.bounds) <= maxY(line.bounds),
       );
+    // A tall bracket's box hangs far from where it is drawn: it says nothing of whose it is.
+    const isOfAnother = (line: { text: string; bounds: Rect }) =>
+      /[\p{L}\p{N}]/u.test(line.text) &&
+      labels.some(
+        (other) =>
+          midY(other) > midY(label) + 2 &&
+          Math.abs(midY(other) - midY(line.bounds)) < Math.abs(midY(label) - midY(line.bounds)),
+      );
     for (let round = 0; round < 1; round += 1) {
-      const over = lines.filter(
+      let over = lines.filter(
         (line) =>
           !onRowAbove(line) &&
+          !isOfAnother(line) &&
           maxY(line.bounds) > top &&
           minY(line.bounds) <= top + typical * 0.35 &&
           minX(line.bounds) > maxX(label) + 24 &&
@@ -846,6 +904,18 @@ export const PDFQuestionReading = {
           line.bounds.width < (right - left) * 0.4 &&
           !/^(?:\(?[A-Za-z0-9]{1,4}\)|\d+(?:\.\d+)*\.)(?:\s|$)/u.test(line.text.trim()),
       );
+      // Maths of the label's line runs on from it. Past a wide blank it is a figure's label («IS», «a» of the circuit
+      // beside «b) Determine a resistência…»), which cut the last line of a) off.
+      const row = [
+        ...over,
+        ...lines.filter(
+          (line) =>
+            minY(line.bounds) <= midY(label) && maxY(line.bounds) >= midY(label) && maxX(line.bounds) > maxX(label),
+        ),
+      ].sort((a, b) => minX(a.bounds) - minX(b.bounds));
+      let reach = maxX(label);
+      for (const line of row) if (minX(line.bounds) <= reach + 28) reach = Math.max(reach, maxX(line.bounds));
+      over = over.filter((line) => minX(line.bounds) <= reach);
       if (over.length === 0) break;
       raised = Math.max(...over.map((line) => maxY(line.bounds))) + 1;
       // The pieces of the same formula that touch what was taken and stand right beside it: a matrix's tall
@@ -1033,7 +1103,7 @@ export const PDFQuestionReading = {
     const cached = partLabelCache.get(page);
     if (cached) return cached;
     const boxes: Rect[] = [];
-    for (const match of page.text.matchAll(/(?<![^\s])\(?(?:[a-z]|[ivx]{2,4})\)/gu)) {
+    for (const match of page.text.matchAll(/(?<![^\s])(?:\([a-z] \)|\(?(?:[a-z]|[ivx]{2,4})\))/gu)) {
       const box = selectionBounds(page, match.index, match[0].length);
       if (!box || box.width <= 0 || box.height <= 0) continue;
       const before = { x: minX(box) - 14, y: midY(box) - 1, width: 13, height: 2 };

@@ -247,9 +247,14 @@ function tidiedWords(words: string): string {
   return trimSpaces(words.replace(/\s*(?<![<>!=])=(?!=)\s*/gu, " = ").replace(/[;,]\s*$/u, ""));
 }
 
+/** A formula of logic: there «⇒» is one of its symbols, not the step from one line to the next. */
+const logicFormula = /[∧∨¬∴∀∃⊢]|\\(?:land|lor|neg|lnot|wedge|vee|therefore|forall|exists|vdash)(?![A-Za-z])/u;
+
+// «→» is never a break: it is an implication («P → Q»), a reaction («2 H₂ + O₂ → 2 H₂O») or a limit («x → 0»), and a
+// line cut there lost the arrow (Filosofia 714, question 3, live test 2026-12-30).
 function splitProse(text: string): string[] {
   let chunks = [text];
-  for (const separator of [";", " ⇒ ", " => ", " → ", " -> "])
+  for (const separator of logicFormula.test(text) ? [";"] : [";", " ⇒ ", " => "])
     chunks = chunks.flatMap((chunk) => chunk.split(separator));
   chunks = chunks.flatMap(splitPartLabels);
   return chunks.map((chunk) => chunk.trim()).filter((chunk) => chunk !== "");
@@ -268,7 +273,8 @@ function splitPartLabels(text: string): string[] {
 
 function splitLatex(text: string): string[] {
   let lines = [text];
-  for (const separator of [";", " \\Rightarrow ", " \\Rightarrow", " \\implies ", " \\to "]) {
+  const breaks = logicFormula.test(text) ? [";"] : [";", " \\Rightarrow ", " \\Rightarrow", " \\implies "];
+  for (const separator of breaks) {
     lines = lines.flatMap((line) => topLevelComponents(line, separator));
   }
   return lines.map((line) => line.trim()).filter((line) => line !== "");

@@ -67,6 +67,7 @@ function mentionsFigure(text: string): boolean {
     "tabela",
     "table",
     "documento",
+    "fotografia",
   ].some((word) => lower.includes(word));
 }
 
