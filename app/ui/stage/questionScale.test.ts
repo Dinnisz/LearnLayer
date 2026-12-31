@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assumedBody, bodySize, cropLayout, questionScale } from "./questionScale";
+import { assumedBody, bodySize, cropLayout, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
 
 // A question set in 10 pt body text, 400 pt wide and 200 pt tall on its page, on a 956 pt stage.
 const base = { body: 10, fits: 3, height: 200, available: 956 };
@@ -8,7 +8,15 @@ describe("questionScale (Stage.init)", () => {
   it("reads at 17 pt, within its width and 45 % of the height", () => {
     expect(questionScale({ ...base, compact: false })).toBeCloseTo(1.7);
     expect(questionScale({ ...base, compact: false, fits: 1.2 })).toBeCloseTo(1.2);
-    expect(questionScale({ ...base, compact: false, height: 600 })).toBeCloseTo((956 * 0.45) / 600);
+    expect(questionScale({ ...base, compact: false, height: 300 })).toBeCloseTo((956 * 0.45) / 300);
+  });
+
+  it("keeps 14 pt past 45 % of the height, in the room the choices or the work leave (Dinis, 2026-12-31)", () => {
+    // Over the four choices: 956 − 2·28 − 160 = 740 pt.
+    expect(questionScale({ ...base, compact: false, choosing: true, height: 500 })).toBeCloseTo(1.4);
+    expect(questionScale({ ...base, compact: false, choosing: true, height: 800 })).toBeCloseTo(740 / 800);
+    // Over the hint or the answer's field: 60 %.
+    expect(questionScale({ ...base, compact: false, height: 600 })).toBeCloseTo((956 * 0.6) / 600);
   });
 
   it("drops to 14 pt and 30 % once the solution is open", () => {
@@ -53,6 +61,59 @@ describe("questionScale (Stage.init)", () => {
       compactWindow: true,
     });
     expect(scale).toBeCloseTo(0.68);
+  });
+});
+
+describe("a part beside its statement (QuestionSplit)", () => {
+  // Geografia A 2026 7.1: 480 pt wide, a short part under a statement with two maps, 11 pt letters.
+  const maps = {
+    body: 11,
+    width: 1272,
+    available: 956,
+    part: { width: 480, height: 105 },
+    context: { width: 480, height: 540 },
+    stackedPart: 6.9,
+    stackedBody: 6.9,
+    stackedHeight: 430,
+  };
+
+  it("reads both at 13 pt or more where one column gave 7", () => {
+    const split = QuestionSplit.of(maps)!;
+    expect(split.part * 11).toBeGreaterThan(13);
+    expect(split.context * 11).toBeGreaterThan(13);
+    expect(split.left + split.right + QuestionSplit.gap).toBeCloseTo(1272);
+    expect(split.context * 540).toBeLessThanOrEqual(956 - StageGeometry.edge(false) - QuestionSplit.foot);
+  });
+
+  it("leaves one column that reads well, and a narrow window", () => {
+    expect(QuestionSplit.of({ ...maps, stackedPart: 17, stackedBody: 17, stackedHeight: 400 })).toBeNull();
+    expect(QuestionSplit.of({ ...maps, width: 700 })).toBeNull();
+    // 1024 pt wide: the question's own 17 pt are not given up for the figure's letters.
+    expect(QuestionSplit.of({ ...maps, width: 968, stackedPart: 17, stackedBody: 6 })).toBeNull();
+  });
+});
+
+describe("a part beside its statement under an open solution (QuestionSplit.compact)", () => {
+  const open = {
+    body: 11,
+    width: 1272,
+    available: 956,
+    part: { width: 480, height: 105 },
+    context: { width: 480, height: 540 },
+    partScale: 14 / 11,
+    stackedPart: 3,
+    stackedHeight: 330,
+  };
+
+  it("keeps the part at 14 pt and its maps in a third of the height", () => {
+    const split = QuestionSplit.compact(open)!;
+    expect(split.part * 11).toBeCloseTo(14);
+    expect(split.context * 540).toBeLessThanOrEqual(956 * 0.32 + 1e-6);
+  });
+
+  it("leaves one column that reads well, and a column with no room beside the part", () => {
+    expect(QuestionSplit.compact({ ...open, stackedPart: 14, stackedHeight: 200 })).toBeNull();
+    expect(QuestionSplit.compact({ ...open, part: { width: 900, height: 105 } })).toBeNull();
   });
 });
 

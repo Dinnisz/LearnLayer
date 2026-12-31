@@ -24,7 +24,7 @@ import {
 import { createPortal } from "react-dom";
 import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
-import { cropLayout, questionScale, StageGeometry } from "./questionScale";
+import { cropLayout, questionRoom, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
 import { sidePlacement, solutionGrid } from "./solutionGrid";
 import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
@@ -1033,24 +1033,89 @@ function QuestionCrop({
           available,
           panel,
           compactWindow: available <= compactStageHeight,
+          choosing: session === null || session.mode === null,
         });
   // A figure printed beside the question goes beside it here too, as on the page, so the solution keeps its room
   // below (Dinis, 2026-12-07); under it only when the column is too narrow for both.
+  // The figures the question names on another page (`figuresElsewhere`): the student sees what the answer reads
+  // (Mac report 2026-11-23, B14: Geografia A 2026 1.1 and its «Figura 1A», a page before). Under the question, never
+  // larger than it, and never taller than a share of the window.
+  const figures = useMemo(() => (page ? figuresElsewhere(question, page) : []), [page, question]);
   const underScale = scaleFor(widest, tall);
   const pair = FigureBeside.sideBySide(widest, tall, besideShown);
   const besideScale = besideShown.length > 0 ? scaleFor(pair.span, pair.height) : underScale;
   const sideBySide = besideShown.length > 0 && FigureBeside.fitsBeside(besideScale, underScale);
-  const scale = sideBySide ? besideScale : underScale;
+  const stackedScale = sideBySide ? besideScale : underScale;
+  // The part on its own on the left and what it is read with on the right, when one column would be too small to read or
+  // too tall (`QuestionSplit`).
+  const choosing = session === null || session.mode === null;
+  const compactWindow = available <= compactStageHeight;
+  const stackedFigures = [...(sideBySide ? [] : besideShown), ...figures.map((figure) => figure.region)];
+  const figureScale = (region: Rect, limit: number) =>
+    Math.min(limit, width > 0 ? width / region.width : 1, (available * (compact ? 0.22 : 0.3)) / region.height);
+  const textHeight = (sideBySide ? pair.height : tall) * stackedScale;
+  const figuresHeight = stackedFigures.reduce(
+    (sum, region) => sum + region.height * figureScale(region, stackedScale),
+    0,
+  );
+  const statement = regions.length > 1 ? regions[0]! : null;
+  const part = regions[regions.length - 1]!;
+  const contextRegions = [...(statement ? [statement] : []), ...besideShown, ...figures.map((figure) => figure.region)];
+  const contextSize = {
+    width: Math.max(0, ...contextRegions.map((region) => region.width)),
+    height: contextRegions.reduce((sum, region) => sum + region.height, 0) + 10 * (contextRegions.length - 1),
+  };
+  const split =
+    width === 0
+      ? null
+      : compact
+        ? QuestionSplit.compact({
+            body,
+            width: usable,
+            available,
+            part,
+            context: contextSize,
+            partScale: scaleFor(part.width, part.height),
+            stackedPart: stackedScale * body,
+            stackedHeight: textHeight + figuresHeight,
+          })
+        : QuestionSplit.of({
+            body,
+            width: usable,
+            available,
+            part,
+            context: contextSize,
+            stackedPart: stackedScale * body,
+            // The smallest letters of the stack: a figure under the question was held to 30 % of the height.
+            stackedBody:
+              body * Math.min(stackedScale, ...stackedFigures.map((region) => figureScale(region, stackedScale))),
+            stackedHeight: textHeight + figuresHeight,
+            compactWindow,
+          });
+  // Left under the question, the figures give way to the choices or the answer's field, which they pushed off the window.
+  const figureRoom = compact
+    ? Infinity
+    : questionRoom(available, choosing, compactWindow) - textHeight - 10 * stackedFigures.length;
+  const figureFit = figuresHeight > 0 ? Math.min(1, Math.max(0.35, figureRoom / figuresHeight)) : 1;
+  const smallFigure = (region: Rect, limit: number) => figureScale(region, limit) * figureFit;
+  const scale = split ? split.part : stackedScale;
+  const contextScale = split ? split.context : scale;
+  const splitLeft = split && !compact ? split.left : null;
+  // The choices and the work keep to the part's column (`--stage-part-width`).
+  useLayoutEffect(() => {
+    const column = holder.current?.closest<HTMLElement>(".stage-column");
+    if (!column || splitLeft === null) return;
+    column.style.setProperty("--stage-part-width", `${splitLeft}px`);
+    return () => {
+      column.style.removeProperty("--stage-part-width");
+    };
+  }, [splitLeft]);
 
   const sources = useMemo(
     () => sourceRects(opened.frame, question.bounds, regions),
     [opened.frame, question.bounds, regions],
   );
   useQuestionFlight(holder, sources, width > 0, page !== null && beside !== null, scale);
-  // The figures the question names on another page (`figuresElsewhere`): the student sees what the answer reads
-  // (Mac report 2026-11-23, B14: Geografia A 2026 1.1 and its «Figura 1A», a page before). Under the question, never
-  // larger than it, and never taller than a share of the window.
-  const figures = useMemo(() => (page ? figuresElsewhere(question, page) : []), [page, question]);
 
   // The figures printed beside the question: their own column when they fit beside it, else under it.
   const besideFigures = besideShown.map((figure) => (
@@ -1059,15 +1124,7 @@ function QuestionCrop({
         document={document}
         pageIndex={opened.pageIndex}
         region={figure}
-        scale={
-          sideBySide
-            ? scale
-            : Math.min(
-                scale,
-                width > 0 ? width / figure.width : 1,
-                (available * (compact ? 0.22 : 0.3)) / figure.height,
-              )
-        }
+        scale={split ? contextScale : sideBySide ? scale : smallFigure(figure, scale)}
         ready={width > 0}
         page={null}
         session={null}
@@ -1076,17 +1133,40 @@ function QuestionCrop({
     </figure>
   ));
 
+  const elsewhere = figures.map((figure) => (
+    <figure key={`${figure.pageIndex}-${figure.name}`} className="stage-question-figure">
+      <CropPiece
+        document={document}
+        pageIndex={figure.pageIndex}
+        region={figure.region}
+        scale={split ? contextScale : smallFigure(figure.region, scale)}
+        ready={width > 0}
+        page={null}
+        session={null}
+        label={figure.name}
+        role="statement"
+      />
+    </figure>
+  ));
+
   return (
     <div
-      className={`stage-question${sideBySide ? " beside" : ""}`}
+      className={`stage-question${split ? " split" : sideBySide ? " beside" : ""}`}
       ref={holder}
       style={
-        sideBySide
+        split
           ? ({
-              "--beside-gap": `${FigureBeside.gap * scale}px`,
-              gridTemplateRows: `repeat(${regions.length}, min-content) 1fr`,
+              // Out of the flow, the statement still keeps the solution's work under it.
+              minHeight: compact ? contextSize.height * contextScale : undefined,
+              "--split-left": `${split.left + QuestionSplit.gap}px`,
+              "--split-top": `${statement ? statement.height * contextScale + 10 : 0}px`,
             } as React.CSSProperties)
-          : undefined
+          : sideBySide
+            ? ({
+                "--beside-gap": `${FigureBeside.gap * scale}px`,
+                gridTemplateRows: `repeat(${regions.length}, min-content) 1fr`,
+              } as React.CSSProperties)
+            : undefined
       }
     >
       {regions.map((region, index) => (
@@ -1095,8 +1175,8 @@ function QuestionCrop({
           document={document}
           pageIndex={opened.pageIndex}
           region={region}
-          indent={layout.indents[index] ?? 0}
-          scale={scale}
+          indent={split ? 0 : (layout.indents[index] ?? 0)}
+          scale={split && index < regions.length - 1 ? contextScale : scale}
           ready={width > 0}
           page={page}
           session={session}
@@ -1105,26 +1185,17 @@ function QuestionCrop({
           hasStatement={regions.length > 1}
         />
       ))}
-      {figures.map((figure) => (
-        <figure key={`${figure.pageIndex}-${figure.name}`} className="stage-question-figure">
-          <CropPiece
-            document={document}
-            pageIndex={figure.pageIndex}
-            region={figure.region}
-            scale={Math.min(
-              scale,
-              width > 0 ? width / figure.region.width : 1,
-              (available * (compact ? 0.22 : 0.3)) / figure.region.height,
-            )}
-            ready={width > 0}
-            page={null}
-            session={null}
-            label={figure.name}
-            role="statement"
-          />
-        </figure>
-      ))}
-      {sideBySide ? <div className="stage-question-side">{besideFigures}</div> : besideFigures}
+      {split ? (
+        <div className="stage-question-context">
+          {besideFigures}
+          {elsewhere}
+        </div>
+      ) : (
+        <>
+          {elsewhere}
+          {sideBySide ? <div className="stage-question-side">{besideFigures}</div> : besideFigures}
+        </>
+      )}
     </div>
   );
 }

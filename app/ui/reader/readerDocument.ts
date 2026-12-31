@@ -9,6 +9,7 @@ import type { PageText, Rect } from "@core/pdf/page";
 import { pageTextFromRuns } from "@core/pdf/pdfjsText";
 import { pageTextItems } from "@core/pdf/mathFontGlyphs";
 import { PageImage } from "@core/pdf/pageImage";
+import { keepsColours, onPaper, pictureBoxes } from "@core/pdf/pagePhotos";
 import { PageInk, type InkTheme } from "@core/pdf/pageInk";
 import { withoutBlankBelow } from "@core/pdf/blankBelow";
 import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
@@ -187,6 +188,8 @@ export class ReaderDocument {
     if (!context) return;
     const offsetX = (region.x - media.x) * pixels;
     const offsetY = (media.y + media.height - (region.y + region.height)) * pixels;
+    // pdf.js notes where the pictures are only while the page has none noted, and these are the crop's own places.
+    if (ink) page.imageCoordinates = null;
     const task = page.render({
       canvas,
       canvasContext: context,
@@ -194,6 +197,7 @@ export class ReaderDocument {
       intent: "print",
       background: "rgba(0,0,0,0)",
       transform: [1, 0, 0, 1, -offsetX, -offsetY],
+      recordImages: ink !== null,
     });
     regionRenders.set(canvas, task);
     try {
@@ -206,8 +210,16 @@ export class ReaderDocument {
     }
     if (!ink) return;
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    // Photographs and maps keep their own colours (`pagePhotos`).
+    const photos = pictureBoxes(task.imageCoordinates as ArrayLike<number> | null, canvas.width, canvas.height)
+      .map((box) => ({ box, pixels: context.getImageData(box.x, box.y, box.width, box.height) }))
+      .filter(({ pixels }) => keepsColours(pixels.data));
     PageInk.recolour(image.data, ink);
     context.putImageData(image, 0, 0);
+    for (const { box, pixels } of photos) {
+      onPaper(pixels.data);
+      context.putImageData(pixels, box.x, box.y);
+    }
   }
 
   /** A page region in grey, one byte per pixel, row 0 at the top; transparent is the white of the paper. */

@@ -867,3 +867,11 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Dúvida:** o Dinis perguntou se a IA recebe o sítio do clique quando seguem várias alíneas ou opções. Recebia o nome da alínea («Only part b) is asked»), mas numa pergunta lida da imagem a app não sabia qual era e pedia todas.
 - **Escolha:** a alínea sai da posição das linhas na imagem: a última que começa à altura do clique ou acima. À IA vai o nome da alínea, sem coordenadas, porque o recorte muda de tamanho e um nome não se confunde. Um clique no enunciado comum continua a pedir todas.
 - **Não contam como alíneas:** as opções «a) b) c) d)» de uma escolha múltipla, e as letras de «Associe…» e «Complete o texto…», que são uma só pergunta.
+
+### 2026-12-31 · Tamanho e lugar da pergunta no palco, medidos nos exames
+
+- **Dúvida:** o Dinis pediu para ver onde ficam as coisas nos exames dele que não precisam de modelo. Enunciado, mapa e pergunta iam numa só coluna, presos a 45 % da altura: 36 das 203 perguntas dos nove exames nacionais de 2026 abriam com letra abaixo de 12 pt (Geografia 7.1 a 6,9 pt), com metade do ecrã vazia, e na 1.3 as opções do menu saíam da janela.
+- **Escolha:** quando uma coluna deixa a letra pequena ou ocupa mais de metade da altura, a pergunta clicada e o menu ficam à esquerda e o enunciado e as figuras à direita (`QuestionSplit`). Com a resolução aberta, a pergunta fica a 14 pt com o enunciado pequeno ao lado. Um enunciado sozinho pode ocupar a altura que o menu deixa. Numa janela estreita fica uma coluna, e as figuras cedem o lugar ao menu ou ao campo da resposta.
+- **Imagens:** fotografias, mapas e o espetro sobre fundo preto mantêm as cores da página (`pagePhotos`); o que é tinta sobre papel branco continua a passar a branco. Decide a parte de papel da imagem (menos de 40 %, ou menos de 60 % com muitas cores), medida nas imagens dos exames.
+- **Tabelas de opções:** «(1) Portimão…» deixou de acabar a pergunta 12.1. Nos 55 PDFs, 17 de 1157 perguntas recuperaram as opções e nenhuma perdeu texto.
+- **Falta:** um risco da etiqueta seguinte aparece por baixo de algumas perguntas (Geografia 1.3) e a última linha de uma tabela pode ficar cortada (Biologia 7).

@@ -182,6 +182,32 @@
     height var(--spring-phase-duration) var(--spring-phase);
 }
 
+/* The clicked part over the choices, and its statement and figures down the right of the window (`QuestionSplit`): out of
+   the flow, so what is under the part starts right under it. */
+.stage-question.split {
+  position: relative;
+}
+
+.stage-question.split > .stage-crop:not(:nth-last-child(2)) {
+  position: absolute;
+  top: 0;
+  left: var(--split-left);
+}
+
+.stage-question-context {
+  position: absolute;
+  top: var(--split-top);
+  left: var(--split-left);
+}
+
+.stage-question-context > .stage-question-figure:first-child {
+  margin-top: 0;
+}
+
+.stage-column > :not(.stage-question-toggle) {
+  max-width: var(--stage-part-width, none);
+}
+
 .stage-question-flying .stage-crop {
   transition: none;
 }
