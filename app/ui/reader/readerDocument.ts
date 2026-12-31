@@ -9,8 +9,9 @@ import type { PageText, Rect } from "@core/pdf/page";
 import { pageTextFromRuns } from "@core/pdf/pdfjsText";
 import { pageTextItems } from "@core/pdf/mathFontGlyphs";
 import { PageImage } from "@core/pdf/pageImage";
+import { keepsColours, onPaper, pictureBoxes } from "@core/pdf/pagePhotos";
 import { PageInk, type InkTheme } from "@core/pdf/pageInk";
-import { withoutBlankBelow } from "@core/pdf/blankBelow";
+import { footReach, withoutBlankBelow, withSquareFoot } from "@core/pdf/blankBelow";
 import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
 import { QuestionFigure } from "@core/problems/questionFigure";
 
@@ -51,6 +52,10 @@ export class ReaderDocument {
       worker: ReaderDocument.sharedWorker(),
       // The maths fonts are told apart by name (mathFontGlyphs).
       fontExtraProperties: true,
+      // Scans (JBIG2) and photographs in JPEG 2000 need a decoder of their own: without it they were left blank (the
+      // French exam's picture, ENEM 2024). The JavaScript ones: the app's CSP allows no WebAssembly.
+      wasmUrl: new URL("/pdfjs/", window.location.href).href,
+      useWasm: false,
     });
     const document = await task.promise;
     // Every page's size at once: one round trip to the worker each, all in flight together, not one after another
@@ -187,6 +192,8 @@ export class ReaderDocument {
     if (!context) return;
     const offsetX = (region.x - media.x) * pixels;
     const offsetY = (media.y + media.height - (region.y + region.height)) * pixels;
+    // pdf.js notes where the pictures are only while the page has none noted, and these are the crop's own places.
+    if (ink) page.imageCoordinates = null;
     const task = page.render({
       canvas,
       canvasContext: context,
@@ -194,6 +201,7 @@ export class ReaderDocument {
       intent: "print",
       background: "rgba(0,0,0,0)",
       transform: [1, 0, 0, 1, -offsetX, -offsetY],
+      recordImages: ink !== null,
     });
     regionRenders.set(canvas, task);
     try {
@@ -206,8 +214,16 @@ export class ReaderDocument {
     }
     if (!ink) return;
     const image = context.getImageData(0, 0, canvas.width, canvas.height);
+    // Photographs and maps keep their own colours (`pagePhotos`).
+    const photos = pictureBoxes(task.imageCoordinates as ArrayLike<number> | null, canvas.width, canvas.height)
+      .map((box) => ({ box, pixels: context.getImageData(box.x, box.y, box.width, box.height) }))
+      .filter(({ pixels }) => keepsColours(pixels.data));
     PageInk.recolour(image.data, ink);
     context.putImageData(image, 0, 0);
+    for (const { box, pixels } of photos) {
+      onPaper(pixels.data);
+      context.putImageData(pixels, box.x, box.y);
+    }
   }
 
   /** A page region in grey, one byte per pixel, row 0 at the top; transparent is the white of the paper. */
@@ -236,9 +252,14 @@ export class ReaderDocument {
    */
   async withoutBlankBelow(index: number, area: Rect): Promise<Rect> {
     const scale = 1;
+    // Drawn a little further down too, at twice the size: hairlines are seen (`withSquareFoot`).
+    const reach = Math.max(0, Math.min(footReach, area.y - this.sizes[index]!.mediaBox.y));
     try {
-      const grey = await this.greyRegion(index, area, scale);
-      return grey ? withoutBlankBelow(area, grey, scale) : area;
+      const longer = { ...area, y: area.y - reach, height: area.height + reach };
+      const wider = await this.greyRegion(index, longer, 2);
+      const squared = wider ? withSquareFoot(area, wider, 2) : area;
+      const grey = await this.greyRegion(index, squared, scale);
+      return grey ? withoutBlankBelow(squared, grey, scale) : squared;
     } catch {
       return area;
     }

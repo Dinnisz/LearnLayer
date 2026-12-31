@@ -62,6 +62,24 @@ describe("QuestionDetector", () => {
     expect(normalizeText(find(questions, "3").text)).toContain("envolvente");
   });
 
+  it.each([
+    ["12.1.", "12.2.", "12.1"],
+    ["4.", "5.", "4"],
+  ])("does not end «%s» at the options of its gaps, whatever their numbers", (own, after, label) => {
+    const lines = [
+      `${own} Complete o texto seguinte, selecionando a opção correta para cada espaço.`,
+      "Entre os quais os portos de (a) , a norte da Península de Setúbal, e de (b) .",
+      "(a) (b)",
+      "(1) Portimão e de Lisboa",
+      "(2) Leixões e de Portimão",
+      "(5) ausência de eixos transversais da rede",
+      `${after} Apresente uma característica natural do porto de Sines.`,
+    ].map((text, row) => ({ text, x: 60, y: 760 - row * 22 }));
+    const questions = questionsOn(drawnTestPage(lines));
+    expect(normalizeText(find(questions, label).text)).toContain("transversais");
+    expect(normalizeText(find(questions, label).text)).not.toContain("Sines");
+  });
+
   it("keeps the padding off the next line's top", () => {
     const text = { x: 50, y: 700, width: 300, height: 12 };
     const padded = Rects.inset(text, -6, -4);

@@ -24,7 +24,7 @@ import {
 import { createPortal } from "react-dom";
 import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
-import { cropLayout, questionScale, StageGeometry } from "./questionScale";
+import { cropLayout, questionRoom, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
 import { sidePlacement, solutionGrid } from "./solutionGrid";
 import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
@@ -479,8 +479,11 @@ export function Stage({ source, close }: { source: StageSource; close: () => voi
   const [workHeight, setWorkHeight] = useState(0);
   const measuredWork = useCallback((height: number) => setWorkHeight(Math.round(height)), []);
   const panelHeight = useMemo(() => ({ height: workHeight, measured: measuredWork }), [workHeight, measuredWork]);
-  const [fixedSideLeft, setFixedSideLeft] = useState<number | null>(null);
-  const fixedSideEdge = useMemo(() => ({ left: fixedSideLeft, set: setFixedSideLeft }), [fixedSideLeft]);
+  const [fixedSide, setFixedSide] = useState<SideBox | null>(null);
+  const fixedSideEdge = useMemo(
+    () => ({ left: fixedSide?.left ?? null, box: fixedSide, set: setFixedSide }),
+    [fixedSide],
+  );
 
   const mode = session?.mode ?? null;
   const showsLesson = mode === "solution" && session?.part != null && session.state.kind === "ready";
@@ -865,13 +868,25 @@ function stageHeight(): number {
   return windowHeight / StageScale.factor(windowHeight);
 }
 
+/** The solution's right column as drawn, in the window's pixels: `bottom` is where its last card ends. */
+interface SideBox {
+  left: number;
+  right: number;
+  bottom: number;
+}
+
 /**
  * Where the solution's right column (`FixedSide`) begins, in the window's pixels; null while there is none. The
  * question keeps to its left: at 960 pt the column is drawn beside the work, not beside the question, and its formulas
  * ran over the statement (Codex report, P4).
  */
-const FixedSideEdge = createContext<{ left: number | null; set: (left: number | null) => void }>({
+const FixedSideEdge = createContext<{
+  left: number | null;
+  box: SideBox | null;
+  set: (box: SideBox | null) => void;
+}>({
   left: null,
+  box: null,
   set: () => {},
 });
 
@@ -934,6 +949,20 @@ function PinnedHead({
     </div>
   );
   return slot === undefined ? head : createPortal(head, slot);
+}
+
+/** Whether the open solution has (or waits for) something for its right column: formulas, a figure, a source, a program. */
+function hasRightColumn(session: QuestionSession | null, program: boolean): boolean {
+  if (!session || !session.solution || !session.part) return false;
+  return (
+    program ||
+    session.evidenceAnswer !== null ||
+    session.solutionFigure !== null ||
+    session.expectsFigure ||
+    (session.showsGraph && session.hasGraph) ||
+    session.showsIllustrationPanel ||
+    formulasFor(session.solution, session.part).length > 0
+  );
 }
 
 /** The question lifted off the page: drawn by pdf.js, white on the dark stage, with the open step's data underlined. */
@@ -1002,19 +1031,28 @@ function QuestionCrop({
   // never wider than the column nor taller than its share of the window. One scale for both crops.
   const body = useMemo(() => (page ? bodyFontSize(page, question.bounds) : 11), [page, question]);
   // Left of the solution's right column, when there is one (`FixedSideEdge`).
-  const sideLeft = useContext(FixedSideEdge).left;
+  const side = useContext(FixedSideEdge).box;
   const [room, setRoom] = useState<number | null>(null);
+  // The same column's free part, under its formulas and graph, in the question's own pixels.
+  const [underSide, setUnderSide] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   useLayoutEffect(() => {
     const element = holder.current;
-    if (sideLeft === null || !element || width === 0) {
+    if (side === null || !element || width === 0) {
       setRoom(null);
+      setUnderSide(null);
       return;
     }
     const box = element.getBoundingClientRect();
     const zoom = box.width / width || 1;
-    const left = (sideLeft - box.left - 24) / zoom;
+    const left = (side.left - box.left - 24) / zoom;
     setRoom(left > 0 ? left : null);
-  }, [sideLeft, width]);
+    setUnderSide({
+      left: (side.left - box.left) / zoom,
+      top: (side.bottom - box.top) / zoom + QuestionSplit.underGap,
+      width: (side.right - side.left) / zoom,
+      height: (window.innerHeight - side.bottom) / zoom - QuestionSplit.underGap - QuestionSplit.foot,
+    });
+  }, [side, width]);
   const usable = room === null ? width : Math.min(width, room);
   // The crops keep their places across the page (`cropLayout`): a part indented under its statement stays indented.
   const layout = cropLayout(regions);
@@ -1033,24 +1071,127 @@ function QuestionCrop({
           available,
           panel,
           compactWindow: available <= compactStageHeight,
+          choosing: session === null || session.mode === null,
         });
   // A figure printed beside the question goes beside it here too, as on the page, so the solution keeps its room
   // below (Dinis, 2026-12-07); under it only when the column is too narrow for both.
+  // The figures the question names on another page (`figuresElsewhere`): the student sees what the answer reads
+  // (Mac report 2026-11-23, B14: Geografia A 2026 1.1 and its «Figura 1A», a page before). Under the question, never
+  // larger than it, and never taller than a share of the window.
+  const figures = useMemo(() => (page ? figuresElsewhere(question, page) : []), [page, question]);
   const underScale = scaleFor(widest, tall);
   const pair = FigureBeside.sideBySide(widest, tall, besideShown);
   const besideScale = besideShown.length > 0 ? scaleFor(pair.span, pair.height) : underScale;
   const sideBySide = besideShown.length > 0 && FigureBeside.fitsBeside(besideScale, underScale);
-  const scale = sideBySide ? besideScale : underScale;
+  const stackedScale = sideBySide ? besideScale : underScale;
+  // The part on its own on the left and what it is read with on the right, when one column would be too small to read or
+  // too tall (`QuestionSplit`).
+  const choosing = session === null || session.mode === null;
+  const compactWindow = available <= compactStageHeight;
+  const stackedFigures = [...(sideBySide ? [] : besideShown), ...figures.map((figure) => figure.region)];
+  const figureScale = (region: Rect, limit: number) =>
+    Math.min(limit, width > 0 ? width / region.width : 1, (available * (compact ? 0.22 : 0.3)) / region.height);
+  const textHeight = (sideBySide ? pair.height : tall) * stackedScale;
+  const figuresHeight = stackedFigures.reduce(
+    (sum, region) => sum + region.height * figureScale(region, stackedScale),
+    0,
+  );
+  const statement = regions.length > 1 ? regions[0]! : null;
+  const part = regions[regions.length - 1]!;
+  const contextRegions = [...(statement ? [statement] : []), ...besideShown, ...figures.map((figure) => figure.region)];
+  const contextSize = {
+    width: Math.max(0, ...contextRegions.map((region) => region.width)),
+    height: contextRegions.reduce((sum, region) => sum + region.height, 0) + 10 * (contextRegions.length - 1),
+  };
+  const program = useProgram(session);
+  // A solution with nothing of its own on the right: the figures take that column, the steps keep to its left.
+  const besideWork =
+    compact && underSide === null && !compactWindow && !hasRightColumn(session, program !== null)
+      ? QuestionSplit.besideWork(width, available)
+      : null;
+  const split =
+    width === 0
+      ? null
+      : compact
+        ? QuestionSplit.compact({
+            body,
+            width: usable,
+            available,
+            part,
+            context: contextSize,
+            partScale: scaleFor(part.width, part.height),
+            stackedPart: stackedScale * body,
+            stackedHeight: textHeight + figuresHeight,
+            under: underSide ?? besideWork,
+          })
+        : QuestionSplit.of({
+            body,
+            width: usable,
+            available,
+            part,
+            context: contextSize,
+            stackedPart: stackedScale * body,
+            // The smallest letters of the stack: a figure under the question was held to 30 % of the height.
+            stackedBody:
+              body * Math.min(stackedScale, ...stackedFigures.map((region) => figureScale(region, stackedScale))),
+            stackedHeight: textHeight + figuresHeight,
+            compactWindow,
+            choosing,
+          });
+  // Left under the question, the figures give way to the choices or the answer's field, which they pushed off the window.
+  const figureRoom = compact
+    ? Infinity
+    : questionRoom(available, choosing, compactWindow) - textHeight - 10 * stackedFigures.length;
+  const figureFit = figuresHeight > 0 ? Math.min(1, Math.max(0.35, figureRoom / figuresHeight)) : 1;
+  const smallFigure = (region: Rect, limit: number) => figureScale(region, limit) * figureFit;
+  const scale = split ? split.part : stackedScale;
+  const contextScale = split ? split.context : scale;
+  const underAt = split?.under ? (underSide ?? besideWork) : null;
+  const over = split?.over ?? null;
+  const splitLeft =
+    !split || over !== null
+      ? null
+      : !compact
+        ? split.left
+        : underAt !== null && underAt === besideWork
+          ? underAt.left - QuestionSplit.gap
+          : null;
+  // The choices and the work keep to the part's column (`--stage-part-width`).
+  useLayoutEffect(() => {
+    const column = holder.current?.closest<HTMLElement>(".stage-column");
+    if (!column || splitLeft === null) return;
+    column.style.setProperty("--stage-part-width", `${splitLeft}px`);
+    return () => {
+      column.style.removeProperty("--stage-part-width");
+    };
+  }, [splitLeft]);
+  // The ask field ends before the figures under the right column.
+  const footerRoom = underAt ? underAt.left - 16 : null;
+  useLayoutEffect(() => {
+    const column = holder.current?.closest<HTMLElement>(".stage-column");
+    if (!column || footerRoom === null) return;
+    column.style.setProperty("--stage-footer-width", `${footerRoom}px`);
+    return () => {
+      column.style.removeProperty("--stage-footer-width");
+    };
+  }, [footerRoom]);
+  // A small window: the choices beside the part, over its statement and figures (`QuestionSplit.over`).
+  useLayoutEffect(() => {
+    const column = holder.current?.closest<HTMLElement>(".stage-column");
+    if (!column || over === null) return;
+    column.style.setProperty("--stage-choices-left", `${over}px`);
+    column.classList.add("choices-beside");
+    return () => {
+      column.style.removeProperty("--stage-choices-left");
+      column.classList.remove("choices-beside");
+    };
+  }, [over]);
 
   const sources = useMemo(
     () => sourceRects(opened.frame, question.bounds, regions),
     [opened.frame, question.bounds, regions],
   );
   useQuestionFlight(holder, sources, width > 0, page !== null && beside !== null, scale);
-  // The figures the question names on another page (`figuresElsewhere`): the student sees what the answer reads
-  // (Mac report 2026-11-23, B14: Geografia A 2026 1.1 and its «Figura 1A», a page before). Under the question, never
-  // larger than it, and never taller than a share of the window.
-  const figures = useMemo(() => (page ? figuresElsewhere(question, page) : []), [page, question]);
 
   // The figures printed beside the question: their own column when they fit beside it, else under it.
   const besideFigures = besideShown.map((figure) => (
@@ -1059,15 +1200,7 @@ function QuestionCrop({
         document={document}
         pageIndex={opened.pageIndex}
         region={figure}
-        scale={
-          sideBySide
-            ? scale
-            : Math.min(
-                scale,
-                width > 0 ? width / figure.width : 1,
-                (available * (compact ? 0.22 : 0.3)) / figure.height,
-              )
-        }
+        scale={split ? contextScale : sideBySide ? scale : smallFigure(figure, scale)}
         ready={width > 0}
         page={null}
         session={null}
@@ -1076,17 +1209,43 @@ function QuestionCrop({
     </figure>
   ));
 
+  const elsewhere = figures.map((figure) => (
+    <figure key={`${figure.pageIndex}-${figure.name}`} className="stage-question-figure">
+      <CropPiece
+        document={document}
+        pageIndex={figure.pageIndex}
+        region={figure.region}
+        scale={split ? contextScale : smallFigure(figure.region, scale)}
+        ready={width > 0}
+        page={null}
+        session={null}
+        label={figure.name}
+        role="statement"
+      />
+    </figure>
+  ));
+
   return (
     <div
-      className={`stage-question${sideBySide ? " beside" : ""}`}
+      className={`stage-question${over !== null ? " over" : split ? " split" : sideBySide ? " beside" : ""}`}
       ref={holder}
       style={
-        sideBySide
-          ? ({
-              "--beside-gap": `${FigureBeside.gap * scale}px`,
-              gridTemplateRows: `repeat(${regions.length}, min-content) 1fr`,
-            } as React.CSSProperties)
-          : undefined
+        over !== null
+          ? undefined
+          : split
+            ? ({
+                // Out of the flow, the statement still keeps the solution's work under it.
+                minHeight: compact && !underAt ? contextSize.height * contextScale : undefined,
+                "--split-left": `${underAt ? underAt.left : split.left + QuestionSplit.gap}px`,
+                "--split-from": `${underAt ? underAt.top : 0}px`,
+                "--split-top": `${(underAt ? underAt.top : 0) + (statement ? statement.height * contextScale + 10 : 0)}px`,
+              } as React.CSSProperties)
+            : sideBySide
+              ? ({
+                  "--beside-gap": `${FigureBeside.gap * scale}px`,
+                  gridTemplateRows: `repeat(${regions.length}, min-content) 1fr`,
+                } as React.CSSProperties)
+              : undefined
       }
     >
       {regions.map((region, index) => (
@@ -1095,8 +1254,8 @@ function QuestionCrop({
           document={document}
           pageIndex={opened.pageIndex}
           region={region}
-          indent={layout.indents[index] ?? 0}
-          scale={scale}
+          indent={split ? 0 : (layout.indents[index] ?? 0)}
+          scale={split && index < regions.length - 1 ? contextScale : scale}
           ready={width > 0}
           page={page}
           session={session}
@@ -1105,26 +1264,17 @@ function QuestionCrop({
           hasStatement={regions.length > 1}
         />
       ))}
-      {figures.map((figure) => (
-        <figure key={`${figure.pageIndex}-${figure.name}`} className="stage-question-figure">
-          <CropPiece
-            document={document}
-            pageIndex={figure.pageIndex}
-            region={figure.region}
-            scale={Math.min(
-              scale,
-              width > 0 ? width / figure.region.width : 1,
-              (available * (compact ? 0.22 : 0.3)) / figure.region.height,
-            )}
-            ready={width > 0}
-            page={null}
-            session={null}
-            label={figure.name}
-            role="statement"
-          />
-        </figure>
-      ))}
-      {sideBySide ? <div className="stage-question-side">{besideFigures}</div> : besideFigures}
+      {split ? (
+        <div className="stage-question-context">
+          {besideFigures}
+          {elsewhere}
+        </div>
+      ) : (
+        <>
+          {elsewhere}
+          {sideBySide ? <div className="stage-question-side">{besideFigures}</div> : besideFigures}
+        </>
+      )}
     </div>
   );
 }
@@ -2574,8 +2724,21 @@ function FixedSide({
   }, [widen]);
   const edge = useContext(FixedSideEdge).set;
   const aside = useRef<HTMLElement>(null);
+  // Told again as its cards arrive (the graph after the formulas): the question's figures sit under them.
   useLayoutEffect(() => {
-    if (place && aside.current) edge(Math.round(aside.current.getBoundingClientRect().left));
+    const element = aside.current;
+    if (!place || !element) return;
+    let last = "";
+    const tell = () => {
+      const box = element.getBoundingClientRect();
+      const now = { left: Math.round(box.left), right: Math.round(box.right), bottom: Math.round(box.bottom) };
+      if (last === (last = `${now.left} ${now.right} ${now.bottom}`)) return;
+      edge(now);
+    };
+    tell();
+    const observer = new ResizeObserver(tell);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [place, edge]);
   useEffect(() => () => edge(null), [edge]);
   return (

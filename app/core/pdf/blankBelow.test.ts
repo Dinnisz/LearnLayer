@@ -8,7 +8,7 @@ import { questionsOn } from "../problems/questionDetector";
 import { PDFQuestionReading } from "../anywhere/pdfQuestionRead";
 import { greyRegionOfPdf } from "../testing/renderRegion";
 import { pdfPages } from "../testing/testPages";
-import { withoutBlankBelow } from "./blankBelow";
+import { footReach, withoutBlankBelow, withSquareFoot } from "./blankBelow";
 import { linesOf, Rects } from "./page";
 
 const velocity = fileURLToPath(new URL("../../../fixtures/test-pdfs/velocity-graph.pdf", import.meta.url));
@@ -35,5 +35,41 @@ describe("a question with a graph under its text", () => {
     const area = { x: 0, y: 0, width: 10, height: 20 };
     const grey = { width: 10, height: 20, pixels: new Uint8Array(200).fill(0) };
     expect(withoutBlankBelow(area, grey, 1)).toEqual(area);
+  });
+});
+
+describe("a crop's foot (Dinis's exams, 2026-12-31)", () => {
+  const width = 100;
+  const area = { x: 0, y: 100, width, height: 40 };
+  /** A page of blank paper `footReach` taller than the area, with ink where `ink` says. */
+  const drawn = (ink: (row: number, column: number) => boolean) => {
+    const height = area.height + footReach;
+    const pixels = new Uint8Array(width * height).fill(255);
+    for (let row = 0; row < height; row += 1)
+      for (let column = 0; column < width; column += 1) if (ink(row, column)) pixels[row * width + column] = 0;
+    return { width, height, pixels };
+  };
+  const text = (row: number) => row >= 5 && row < 20;
+
+  it("leaves out the top edge of the next question's label (Geografia A 2026 1.3)", () => {
+    const grey = drawn((row, column) => text(row) || (row >= 39 && row < 50 && column < 30));
+    const squared = withSquareFoot(area, grey, 1);
+    expect(squared.height).toBeLessThan(39);
+    expect(squared.height).toBeGreaterThan(20);
+    expect(squared.y + squared.height).toBe(140);
+  });
+
+  it("takes a table down to the line that closes it (BG 2026 I.7)", () => {
+    const grey = drawn(
+      (row, column) => (row < 45 && (column === 5 || column === 90)) || (row === 44 && column >= 5 && column <= 90),
+    );
+    expect(withSquareFoot(area, grey, 1).height).toBeGreaterThanOrEqual(45);
+  });
+
+  it("keeps a last line of text at the foot, and upright rules nothing closes", () => {
+    const last = drawn((row) => text(row) || (row >= 30 && row < 40));
+    expect(withSquareFoot(area, last, 1)).toEqual(area);
+    const open = drawn((_, column) => column === 5 || column === 90);
+    expect(withSquareFoot(area, open, 1)).toEqual(area);
   });
 });

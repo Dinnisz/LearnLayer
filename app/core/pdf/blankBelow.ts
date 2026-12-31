@@ -33,3 +33,56 @@ export function withoutBlankBelow(area: Rect, grey: GreyImage, scale: number): R
   const top = area.y + area.height;
   return { x: area.x, y: top - inkDepth, width: area.width, height: inkDepth };
 }
+
+/** How far under an area the page is drawn to find where a table cut at its foot ends, in page points. */
+export const footReach = 16;
+
+/**
+ * `area` with its foot where the page's drawing ends, read from `grey`: the area drawn with `footReach` more points
+ * under it, at `scale` pixels a point. A table whose upright rules run on past the foot is taken down to the line that
+ * closes it (BG 2026 I.7 lost it); the top edge of the next question's label, alone at the foot after a blank, is left
+ * out (Geografia A 2026 1.3).
+ */
+export function withSquareFoot(area: Rect, grey: GreyImage, scale: number): Rect {
+  const foot = Math.min(grey.height, Math.round(area.height * scale));
+  if (grey.width <= 0 || foot <= 0 || scale <= 0) return area;
+  const isInk = (row: number, column: number) => grey.pixels[row * grey.width + column]! < inkGrey;
+  const inky = (row: number) => {
+    for (let column = 0; column < grey.width; column += 1) if (isInk(row, column)) return true;
+    return false;
+  };
+  const down = (rows: number): Rect => {
+    const height = rows / scale;
+    return { ...area, y: area.y + area.height - height, height };
+  };
+
+  // The upright rules crossing the foot: ink in every row of the last 6 points.
+  const reach = Math.max(2, Math.round(6 * scale));
+  const uprights: number[] = [];
+  for (let column = 0; column < grey.width && foot > reach; column += 1) {
+    let row = foot - 1;
+    while (row >= foot - reach && isInk(row, column)) row -= 1;
+    if (row < foot - reach) uprights.push(column);
+  }
+  const first = uprights[0];
+  const last = uprights[uprights.length - 1];
+  if (first !== undefined && last !== undefined && last - first > 40 * scale) {
+    for (let row = foot; row < grey.height && isInk(row, first) && isInk(row, last); row += 1) {
+      let ink = 0;
+      for (let column = first; column <= last; column += 1) if (isInk(row, column)) ink += 1;
+      if (ink >= (last - first + 1) * 0.95) return down(Math.min(grey.height, row + Math.ceil(2 * scale)));
+    }
+    return area;
+  }
+
+  // What only begins at the foot, or a point under it (its faint edge shows): at most 5 points of it, after a blank.
+  const probe = Math.min(grey.height - 1, foot + Math.ceil(scale / 2));
+  if (!inky(probe)) return area;
+  let top = probe;
+  while (top > 0 && inky(top - 1)) top -= 1;
+  if (foot - top > 5 * scale) return area;
+  let blank = 0;
+  while (top - blank > 0 && !inky(top - blank - 1)) blank += 1;
+  if (blank < 3 * scale || top <= blank) return area;
+  return down(Math.min(foot, top) - Math.min(Math.floor(blank / 2), Math.ceil(2 * scale)));
+}

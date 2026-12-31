@@ -1302,14 +1302,21 @@ function partEnd(
     ...labelled.slice(index + 1).map((other) => other.mark.location),
     ...headings,
     ...alternativeHeadings,
-    ...scannedPartBoundaries(item.mark.labelEnd, item.mark.kind, text, Number.parseInt(item.label, 10)),
+    ...scannedPartBoundaries(item.mark.labelEnd, item.mark.kind, text, ownNumber(item)),
   ].filter((location) => location > start);
   return ends.length > 0 ? Math.min(...ends) : text.length;
+}
+
+/** The number a top item is printed with: «II.1», the first of group II, is a 1. */
+function ownNumber(item: Labelled): number {
+  return Number.parseInt(item.mark.kind === "top" ? item.mark.number : item.label, 10);
 }
 
 function scannedPartBoundaries(location: number, kind: Kind, text: string, number = Number.NaN): number[] {
   if (location >= text.length) return [];
   const found: number[] = [];
+  // «12.1.», «II.1.», not «(1)» itself.
+  const unbracketed = (kind === "decimal" || kind === "nested" || kind === "top") && text[location - 1] !== ")";
   const add = (pattern: RegExp) => found.push(...matchesOf(pattern, text, location).map((match) => match.index));
   // After a numbered question, only a later number starts the next one: «(1) monumentalidade…», the options under
   // Português 2026 question 3, cut it at its table's header, and the options were neither shown nor read (round C).
@@ -1317,6 +1324,9 @@ function scannedPartBoundaries(location: number, kind: Kind, text: string, numbe
     found.push(
       ...matchesOf(pattern, text, location)
         .filter((match) => !(kind === "top" && Number.isFinite(number) && Number.parseInt(match.group2, 10) <= number))
+        // Nor any bracketed one under «12.1.»: «(1) Portimão e de Lisboa», the options of its gaps, cut it at its table's header
+        // (Geografia A, História A and Física e Química A 2026, Dinis, 2026-12-31).
+        .filter((match) => !(unbracketed && text.slice(match.index).trimStart().startsWith("(")))
         .map((match) => match.index),
     );
   if (kind === "sub") add(subSiblingPattern);
