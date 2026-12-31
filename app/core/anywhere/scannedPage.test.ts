@@ -94,6 +94,18 @@ describe("an item's label read from a picture", () => {
   });
 });
 
+describe("a number in a grey pill, its end read as one more character", () => {
+  it("still opens its own item", () => {
+    for (const end of ["", ")", "]", ".", " ]"]) {
+      expect(QuestionBand.anyPart(`* 9.(AE2023)${end}`)).toBe("9.(AE2023)");
+    }
+    expect(QuestionBand.anyPart("* 2.1.)")).toBe("2.1");
+    expect(QuestionBand.label("* 1.)")).toBe("1.");
+    expect(QuestionBand.anyPart("O item 9.(AE2023) integra-se nas Aprendizagens")).toBeNull();
+    expect(QuestionBand.label("1.5 m")).toBeNull();
+  });
+});
+
 describe("a scanned page in a PDF reader", () => {
   it("is transcribed from its picture, whatever text the reader exposes", () => {
     const lines = [

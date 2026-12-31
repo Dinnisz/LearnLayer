@@ -527,7 +527,43 @@ describe("a reply that can't be kept", () => {
     const picture = () => [new TextEncoder().encode(`picture-${Math.random()}`)];
     expect(await reader("not json at all", null).transcription(picture())).toBeNull();
     expect(await reader(fastReply, String.raw`\weird{x} + \frac{1}{2} \weird`).transcription(picture())).toBeNull();
-    expect(checks).toEqual(["unreadable", String.raw`untypesetMath \weird \frac`]);
+    // Words that are no question are asked for once more; maths that can't be drawn is not.
+    const unreadable = "unreadable, 15 characters";
+    expect(checks).toEqual([unreadable, unreadable, String.raw`untypesetMath \weird \frac`]);
+  });
+
+  it("is asked for once more when it has no words, and a page read ahead is not", async () => {
+    const empty = JSON.stringify({ question: [{ type: "text", text: null, box: [0, 0, 900, 90], caption: null }] });
+    const reader = (replies: string[], checks: string[]) =>
+      new FastTranscriptionReader({
+        cache: new DiskCache<QuestionTranscription>("fast-questions.json", 200, memoryFiles()),
+        isAvailable: () => true,
+        client: () => {
+          throw new Error("no network in tests");
+        },
+        fetcher: async () => replies.shift()!,
+        setAside: (check) => checks.push(check),
+      });
+    const picture = () => [new TextEncoder().encode(`picture-${Math.random()}`)];
+    const checks: string[] = [];
+    const left = [empty, fastReply, fastReply];
+    expect((await reader(left, checks).transcription(picture()))?.blocks[0]?.text).toContain("Calcula 12");
+    expect(left).toHaveLength(1);
+    expect(checks).toEqual(["isUsable, 1 blocks, 0 captions"]);
+    const ahead = [empty, fastReply];
+    expect(await reader(ahead, []).transcription(picture(), true)).toBeNull();
+    expect(ahead).toHaveLength(1);
+  });
+});
+
+describe("a subscript written as code in the prose", () => {
+  it("is typeset, and what is already maths or a file name is left as it is", () => {
+    const read = (text: string) =>
+      transcriptionFromContent(JSON.stringify({ question: [{ type: "text", text, box: null, caption: null }] }))
+        ?.blocks[0]?.text;
+    expect(read("a contribuição para a tensão V_[ab].")).toBe("a contribuição para a tensão $V_{ab}$.");
+    expect(read("a tensão V_{ab} e $R_{1}$")).toBe("a tensão $V_{ab}$ e $R_{1}$");
+    expect(read("o ficheiro dados_[1].txt e x[1]")).toBe("o ficheiro dados_[1].txt e x[1]");
   });
 });
 

@@ -46,14 +46,15 @@ const { minX, maxX, minY, maxY, midY } = Rects;
 /** "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)", "Exercício 4". A table row "Questão 1 2 3 4" is not one, and
  * "2.5 m" or "1.1." are not either. */
 const labelPattern =
-  /^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(?:\d{1,2}\b|[Il]\b|\|)(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[.)](?=\s|$))/du;
+  /^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(?:\d{1,2}\b|[Il]\b|\|)(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[.)](?=[)\]}|]?(?:\s|$)))/du;
 
 /** A numbered part of question N: "2.1.", "★ 2.2)", or one of two alternative items, "5.(AE2018)". It needs the
  * closing dot or parenthesis, so a measure ("2.5 m") is not one, and never a zero in front ("0.45." is an option's
  * value). The year of an alternative item is read loosely, as is the star before it: a picture's "9.(AE2023)" came as
- * "9.(AE2023]", and the item was opened together with the one above it (live test 2026-12-30). */
+ * "9.(AE2023]", and the item was opened together with the one above it (live test 2026-12-30). The end of the grey
+ * pill drawn behind an IAVE number is read as one more character: "9.(AE2023)]", "2.1.)" (2026-12-31). */
 const partPattern =
-  /^\s*(?:[^\p{L}\p{N}\s(]\s*)?([1-9]\d?)\.(?:(\d{1,2})(?:\.|\))|\s?[([{]\s?A[EF]\s?([\dO]{4})\s?[)\]}|lIJ]?)(?=\s|$)/du;
+  /^\s*(?:[^\p{L}\p{N}\s(]\s*)?([1-9]\d?)\.(?:(\d{1,2})(?:\.|\))[)\]}|]?|\s?[([{]\s?A[EF]\s?([\dO]{4})\s?[)\]}|lIJ.,]{0,2})(?=\s|$)/du;
 
 const sectionPattern =
   /^\s*(?:GRUPO|Grupo|Group|GROUP|PARTE|Parte|Part|PART|Section|SECTION|Secção|Seccao|SECÇÃO|SECCAO)\s+(?:[IVX]+|[A-D]|\d{1,2})\b/u;
