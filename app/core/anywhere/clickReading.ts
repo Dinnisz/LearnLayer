@@ -13,7 +13,7 @@ import { normalizeText, unsafeCharacters } from "../problems/textNormalizer";
 import { PDFQuestionReading, type PDFQuestionRead } from "./pdfQuestionRead";
 import { characterCount } from "./questionBand";
 import { intersects, QuestionLocator, type GreyImage, type LocatorLine, type QuestionRegion } from "./questionRegion";
-import { ScreenQuestions, type ScreenQuestion } from "./screenQuestion";
+import { clickedPartLetter, ScreenQuestions, type ScreenQuestion } from "./screenQuestion";
 
 /** What the native side read at the click, in points (physical pixels divided by the monitor's scale). */
 export interface ClickRead {
@@ -172,6 +172,7 @@ export function readClick(read: ClickRead): ClickOutcome {
     }
   }
   if (!found) return { kind: "nothing" };
+  if (region) found = { ...found, clickedPart: clickedPartLetter(region.lines, read.point) };
   if (isNotAQuestion(found.text)) return { kind: "nothing", notQuestion: true };
   // Half a question, cut before the formula it announces: never solved as it is (review of 2026-11-23, C3: the model
   // «assumed the usual scheme» and gave 1,483 % for 1,375 %).

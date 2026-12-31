@@ -861,3 +861,9 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Escolha:** numa página de duas colunas sem números lidos, cada lista de opções de A a D completa, seguida de um espaço de mais de três linhas, acaba uma pergunta. O recorte e o texto enviado ficam só com a pergunta clicada, e o recorte nunca passa da margem da página. O rodapé procura-se na coluna inteira, e por cima de um número solto não se procura figura.
 - **Limite:** uma pergunta sem opções logo antes de outra com opções continua dependente do espaço em branco entre as duas.
 - **Medido sem gastar:** 2647 cliques das coleções anteriores: mudaram 38 e nenhum perdeu texto da pergunta. Em 2225 cliques novos em seis páginas do SAT, com quatro zooms, as perguntas que abriam juntas passaram a abrir separadas.
+
+### 2026-12-31 · A alínea clicada, quando a pergunta é lida da imagem
+
+- **Dúvida:** o Dinis perguntou se a IA recebe o sítio do clique quando seguem várias alíneas ou opções. Recebia o nome da alínea («Only part b) is asked»), mas numa pergunta lida da imagem a app não sabia qual era e pedia todas.
+- **Escolha:** a alínea sai da posição das linhas na imagem: a última que começa à altura do clique ou acima. À IA vai o nome da alínea, sem coordenadas, porque o recorte muda de tamanho e um nome não se confunde. Um clique no enunciado comum continua a pedir todas.
+- **Não contam como alíneas:** as opções «a) b) c) d)» de uma escolha múltipla, e as letras de «Associe…» e «Complete o texto…», que são uma só pergunta.
