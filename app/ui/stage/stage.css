@@ -1409,6 +1409,11 @@
   filter: drop-shadow(0 2px 8px rgb(0 0 0 / 45%));
 }
 
+.stage-screen-crop > canvas {
+  display: block;
+  max-width: 100%;
+}
+
 .stage-draft {
   opacity: 0.85;
 }

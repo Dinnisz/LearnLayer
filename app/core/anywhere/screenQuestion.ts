@@ -275,6 +275,48 @@ export function clickedPartLetter(
   return letters.get(mine) ?? null;
 }
 
+/**
+ * The strips of a question's picture that hold the statement and the clicked part, without its sister parts, as shares
+ * of its height: a picture whose reading was set aside showed them all (Calculus 4 ii), live test 2026-12-31). Null
+ * when the lines don't say it plainly: `label` is no part's letter, a part's letter is missing or the parts don't start
+ * together, or something under the last one stands further left than it (a note for all of them).
+ */
+export function partStrips(
+  lines: readonly { text: string; rect: Rect }[],
+  frame: Rect,
+  label: string,
+): { from: number; to: number }[] | null {
+  const wanted = partLetter.exec(label)?.[1];
+  if (wanted === undefined || frame.height <= 0) return null;
+  const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
+  const h = heights[Math.floor(heights.length / 2)] ?? 0;
+  const letters = partLetters(lines);
+  const parts = lines.filter((line) => letters.has(line)).sort((a, b) => a.rect.y - b.rect.y);
+  const order = parts.map((line) => letters.get(line)!);
+  const names = order[0] === "i" ? ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"] : [..."abcdefgh"];
+  if (parts.length < 2 || !order.every((letter, index) => letter === names[index])) return null;
+  const at = order.indexOf(wanted);
+  if (at < 0) return null;
+  // By the end of their mark: «i)» and «ii)» are set to the right, under one another.
+  const left = Math.min(...parts.map((line) => line.rect.x));
+  if (parts.some((line) => line.rect.x - left > 2 * h)) return null;
+  const last = parts[parts.length - 1]!;
+  if (lines.some((line) => line.rect.y > last.rect.y + 0.5 * h && line.rect.x < left - 0.5 * h)) return null;
+  // Cut half way through the white between two lines.
+  const cut = (line: { rect: Rect }) => {
+    const above = lines.filter((other) => other.rect.y + other.rect.height / 2 < line.rect.y);
+    const over = Math.max(frame.y, ...above.map((other) => other.rect.y + other.rect.height));
+    return (Math.min(over, line.rect.y) + line.rect.y) / 2;
+  };
+  const share = (y: number) => Math.min(1, Math.max(0, (y - frame.y) / frame.height));
+  const next = parts[at + 1];
+  const mine = { from: share(cut(parts[at]!)), to: next ? share(cut(next)) : 1 };
+  const statement = { from: 0, to: share(cut(parts[0]!)) };
+  if (mine.to <= mine.from) return null;
+  if (at === 0) return [{ from: 0, to: mine.to }];
+  return statement.to > 0 ? [statement, mine] : [mine];
+}
+
 /** «Qual das seguintes…», «Which of the following…», «Selecione a opção…». */
 const asksToChoose =
   /(?<!\p{L})(?:qua(?:l|is) d[aeo]s?|which (?:of|one)|selecion\p{L}+|assinal\p{L}+|escolh\p{L}+|choose|select|opç\p{L}+|alternativas?)(?!\p{L})/iu;

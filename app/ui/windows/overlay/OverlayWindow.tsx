@@ -13,6 +13,7 @@ import { refreshSafeInsets } from "../../stage/safeArea";
 import {
   anywhereLogEntry,
   examQuestionFromScreen,
+  partStrips,
   ScreenQuestions,
   type ScreenQuestion,
 } from "@core/anywhere/screenQuestion";
@@ -281,6 +282,11 @@ async function sourceFor(
         : null,
     body: bodySize(region?.lines ?? []),
     figureBoxes: region?.figureBoxes ?? [],
+    // Not over a figure: it stands beside the parts and would be cut with them.
+    strips:
+      region && region.crops.length === 1 && !region.hasFigure
+        ? partStrips(region.lines, region.frame, question.label)
+        : null,
     from: region ? onStage(region.frame) : null,
     draft: outcome.transcribes ? draftText(region?.text ?? "", region?.lines ?? [], outcome.found.text) : null,
     transcribes: outcome.transcribes && images.length > 0,

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeProblemSolution } from "../problems/problemSolution";
 import { QuestionSessionRules } from "../problems/questionSession";
-import { clickedPartLetter, examQuestionFromScreen, type ScreenQuestion } from "./screenQuestion";
+import { clickedPartLetter, examQuestionFromScreen, partStrips, type ScreenQuestion } from "./screenQuestion";
 
 const screen = (text: string, focus: string): ScreenQuestion =>
   ({
@@ -137,5 +137,33 @@ describe("the part clicked, from where the lines stand on the picture", () => {
   it("keeps a matching or a fill-in question whole", () => {
     const match = "1.4. Associe cada isótopo da Coluna I a uma característica da Coluna II.\n(a) 16O\n(b) 17O\n(c) 18O";
     expect(examQuestionFromScreen({ ...screen(match, "(b) 17O"), clickedPart: "b" }).label).toBe("1.4");
+  });
+});
+
+describe("the clicked part alone in the picture (Calculus 4 ii), live test 2026-12-31)", () => {
+  const line = (text: string, x: number, y: number) => ({ text, rect: { x, y, width: 300, height: 20 } });
+  const frame = { x: 100, y: 100, width: 600, height: 200 };
+  const calculus = [
+    line("4. Seja g diferenciável", 100, 110),
+    line("G(x) = ∫ g(t)dt", 250, 150),
+    line("i) Justifique que G", 143, 200),
+    line("ii) Determine o polinómio", 139, 230),
+    line("função G.", 162, 255),
+  ];
+
+  it("keeps the statement and the part, without its sisters", () => {
+    expect(partStrips(calculus, frame, "ii)")).toEqual([
+      { from: 0, to: 0.425 },
+      { from: 0.625, to: 1 },
+    ]);
+    expect(partStrips(calculus, frame, "i)")).toEqual([{ from: 0, to: 0.625 }]);
+  });
+
+  it("shows everything when the lines don't say it plainly", () => {
+    expect(partStrips(calculus, frame, "4")).toBeNull();
+    expect(partStrips([...calculus, line("Nota: use g(0) = 1.", 100, 285)], frame, "i)")).toBeNull();
+    expect(partStrips(calculus.slice(0, 3), frame, "i)")).toBeNull();
+    const gap = [line("a) Um", 140, 150), line("c) Três", 140, 200)];
+    expect(partStrips(gap, frame, "a)")).toBeNull();
   });
 });

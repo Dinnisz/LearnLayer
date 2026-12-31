@@ -146,6 +146,8 @@ export interface PictureQuestion {
   body: number;
   /** Where the figures are in the picture, as shares (for a typeset reading's figure blocks). */
   figureBoxes: readonly Rect[];
+  /** The clicked part's strips of the picture (`partStrips`); all of it when absent. */
+  strips?: readonly { from: number; to: number }[] | null;
   /** Where the question was on the screen, in the stage's own pixels: it flies from there. Null: it only fades in. */
   from?: { left: number; top: number; width: number; height: number } | null;
   /** What the stage shows until the model's reading comes: the computer's own reading, typeset; null for bars. */
@@ -4283,6 +4285,8 @@ function ScreenQuestionView({
   // Sized as the PDF's crop is (Stage.init), from the size its body text has on the screen (the Mac took it as 13 pt):
   // 17 pt to read, 14 once the solution is open, giving the work only the room it needs.
   const picture = source.picture;
+  const strips = source.strips ?? [{ from: 0, to: 1 }];
+  const shownShare = strips.reduce((sum, strip) => sum + strip.to - strip.from, 0);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const element = holder.current;
@@ -4299,7 +4303,7 @@ function ScreenQuestionView({
           body: source.body,
           compact,
           fits: width / Math.max(1, picture.width),
-          height: picture.height,
+          height: picture.height * shownShare,
           available,
           panel,
           compactWindow: available <= compactStageHeight,
@@ -4323,13 +4327,21 @@ function ScreenQuestionView({
           columnWidth={width}
         />
       ) : shown.kind === "crop" && picture ? (
-        <InkPicture
-          className="stage-screen-crop"
-          picture={picture}
-          label={source.question.text}
-          width={picture.width * scale}
-          height={picture.height * scale}
-        />
+        <div className="stage-screen-crop">
+          {strips.map((strip) => {
+            const height = (strip.to - strip.from) * picture.height;
+            return (
+              <InkPicture
+                key={strip.from}
+                picture={picture}
+                label={strip === strips[0] ? source.question.text : ""}
+                width={picture.width * scale}
+                height={height * scale}
+                region={{ x: 0, y: strip.from * picture.height, width: picture.width, height }}
+              />
+            );
+          })}
+        </div>
       ) : source.draft ? (
         <div className="stage-typeset stage-draft">
           {source.draft.split("\n").map((line, index) => (

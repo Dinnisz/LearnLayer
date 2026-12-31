@@ -127,7 +127,9 @@ export const Transcriptions = {
    * Where the figure of block `index` is in the picture: the model's box, grown to the whole figure the app found in
    * the ink when the box covers part of it (a circuit was shown without its left side and its base, live test
    * 2026-12-30). Not when another figure of the reading is in the same ink: the model told them apart. A block without
-   * a box takes the figure found in its turn.
+   * a box takes the figure found in its turn. When the reading has one figure and the ink one figure at another
+   * height of the same column, the ink is right: the model gives heights on another scale, and a strip of text was shown (circuit
+   * question 4, live test 2026-12-31).
    */
   figureRect(transcription: QuestionTranscription, index: number, found: readonly Rect[]): Rect | null {
     const figures = transcription.blocks.flatMap((block, at) => (block.type === "figure" ? [at] : []));
@@ -139,6 +141,14 @@ export const Transcriptions = {
       const both = Rects.intersection(a, b);
       return both ? (both.width * both.height) / Math.min(a.width * a.height, b.width * b.height) : 0;
     };
+    const ink = found[0];
+    if (figures.length === 1 && found.length === 1 && ink) {
+      const across = Math.min(box.x + box.width, ink.x + ink.width) - Math.max(box.x, ink.x);
+      const sameColumn = across >= 0.5 * Math.min(box.width, ink.width);
+      const isHigher =
+        box.y < ink.y - 0.02 && box.y + box.height < ink.y + ink.height - Math.max(0.02, 0.2 * ink.height);
+      if (sameColumn && (isHigher || shared(box, ink) < 0.5)) return ink;
+    }
     const others = figures.flatMap((at) => (at === index ? [] : [Transcriptions.rect(transcription.blocks[at]!)]));
     return found
       .filter((ink) => shared(box, ink) >= 0.5 && !others.some((other) => other && shared(other, ink) > 0.1))
