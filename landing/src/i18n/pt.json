@@ -757,6 +757,7 @@
     "mobile": "Estás no telemóvel. O LearnLayer instala-se no computador: envia este link para ti e abre-o lá.",
     "started": "A transferência começou. Se não começar,",
     "startedLink": "carrega aqui",
+    "store": "Na Microsoft Store",
     "requirementsTitle": "Requisitos",
     "installTitle": "Instalar",
     "windows": {
@@ -767,11 +768,10 @@
         "Ligação à internet para as explicações"
       ],
       "install": [
-        "Abre o ficheiro LearnLayer-Windows-Setup.exe que descarregaste.",
-        "Se aparecer «O Windows protegeu o PC», carrega em «Mais informações» e depois em «Executar mesmo assim».",
-        "Segue o instalador e abre o LearnLayer. Entra com a tua conta."
+        "Na página da Microsoft Store, carrega no botão para transferir e instalar.",
+        "Abre o LearnLayer e entra com a tua conta."
       ],
-      "warning": "O instalador ainda não tem assinatura digital, por isso o Windows mostra este aviso. É seguro continuar."
+      "warning": "A app foi verificada pela Microsoft e atualiza-se pela Store."
     },
     "mac": {
       "name": "Mac",

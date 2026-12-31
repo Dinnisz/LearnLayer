@@ -1,14 +1,16 @@
-// Where the installers live. The one place to change when they move (for example to getlearnlayer.com/download/...).
+// Where the app is downloaded from. The one place to change when that moves.
 //
-// Today: the latest GitHub release of the public Dinnisz/LearnLayer-releases (installers only; the code repository
+// Windows: the Microsoft Store, which signs and updates the app (the direct installer has no signature, so Windows warns).
+// Mac: the latest GitHub release of the public Dinnisz/LearnLayer-releases (installers only; the code repository
 // Dinnisz/LearnLayer is private), published by Dinnisz/LearnLayer's .github/workflows/release.yml.
 // The file names never change between versions, so "latest/download/<file>" always serves the newest build.
 const releases = 'https://github.com/Dinnisz/LearnLayer-releases/releases';
 
 export const downloads = {
   windows: {
-    url: `${releases}/latest/download/LearnLayer-Windows-Setup.exe`,
-    file: 'LearnLayer-Windows-Setup.exe',
+    url: 'https://apps.microsoft.com/detail/9PDJ0SD7V58N',
+    /** No file of ours: the button opens the Store page. */
+    file: null,
   },
   mac: {
     url: `${releases}/latest/download/LearnLayer-Mac.dmg`,
