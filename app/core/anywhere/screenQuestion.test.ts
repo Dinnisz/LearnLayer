@@ -89,6 +89,22 @@ describe("the part clicked, from where the lines stand on the picture", () => {
     expect(examQuestionFromScreen({ ...screen(text, ""), clickedPart: null }).label).toBe("5");
   });
 
+  it("is still known when its letter was misread", () => {
+    // Preview at one zoom: «b)» came out of the picture as «•)», and the click on it was solved as a).
+    const misread = lines.map((line) => ({ ...line, text: line.text.replace("b)", "•)") }));
+    expect(clickedPartLetter(misread, { x: 100, y: 168 })).toBe("b");
+    expect(clickedPartLetter(misread, { x: 100, y: 138 })).toBe("a");
+    // With another part missing beside it, the order doesn't say which one it is.
+    const unsure = misread.filter((line) => !line.text.startsWith("c)"));
+    expect(clickedPartLetter(unsure, { x: 100, y: 168 })).toBe("a");
+    // The app's own text under the pointer is that part alone: it says it better than the picture.
+    const text =
+      "Problema 5\nConsidere o circuito.\na) Indique o número de nós. b) Determine a resistência. c) Calcule Vab.";
+    const focus = "b) Determine a resistência.";
+    expect(examQuestionFromScreen({ ...screen(text, focus), clickedPart: "a" }).label).toBe("b)");
+    expect(examQuestionFromScreen({ ...screen(text, focus), clickedPart: null }).label).toBe("b)");
+  });
+
   it("is found inside a text that lost its line breaks", () => {
     // A scanned page in Preview: its text comes joined by spaces, and the click on b) was solved as a).
     const text =
@@ -101,6 +117,7 @@ describe("the part clicked, from where the lines stand on the picture", () => {
     // Only a) starts a line, the others don't.
     const half = text.replace(" a) Indique", "\na) Indique");
     expect(examQuestionFromScreen({ ...screen(half, half), clickedPart: "b" }).label).toBe("b)");
+    expect(examQuestionFromScreen({ ...screen(half, half), clickedPart: "a" }).groupLabels).toHaveLength(4);
     // On the statement, as before; and options in one line are still options.
     expect(examQuestionFromScreen({ ...screen(text, text), clickedPart: null }).groupLabels).toEqual(["Q"]);
     const options = "3. Qual das seguintes é a aceleração? a) 2 m/s² b) 3 m/s² c) 4 m/s² d) 5 m/s²";

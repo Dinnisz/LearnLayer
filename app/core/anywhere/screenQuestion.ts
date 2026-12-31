@@ -218,6 +218,41 @@ function decimalItems(text: string, top: string): { label: string; location: num
 /** A part's letter at the start of a line: "b" for «b) Determine…», «(b) …». */
 const partLetter = new RegExp("^\\s*\\(?([a-h]|" + romanSubPattern + ")\\)(?:\\s|$)", "u");
 
+/** A part's mark whose letter came out as another sign: «•) Determine…» for «b) Determine…». */
+const unreadLetter = /^\s*\(?[^\p{L}\p{N}\s()]\)\s/u;
+
+/**
+ * Each line's part letter; one that was misread is the letter missing between the parts above and below it («a)»,
+ * «•)», «c)»), or null when the order doesn't say.
+ */
+function partLetters(lines: readonly { text: string; rect: Rect }[]): Map<{ text: string; rect: Rect }, string> {
+  const marks = lines
+    .filter((line) => partLetter.test(line.text) || unreadLetter.test(line.text))
+    .sort((a, b) => a.rect.y - b.rect.y);
+  const letters = new Map<{ text: string; rect: Rect }, string>();
+  marks.forEach((line, index) => {
+    const read = partLetter.exec(line.text)?.[1];
+    if (read !== undefined) {
+      letters.set(line, read);
+      return;
+    }
+    const before = marks[index - 1];
+    const above = before ? letters.get(before) : undefined;
+    const after = marks[index + 1];
+    const below = after ? partLetter.exec(after.text)?.[1] : undefined;
+    const missing = above?.length === 1 ? String.fromCharCode(above.charCodeAt(0) + 1) : null;
+    if (missing === null || !/^[b-h]$/u.test(missing)) return;
+    if (below === undefined || below === String.fromCharCode(missing.charCodeAt(0) + 1)) letters.set(line, missing);
+  });
+  return letters;
+}
+
+/** The part a text is, when it is one part alone («b) Determine…»): what the app says stands under the pointer. */
+function lonePartLetter(focus: string): string | null {
+  const letter = partLetter.exec(focus)?.[1] ?? null;
+  return letter !== null && inlineParts(focus).length < 2 && partLabels(focus).length < 2 ? letter : null;
+}
+
 /**
  * The letter of the part under `point`: the last one that starts at its height or above it, in the clicked question's
  * own lines. Null over the first part (the statement they share), so the whole question is asked.
@@ -228,15 +263,16 @@ export function clickedPartLetter(
 ): string | null {
   const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
   const h = heights[Math.floor(heights.length / 2)] ?? 0;
+  const letters = partLetters(lines);
   const above = lines
-    .filter((line) => partLetter.test(line.text) && line.rect.y <= point.y + 0.3 * h)
+    .filter((line) => letters.has(line) && line.rect.y <= point.y + 0.3 * h)
     .sort((a, b) => a.rect.y - b.rect.y);
   const last = above[above.length - 1];
   if (!last) return null;
   // Parts side by side on one row («a) … b) …», read as two lines): the one the click is in, by its left edge.
   const row = above.filter((line) => Math.abs(line.rect.y - last.rect.y) < 0.6 * h).sort((a, b) => a.rect.x - b.rect.x);
   const mine = row.filter((line) => line.rect.x <= point.x + h).pop() ?? row[0]!;
-  return partLetter.exec(mine.text)?.[1] ?? null;
+  return letters.get(mine) ?? null;
 }
 
 /** «Qual das seguintes…», «Which of the following…», «Selecione a opção…». */
@@ -277,10 +313,12 @@ export function examQuestionFromScreen(screen: ScreenQuestion): ExamQuestion {
   // «2», and the model's part «2», the definition of f, was shown as its answer (Dinis, 2026-11-25).
   const atLineStarts = partLabels(text);
   const bare = (part: { label: string }) => part.label.replace(/[()]/gu, "");
-  // The clicked part's letter, seen on the picture, that starts no line of the text: the letters inside its lines.
-  const seen = screen.clickedPart ?? null;
-  const inline = seen !== null && !atLineStarts.some((part) => bare(part) === seen) ? inlineParts(text) : [];
-  const letters = inline.some((part) => bare(part) === seen) ? inline : atLineStarts;
+  // The clicked part's letter: the app's own words under the pointer when they are one part, else as seen on the
+  // picture. The letters inside the lines count when more parts are found there.
+  const seen = lonePartLetter(normalizeText(screen.focus).trim()) ?? screen.clickedPart ?? null;
+  const inline = seen !== null ? inlineParts(text) : [];
+  const letters =
+    inline.length > atLineStarts.length && inline.some((part) => bare(part) === seen) ? inline : atLineStarts;
   const lettered = areAnswerOptions(text, letters) ? [] : letters;
   const parts = lettered.length > 0 ? lettered : decimalItems(text, top);
   let label = top;
