@@ -622,7 +622,7 @@ export default function MetaphorCanvas({
             ((row.id === "mass" && action === "heavier") ||
               (row.id !== "lens" &&
                 !["road", "tap", "drain", "pump", "narrow1", "narrow2", "mass", "left"].includes(row.id)))
-              ? row.text.split(" · ")[0].split(" = ")[0]
+              ? row.text.split(" · ")[0].split(/ [=≈] /)[0]
               : row.id === "angleArc" && reading
                 ? row.text.split(" · ")[0] + " · " + reading
                 : row.text;
@@ -812,7 +812,7 @@ export default function MetaphorCanvas({
           mistake={mistake}
           progress={pageProgress}
           u={easeInOut(from + (to - from) * pageProgress)}
-          cast={map.slice(0, 3).map((row) => ({ id: row.id, text: row.text.split(" · ")[0].split(" = ")[0] }))}
+          cast={map.slice(0, 3).map((row) => ({ id: row.id, text: row.text.split(" · ")[0].split(/ [=≈] /)[0] }))}
         />
       )}
       {fallback ? (

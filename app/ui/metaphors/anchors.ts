@@ -109,7 +109,11 @@ export function labels(
           t(m.thingKey) +
           " ↔ " +
           t(m.conceptKey) +
-          (m.param && symbols[m.param] ? " " + symbols[m.param] + (val ? " = " + val : "") : val ? " · " + val : ""),
+          (m.param && symbols[m.param]
+            ? " " + symbols[m.param] + (val ? (val.startsWith("≈") ? " " : " = ") + val : "")
+            : val
+              ? " · " + val
+              : ""),
         priority: id === focus ? 3 : val ? 2 : m.param ? 1 : 0,
       },
     ];

@@ -42,6 +42,6 @@ Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (
 
 ### 2026-12-31 · Verificação da 0.1.5 na app aberta
 
-Geografia 1.3 (0,0144 USD) e a alínea b) do problema 5 de circuitos (0,0129 USD), as duas com o Gemini, e três leituras rápidas que não registam o custo (até 0,01 USD). Depois das correções, a alínea b) outra vez, agora resolvida como b) (0,0139 USD, mais uma leitura rápida). Nos últimos testes antes de publicar, 10 perguntas, só a leitura rápida (menos de 0,02 USD). Total até 0,08 USD.
+Geografia 1.3 (0,0144 USD) e a alínea b) do problema 5 de circuitos (0,0129 USD), as duas com o Gemini, e três leituras rápidas que não registam o custo (até 0,01 USD). Depois das correções, a alínea b) outra vez, agora resolvida como b) (0,0139 USD, mais uma leitura rápida). Nos últimos testes antes de publicar, 10 perguntas, só a leitura rápida (menos de 0,02 USD). Depois da correção repeti 3, também só com a leitura rápida (menos de 0,01 USD, dentro da mesma estimativa). Total até 0,08 USD.
 
 **Total estimado do projeto: ~1,89 USD**, dentro do limite de 3 USD.
