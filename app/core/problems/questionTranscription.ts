@@ -55,9 +55,12 @@ export function decodeBlock(value: unknown): TranscriptionBlock {
     Array.isArray(record["box"]) && record["box"].every((item) => typeof item === "number") ? record["box"] : null;
   const type = (optionalString(record["type"]) ?? "text").toLowerCase();
   const text = optionalString(record["text"]);
+  const formula = type === "formula" && text !== null ? formulaWithoutDelimiters(text) : text;
+  // Several formulas with words between them, each in its own `$…$` («i) $a$, ii) $b$»), are a line of text.
+  const isLine = type === "formula" && formula !== null && /^(?:[^$]*\$[^$]+\$)+[^$]*$/u.test(formula);
   return {
-    type,
-    text: type === "formula" && text !== null ? formulaWithoutDelimiters(text) : text,
+    type: isLine ? "text" : type,
+    text: formula,
     box: box as number[] | null,
     caption: optionalString(record["caption"]),
   };
@@ -160,8 +163,11 @@ export const Transcriptions = {
       .join("\n");
   },
 
+  /** The numbers in a text, an exponent or index written as «³» or «₂» among them, as in `x^{3}` («12x³ − 5x³» read by
+   * the computer as «12x3 - 5x3» was set aside as if every 3 were lost: SAT question 3, live test 2026-12-31). */
   numbers(text: string): string[] {
-    return [...text.matchAll(numberPattern)].map((match) => match[0].replaceAll(",", "."));
+    const plain = text.replace(/[⁰¹²³⁴-⁹₀-₉]+/gu, (digits) => ` ${digits.normalize("NFKC")} `);
+    return [...plain.matchAll(numberPattern)].map((match) => match[0].replaceAll(",", "."));
   },
 
   /**
@@ -261,6 +267,32 @@ export const Transcriptions = {
     return labels.size === 1 && labels.has(part);
   },
 
+  /**
+   * A line of maths the computer read in the picture and the reading has nothing of: the model left the formula out
+   * and wrote the words round it alone («…o valor do integral», with no integral: Calculus question 3, live test
+   * 2026-12-31). The computer reads formulas badly, so only a line with almost no pair of characters in common counts,
+   * and none when the reading has a figure (its labels are lines too) or already has a formula of its own.
+   */
+  missesFormula(transcription: QuestionTranscription, reading: string): boolean {
+    if (transcription.blocks.some((block) => block.type !== "text")) return false;
+    const bare = (text: string) =>
+      text
+        .replace(/\\(?:operatorname|mathrm|mathbb|text|left|right|frac|sqrt|quad|begin|end)(?![A-Za-z])/gu, " ")
+        .normalize("NFKD")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, "");
+    const shown = bare(texts(transcription));
+    return reading.split("\n").some((line) => {
+      // Prose, an option and a label are not a formula's line, nor is a word cut at the window's edge.
+      if (/\p{L}{4,}/u.test(line) || optionPattern.test(line) || !/[^\p{L}\s]/u.test(line)) return false;
+      if (/^\s*(?:\d{1,2}|\(?[\d.,]+\)?|[★*✱]?\s*\d[\d.]*\(?\S*)\s*$/u.test(line)) return false;
+      const letters = bare(line);
+      if (letters.length < 2) return false;
+      const pairs = Array.from({ length: letters.length - 1 }, (_, at) => letters.slice(at, at + 2));
+      return pairs.filter((pair) => shown.includes(pair)).length / pairs.length < 0.3;
+    });
+  },
+
   /** Which check a reading fails, said for a log; null when it may be shown. `reading` is the text whose numbers it
    * must keep (null: no such check). */
   rejection(transcription: QuestionTranscription, part: string | null, reading: string | null): string | null {
@@ -272,6 +304,7 @@ export const Transcriptions = {
       const labels = [...Transcriptions.partLabels(transcription)].sort().join(", ");
       return `isOf(part: ${part ?? "-"}), labels [${labels}]`;
     }
+    if (reading !== null && Transcriptions.missesFormula(transcription, reading)) return "missesFormula";
     if (reading !== null) {
       const dropped = Transcriptions.droppedExponent(transcription, reading);
       if (dropped !== null) return `droppedExponent ${dropped}`;

@@ -94,6 +94,47 @@ describe("an item's label read from a picture", () => {
   });
 });
 
+describe("a number in a grey pill, its end read as one more character", () => {
+  it("still opens its own item", () => {
+    for (const end of ["", ")", "]", ".", " ]"]) {
+      expect(QuestionBand.anyPart(`* 9.(AE2023)${end}`)).toBe("9.(AE2023)");
+    }
+    expect(QuestionBand.anyPart("* 2.1.)")).toBe("2.1");
+    expect(QuestionBand.label("* 1.)")).toBe("1.");
+    expect(QuestionBand.anyPart("O item 9.(AE2023) integra-se nas Aprendizagens")).toBeNull();
+    expect(QuestionBand.label("1.5 m")).toBeNull();
+  });
+});
+
+describe("a SAT question whose neighbour's number was not read", () => {
+  const upper = [
+    line("3", 40, 40, 8),
+    line("Which expression is equivalent to 12x3 - 5x3?", 60, 70, 300),
+    line("A) 7x6", 60, 110, 60),
+    line("B) 17x3", 60, 145, 60),
+    line("C) 7x3", 60, 180, 60),
+  ];
+  const lower = [
+    line("x + y = 18", 160, 400, 80),
+    line("What is the solution (x, y) to the given system?", 60, 460, 300),
+    line("A) (15, 3)", 60, 520, 60),
+  ];
+
+  it("ends with its four options", () => {
+    const lines = [...upper, line("D) 17x6", 60, 215, 60), ...lower];
+    const band = QuestionBand.selectBare(lines, { x: 100, y: 75 });
+    expect(band?.label).toBe("3");
+    expect(band?.text).toContain("D) 17x6");
+    expect(band?.text).not.toContain("x + y = 18");
+    expect(QuestionBand.selectBare(lines, { x: 100, y: 465 })).toBeNull();
+  });
+
+  it("is not cut where its last option was not read", () => {
+    const lines = [...upper, line("23", 80, 270, 20), ...lower];
+    expect(QuestionBand.selectBare(lines, { x: 100, y: 75 })?.text).toContain("23");
+  });
+});
+
 describe("a scanned page in a PDF reader", () => {
   it("is transcribed from its picture, whatever text the reader exposes", () => {
     const lines = [

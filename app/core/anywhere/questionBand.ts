@@ -46,14 +46,15 @@ const { minX, maxX, minY, maxY, midY } = Rects;
 /** "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)", "Exercício 4". A table row "Questão 1 2 3 4" is not one, and
  * "2.5 m" or "1.1." are not either. */
 const labelPattern =
-  /^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(?:\d{1,2}\b|[Il]\b|\|)(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[.)](?=\s|$))/du;
+  /^\s*(?:[*★✱•▪■]\s*)?((?:Questão|Questao|QUESTÃO|QUESTAO|Pergunta|PERGUNTA|Exercício|Exercicio|Problema|Question|Exercise|Problem)\s+(?:\d{1,2}\b|[Il]\b|\|)(?![ \t]+\d{1,2}(?:[ \t]|$))(?![.,]\d)|(?:[IVX]+|[Il1]{1,3})\.\s?\d+\)|\(?[1-9]\d?[.)](?=[)\]}|]?(?:\s|$)))/du;
 
 /** A numbered part of question N: "2.1.", "★ 2.2)", or one of two alternative items, "5.(AE2018)". It needs the
  * closing dot or parenthesis, so a measure ("2.5 m") is not one, and never a zero in front ("0.45." is an option's
  * value). The year of an alternative item is read loosely, as is the star before it: a picture's "9.(AE2023)" came as
- * "9.(AE2023]", and the item was opened together with the one above it (live test 2026-12-30). */
+ * "9.(AE2023]", and the item was opened together with the one above it (live test 2026-12-30). The end of the grey
+ * pill drawn behind an IAVE number is read as one more character: "9.(AE2023)]", "2.1.)" (2026-12-31). */
 const partPattern =
-  /^\s*(?:[^\p{L}\p{N}\s(]\s*)?([1-9]\d?)\.(?:(\d{1,2})(?:\.|\))|\s?[([{]\s?A[EF]\s?([\dO]{4})\s?[)\]}|lIJ]?)(?=\s|$)/du;
+  /^\s*(?:[^\p{L}\p{N}\s(]\s*)?([1-9]\d?)\.(?:(\d{1,2})(?:\.|\))[)\]}|]?|\s?[([{]\s?A[EF]\s?([\dO]{4})\s?[)\]}|lIJ.,]{0,2})(?=\s|$)/du;
 
 const sectionPattern =
   /^\s*(?:GRUPO|Grupo|Group|GROUP|PARTE|Parte|Part|PART|Section|SECTION|Secção|Seccao|SECÇÃO|SECCAO)\s+(?:[IVX]+|[A-D]|\d{1,2})\b/u;
@@ -181,7 +182,38 @@ export const QuestionBand = {
         .map((line) => line.text),
     );
     if (numbers.size === 0) return null;
-    return selectWith(column, point, (text) => (numbers.has(text) ? QuestionBand.bareNumber(text) : null));
+    const band = selectWith(column, point, (text) => (numbers.has(text) ? QuestionBand.bareNumber(text) : null));
+    const over = band && band.end === null ? afterOptions(column, band, h) : null;
+    if (!band || over === null) return band;
+    // The next question's number was not read (white on black, at a small zoom): this one ends with its options, and
+    // a click under them is on a question whose number is unknown.
+    if (point.y > over) return null;
+    const inside = band.lines.filter((index) => midY(column[index]!.rect) < over);
+    return {
+      ...band,
+      lines: inside,
+      end: over,
+      text: QuestionBand.readingOrder(
+        inside.map((index) => column[index]!),
+        h,
+      ),
+      frame: inside.reduce<Rect | null>((sum, index) => Rects.union(sum, column[index]!.rect), null),
+    };
+  },
+
+  /**
+   * On a column whose question numbers were not read (a SAT's, white on black, at a small zoom), what lies between two
+   * lists of options: the clicked question is there. Null when no list ends above or below the point.
+   */
+  betweenOptions(
+    column: readonly BandLine[],
+    point: { x: number; y: number },
+  ): { from: number | null; to: number | null } | null {
+    const ordered = [...column].sort((a, b) => minY(a.rect) - minY(b.rect));
+    const ends = optionListEnds(ordered, QuestionBand.lineHeight(column));
+    const from = ends.filter((y) => y <= point.y).pop() ?? null;
+    const to = ends.find((y) => y > point.y) ?? null;
+    return from === null && to === null ? null : { from, to };
   },
 
   /** The largest share of the page one question may take before the span is distrusted. */
@@ -319,6 +351,40 @@ function listStem(
     reachedStatement = true;
   }
   return stem.reverse();
+}
+
+/** Where a question's list of options (A to D, all read, in order) is over and other text begins after a gap; null when the
+ * text goes on to the band's end without one. */
+function afterOptions(lines: readonly BandLine[], band: Band, h: number): number | null {
+  return (
+    optionListEnds(
+      band.lines.map((index) => lines[index]!),
+      h,
+    )[0] ?? null
+  );
+}
+
+/** Under each list of options (A to D, all read, in order) that other text follows after a gap, top to bottom. */
+function optionListEnds(ordered: readonly BandLine[], h: number): number[] {
+  const ends: number[] = [];
+  let expected = 0;
+  // The bottom of what was read so far: an option can go on under its letter (a table, a second line).
+  let bottom = -Infinity;
+  for (const { text, rect } of ordered) {
+    if (expected >= 4 && minY(rect) - bottom > 3 * h) {
+      ends.push(bottom + 1.2 * h);
+      expected = 0;
+    }
+    bottom = Math.max(bottom, maxY(rect));
+    const letter = QuestionBand.isOption(text)
+      ? text
+          .replace(/^\s*\(?/u, "")[0]!
+          .toUpperCase()
+          .charCodeAt(0) - 65
+      : null;
+    if (letter !== null && letter === expected) expected += 1;
+  }
+  return ends;
 }
 
 function selectWith(

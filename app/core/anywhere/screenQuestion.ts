@@ -22,6 +22,8 @@ export interface ScreenQuestion {
   method: string;
   /** The text right under the pointer, to tell which part ("b)") was clicked. */
   focus: string;
+  /** The letter of the part clicked ("b", "ii"), seen where the lines stand on the picture; null when it is not known. */
+  clickedPart?: string | null;
 }
 
 /** What `trimmed` needs of the region found on the picture. */
@@ -30,6 +32,7 @@ export interface RegionLabel {
   part: string | null;
   hasFigure: boolean;
   text: string;
+  cut?: boolean;
 }
 
 /** The start of a whole question: "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)". */
@@ -118,6 +121,14 @@ export const ScreenQuestions = {
       const pageSized = characterCount(kept) > Math.max(600, characterCount(region.text) * 2);
       if (pageSized || (leading !== null && leading !== regionNumber)) kept = region.text;
     }
+    // Told apart by bare numbers or lists of options (a SAT page): nothing in the text says where the question ends, so
+    // a text well longer than the region's holds its neighbours too.
+    if (
+      region.cut === true &&
+      characterCount(region.text) >= 12 &&
+      characterCount(kept) > 1.25 * characterCount(region.text) + 12
+    )
+      kept = region.text;
     if (region.part !== null) kept = ScreenQuestions.keepingPart(region.part, kept);
     return {
       text: kept,
@@ -127,6 +138,7 @@ export const ScreenQuestions = {
       hasImage: read.hasImage || region.hasFigure,
       method: read.method + "+region",
       focus: read.focus,
+      clickedPart: read.clickedPart ?? null,
     };
   },
 
@@ -187,6 +199,52 @@ function decimalItems(text: string, top: string): { label: string; location: num
   }));
 }
 
+/** A part's letter at the start of a line: "b" for «b) Determine…», «(b) …». */
+const partLetter = new RegExp("^\\s*\\(?([a-h]|" + romanSubPattern + ")\\)(?:\\s|$)", "u");
+
+/**
+ * The letter of the part under `point`: the last one that starts at its height or above it, in the clicked question's
+ * own lines. Null over the first part (the statement they share), so the whole question is asked.
+ */
+export function clickedPartLetter(
+  lines: readonly { text: string; rect: Rect }[],
+  point: { x: number; y: number },
+): string | null {
+  const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
+  const h = heights[Math.floor(heights.length / 2)] ?? 0;
+  const above = lines
+    .filter((line) => partLetter.test(line.text) && line.rect.y <= point.y + 0.3 * h)
+    .sort((a, b) => a.rect.y - b.rect.y);
+  const last = above[above.length - 1];
+  if (!last) return null;
+  // Parts side by side on one row («a) … b) …», read as two lines): the one the click is in, by its left edge.
+  const row = above.filter((line) => Math.abs(line.rect.y - last.rect.y) < 0.6 * h).sort((a, b) => a.rect.x - b.rect.x);
+  const mine = row.filter((line) => line.rect.x <= point.x + h).pop() ?? row[0]!;
+  return partLetter.exec(mine.text)?.[1] ?? null;
+}
+
+/** «Qual das seguintes…», «Which of the following…», «Selecione a opção…». */
+const asksToChoose =
+  /(?<!\p{L})(?:qua(?:l|is) d[aeo]s?|which (?:of|one)|selecion\p{L}+|assinal\p{L}+|escolh\p{L}+|choose|select|opç\p{L}+|alternativas?)(?!\p{L})/iu;
+
+/** «Associe cada…», «Complete o texto…», «para cada letra»: its letters are blanks or a column's rows, one question. */
+const answeredTogether =
+  /(?<!\p{L})(?:associe|complete|preencha|faça corresponder|para cada (?:letra|espaço)|cada letra corresponde|coluna i|match each|fill in)(?!\p{L})/iu;
+
+/** Lettered lines that are the answers to choose from («a) 3 m/s»), not parts to solve: short, one line each, under a
+ * statement that asks to choose. */
+function areAnswerOptions(text: string, parts: readonly { label: string; location: number }[]): boolean {
+  if (parts.length < 3 || parts.length > 5) return false;
+  if (!parts.every((part, index) => part.label.replace(/[()]/gu, "") === "abcde"[index])) return false;
+  const statement = text.slice(0, parts[0]!.location);
+  // «Qual é a aceleração?» over four short lines asks to choose too.
+  if (!asksToChoose.test(statement) && !(parts.length >= 4 && statement.trim().endsWith("?"))) return false;
+  return parts.every((part, index) => {
+    const body = text.slice(part.location, parts[index + 1]?.location ?? text.length).trim();
+    return characterCount(body) <= 90 && !body.includes("\n") && !body.endsWith("?");
+  });
+}
+
 function leadingLabel(text: string): string | null {
   const match = leadingLabelPattern.exec(text);
   if (!match) return null;
@@ -201,13 +259,19 @@ export function examQuestionFromScreen(screen: ScreenQuestion): ExamQuestion {
   // Its parts ("a)", "b)"…, or a group's numbered items «2.1.», «2.2.»), and the one under the pointer: that is the part
   // to work on, with the rest as context. Without the numbered items, MatA 2026 2.1 read from the screen kept the label
   // «2», and the model's part «2», the definition of f, was shown as its answer (Dinis, 2026-11-25).
-  const lettered = partLabels(text);
+  const letters = partLabels(text);
+  const lettered = areAnswerOptions(text, letters) ? [] : letters;
   const parts = lettered.length > 0 ? lettered : decimalItems(text, top);
   let label = top;
-  if (parts.length > 0) {
+  if (parts.length > 0 && !(parts === lettered && answeredTogether.test(text))) {
+    // Where the click fell on the picture says it best: the app's own focus can be the whole block, or nothing.
+    const letter = parts === lettered && parts.length > 1 ? (screen.clickedPart ?? null) : null;
+    const clicked = letter === null ? [] : parts.filter((part) => part.label.replace(/[()]/gu, "") === letter);
     const focus = normalizeText(screen.focus).trim();
     const at = focus === "" ? -1 : text.indexOf(Array.from(focus).slice(0, 60).join(""));
-    if (at >= 0) {
+    if (clicked.length === 1) {
+      label = clicked[0]!.label;
+    } else if (at >= 0) {
       let found: { label: string } | undefined;
       for (const part of parts) if (part.location <= at) found = part;
       if (found) label = found.label;

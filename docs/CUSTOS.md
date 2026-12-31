@@ -27,7 +27,9 @@ Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (
 | 2026-12-22 | Analogias 3D, 90 cenas | Aulas reais com e sem resolução, perguntas novas, voz de 54 frases e repetição com o guião v18 | DeepSeek, Haiku, Sonnet, Gemini TTS | ~0,93 (estimativa) | por somar |
 | 2026-12-24 | Mudar a resolução (PR 121) | Direto à OpenRouter, com as regras do Worker copiadas de `backend/src/routing.ts` (o Dinis autorizou, porque o Worker de teste recusava tudo com 1102): 4 resoluções, cerca de 40 decisões do Haiku, 9 resoluções novas e 7 passos reescritos | Haiku, Gemini, 3 vezes o Sonnet | 0,138 (medido) | por somar |
 | 2026-12-24 | Analogias 3D, quando aparecem | 12 resoluções e 12 lições reais pelo Worker de teste, sem voz | Gemini Flash e outros da rota; DeepSeek nas lições | 0,055 nas resoluções (medido); lições não medidas (estimativa: alguns cêntimos) | por somar |
-| 2026-12-30 | Transcrições na app aberta, com páginas em imagem | 1 resolução (Filosofia 714, 3) e 15 pedidos de leitura rápida (7 com resposta, 8 desistências aos 6 s) pelo Worker de teste | Gemini Flash na resolução; Haiku na leitura rápida | 0,0115 na resolução (medido); leituras não medidas (estimativa: até 0,04) | por somar |
+| 2026-12-30 | Transcrições na app aberta, com páginas em imagem | 1 resolução (Filosofia 714, 3) e 15 pedidos de leitura rápida (7 com resposta, 8 desistências aos 6 s) pelo Worker de teste | Gemini Flash na resolução; Haiku na leitura rápida | 0,0115 na resolução (medido); leituras não medidas (estimativa: até 0,04) | ~1,73 |
+| 2026-12-31 | Segunda ronda na app aberta: tamanho da prévia e as correções do dia 30 | 26 pedidos de leitura rápida (21 com resposta, 5 desistências) pelo Worker de teste | Haiku | não medido (estimativa: até 0,07) | ~1,80 |
+| 2026-12-31 | Confirmação do GCSE 5, SAT 3 e SAT 1 na app aberta | cerca de 3 leituras rápidas, duas delas com desistência | Haiku | não medido (estimativa: até 0,01) | ~1,81 |
 
 **Teste de 2026-11-24 em detalhe** (os tempos contam desde o pedido; «resposta» é a primeira palavra da resposta):
 
@@ -38,4 +40,4 @@ Nota (2026-11-20): a app não guarda um registo local do custo de cada chamada (
 | MatA 2026, 11 (complexos) | claude-haiku-5.5 | 0,0021 | 11,8 s | 11,8 s | 17,9 s | **não**: leu 2e^{i(−5π/6)} como 2e^{i5π/6}, w = 1 | sim (`StepAlgebra`). A 1.ª tentativa do Sonnet falhou; a 2.ª deu a resposta certa (0,0368) |
 | MatA 2026, 9 (AE2023), bissecção | claude-haiku-5.5 | 0,0026 | 18,0 s | 18,1 s | 23,5 s | sim, x ≈ 1,35 | não |
 
-**Total estimado do projeto: ~1,68 USD**, dentro do limite de 3 USD.
+**Total estimado do projeto: ~1,81 USD**, dentro do limite de 3 USD.

@@ -135,6 +135,28 @@ export function withLatexEscapesRepaired(text: string): string {
   return text.replace(latexEscape, "\\\\$1");
 }
 
+/** A subscript or a power written as code in the prose («a tensão V_[ab]», «12x^3»), as maths: outside `$` it would be
+ * shown with its brackets or its caret (circuit question 5 and SAT question 3, live tests of 2026-12-30 and 31). */
+export function withScriptsTypeset(text: string): string {
+  return text
+    .split("$")
+    .map((piece, index) =>
+      index % 2 === 1
+        ? piece
+        : piece
+            .replace(
+              /(?<![\p{L}\p{N}_])(\p{L})_(?:\[([\p{L}\p{N}]{1,4})\]|\{([\p{L}\p{N}]{1,4})\})/gu,
+              (_, letter: string, square?: string, curly?: string) => `\u0000${letter}_{${square ?? curly}}\u0000`,
+            )
+            .replace(
+              /(?<![\p{L}\p{N}_^\\])(\d*\p{L}|\d+)\^(?:\{([^{}$^]{1,8})\}|([-−]?\d{1,3}|\p{L}))(?![\p{L}\p{N}^])/gu,
+              (_, base: string, braced?: string, plain?: string) => `\u0000${base}^{${braced ?? plain}}\u0000`,
+            ),
+    )
+    .join("$")
+    .replaceAll("\u0000", "$");
+}
+
 /** The blocks from the reply: `{"question": [...]}`, or the bare array a model sometimes writes instead; boxes
  * brought to the app's shares. */
 export function transcriptionFromContent(content: string): QuestionTranscription | null {
@@ -167,6 +189,9 @@ export function transcriptionFromContent(content: string): QuestionTranscription
     if (block.type === "text" && latex && !latex.includes("$") && /\\[A-Za-z]+/u.test(latex) && isOnlyLatex(latex)) {
       block.text = "$" + latex + "$";
     }
+    // Not where a command stands outside `$`: that is LaTeX the check on what can be typeset looks at.
+    if (block.type === "text" && block.text && !/\\[A-Za-z]/u.test(block.text.replace(/\$[^$]*\$/gu, "")))
+      block.text = withScriptsTypeset(block.text);
   }
   return { blocks };
 }
@@ -243,19 +268,30 @@ export class FastTranscriptionReader {
     if (this.failed.has(key) || (ahead && this.failedAhead.has(key))) return null;
     try {
       return await this.services.cache.script(key, async () => {
-        const content = await this.reply(images);
-        const found = transcriptionFromContent(content);
-        if (!found || !this.isKeepable(found)) {
+        const now = this.services.now ?? seconds;
+        const start = now();
+        let left: number = Prompt.readingLimit;
+        // A reply with nothing in it is asked for once more in the time left (17 of the 30 readings set aside on
+        // Dinis's Mac until 2026-12-31 had no words in any block); a page read ahead waits for its click.
+        for (let round = 0; ; round += 1) {
+          const content = await this.reply(images, left);
+          const found = transcriptionFromContent(content);
+          if (found && this.isKeepable(found)) return found;
           // Why, for the timings' log: the check's name and, for maths that can't be drawn, only its commands.
           const math = found ? (this.services.untypesetMath?.(found) ?? null) : null;
           const commands = [...new Set((math ?? "").match(/\\[A-Za-z]+/g) ?? [])].join(" ");
           const why = math !== null ? (this.services.typesetError?.(math) ?? "") : "";
           this.services.setAside?.(
-            !found ? "unreadable" : math !== null ? `untypesetMath ${commands} ${why}`.trim() : "isUsable",
+            !found
+              ? `unreadable, ${content.length} characters`
+              : math !== null
+                ? `untypesetMath ${commands} ${why}`.trim()
+                : `isUsable, ${found.blocks.length} blocks, ${found.blocks.filter((block) => block.caption).length} captions`,
           );
-          throw new Error("The fast reading had no question in it.");
+          left = Prompt.readingLimit - (now() - start);
+          if (math !== null || round > 0 || ahead || left < Prompt.minimumRetry)
+            throw new Error("The fast reading had no question in it.");
         }
-        return found;
       });
     } catch {
       (ahead ? this.failedAhead : this.failed).add(key);

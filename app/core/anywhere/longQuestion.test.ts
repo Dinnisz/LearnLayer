@@ -102,3 +102,21 @@ describe("a page that runs on past the window's bottom edge", () => {
     expect(new InkMap(picture(() => 255)).reachesBottom([0, 199], 4)).toBe(false);
   });
 });
+
+describe("a question near the top of the window", () => {
+  // The window's bar over a page (rows 0–19), a table's header 160 wide on it (rows 30–39), and the question's words.
+  const pixels = new Uint8Array(200 * 100).fill(255);
+  const fill = (x: number, y: number, w: number, h: number) => {
+    for (let row = y; row < y + h; row += 1) pixels.fill(20, row * 200 + x, row * 200 + x + w);
+  };
+  fill(0, 0, 200, 20);
+  fill(20, 30, 160, 10);
+  fill(40, 50, 60, 6);
+  const map = new InkMap({ width: 200, height: 100, pixels });
+
+  it("goes up through a table to the page's top, never into the window's bar", () => {
+    const top = map.blockTop(52, 15, [20, 180], [2, 197]);
+    expect(top).toBeGreaterThanOrEqual(20);
+    expect(top).toBeLessThanOrEqual(30);
+  });
+});

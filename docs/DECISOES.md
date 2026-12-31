@@ -828,3 +828,42 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
   - «→» nunca parte uma linha da resposta, e «⇒» também não numa fórmula de lógica.
 - **Medido sem gastar:** 1893 cliques simulados em 82 imagens de ecrã. Mudaram só as páginas em duas colunas (SAT e a página 4 do ENEM 2025); nas de exames nacionais, fichas, GCSE e ICSE a região ficou igual.
 - **Por confirmar:** estas correções não foram vistas na app aberta. O caso «9.(AE…)» não se repetiu fora dela, por isso a causa é a mais provável, não uma certeza.
+
+### 2026-12-31 · Leituras incompletas e fim das perguntas, testados na app aberta
+
+- **Dúvida:** o que fazer com os erros vistos na app aberta depois do pull request 144: as duas alternativas do item 9 ainda abriam juntas, várias leituras rápidas vinham vazias, uma leitura perdeu o integral («…o valor do integral», sem mais nada), as potências apareciam como «12x^3», e com pouco zoom a pergunta 3 do SAT trazia a 4.
+- **Escolha:**
+  - Uma etiqueta cinzenta é reconhecida com um carácter a mais no fim («9.(AE2023)]»): é a ponta da etiqueta, lida como letra. Era esta a causa do item 9, repetida fora da app em 12 tamanhos.
+  - Uma leitura vazia ou ilegível é pedida mais uma vez, dentro do mesmo limite de tempo.
+  - Uma leitura só com texto é recusada (`missesFormula`) quando o computador leu no recorte uma linha de matemática que não aparece nela. Pede-se outra vez e, se falhar, fica o recorte. O computador lê mal as fórmulas, por isso só conta uma linha sem quase nada em comum.
+  - Uma fórmula que o modelo devolve vazia continua a deixar o recorte no ecrã: está certo, só não está tipografado.
+  - «V_[ab]» e «12x^3» no meio do texto passam a matemática. Não se mexe onde há comandos LaTeX fora de `$`.
+  - Várias fórmulas numa linha, cada uma no seu `$`, são uma linha de texto e não uma fórmula.
+  - Numa página em colunas, se o número da pergunta seguinte não foi lido, a pergunta acaba depois das quatro opções. Só com as quatro lidas: na 18 do SAT 4 a última opção não foi lida, e cortar ali podia perdê-la.
+- **Medido sem gastar:** 1893 cliques simulados. Mudaram 24, todos no SAT 4: a 15 deixa de trazer a 16, um clique na 16 (cujo número não foi lido) já não abre a 15, e o recorte da 11 cresce 9 pontos.
+
+### 2026-12-31 · Tamanho da pergunta enquanto a IA lê a imagem
+
+- **Dúvida:** o Dinis viu perguntas maiores do que deviam enquanto o modelo lê a imagem.
+- **Causa:** o recorte era ampliado como se a letra da página tivesse sempre 13 pt no ecrã (valor da app Swift). Com o PDF ampliado a letra tem 20 a 30 pt, o recorte aparecia com letra de 26 a 39 pt, e encolhia de repente para 17 pt quando a leitura chegava.
+- **Escolha:** o tamanho da letra mede-se nas linhas lidas no recorte (altura da linha a dividir por 1,17, medido em oito provas a dois tamanhos: 1,03 a 1,38). O recorte e a leitura ficam ambos perto dos 17 pt. Sem linhas lidas, continuam os 13 pt. Diferença em relação ao Mac.
+- **Troca:** o texto novo aparece com um fade e a altura desliza em 240 ms, para o menu não saltar. Com as animações reduzidas, só o fade.
+
+### 2026-12-31 · Recorte sem a barra da janela, e potências escritas com «³»
+
+- **Dúvida:** numa página ampliada, a pergunta 5 do GCSE abria com a barra de ferramentas da Pré-visualização. E a leitura certa da pergunta 3 do SAT era recusada.
+- **Escolha:** ao subir à procura do início de uma pergunta sem número reconhecido, o recorte para numa linha toda preenchida de uma margem da página à outra: é a barra da janela. Uma tabela ou uma barra cinzenta impressa deixam margem, por isso não contam. Nos números de uma leitura, «³» e «₂» contam como `^{3}` e `_{2}`.
+- **Medido sem gastar:** 1893 cliques simulados. Mudaram 214, todos em recortes que chegavam ao topo da janela. Três passaram a abrir, nenhum deixou de abrir, o fundo ficou igual em todos e nenhum perdeu texto.
+
+### 2026-12-31 · Perguntas do SAT em imagem sem número lido
+
+- **Dúvida:** a pergunta 1 do SAT (com gráfico) abria com a 2 e com a margem escura da janela. Os números, brancos sobre preto, não são lidos, e a Pré-visualização dá a coluna inteira num só bloco.
+- **Escolha:** numa página de duas colunas sem números lidos, cada lista de opções de A a D completa, seguida de um espaço de mais de três linhas, acaba uma pergunta. O recorte e o texto enviado ficam só com a pergunta clicada, e o recorte nunca passa da margem da página. O rodapé procura-se na coluna inteira, e por cima de um número solto não se procura figura.
+- **Limite:** uma pergunta sem opções logo antes de outra com opções continua dependente do espaço em branco entre as duas.
+- **Medido sem gastar:** 2647 cliques das coleções anteriores: mudaram 38 e nenhum perdeu texto da pergunta. Em 2225 cliques novos em seis páginas do SAT, com quatro zooms, as perguntas que abriam juntas passaram a abrir separadas.
+
+### 2026-12-31 · A alínea clicada, quando a pergunta é lida da imagem
+
+- **Dúvida:** o Dinis perguntou se a IA recebe o sítio do clique quando seguem várias alíneas ou opções. Recebia o nome da alínea («Only part b) is asked»), mas numa pergunta lida da imagem a app não sabia qual era e pedia todas.
+- **Escolha:** a alínea sai da posição das linhas na imagem: a última que começa à altura do clique ou acima. À IA vai o nome da alínea, sem coordenadas, porque o recorte muda de tamanho e um nome não se confunde. Um clique no enunciado comum continua a pedir todas.
+- **Não contam como alíneas:** as opções «a) b) c) d)» de uma escolha múltipla, e as letras de «Associe…» e «Complete o texto…», que são uma só pergunta.

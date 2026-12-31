@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeProblemSolution } from "../problems/problemSolution";
 import { QuestionSessionRules } from "../problems/questionSession";
-import { examQuestionFromScreen, type ScreenQuestion } from "./screenQuestion";
+import { clickedPartLetter, examQuestionFromScreen, type ScreenQuestion } from "./screenQuestion";
 
 const screen = (text: string, focus: string): ScreenQuestion =>
   ({
@@ -55,5 +55,52 @@ describe("a group's numbered items read from the screen", () => {
     const lettered = examQuestionFromScreen(screen("3. Considere.\na) Calcule x.\nb) Calcule y.", "Calcule y."));
     expect(lettered.label).toBe("b)");
     expect(examQuestionFromScreen(screen("Quanto é 2 + 2?", "")).label).toBe("Q");
+  });
+});
+
+describe("the part clicked, from where the lines stand on the picture", () => {
+  const row = (text: string, x: number, y: number) => ({ text, rect: { x, y, width: text.length * 7, height: 16 } });
+  const lines = [
+    row("5. Considere a função f.", 40, 100),
+    row("a) Calcule f(2).", 60, 130),
+    row("b) Determine os zeros de f", 60, 160),
+    row("no intervalo dado.", 80, 180),
+    row("c) Mostre que f é par.", 60, 210),
+    row("d) Resolva f(x) = 0.", 360, 212),
+  ];
+
+  it("is the last one that starts at the click's height or above it", () => {
+    expect(clickedPartLetter(lines, { x: 100, y: 138 })).toBe("a");
+    expect(clickedPartLetter(lines, { x: 100, y: 188 })).toBe("b");
+    expect(clickedPartLetter(lines, { x: 100, y: 218 })).toBe("c");
+    expect(clickedPartLetter(lines, { x: 400, y: 218 })).toBe("d");
+    // On the statement: the whole question.
+    expect(clickedPartLetter(lines, { x: 100, y: 108 })).toBeNull();
+  });
+
+  it("is what the model is asked, with the rest as context", () => {
+    const text = lines.map((line) => line.text).join("\n");
+    const question = examQuestionFromScreen({ ...screen(text, ""), clickedPart: "b" });
+    expect(question.label).toBe("b)");
+    expect(QuestionSessionRules.solveLabels(question.label, question.groupLabels)).toEqual(["b)"]);
+    expect(question.groupText).toContain("Considere a função f");
+    // The app's focus is the whole block: the picture still says which part.
+    expect(examQuestionFromScreen({ ...screen(text, text), clickedPart: "c" }).label).toBe("c)");
+    expect(examQuestionFromScreen({ ...screen(text, ""), clickedPart: null }).label).toBe("5");
+  });
+
+  it("never takes an answer option for a part", () => {
+    const text = "3. Qual das seguintes é a aceleração do corpo?\na) 2 m/s²\nb) 3 m/s²\nc) 4 m/s²\nd) 5 m/s²";
+    const question = examQuestionFromScreen({ ...screen(text, "b) 3 m/s²"), clickedPart: "b" });
+    expect(question.label).toBe("3");
+    expect(question.groupLabels).toEqual(["3"]);
+    // Short parts to work out are still parts.
+    const sums = "4. Calcule:\na) 2 + 3\nb) 5 × 4\nc) 7 − 1";
+    expect(examQuestionFromScreen({ ...screen(sums, ""), clickedPart: "b" }).label).toBe("b)");
+  });
+
+  it("keeps a matching or a fill-in question whole", () => {
+    const match = "1.4. Associe cada isótopo da Coluna I a uma característica da Coluna II.\n(a) 16O\n(b) 17O\n(c) 18O";
+    expect(examQuestionFromScreen({ ...screen(match, "(b) 17O"), clickedPart: "b" }).label).toBe("1.4");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropLayout, questionScale } from "./questionScale";
+import { assumedBody, bodySize, cropLayout, questionScale } from "./questionScale";
 
 // A question set in 10 pt body text, 400 pt wide and 200 pt tall on its page, on a 956 pt stage.
 const base = { body: 10, fits: 3, height: 200, available: 956 };
@@ -64,5 +64,28 @@ describe("the lifted crops", () => {
     ]);
     expect(layout.indents).toEqual([0, 30]);
     expect(layout.span).toBe(460);
+  });
+});
+
+describe("the body text's size in a picture of the screen", () => {
+  const line = (text: string, height: number) => ({ text, rect: { height } });
+  const prose = "The line graph shows the estimated number of";
+
+  it("follows the page's zoom, so the question always reads at 17 pt", () => {
+    // SAT 11 at two zooms: its lines were read 15 and 19.7 pt tall.
+    for (const height of [15, 19.7, 33.5]) {
+      const body = bodySize([line(prose, height), line(prose, height), line(prose, height)]);
+      const scale = questionScale({ body, compact: false, fits: 3, height: 100, available: 956 });
+      expect(scale * (height / 1.17)).toBeCloseTo(17);
+    }
+  });
+
+  it("is the prose's, not a fraction's or an option's", () => {
+    expect(bodySize([line("2", 9), line("d.x.", 40), line(prose, 23.4), line("A) 7x6", 12)])).toBeCloseTo(20);
+    expect(bodySize([line("2", 11.7), line("4 - e2x", 23.4), line("d.x.", 23.4)])).toBeCloseTo(20);
+  });
+
+  it("is the assumed one when nothing was read", () => {
+    expect(bodySize([])).toBe(assumedBody);
   });
 });
