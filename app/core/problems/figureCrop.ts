@@ -38,6 +38,24 @@ function captionName(text: string): string | null {
 }
 
 /**
+ * The last line of the source that starts at `lines[at]`: a long one goes on over two or three lines (Geografia A 2026,
+ * figure 4), in the same small letters and with no gap.
+ */
+function sourceEnd(lines: Line[], at: number): Line {
+  let end = at;
+  while (end + 1 < lines.length && end - at < 3) {
+    const [line, next] = [lines[end]!, lines[end + 1]!];
+    const gap = line.bounds.y - (next.bounds.y + next.bounds.height);
+    const height = lines[at]!.bounds.height;
+    if (gap > height * 0.6 || next.bounds.height > height * 1.15) break;
+    if (isSource(next.text) || captionName(next.text) !== null || /^\s*(?:\*\s*)?\d{1,2}\.(?:\d|\s)/u.test(next.text))
+      break;
+    end += 1;
+  }
+  return lines[end]!;
+}
+
+/**
  * Where figure `name` («figura 1a») is on `page`, its caption and source with it; null when its caption isn't printed
  * there, or the page's text doesn't show which side of the caption the figure is on.
  */
@@ -66,7 +84,7 @@ export function figureOnPage(page: PageText, name: string): Rect | null {
     // Caption under the figure: up to the text over it.
     const above = lines[at - 1];
     if (!above) return null;
-    const bottom = below.bounds.y - 3;
+    const bottom = sourceEnd(lines, end + 1).bounds.y - 3;
     const top = above.bounds.y - 2;
     return top - captionTop > height * 3 ? { x, y: bottom, width, height: top - bottom } : null;
   }
@@ -75,7 +93,7 @@ export function figureOnPage(page: PageText, name: string): Rect | null {
   const source = next.find((line) => isSource(line.text));
   const stop = source ?? next[0];
   if (!stop) return null;
-  const bottom = source ? source.bounds.y - 3 : stop.bounds.y + stop.bounds.height + 2;
+  const bottom = source ? sourceEnd(lines, lines.indexOf(source)).bounds.y - 3 : stop.bounds.y + stop.bounds.height + 2;
   const top = captionTop + 3;
   return top - bottom > height * 4 ? { x, y: bottom, width, height: top - bottom } : null;
 }

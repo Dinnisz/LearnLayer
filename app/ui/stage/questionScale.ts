@@ -30,6 +30,15 @@ export function bodySize(lines: readonly { text: string; rect: { height: number 
   return Math.min(48, Math.max(8, heights[Math.floor(heights.length / 2)]! / lineOverBody));
 }
 
+/** The larger of two sizes, side by side; `now` itself when `measured` adds nothing. */
+export function largestSize(
+  now: { width: number; height: number },
+  measured: { width: number; height: number },
+): { width: number; height: number } {
+  if (measured.width <= now.width && measured.height <= now.height) return now;
+  return { width: Math.max(now.width, measured.width), height: Math.max(now.height, measured.height) };
+}
+
 /**
  * The scale of the lifted question, from the size of its body text on the page (`body`, in points at scale 1):
  * - while it is read (choices, hint, try): body at 17 pt, never wider than the column (`fits`) nor taller than 45 % of

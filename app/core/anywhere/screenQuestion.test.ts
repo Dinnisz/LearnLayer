@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { decodeProblemSolution } from "../problems/problemSolution";
 import { QuestionSessionRules } from "../problems/questionSession";
-import { clickedPartLetter, examQuestionFromScreen, type ScreenQuestion } from "./screenQuestion";
+import { clickedPartLetter, examQuestionFromScreen, partStrips, type ScreenQuestion } from "./screenQuestion";
 
 const screen = (text: string, focus: string): ScreenQuestion =>
   ({
@@ -89,6 +89,41 @@ describe("the part clicked, from where the lines stand on the picture", () => {
     expect(examQuestionFromScreen({ ...screen(text, ""), clickedPart: null }).label).toBe("5");
   });
 
+  it("is still known when its letter was misread", () => {
+    // Preview at one zoom: «b)» came out of the picture as «•)», and the click on it was solved as a).
+    const misread = lines.map((line) => ({ ...line, text: line.text.replace("b)", "•)") }));
+    expect(clickedPartLetter(misread, { x: 100, y: 168 })).toBe("b");
+    expect(clickedPartLetter(misread, { x: 100, y: 138 })).toBe("a");
+    // With another part missing beside it, the order doesn't say which one it is.
+    const unsure = misread.filter((line) => !line.text.startsWith("c)"));
+    expect(clickedPartLetter(unsure, { x: 100, y: 168 })).toBe("a");
+    // The app's own text under the pointer is that part alone: it says it better than the picture.
+    const text =
+      "Problema 5\nConsidere o circuito.\na) Indique o número de nós. b) Determine a resistência. c) Calcule Vab.";
+    const focus = "b) Determine a resistência.";
+    expect(examQuestionFromScreen({ ...screen(text, focus), clickedPart: "a" }).label).toBe("b)");
+    expect(examQuestionFromScreen({ ...screen(text, focus), clickedPart: null }).label).toBe("b)");
+  });
+
+  it("is found inside a text that lost its line breaks", () => {
+    // A scanned page in Preview: its text comes joined by spaces, and the click on b) was solved as a).
+    const text =
+      "Considere o circuito da figura. a) Indique o número de nós, ramos e malhas elementares do circuito. " +
+      "b) Determine a resistência de Thévenin vista dos terminais a-b. c) Determine a contribuição da fonte (a tensão). " +
+      "d) Desenhe o circuito equivalente de Norton.";
+    const question = examQuestionFromScreen({ ...screen(text, text), clickedPart: "b" });
+    expect(question.label).toBe("b)");
+    expect(question.groupLabels).toEqual(["a)", "b)", "c)", "d)"]);
+    // Only a) starts a line, the others don't.
+    const half = text.replace(" a) Indique", "\na) Indique");
+    expect(examQuestionFromScreen({ ...screen(half, half), clickedPart: "b" }).label).toBe("b)");
+    expect(examQuestionFromScreen({ ...screen(half, half), clickedPart: "a" }).groupLabels).toHaveLength(4);
+    // On the statement, as before; and options in one line are still options.
+    expect(examQuestionFromScreen({ ...screen(text, text), clickedPart: null }).groupLabels).toEqual(["Q"]);
+    const options = "3. Qual das seguintes é a aceleração? a) 2 m/s² b) 3 m/s² c) 4 m/s² d) 5 m/s²";
+    expect(examQuestionFromScreen({ ...screen(options, ""), clickedPart: "b" }).label).toBe("3");
+  });
+
   it("never takes an answer option for a part", () => {
     const text = "3. Qual das seguintes é a aceleração do corpo?\na) 2 m/s²\nb) 3 m/s²\nc) 4 m/s²\nd) 5 m/s²";
     const question = examQuestionFromScreen({ ...screen(text, "b) 3 m/s²"), clickedPart: "b" });
@@ -102,5 +137,33 @@ describe("the part clicked, from where the lines stand on the picture", () => {
   it("keeps a matching or a fill-in question whole", () => {
     const match = "1.4. Associe cada isótopo da Coluna I a uma característica da Coluna II.\n(a) 16O\n(b) 17O\n(c) 18O";
     expect(examQuestionFromScreen({ ...screen(match, "(b) 17O"), clickedPart: "b" }).label).toBe("1.4");
+  });
+});
+
+describe("the clicked part alone in the picture (Calculus 4 ii), live test 2026-12-31)", () => {
+  const line = (text: string, x: number, y: number) => ({ text, rect: { x, y, width: 300, height: 20 } });
+  const frame = { x: 100, y: 100, width: 600, height: 200 };
+  const calculus = [
+    line("4. Seja g diferenciável", 100, 110),
+    line("G(x) = ∫ g(t)dt", 250, 150),
+    line("i) Justifique que G", 143, 200),
+    line("ii) Determine o polinómio", 139, 230),
+    line("função G.", 162, 255),
+  ];
+
+  it("keeps the statement and the part, without its sisters", () => {
+    expect(partStrips(calculus, frame, "ii)")).toEqual([
+      { from: 0, to: 0.425 },
+      { from: 0.625, to: 1 },
+    ]);
+    expect(partStrips(calculus, frame, "i)")).toEqual([{ from: 0, to: 0.625 }]);
+  });
+
+  it("shows everything when the lines don't say it plainly", () => {
+    expect(partStrips(calculus, frame, "4")).toBeNull();
+    expect(partStrips([...calculus, line("Nota: use g(0) = 1.", 100, 285)], frame, "i)")).toBeNull();
+    expect(partStrips(calculus.slice(0, 3), frame, "i)")).toBeNull();
+    const gap = [line("a) Um", 140, 150), line("c) Três", 140, 200)];
+    expect(partStrips(gap, frame, "a)")).toBeNull();
   });
 });

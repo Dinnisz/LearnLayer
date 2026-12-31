@@ -21,6 +21,15 @@ describe("the box of a transcribed figure", () => {
     expect(box.width).toBeCloseTo(0.6);
   });
 
+  it("is the ink when the model's heights are on another scale (live tests 2026-12-31)", () => {
+    // Circuit question 4: the box held the statement's last line and the top of the circuit.
+    const circuit = { x: 0.6, y: 0.32, width: 0.39, height: 0.57 };
+    expect(Transcriptions.figureRect(reading([0.43, 0.13, 0.56, 0.35]), 1, [circuit])).toEqual(circuit);
+    // SAT question 1: the box began over the statement and left the years out.
+    const graph = { x: 0.07, y: 0.18, width: 0.77, height: 0.39 };
+    expect(Transcriptions.figureRect(reading([0.27, 0.1, 0.625, 0.23]), 1, [graph])).toEqual(graph);
+  });
+
   it("stays as the model gave it away from the ink found, or when two figures share it", () => {
     expect(Transcriptions.figureRect(reading([0, 0, 0.1, 0.2]), 1, [ink])).toMatchObject({ x: 0, width: 0.1 });
     const pair = reading([0.2, 0.5, 0.25, 0.4], [0.55, 0.5, 0.25, 0.4]);

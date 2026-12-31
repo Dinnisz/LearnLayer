@@ -189,6 +189,22 @@ function partLabels(text: string): { label: string; location: number }[] {
   return matches.flatMap((match, index) => (kept[index] ? [{ label: match[1]!, location: match.index }] : []));
 }
 
+/**
+ * The lettered parts of a text that lost its line breaks («… malhas. b) Determine… c) Usando…», as Preview gives a
+ * scanned page): "a", "b", "c"… in order, each after the one before, up to the first letter that is missing.
+ */
+function inlineParts(text: string): { label: string; location: number }[] {
+  const parts: { label: string; location: number }[] = [];
+  let from = 0;
+  for (const letter of "abcdefgh") {
+    const match = new RegExp(`(?<![\\p{L}\\p{N}(])\\(?${letter}\\)(?=\\s)`, "u").exec(text.slice(from));
+    if (!match) break;
+    parts.push({ label: match[0], location: from + match.index });
+    from += match.index + match[0].length;
+  }
+  return parts;
+}
+
 /** A group's numbered items at the start of a line («2.1.», «★ 2.2.»), under its number `top` («2»). */
 function decimalItems(text: string, top: string): { label: string; location: number }[] {
   if (!/^\d{1,2}$/u.test(top)) return [];
@@ -202,6 +218,41 @@ function decimalItems(text: string, top: string): { label: string; location: num
 /** A part's letter at the start of a line: "b" for «b) Determine…», «(b) …». */
 const partLetter = new RegExp("^\\s*\\(?([a-h]|" + romanSubPattern + ")\\)(?:\\s|$)", "u");
 
+/** A part's mark whose letter came out as another sign: «•) Determine…» for «b) Determine…». */
+const unreadLetter = /^\s*\(?[^\p{L}\p{N}\s()]\)\s/u;
+
+/**
+ * Each line's part letter; one that was misread is the letter missing between the parts above and below it («a)»,
+ * «•)», «c)»), or null when the order doesn't say.
+ */
+function partLetters(lines: readonly { text: string; rect: Rect }[]): Map<{ text: string; rect: Rect }, string> {
+  const marks = lines
+    .filter((line) => partLetter.test(line.text) || unreadLetter.test(line.text))
+    .sort((a, b) => a.rect.y - b.rect.y);
+  const letters = new Map<{ text: string; rect: Rect }, string>();
+  marks.forEach((line, index) => {
+    const read = partLetter.exec(line.text)?.[1];
+    if (read !== undefined) {
+      letters.set(line, read);
+      return;
+    }
+    const before = marks[index - 1];
+    const above = before ? letters.get(before) : undefined;
+    const after = marks[index + 1];
+    const below = after ? partLetter.exec(after.text)?.[1] : undefined;
+    const missing = above?.length === 1 ? String.fromCharCode(above.charCodeAt(0) + 1) : null;
+    if (missing === null || !/^[b-h]$/u.test(missing)) return;
+    if (below === undefined || below === String.fromCharCode(missing.charCodeAt(0) + 1)) letters.set(line, missing);
+  });
+  return letters;
+}
+
+/** The part a text is, when it is one part alone («b) Determine…»): what the app says stands under the pointer. */
+function lonePartLetter(focus: string): string | null {
+  const letter = partLetter.exec(focus)?.[1] ?? null;
+  return letter !== null && inlineParts(focus).length < 2 && partLabels(focus).length < 2 ? letter : null;
+}
+
 /**
  * The letter of the part under `point`: the last one that starts at its height or above it, in the clicked question's
  * own lines. Null over the first part (the statement they share), so the whole question is asked.
@@ -212,15 +263,58 @@ export function clickedPartLetter(
 ): string | null {
   const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
   const h = heights[Math.floor(heights.length / 2)] ?? 0;
+  const letters = partLetters(lines);
   const above = lines
-    .filter((line) => partLetter.test(line.text) && line.rect.y <= point.y + 0.3 * h)
+    .filter((line) => letters.has(line) && line.rect.y <= point.y + 0.3 * h)
     .sort((a, b) => a.rect.y - b.rect.y);
   const last = above[above.length - 1];
   if (!last) return null;
   // Parts side by side on one row («a) … b) …», read as two lines): the one the click is in, by its left edge.
   const row = above.filter((line) => Math.abs(line.rect.y - last.rect.y) < 0.6 * h).sort((a, b) => a.rect.x - b.rect.x);
   const mine = row.filter((line) => line.rect.x <= point.x + h).pop() ?? row[0]!;
-  return partLetter.exec(mine.text)?.[1] ?? null;
+  return letters.get(mine) ?? null;
+}
+
+/**
+ * The strips of a question's picture that hold the statement and the clicked part, without its sister parts, as shares
+ * of its height: a picture whose reading was set aside showed them all (Calculus 4 ii), live test 2026-12-31). Null
+ * when the lines don't say it plainly: `label` is no part's letter, a part's letter is missing or the parts don't start
+ * together, or something under the last one stands further left than it (a note for all of them).
+ */
+export function partStrips(
+  lines: readonly { text: string; rect: Rect }[],
+  frame: Rect,
+  label: string,
+): { from: number; to: number }[] | null {
+  const wanted = partLetter.exec(label)?.[1];
+  if (wanted === undefined || frame.height <= 0) return null;
+  const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
+  const h = heights[Math.floor(heights.length / 2)] ?? 0;
+  const letters = partLetters(lines);
+  const parts = lines.filter((line) => letters.has(line)).sort((a, b) => a.rect.y - b.rect.y);
+  const order = parts.map((line) => letters.get(line)!);
+  const names = order[0] === "i" ? ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"] : [..."abcdefgh"];
+  if (parts.length < 2 || !order.every((letter, index) => letter === names[index])) return null;
+  const at = order.indexOf(wanted);
+  if (at < 0) return null;
+  // By the end of their mark: «i)» and «ii)» are set to the right, under one another.
+  const left = Math.min(...parts.map((line) => line.rect.x));
+  if (parts.some((line) => line.rect.x - left > 2 * h)) return null;
+  const last = parts[parts.length - 1]!;
+  if (lines.some((line) => line.rect.y > last.rect.y + 0.5 * h && line.rect.x < left - 0.5 * h)) return null;
+  // Cut half way through the white between two lines.
+  const cut = (line: { rect: Rect }) => {
+    const above = lines.filter((other) => other.rect.y + other.rect.height / 2 < line.rect.y);
+    const over = Math.max(frame.y, ...above.map((other) => other.rect.y + other.rect.height));
+    return (Math.min(over, line.rect.y) + line.rect.y) / 2;
+  };
+  const share = (y: number) => Math.min(1, Math.max(0, (y - frame.y) / frame.height));
+  const next = parts[at + 1];
+  const mine = { from: share(cut(parts[at]!)), to: next ? share(cut(next)) : 1 };
+  const statement = { from: 0, to: share(cut(parts[0]!)) };
+  if (mine.to <= mine.from) return null;
+  if (at === 0) return [{ from: 0, to: mine.to }];
+  return statement.to > 0 ? [statement, mine] : [mine];
 }
 
 /** «Qual das seguintes…», «Which of the following…», «Selecione a opção…». */
@@ -259,14 +353,21 @@ export function examQuestionFromScreen(screen: ScreenQuestion): ExamQuestion {
   // Its parts ("a)", "b)"…, or a group's numbered items «2.1.», «2.2.»), and the one under the pointer: that is the part
   // to work on, with the rest as context. Without the numbered items, MatA 2026 2.1 read from the screen kept the label
   // «2», and the model's part «2», the definition of f, was shown as its answer (Dinis, 2026-11-25).
-  const letters = partLabels(text);
+  const atLineStarts = partLabels(text);
+  const bare = (part: { label: string }) => part.label.replace(/[()]/gu, "");
+  // The clicked part's letter: the app's own words under the pointer when they are one part, else as seen on the
+  // picture. The letters inside the lines count when more parts are found there.
+  const seen = lonePartLetter(normalizeText(screen.focus).trim()) ?? screen.clickedPart ?? null;
+  const inline = seen !== null ? inlineParts(text) : [];
+  const letters =
+    inline.length > atLineStarts.length && inline.some((part) => bare(part) === seen) ? inline : atLineStarts;
   const lettered = areAnswerOptions(text, letters) ? [] : letters;
   const parts = lettered.length > 0 ? lettered : decimalItems(text, top);
   let label = top;
   if (parts.length > 0 && !(parts === lettered && answeredTogether.test(text))) {
     // Where the click fell on the picture says it best: the app's own focus can be the whole block, or nothing.
-    const letter = parts === lettered && parts.length > 1 ? (screen.clickedPart ?? null) : null;
-    const clicked = letter === null ? [] : parts.filter((part) => part.label.replace(/[()]/gu, "") === letter);
+    const letter = parts === lettered && parts.length > 1 ? seen : null;
+    const clicked = letter === null ? [] : parts.filter((part) => bare(part) === letter);
     const focus = normalizeText(screen.focus).trim();
     const at = focus === "" ? -1 : text.indexOf(Array.from(focus).slice(0, 60).join(""));
     if (clicked.length === 1) {

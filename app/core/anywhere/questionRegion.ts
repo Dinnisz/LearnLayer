@@ -609,7 +609,14 @@ export const QuestionLocator = {
       }
     }
 
-    figures = QuestionLocator.consolidated(figures, lines, lineHeight);
+    // Only with names of the question itself: a circuit took in the marks table under it, letter by letter, and grew over
+    // the options beside it (circuit question 4, live test 2026-12-31).
+    const lowest = Math.max(bottom, ...figures.map(maxY)) + 0.5 * lineHeight;
+    figures = QuestionLocator.consolidated(
+      figures,
+      lines.filter((line) => midY(line.rect) < lowest),
+      lineHeight,
+    );
 
     // The line printed for the answer under a question (a thin stroke across the column, below its last line of
     // text) is not part of it: not a figure, and the question ends above it (`VectorBoxes.isFlatRule`; Mac report D,
@@ -735,6 +742,9 @@ export const QuestionLocator = {
     if (found.length === 0) return [...found];
     const isLabel = (text: string) =>
       characterCount(text) <= 14 && QuestionBand.label(text) === null && !QuestionBand.isOption(text);
+    // An axis' title, written up its side: taller than wide, however long («Estimated number / of chipmunks» was cut in
+    // two, SAT question 1, live test 2026-12-31).
+    const isUpright = (rect: Rect) => rect.height > 2 * rect.width && rect.height > 2 * lineHeight;
     const blocked = (a: Rect, b: Rect) => {
       const strip = {
         x: Math.min(minX(a), minX(b)),
@@ -749,6 +759,13 @@ export const QuestionLocator = {
       for (let round = 0; round < 5; round += 1) {
         const box = boxes[index]!;
         for (const line of lines) {
+          if (isUpright(line.rect)) {
+            const inside = Math.min(maxY(box), maxY(line.rect)) - Math.max(minY(box), minY(line.rect));
+            const beside = Math.max(minX(box) - maxX(line.rect), minX(line.rect) - maxX(box));
+            if (inside > 0.5 * line.rect.height && beside < 3 * lineHeight)
+              boxes[index] = union(boxes[index]!, line.rect);
+            continue;
+          }
           if (!isLabel(line.text)) continue;
           const rowOverlap =
             maxY(line.rect) > minY(box) - 0.3 * lineHeight && minY(line.rect) < maxY(box) + 0.3 * lineHeight;

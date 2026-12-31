@@ -72,6 +72,25 @@ function hueOf(c: PageColor): number {
 
 const paint = (color: PageColor, alpha: number): InkPaint => ({ ...color, alpha });
 
+/** How far apart two page colours of one hue are (components 0–1) before they mean two things: two series of a chart. */
+const apart = 0.3;
+/** The least a colour covers to be one of them: pixels, and its share of its hue's. An edge's blend is neither. */
+const leastPixels = 40;
+const leastShare = 0.04;
+
+const distance = (a: PageColor, b: PageColor) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+/** `color` (0–255) a little darker (`step` 0) to a little lighter (`step` 1): white letters on it stay readable. */
+const shadeOf = (color: PageColor, step: number): PageColor => {
+  const along = -0.25 + 0.65 * step;
+  const towards = (value: number) => Math.round(along < 0 ? value * (1 + along) : value + (255 - value) * along);
+  return { r: towards(color.r), g: towards(color.g), b: towards(color.b) };
+};
+const colourOf = (key: number): PageColor => ({
+  r: ((key >> 16) & 255) / 255,
+  g: ((key >> 8) & 255) / 255,
+  b: (key & 255) / 255,
+});
+
 export const PageInk = {
   /** The palette colour nearest in hue to a saturated page colour (components 0–1). */
   tint(color: PageColor, theme: InkTheme): PageColor {
@@ -118,16 +137,58 @@ export const PageInk = {
     return paint(theme.ink, 0.5 + (0.12 - 0.5) * along);
   },
 
+  /**
+   * The shades of the palette's hues that a figure needs: one hue used for two page colours, such as the dark and the
+   * light blue bars of Geografia A 2026 figure 1A, would show two series as one (Dinis, 2026-12-31). The darkest page
+   * colour gets a darker shade of the palette's, the lightest a lighter one. A hue with one page colour is not listed.
+   */
+  shades(data: Uint8ClampedArray, theme: InkTheme): Map<PageColor, { page: PageColor; shade: PageColor }[]> {
+    const counts = new Map<number, number>();
+    for (let at = 0; at + 3 < data.length; at += 4) {
+      if (data[at + 3]! < 255) continue;
+      const key = (data[at]! << 16) | (data[at + 1]! << 8) | data[at + 2]!;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const hues = new Map<PageColor, { page: PageColor; count: number }[]>();
+    for (const [key, count] of counts) {
+      const page = colourOf(key);
+      if (!PageInk.isAccent(page)) continue;
+      const tint = PageInk.tint(page, theme);
+      hues.set(tint, [...(hues.get(tint) ?? []), { page, count }]);
+    }
+    const shades = new Map<PageColor, { page: PageColor; shade: PageColor }[]>();
+    for (const [tint, colours] of hues) {
+      const total = colours.reduce((sum, { count }) => sum + count, 0);
+      const kept: PageColor[] = [];
+      for (const { page, count } of colours.sort((a, b) => b.count - a.count)) {
+        if (count < leastPixels || count < total * leastShare || kept.length === 3) break;
+        if (kept.every((other) => distance(other, page) > apart)) kept.push(page);
+      }
+      if (kept.length < 2) continue;
+      kept.sort((a, b) => luminanceOf(a) - luminanceOf(b));
+      shades.set(
+        tint,
+        kept.map((page, index) => ({ page, shade: shadeOf(tint, index / (kept.length - 1)) })),
+      );
+    }
+    return shades;
+  },
+
   /** Maps the pixels of a canvas pdf.js drew on a transparent ground (RGBA, not premultiplied), in place. */
   recolour(data: Uint8ClampedArray, theme: InkTheme): void {
     const known = new Map<number, InkPaint | null>();
+    const shades = PageInk.shades(data, theme);
     for (let at = 0; at + 3 < data.length; at += 4) {
       const alpha = data[at + 3]!;
       if (alpha === 0) continue;
       const key = (data[at]! << 16) | (data[at + 1]! << 8) | data[at + 2]!;
       let found = known.get(key);
       if (found === undefined) {
-        found = PageInk.pixel({ r: data[at]! / 255, g: data[at + 1]! / 255, b: data[at + 2]! / 255 }, theme);
+        const page = colourOf(key);
+        found = PageInk.pixel(page, theme);
+        const own = found && PageInk.isAccent(page) ? shades.get(PageInk.tint(page, theme)) : undefined;
+        if (own)
+          found = paint(own.reduce((a, b) => (distance(b.page, page) < distance(a.page, page) ? b : a)).shade, 1);
         known.set(key, found);
       }
       if (!found) {

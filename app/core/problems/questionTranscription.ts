@@ -127,7 +127,9 @@ export const Transcriptions = {
    * Where the figure of block `index` is in the picture: the model's box, grown to the whole figure the app found in
    * the ink when the box covers part of it (a circuit was shown without its left side and its base, live test
    * 2026-12-30). Not when another figure of the reading is in the same ink: the model told them apart. A block without
-   * a box takes the figure found in its turn.
+   * a box takes the figure found in its turn. When the reading has one figure and the ink one figure at another
+   * height of the same column, the ink is right: the model gives heights on another scale, and a strip of text was shown (circuit
+   * question 4, live test 2026-12-31).
    */
   figureRect(transcription: QuestionTranscription, index: number, found: readonly Rect[]): Rect | null {
     const figures = transcription.blocks.flatMap((block, at) => (block.type === "figure" ? [at] : []));
@@ -139,10 +141,55 @@ export const Transcriptions = {
       const both = Rects.intersection(a, b);
       return both ? (both.width * both.height) / Math.min(a.width * a.height, b.width * b.height) : 0;
     };
+    const ink = found[0];
+    if (figures.length === 1 && found.length === 1 && ink) {
+      const across = Math.min(box.x + box.width, ink.x + ink.width) - Math.max(box.x, ink.x);
+      const sameColumn = across >= 0.5 * Math.min(box.width, ink.width);
+      const isHigher =
+        box.y < ink.y - 0.02 && box.y + box.height < ink.y + ink.height - Math.max(0.02, 0.2 * ink.height);
+      if (sameColumn && (isHigher || shared(box, ink) < 0.5)) return ink;
+    }
     const others = figures.flatMap((at) => (at === index ? [] : [Transcriptions.rect(transcription.blocks[at]!)]));
     return found
       .filter((ink) => shared(box, ink) >= 0.5 && !others.some((other) => other && shared(other, ink) > 0.1))
       .reduce((whole, ink) => Rects.union(whole, ink) ?? whole, box);
+  },
+
+  /**
+   * The question with one lettered part alone: the statement, the figures and `label`'s part («b)»), without its
+   * sisters, as a question of a PDF shows the clicked item (Dinis, 2026-12-31). Everything when the parts can't be told
+   * apart. For the screen only: the model still gets the whole question.
+   */
+  onlyPart(transcription: QuestionTranscription, label: string): QuestionTranscription {
+    const wanted = /^\(?([a-z]|[ivx]+)\)$/u.exec(label.trim())?.[1];
+    if (wanted === undefined) return transcription;
+    const starts = /^\s*\(?([a-z]|[ivx]+)\)\s/u;
+    // A block holding several parts, one a line, is one block a part.
+    const blocks = transcription.blocks.flatMap((block) =>
+      block.type === "text" && block.text !== null
+        ? block.text.split(/\n(?=\s*\(?(?:[a-z]|[ivx]+)\)\s)/u).map((text) => ({ ...block, text }))
+        : [block],
+    );
+    const letters = blocks.map((block) => (block.type === "text" ? starts.exec(block.text ?? "")?.[1] : undefined));
+    const found = letters.filter((letter) => letter !== undefined);
+    if (found.length < 2 || found.filter((letter) => letter === wanted).length !== 1) return transcription;
+    // Two parts run together in one line can't be told apart.
+    const next = String.fromCharCode(wanted.charCodeAt(0) + 1);
+    const mine = blocks[letters.indexOf(wanted)]!.text ?? "";
+    if (wanted.length === 1 && !found.includes(next) && new RegExp(`\\s\\(?${next}\\)\\s`, "u").test(mine))
+      return transcription;
+    const last = letters.findLastIndex((letter) => letter !== undefined);
+    // Since the last letter: whose part a block goes on with. After a figure, or as text under the last part, it is the
+    // question's own (its data, a note), and stays.
+    let current: string | null = null;
+    return {
+      ...transcription,
+      blocks: blocks.filter((block, index) => {
+        if (block.type === "figure" || (index > last && block.type === "text")) current = null;
+        else current = letters[index] ?? current;
+        return current === null || current === wanted;
+      }),
+    };
   },
 
   /** What is worth showing: at least one block with something in it. */

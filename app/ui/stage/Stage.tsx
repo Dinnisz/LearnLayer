@@ -24,7 +24,7 @@ import {
 import { createPortal } from "react-dom";
 import { failureMessage, offersUpgrade } from "@core/ai/modelClient";
 import { compactStageHeight, FitToHeight, stageFitFloor } from "./FitToHeight";
-import { cropLayout, questionRoom, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
+import { cropLayout, largestSize, questionRoom, questionScale, QuestionSplit, StageGeometry } from "./questionScale";
 import { sidePlacement, solutionGrid } from "./solutionGrid";
 import { LatexText, latexToUnicode } from "@core/math/latexText";
 import { quoteRects } from "./typesetUnderlines";
@@ -146,6 +146,8 @@ export interface PictureQuestion {
   body: number;
   /** Where the figures are in the picture, as shares (for a typeset reading's figure blocks). */
   figureBoxes: readonly Rect[];
+  /** The clicked part's strips of the picture (`partStrips`); all of it when absent. */
+  strips?: readonly { from: number; to: number }[] | null;
   /** Where the question was on the screen, in the stage's own pixels: it flies from there. Null: it only fades in. */
   from?: { left: number; top: number; width: number; height: number } | null;
   /** What the stage shows until the model's reading comes: the computer's own reading, typeset; null for bars. */
@@ -4283,6 +4285,8 @@ function ScreenQuestionView({
   // Sized as the PDF's crop is (Stage.init), from the size its body text has on the screen (the Mac took it as 13 pt):
   // 17 pt to read, 14 once the solution is open, giving the work only the room it needs.
   const picture = source.picture;
+  const strips = source.strips ?? [{ from: 0, to: 1 }];
+  const shownShare = strips.reduce((sum, strip) => sum + strip.to - strip.from, 0);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const element = holder.current;
@@ -4299,7 +4303,7 @@ function ScreenQuestionView({
           body: source.body,
           compact,
           fits: width / Math.max(1, picture.width),
-          height: picture.height,
+          height: picture.height * shownShare,
           available,
           panel,
           compactWindow: available <= compactStageHeight,
@@ -4307,24 +4311,37 @@ function ScreenQuestionView({
       : 1;
   useQuestionFlight(holder, targets, from !== null, true, scale, ":scope > *");
   useGentleSwap(holder, shown.kind);
+  // The clicked part with its statement and figures; the other parts stay out of the way.
+  const typeset = useMemo(
+    () => (shown.kind === "typeset" ? Transcriptions.onlyPart(shown.transcription, source.question.label) : null),
+    [shown, source.question.label],
+  );
   return (
     <div className="stage-question stage-screen-question" aria-live="polite" ref={holder}>
       {shown.kind === "typeset" ? (
         <TypesetQuestion
-          transcription={shown.transcription}
+          transcription={typeset ?? shown.transcription}
           source={source}
           session={session}
           compact={compact}
           columnWidth={width}
         />
       ) : shown.kind === "crop" && picture ? (
-        <InkPicture
-          className="stage-screen-crop"
-          picture={picture}
-          label={source.question.text}
-          width={picture.width * scale}
-          height={picture.height * scale}
-        />
+        <div className="stage-screen-crop">
+          {strips.map((strip) => {
+            const height = (strip.to - strip.from) * picture.height;
+            return (
+              <InkPicture
+                key={strip.from}
+                picture={picture}
+                label={strip === strips[0] ? source.question.text : ""}
+                width={picture.width * scale}
+                height={height * scale}
+                region={{ x: 0, y: strip.from * picture.height, width: picture.width, height }}
+              />
+            );
+          })}
+        </div>
       ) : source.draft ? (
         <div className="stage-typeset stage-draft">
           {source.draft.split("\n").map((line, index) => (
@@ -4683,18 +4700,32 @@ function TypesetQuestion({
   useLayoutEffect(() => {
     const element = container.current;
     if (!element) return;
-    // In its own pixels, which its zoom does not change: no loop.
-    const measure = () =>
-      setNatural((now) =>
-        now.width === element.offsetWidth && now.height === element.offsetHeight
-          ? now
-          : { width: element.offsetWidth, height: element.offsetHeight },
-      );
+    // In its own pixels, but WebKit breaks the lines a little differently at each zoom: the height, and the zoom that
+    // comes from it, went back and forth on every frame and the question shook (Dinis, 2026-12-31). For one reading in
+    // one layout the largest size measured stands, so it settles.
+    let largest = { width: 0, height: 0 };
+    const measure = () => {
+      const next = largestSize(largest, { width: element.offsetWidth, height: element.offsetHeight });
+      if (next === largest) return;
+      largest = next;
+      setNatural(next);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    let gone = false;
+    // The formulas' fonts change the size for good: measured afresh once they are in.
+    if (document.fonts.status !== "loaded")
+      void document.fonts.ready.then(() => {
+        if (gone) return;
+        largest = { width: 0, height: 0 };
+        measure();
+      });
+    return () => {
+      gone = true;
+      observer.disconnect();
+    };
+  }, [transcription, compact, columnWidth]);
   const panel = useContext(PanelHeight).height;
   const available = stageHeight();
   const scale =
