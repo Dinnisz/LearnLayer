@@ -11,7 +11,7 @@ import { pageTextItems } from "@core/pdf/mathFontGlyphs";
 import { PageImage } from "@core/pdf/pageImage";
 import { keepsColours, onPaper, pictureBoxes } from "@core/pdf/pagePhotos";
 import { PageInk, type InkTheme } from "@core/pdf/pageInk";
-import { withoutBlankBelow } from "@core/pdf/blankBelow";
+import { footReach, withoutBlankBelow, withSquareFoot } from "@core/pdf/blankBelow";
 import { questionsOn, type ExamQuestion } from "@core/problems/questionDetector";
 import { QuestionFigure } from "@core/problems/questionFigure";
 
@@ -52,6 +52,10 @@ export class ReaderDocument {
       worker: ReaderDocument.sharedWorker(),
       // The maths fonts are told apart by name (mathFontGlyphs).
       fontExtraProperties: true,
+      // Scans (JBIG2) and photographs in JPEG 2000 need a decoder of their own: without it they were left blank (the
+      // French exam's picture, ENEM 2024). The JavaScript ones: the app's CSP allows no WebAssembly.
+      wasmUrl: new URL("/pdfjs/", window.location.href).href,
+      useWasm: false,
     });
     const document = await task.promise;
     // Every page's size at once: one round trip to the worker each, all in flight together, not one after another
@@ -248,9 +252,14 @@ export class ReaderDocument {
    */
   async withoutBlankBelow(index: number, area: Rect): Promise<Rect> {
     const scale = 1;
+    // Drawn a little further down too, at twice the size: hairlines are seen (`withSquareFoot`).
+    const reach = Math.max(0, Math.min(footReach, area.y - this.sizes[index]!.mediaBox.y));
     try {
-      const grey = await this.greyRegion(index, area, scale);
-      return grey ? withoutBlankBelow(area, grey, scale) : area;
+      const longer = { ...area, y: area.y - reach, height: area.height + reach };
+      const wider = await this.greyRegion(index, longer, 2);
+      const squared = wider ? withSquareFoot(area, wider, 2) : area;
+      const grey = await this.greyRegion(index, squared, scale);
+      return grey ? withoutBlankBelow(squared, grey, scale) : squared;
     } catch {
       return area;
     }

@@ -190,7 +190,7 @@
 
 .stage-question.split > .stage-crop:not(:nth-last-child(2)) {
   position: absolute;
-  top: 0;
+  top: var(--split-from, 0);
   left: var(--split-left);
 }
 
@@ -206,6 +206,36 @@
 
 .stage-column > :not(.stage-question-toggle) {
   max-width: var(--stage-part-width, none);
+}
+
+.stage-column > .stage-footer {
+  max-width: min(var(--stage-part-width, 100%), var(--stage-footer-width, 100%));
+}
+
+/* A small window (`QuestionSplit.over`): the part first with the choices on its right, its statement and figures under
+   them across the window. */
+.stage-question.over {
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-question.over > .stage-crop:nth-last-child(2) {
+  order: -1;
+  min-height: 160px;
+}
+
+.stage-question.over > .stage-question-context {
+  position: static;
+}
+
+.stage-column.choices-beside {
+  position: relative;
+}
+
+.stage-column.choices-beside > .stage-menu {
+  position: absolute;
+  top: 0;
+  left: var(--stage-choices-left);
 }
 
 .stage-question-flying .stage-crop {

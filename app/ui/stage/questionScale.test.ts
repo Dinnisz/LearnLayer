@@ -117,6 +117,65 @@ describe("a part beside its statement under an open solution (QuestionSplit.comp
   });
 });
 
+describe("the figures of an open solution, out of the steps' way", () => {
+  const open = {
+    body: 11,
+    width: 870,
+    available: 956,
+    part: { width: 480, height: 105 },
+    context: { width: 480, height: 540 },
+    partScale: 14 / 11,
+    stackedPart: 3,
+    stackedHeight: 330,
+  };
+
+  it("go under the formulas and the graph, inside the room left there", () => {
+    const under = { width: 520, height: 420 };
+    const split = QuestionSplit.compact({ ...open, under })!;
+    expect(split.under).toBe(true);
+    expect(split.context * 540).toBeLessThanOrEqual(420 + 1e-6);
+    expect(split.context * 480).toBeLessThanOrEqual(520 + 1e-6);
+  });
+
+  it("stay beside the part when a long right column leaves them nothing", () => {
+    expect(QuestionSplit.compact({ ...open, under: { width: 520, height: 60 } })?.under).toBeUndefined();
+  });
+
+  it("take the empty right column only while the steps keep their width", () => {
+    const column = QuestionSplit.besideWork(1272, 956)!;
+    expect(column.left).toBeGreaterThan(700);
+    expect(column.left + column.width).toBeCloseTo(1272);
+    expect(QuestionSplit.besideWork(880, 700)).toBeNull();
+  });
+});
+
+describe("a small window (QuestionSplit.over)", () => {
+  const small = {
+    body: 11,
+    width: 968,
+    available: 700,
+    part: { width: 484, height: 80 },
+    context: { width: 484, height: 330 },
+    stackedPart: 9,
+    stackedBody: 9,
+    stackedHeight: 380,
+  };
+
+  it("puts the choices beside the part and the map under both, larger than two columns", () => {
+    const split = QuestionSplit.of({ ...small, choosing: true })!;
+    const columns = QuestionSplit.of(small);
+    expect(split.over).toBeGreaterThan(0);
+    expect(split.over! + QuestionSplit.choicesWidth).toBeLessThanOrEqual(968);
+    expect(Math.min(split.part, split.context) * 11).toBeGreaterThan(12);
+    expect(Math.min(split.part, split.context)).toBeGreaterThan(Math.min(columns!.part, columns!.context));
+  });
+
+  it("leaves a window with room as it was", () => {
+    const roomy = { ...small, width: 1272, available: 956, context: { width: 484, height: 420 } };
+    expect(QuestionSplit.of({ ...roomy, choosing: true })?.over).toBeUndefined();
+  });
+});
+
 describe("the lifted crops", () => {
   it("keep a part's indent under its statement (review of 2026-11-23)", () => {
     const layout = cropLayout([
