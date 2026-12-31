@@ -30,6 +30,7 @@ export interface RegionLabel {
   part: string | null;
   hasFigure: boolean;
   text: string;
+  cut?: boolean;
 }
 
 /** The start of a whole question: "Pergunta 3", "Questão 2", "3.", "(2)", "I.2)". */
@@ -118,6 +119,14 @@ export const ScreenQuestions = {
       const pageSized = characterCount(kept) > Math.max(600, characterCount(region.text) * 2);
       if (pageSized || (leading !== null && leading !== regionNumber)) kept = region.text;
     }
+    // Told apart by bare numbers or lists of options (a SAT page): nothing in the text says where the question ends, so
+    // a text well longer than the region's holds its neighbours too.
+    if (
+      region.cut === true &&
+      characterCount(region.text) >= 12 &&
+      characterCount(kept) > 1.25 * characterCount(region.text) + 12
+    )
+      kept = region.text;
     if (region.part !== null) kept = ScreenQuestions.keepingPart(region.part, kept);
     return {
       text: kept,

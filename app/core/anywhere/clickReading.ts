@@ -205,6 +205,7 @@ export function regionAround(
     part: null,
     displayFrame: null,
     hasFigure: false,
+    cut: false,
     text: inside.map((line) => line.text).join("\n"),
     crops: [local],
     figureBoxes: [],

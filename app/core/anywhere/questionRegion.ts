@@ -28,6 +28,8 @@ export interface QuestionRegion {
   displayFrame: Rect | null;
   /** A figure, a graph or a table is drawn in it. */
   hasFigure: boolean;
+  /** Told apart without a label the app's own text would show: that text can hold the questions beside it. */
+  cut: boolean;
   /** Its text as read from the picture, line by line. */
   text: string;
   /** The pieces of the window (window points) the picture is made of, top to bottom: `stackedPicture` lays them out. */
@@ -388,17 +390,29 @@ export const QuestionLocator = {
     if (!ink) return null;
     const bounds = { x: 0, y: 0, width: size.width, height: size.height };
     const knownClipped = options.known ? Rects.intersection(offset(options.known, -window.x, -window.y), bounds) : null;
-    const knownLocal = knownClipped && !Rects.isEmpty(knownClipped) ? knownClipped : null;
+    let knownLocal = knownClipped && !Rects.isEmpty(knownClipped) ? knownClipped : null;
 
     // On a page of two columns, only the clicked one: the question beside it is another question.
     const sideColumn = pageColumn(options.lines, p);
-    const lines = sideColumn ? sideColumn.lines : options.lines;
+    const columnLines = sideColumn ? sideColumn.lines : options.lines;
+    let lines = columnLines;
     const heights = lines.map((line) => line.rect.height).sort((a, b) => a - b);
     const lineHeight = heights.length === 0 ? 16 : Math.max(8, heights[Math.floor(heights.length / 2)]!);
 
     // The question's lines: from its label to the next question's or a new section, in its column; never the
     // exam's header or the footer.
-    const band = QuestionBand.select(lines, p) ?? (sideColumn ? QuestionBand.selectBare(lines, p) : null);
+    const numbered = QuestionBand.select(lines, p);
+    const band = numbered ?? (sideColumn ? QuestionBand.selectBare(lines, p) : null);
+    // No number read in the clicked column: its lists of options tell the questions apart. What the app gave can be two
+    // questions in one block (Preview's Live Text, SAT question 1, live test 2026-12-31), so it is cut there too.
+    const between = band === null && sideColumn ? QuestionBand.betweenOptions(lines, p) : null;
+    if (between) {
+      const from = between.from ?? 0;
+      const to = between.to ?? size.height;
+      lines = lines.filter((line) => midY(line.rect) > from && midY(line.rect) < to);
+      if (knownLocal)
+        knownLocal = Rects.intersection(knownLocal, { x: 0, y: from, width: size.width, height: to - from });
+    }
     // Above the first of several numbered questions is the exam's header: not a question.
     if (band === null) {
       const labelled = options.lines.filter((line) => QuestionBand.label(line.text) !== null);
@@ -426,11 +440,14 @@ export const QuestionLocator = {
 
     // A footer (page number) is never part of it. Only a line with no text under it is one: a number alone higher up
     // is a fraction's denominator ("π/6" read as "6") or a table's cell (a Windows reading; see DECISOES).
-    const footerLines = lines.filter(
+    // Looked for in the whole column: a last option's table has nothing under it in the question alone.
+    const footerLines = columnLines.filter(
       (line) =>
         QuestionBand.isFooter(line.text) &&
         minY(line.rect) > p.y &&
-        !lines.some((other) => !QuestionBand.isFooter(other.text) && minY(other.rect) > maxY(line.rect) + lineHeight),
+        !columnLines.some(
+          (other) => !QuestionBand.isFooter(other.text) && minY(other.rect) > maxY(line.rect) + lineHeight,
+        ),
     );
     const footerTop =
       band?.footer ?? (footerLines.length ? Math.min(...footerLines.map((line) => minY(line.rect))) : null);
@@ -534,6 +551,11 @@ export const QuestionLocator = {
       }
     }
 
+    if (between) {
+      top = Math.max(top, between.from ?? 0);
+      bottom = Math.min(bottom, between.to ?? size.height);
+    }
+
     // The column's right edge: where its text ends. Lines starting far to the right are a sidebar or an ad; a line
     // far to the right on the row of one in the column (the last option of "(A) … (D) …") is still the question's.
     const reach = left + 0.6 * (size.width - left);
@@ -557,21 +579,20 @@ export const QuestionLocator = {
       found.filter(
         (figure) => !(figure.height <= 3 * lineHeight && lines.some((line) => intersects(line.rect, figure))),
       );
-    // Searched to the column's edge: a figure often reaches past the text.
+    // Searched to the column's edge: a figure often reaches past the text. Never into the window around the page.
+    const figureLeft = Math.max(page[0], left - lineHeight);
     let figures = notButtons(
-      ink.figures(
-        { x: left - lineHeight, y: top, width: pageRight - left + lineHeight, height: bottom - top },
-        textRects,
-      ),
+      ink.figures({ x: figureLeft, y: top, width: pageRight - figureLeft, height: bottom - top }, textRects),
     );
     // "Considere a figura…" with no figure in it: the figure is shared, above (a group's statement).
-    if (figures.length === 0 && options.wantsFigure) {
+    // Not over a bare number (a SAT page): a figure up there is the question above's.
+    if (figures.length === 0 && options.wantsFigure && (band === null || numbered !== null)) {
       const startTop = start ? minY(start.rect) : top;
       const previous = lines
         .filter((line) => QuestionBand.label(line.text) !== null && minX(line.rect) <= left + 3 * lineHeight)
         .filter((line) => minY(line.rect) < startTop - 1)
         .pop();
-      const ceiling = Math.max(previous ? maxY(previous.rect) : 0, top - size.height * 0.8);
+      const ceiling = Math.max(previous ? maxY(previous.rect) : 0, between?.from ?? 0, top - size.height * 0.8);
       const above = notButtons(
         ink.figures(
           { x: left - lineHeight, y: ceiling, width: right - left + lineHeight, height: top - ceiling },
@@ -604,7 +625,7 @@ export const QuestionLocator = {
     }
 
     // Its width: the ink in the band.
-    const inkLeft = Math.max(0, left - lineHeight);
+    const inkLeft = figureLeft;
     let region = ink.inkBounds({ x: inkLeft, y: top, width: right - inkLeft, height: bottom - top }) ?? {
       x: left,
       y: top,
@@ -697,6 +718,7 @@ export const QuestionLocator = {
             }
           : null,
       hasFigure,
+      cut: numbered === null && (band ?? between) !== null,
       text,
       crops,
       figureBoxes: shares(figuresPerCrop, crops),

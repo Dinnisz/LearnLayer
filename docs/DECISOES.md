@@ -854,3 +854,10 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Dúvida:** numa página ampliada, a pergunta 5 do GCSE abria com a barra de ferramentas da Pré-visualização. E a leitura certa da pergunta 3 do SAT era recusada.
 - **Escolha:** ao subir à procura do início de uma pergunta sem número reconhecido, o recorte para numa linha toda preenchida de uma margem da página à outra: é a barra da janela. Uma tabela ou uma barra cinzenta impressa deixam margem, por isso não contam. Nos números de uma leitura, «³» e «₂» contam como `^{3}` e `_{2}`.
 - **Medido sem gastar:** 1893 cliques simulados. Mudaram 214, todos em recortes que chegavam ao topo da janela. Três passaram a abrir, nenhum deixou de abrir, o fundo ficou igual em todos e nenhum perdeu texto.
+
+### 2026-12-31 · Perguntas do SAT em imagem sem número lido
+
+- **Dúvida:** a pergunta 1 do SAT (com gráfico) abria com a 2 e com a margem escura da janela. Os números, brancos sobre preto, não são lidos, e a Pré-visualização dá a coluna inteira num só bloco.
+- **Escolha:** numa página de duas colunas sem números lidos, cada lista de opções de A a D completa, seguida de um espaço de mais de três linhas, acaba uma pergunta. O recorte e o texto enviado ficam só com a pergunta clicada, e o recorte nunca passa da margem da página. O rodapé procura-se na coluna inteira, e por cima de um número solto não se procura figura.
+- **Limite:** uma pergunta sem opções logo antes de outra com opções continua dependente do espaço em branco entre as duas.
+- **Medido sem gastar:** 2647 cliques das coleções anteriores: mudaram 38 e nenhum perdeu texto da pergunta. Em 2225 cliques novos em seis páginas do SAT, com quatro zooms, as perguntas que abriam juntas passaram a abrir separadas.
