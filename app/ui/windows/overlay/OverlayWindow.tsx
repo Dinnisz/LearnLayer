@@ -35,6 +35,7 @@ import {
   type PixelRect,
 } from "../../native";
 import { ReaderDocument } from "../../reader/readerDocument";
+import { bodySize } from "../../stage/questionScale";
 import { sessionServices, Stage, type StageSource } from "../../stage/Stage";
 import { PassageStage, type PassageSource } from "../../stage/PassageStage";
 import { normalizeText } from "@core/problems/textNormalizer";
@@ -278,6 +279,7 @@ async function sourceFor(
             height: shown.height,
           }
         : null,
+    body: bodySize(region?.lines ?? []),
     figureBoxes: region?.figureBoxes ?? [],
     from: region ? onStage(region.frame) : null,
     draft: outcome.transcribes ? draftText(region?.text ?? "", region?.lines ?? [], outcome.found.text) : null,

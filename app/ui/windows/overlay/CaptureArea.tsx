@@ -11,6 +11,7 @@ import { regionJPEG } from "../../ai/pictures";
 import { transcriptionRequests } from "../../ai/solver";
 import { useT } from "../../i18n";
 import { captureText, type NativeCapture } from "../../native";
+import { bodySize } from "../../stage/questionScale";
 import { sessionServices, type PictureQuestion } from "../../stage/Stage";
 
 /** The picture of the frozen monitor (object URL) and the bitmap its part is cut from. */
@@ -61,6 +62,13 @@ export async function questionFromArea(
       width: shown.width,
       height: shown.height,
     },
+    // The lines are measured in the picture's pixels, the question in points.
+    body: bodySize(
+      lines.map((line) => ({
+        text: line.text,
+        rect: { height: (line.rect.height * shown.width) / Math.max(1, pixels.width) },
+      })),
+    ),
     figureBoxes: [],
     draft: text.trim() === "" ? null : draftText(text),
     transcribes: true,

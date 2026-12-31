@@ -6,6 +6,27 @@ export const StageGeometry = {
   gap: (compactWindow: boolean) => (compactWindow ? 8 : 16),
 };
 
+/** A read line's box over its letters' size: 1.03 to 1.38 on eight papers at two zooms (2026-12-31), 1.17 in the middle. */
+const lineOverBody = 1.17;
+
+/** The body text assumed when no line was read (the Mac's `softened` crop). */
+export const assumedBody = 13;
+
+/**
+ * The size of a picture's body text on the screen, from the lines read in it (points): the middle height of its lines
+ * of prose, or of all its lines when it has none. The page's zoom changes it: taken as 13 pt always, a question on an
+ * enlarged page came out at twice the size meant, then shrank when its reading arrived (Dinis, 2026-12-31).
+ */
+export function bodySize(lines: readonly { text: string; rect: { height: number } }[]): number {
+  const prose = lines.filter((line) => line.text.trim().length >= 20);
+  const heights = (prose.length > 0 ? prose : lines)
+    .map((line) => line.rect.height)
+    .filter((height) => height > 0)
+    .sort((a, b) => a - b);
+  if (heights.length === 0) return assumedBody;
+  return Math.min(48, Math.max(8, heights[Math.floor(heights.length / 2)]! / lineOverBody));
+}
+
 /**
  * The scale of the lifted question, from the size of its body text on the page (`body`, in points at scale 1):
  * - while it is read (choices, hint, try): body at 17 pt, never wider than the column (`fits`) nor taller than 45 % of

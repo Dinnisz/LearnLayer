@@ -142,6 +142,8 @@ export interface PictureQuestion {
   question: ExamQuestion;
   /** The region's picture (a JPEG's object URL) and its size on screen, in points; null when there is none. */
   picture: { url: string; width: number; height: number } | null;
+  /** The size of its body text on the screen, in points (`bodySize`). */
+  body: number;
   /** Where the figures are in the picture, as shares (for a typeset reading's figure blocks). */
   figureBoxes: readonly Rect[];
   /** Where the question was on the screen, in the stage's own pixels: it flies from there. Null: it only fades in. */
@@ -821,6 +823,40 @@ function useQuestionFlight(
     }, delay);
     return () => window.clearTimeout(timer);
   }, [flight, holder, targets, laidOut, sized]);
+}
+
+/**
+ * When what `holder` shows changes kind (the picture gives way to the model's typeset reading), the new one fades in and
+ * the height goes from one to the other, so the choices under it slide instead of jumping.
+ */
+function useGentleSwap(holder: React.RefObject<HTMLDivElement | null>, kind: string) {
+  const height = useRef(0);
+  const before = useRef(kind);
+  useEffect(() => {
+    const element = holder.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      height.current = element.offsetHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [holder]);
+  useLayoutEffect(() => {
+    if (before.current === kind) return;
+    before.current = kind;
+    const element = holder.current;
+    const from = height.current;
+    if (!element || from <= 0) return;
+    // After the new content has measured itself, and before it is painted.
+    const frame = requestAnimationFrame(() => {
+      const timing = { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+      element.firstElementChild?.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      const to = element.offsetHeight;
+      if (!reducedMotion() && Math.abs(to - from) > 1)
+        element.animate([{ height: `${from}px` }, { height: `${to}px` }], timing);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [holder, kind]);
 }
 
 /** The stage's height in the column's own pixels, which StageScale enlarges. */
@@ -4081,7 +4117,7 @@ function ScreenQuestionView({
     () => (from ? [new DOMRectReadOnly(from.left, from.top, from.width, from.height)] : []),
     [from],
   );
-  // Sized as the PDF's crop is (Stage.init), its body text taken as 13 pt on the screen (the Mac's `softened` crop):
+  // Sized as the PDF's crop is (Stage.init), from the size its body text has on the screen (the Mac took it as 13 pt):
   // 17 pt to read, 14 once the solution is open, giving the work only the room it needs.
   const picture = source.picture;
   const [width, setWidth] = useState(0);
@@ -4097,7 +4133,7 @@ function ScreenQuestionView({
   const scale =
     picture && width > 0
       ? questionScale({
-          body: 13,
+          body: source.body,
           compact,
           fits: width / Math.max(1, picture.width),
           height: picture.height,
@@ -4107,6 +4143,7 @@ function ScreenQuestionView({
         })
       : 1;
   useQuestionFlight(holder, targets, from !== null, true, scale, ":scope > *");
+  useGentleSwap(holder, shown.kind);
   return (
     <div className="stage-question stage-screen-question" aria-live="polite" ref={holder}>
       {shown.kind === "typeset" ? (
