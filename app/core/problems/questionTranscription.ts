@@ -145,6 +145,43 @@ export const Transcriptions = {
       .reduce((whole, ink) => Rects.union(whole, ink) ?? whole, box);
   },
 
+  /**
+   * The question with one lettered part alone: the statement, the figures and `label`'s part («b)»), without its
+   * sisters, as a question of a PDF shows the clicked item (Dinis, 2026-12-31). Everything when the parts can't be told
+   * apart. For the screen only: the model still gets the whole question.
+   */
+  onlyPart(transcription: QuestionTranscription, label: string): QuestionTranscription {
+    const wanted = /^\(?([a-z]|[ivx]+)\)$/u.exec(label.trim())?.[1];
+    if (wanted === undefined) return transcription;
+    const starts = /^\s*\(?([a-z]|[ivx]+)\)\s/u;
+    // A block holding several parts, one a line, is one block a part.
+    const blocks = transcription.blocks.flatMap((block) =>
+      block.type === "text" && block.text !== null
+        ? block.text.split(/\n(?=\s*\(?(?:[a-z]|[ivx]+)\)\s)/u).map((text) => ({ ...block, text }))
+        : [block],
+    );
+    const letters = blocks.map((block) => (block.type === "text" ? starts.exec(block.text ?? "")?.[1] : undefined));
+    const found = letters.filter((letter) => letter !== undefined);
+    if (found.length < 2 || found.filter((letter) => letter === wanted).length !== 1) return transcription;
+    // Two parts run together in one line can't be told apart.
+    const next = String.fromCharCode(wanted.charCodeAt(0) + 1);
+    const mine = blocks[letters.indexOf(wanted)]!.text ?? "";
+    if (wanted.length === 1 && !found.includes(next) && new RegExp(`\\s\\(?${next}\\)\\s`, "u").test(mine))
+      return transcription;
+    const last = letters.findLastIndex((letter) => letter !== undefined);
+    // Since the last letter: whose part a block goes on with. After a figure, or as text under the last part, it is the
+    // question's own (its data, a note), and stays.
+    let current: string | null = null;
+    return {
+      ...transcription,
+      blocks: blocks.filter((block, index) => {
+        if (block.type === "figure" || (index > last && block.type === "text")) current = null;
+        else current = letters[index] ?? current;
+        return current === null || current === wanted;
+      }),
+    };
+  },
+
   /** What is worth showing: at least one block with something in it. */
   isUsable(transcription: QuestionTranscription): boolean {
     return transcription.blocks.some((block) => block.type === "figure" || (block.text ?? "").trim() !== "");

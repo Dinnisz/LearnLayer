@@ -4307,11 +4307,16 @@ function ScreenQuestionView({
       : 1;
   useQuestionFlight(holder, targets, from !== null, true, scale, ":scope > *");
   useGentleSwap(holder, shown.kind);
+  // The clicked part with its statement and figures; the other parts stay out of the way.
+  const typeset = useMemo(
+    () => (shown.kind === "typeset" ? Transcriptions.onlyPart(shown.transcription, source.question.label) : null),
+    [shown, source.question.label],
+  );
   return (
     <div className="stage-question stage-screen-question" aria-live="polite" ref={holder}>
       {shown.kind === "typeset" ? (
         <TypesetQuestion
-          transcription={shown.transcription}
+          transcription={typeset ?? shown.transcription}
           source={source}
           session={session}
           compact={compact}
