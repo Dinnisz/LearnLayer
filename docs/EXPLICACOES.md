@@ -536,3 +536,8 @@ Medido antes, com 67 perguntas novas: a cena certa era oferecida em 36 das 43 qu
 - **Lição v19** (`mascotLesson.ts`, `mascotLessonPromptV18.ts`): a mascote nunca risca uma linha certa da resolução, e só diz a que leva um erro depois de o confirmar.
 - **Letras gregas** (`spaceFigure.ts`): um plano a que o modelo chama «alpha» aparece como α.
 - **Falta:** ver as três correções na app com respostas novas do modelo.
+
+## Correções da 0.1.5 (2026-12-31)
+
+- **Um só sinal no ângulo dos balões** (`anchors.ts`, `LessonBoard.tsx`, `MetaphorCanvas.tsx`): na analogia da geometria molecular, a legenda e o quadro escreviam dois sinais seguidos antes do ângulo («θ = ≈ 90°»), porque o valor já trazia «≈».
+- **Falta:** ver a legenda na app.

@@ -278,7 +278,7 @@ export function LessonBoard(props: BoardProps) {
     }
     case "balloons-vsepr": {
       const mol = moleculeOf({ premade: { type: "molecule3d", params: { formula: state.variant } } });
-      result = mol ? t(mol.geometry) : "θ ≈ " + r.angle;
+      result = mol ? t(mol.geometry) : "θ ≈ " + r.angle?.replace(/^≈ /, "");
       break;
     }
     case "balance-scale": {
@@ -441,7 +441,11 @@ function PreviewBoard({
       break;
     }
     case "balloons-vsepr": {
-      rows = [state.variant, "AX" + v.bonding + (v.lone ? "E" + (v.lone === 1 ? "" : v.lone) : ""), "θ ≈ " + r.angle];
+      rows = [
+        state.variant,
+        "AX" + v.bonding + (v.lone ? "E" + (v.lone === 1 ? "" : v.lone) : ""),
+        "θ ≈ " + r.angle?.replace(/^≈ /, ""),
+      ];
       warning = "← e⁻   e⁻ →";
       break;
     }
