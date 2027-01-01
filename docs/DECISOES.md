@@ -893,3 +893,10 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Windows:** continua com o leitor de blocos. Só mudou o texto de introdução, que já não leva as perguntas de baixo.
 - **Causa do português:** o pedido dizia «Write every text in English» no início das instruções, e o Haiku não cumpriu. Há 14 respostas destas registadas desde 2026-11-26, 13 do Haiku. A app detetou-o e substituiu a resposta 12 s depois.
 - **Escolha:** o pedido repete a língua no fim (`answerLanguageReminder`). O texto do `ProblemPrompt` fica igual. Falta medir com chamadas reais se o Haiku passa a cumprir.
+
+## 2027-01-01: Dados de uma folha numa frase, e tabelas de números no fim da pergunta
+- **Dúvida:** numa ficha de Economia («The venue has 10 seats.», depois «Name:» e «1. The table shows…»), o enunciado mostrado não tinha a frase dos lugares e a tabela vinha cortada. A resposta, 160 €, estava certa, mas não se podia confirmar pelo que se via.
+- **Causas:** a frase não tem nenhuma das palavras que marcam dados («considera», «=», «a figura»). Nas linhas da tabela só com números, «40 | 40» passava por número de página e a pergunta acabava ali. `\euro` não existe no KaTeX e a fórmula saía em texto simples.
+- **Escolha:** uma frase com um verbo e um valor por cima da primeira pergunta é enunciado (`isDataSentence`), sem o título nem a linha do nome. Ficam de fora as frases sobre a própria prova (páginas, pontos, minutos, grupos). Vale para o texto do PDF e para a imagem. Um número com outro número ao lado, na mesma linha, é célula de tabela, não número de página. O KaTeX conhece `\euro`, `\EUR` e `\texteuro`.
+- **Porquê também na imagem:** um PDF gravado de novo pelo macOS pode perder do texto as letras a negrito («1.», o título), e a app lê então a imagem.
+- **Comparado antes e depois em 21 provas:** 796 perguntas e 2220 cliques na imagem, nenhum mudou.

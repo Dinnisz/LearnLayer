@@ -8,6 +8,7 @@
 // native side), and the picture comes as grey levels at the window's size in points. What the Mac returns as a JPEG
 // is returned as the crops to stack (`stackedPicture` lays them out; the interface draws and encodes them).
 
+import { isDataSentence } from "../problems/questionDetector";
 import { Rects, type Rect } from "../pdf/page";
 import { characterCount, QuestionBand, type BandLine } from "./questionBand";
 
@@ -36,6 +37,8 @@ export interface QuestionRegion {
   crops: Rect[];
   /** Where its figures are in the picture, as shares of its width and height (top-left origin). */
   figureBoxes: Rect[];
+  /** The worksheet's data over its first question («The venue has 10 seats.»), when it has any. */
+  given?: string | null;
   /** The text lines inside the region, in global points: fixed points to find the same lines in the PDF. */
   lines: LocatorLine[];
 }
@@ -443,10 +446,10 @@ export const QuestionLocator = {
     // Looked for in the whole column: a last option's table has nothing under it in the question alone.
     const footerLines = columnLines.filter(
       (line) =>
-        QuestionBand.isFooter(line.text) &&
+        QuestionBand.isFooterLine(line, columnLines) &&
         minY(line.rect) > p.y &&
         !columnLines.some(
-          (other) => !QuestionBand.isFooter(other.text) && minY(other.rect) > maxY(line.rect) + lineHeight,
+          (other) => !QuestionBand.isFooterLine(other, columnLines) && minY(other.rect) > maxY(line.rect) + lineHeight,
         ),
     );
     const footerTop =
@@ -676,6 +679,7 @@ export const QuestionLocator = {
         !drawn.some((figure) => intersects(figure, line.rect) && characterCount(line.text) <= 14),
     );
     const crops = [region];
+    let given: string | null = null;
     const figuresPerCrop = [figures];
     let text = readingOrder(prose, lineHeight);
     let hasFigure = figures.length > 0;
@@ -711,6 +715,26 @@ export const QuestionLocator = {
         }
       }
     }
+    // A worksheet's data over its first question («The venue has 10 seats.», then «Name:»): the same statement the page's
+    // text gives (`withPagePreamble`), from the picture when the file's text has no numbers to find it by.
+    if (band && crops.length === 1 && !sideColumn) {
+      const isLabelled = (line: LocatorLine) =>
+        QuestionBand.label(line.text) !== null || QuestionBand.anyPart(line.text) !== null;
+      const over = lines.filter((line) => maxY(line.rect) < minY(region) + 0.5 * lineHeight);
+      const data = over.filter(
+        (line) => isDataSentence(line.text) && minX(line.rect) >= page[0] && maxX(line.rect) <= page[1],
+      );
+      if (data.length > 0 && data.length <= 3 && !over.some(isLabelled)) {
+        const box = data.map((line) => line.rect).reduce((all, rect) => Rects.union(all, rect)!);
+        const whole = Rects.intersection(Rects.inset(box, -8, -0.3 * lineHeight), bounds);
+        if (whole && whole.height <= 6 * lineHeight) {
+          crops.unshift(whole);
+          figuresPerCrop.unshift([]);
+          given = readingOrder(data, lineHeight);
+          text = given + "\n" + text;
+        }
+      }
+    }
     return {
       frame: offset(region, window.x, window.y),
       label: band?.label ?? null,
@@ -729,6 +753,7 @@ export const QuestionLocator = {
       text,
       crops,
       figureBoxes: shares(figuresPerCrop, crops),
+      given,
       lines: inside.map((line) => ({ text: line.text, rect: offset(line.rect, window.x, window.y) })),
     };
   },

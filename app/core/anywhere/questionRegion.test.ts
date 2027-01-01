@@ -140,3 +140,53 @@ describe("QuestionLocator", () => {
     expect(apart).toHaveLength(2);
   });
 });
+
+describe("a worksheet whose question ends in a table of numbers (ticket price, 2027-01-01)", () => {
+  // The window of the live click: a bold number the file's text had lost, so the picture is what is read.
+  const size = { width: 900, height: 760 };
+  const pixels = new Uint8Array(size.width * size.height).fill(255);
+  const fill = (x: number, y: number, w: number, h: number) => {
+    for (let row = y; row < y + h; row += 1) pixels.fill(0, row * size.width + x, row * size.width + x + w);
+  };
+  const lines: LocatorLine[] = [];
+  const write = (text: string, x: number, y: number, advance = 9) => {
+    Array.from(text).forEach((character, index) => {
+      if (character !== " ") fill(x + index * advance, y + 3, advance - 2, 13);
+    });
+    lines.push({ text, rect: { x, y, width: text.length * advance, height: 18 } });
+  };
+  write("Supply, Demand and Equilibrium", 34, 180);
+  write("The venue has 10 seats.", 34, 223);
+  write("Name:", 34, 268);
+  write("1. The table shows how many fans want to buy a ticket at each price.", 34, 345);
+  write("What is the equilibrium price? Explain.", 34, 381);
+  const rows = ["Price (€)|Fans who buy", "40|40", "80|30", "120|20", "160|10"];
+  rows.forEach((row, index) => {
+    const [price, fans] = row.split("|") as [string, string];
+    write(price, 60, 440 + 52 * index);
+    write(fans, 200, 440 + 52 * index);
+  });
+  for (let index = 0; index <= rows.length; index += 1) fill(34, 428 + 52 * index, 320, 2);
+  for (const x of [34, 170, 352]) fill(x, 428, 2, 52 * rows.length + 2);
+  const region = QuestionLocator.locate({
+    image: { ...size, pixels },
+    window: { x: 0, y: 0, ...size },
+    point: { x: 120, y: 354 },
+    lines,
+  })!;
+
+  it("keeps the whole table: a number in a cell is not the page's number", () => {
+    const last = region.crops[region.crops.length - 1]!;
+    expect(last.y + last.height).toBeGreaterThan(428 + 52 * rows.length);
+    expect(QuestionBand.isFooterLine({ text: "12", rect: { x: 400, y: 700, width: 20, height: 14 } }, lines)).toBe(
+      true,
+    );
+  });
+
+  it("takes the sentence with the data, never the title nor the name's line", () => {
+    expect(region.given).toBe("The venue has 10 seats.");
+    expect(region.text.startsWith("The venue has 10 seats.\n1. The table")).toBe(true);
+    expect(region.text).not.toContain("Name");
+    expect(region.text).not.toContain("Supply");
+  });
+});

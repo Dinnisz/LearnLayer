@@ -66,3 +66,10 @@ describe("a sign table in a step", () => {
     expect(readyForKatex(String.raw`x \geqslant 1`)).not.toContain("geqslant");
   });
 });
+
+describe("the euro sign", () => {
+  test("a formula with \\euro in it is typeset, not set as plain text", () => {
+    expect(typesetError("Q_d(P) = Q_s \\implies Q_d(P) = 10 \\implies P = 160\\text{ \\euro}")).toBeNull();
+    expect(typesetError("160\\text{ \\euro}", false)).toBeNull();
+  });
+});

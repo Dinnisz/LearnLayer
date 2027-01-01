@@ -154,7 +154,10 @@ export function readClick(read: ClickRead): ClickOutcome {
     } else if (region) {
       hasFigure = region.hasFigure;
       if (found) {
-        const trimmed = ScreenQuestions.trimmed(found, region);
+        let trimmed = ScreenQuestions.trimmed(found, region);
+        // The app's own block is the question alone: the worksheet's data goes with it.
+        if (region.given && !trimmed.text.includes(region.given))
+          trimmed = { ...trimmed, text: region.given + "\n" + trimmed.text };
         found = trimmed;
         // A figure, or text the app didn't expose (options drawn apart, a formula as a picture): the region too.
         const missesText =

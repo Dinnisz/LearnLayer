@@ -423,6 +423,20 @@ const preambleCue =
 /** A form's or a heading's line: a name to fill in, the time allowed, the marks. */
 const formLine =
   /_{3,}|\b(?:nome|name|n\.º|turma|data|date|student id|número)\s*:|\b(?:duração|duration|time allowed|cotaç|total:)/iu;
+const dataVerb =
+  /(?<![\p{L}])(?:has|have|is|are|costs?|contains?|holds?|weighs?|measures?|sells?|tem|têm|há|é|são|custa|contém|mede|pesa|vende)(?![\p{L}])[^.]*\d/iu;
+/** What an exam's cover says with a number in it: its pages, marks and time, never a question's data. */
+const aboutTheExam =
+  /(?<![\p{L}])(?:pages?|questions?|marks?|points?|minutes?|hours?|version|calculators?|answers?|sections?|parts?|tests?|papers?|exams?|booklet|páginas?|perguntas?|quest(?:ão|ões)|ite(?:m|ns)|pontos?|valores|minutos?|horas?|versão|versões|provas?|exames?|testes?|grupos?|respostas?|calculadora|cotaç\p{L}*|duração)(?![\p{L}])/iu;
+/** «The venue has 10 seats.»: one sentence that gives a value, over a worksheet's questions. Without it the equilibrium
+ * price was asked with no supply (Dinis, 2027-01-01). */
+export const isDataSentence = (line: string) =>
+  /^\s*\p{Lu}.{8,160}[.;:]\s*$/u.test(line) &&
+  dataVerb.test(line) &&
+  !aboutTheExam.test(line) &&
+  !formLine.test(line) &&
+  !readingCue.test(line) &&
+  !questionCue.test(line);
 /** A passage to read: its questions take it as their source text (`supportText`), never as data. */
 const readingCue = /^(?:leia|lê|read|texto|text|documento|document)\b/imu;
 /** A question the detector didn't number («Questão 1 − O circuito…», its options «A. …»), or a section's heading. */
@@ -448,14 +462,18 @@ function withPagePreamble(found: ExamQuestion[], page: PageText): ExamQuestion[]
     return found;
   const first = own.reduce((a, b) => (Rects.maxY(b.labelBounds) > Rects.maxY(a.labelBounds) ? b : a));
   const firstTop = Rects.maxY(first.labelBounds);
-  const lines = linesOf(page, 0, page.text.length).filter(
+  let lines = linesOf(page, 0, page.text.length).filter(
     (line) => line.text.trim() !== "" && Rects.midY(line.bounds) > firstTop + 1 && !formLine.test(line.text),
   );
   if (lines.length === 0) return found;
+  // Only a sentence with a value: that sentence, without the sheet's title over it.
+  const values = lines.filter((line) => isDataSentence(line.text));
+  const onlyValues = values.length > 0 && !preambleCue.test(lines.map((line) => line.text).join("\n"));
+  if (onlyValues) lines = values;
   const text = normalizeText(withoutFooters(lines.map((line) => line.text.trim()).join("\n")))
     .replace(/\p{Cc}/gu, (character) => (character === "\n" || character === "\t" ? character : ""))
     .trim();
-  if (text === "" || [...text].length > 400 || !preambleCue.test(text)) return found;
+  if (text === "" || [...text].length > 400 || !(onlyValues || preambleCue.test(text))) return found;
   if (readingCue.test(text) || questionCue.test(text)) return found;
   const left = Math.min(Rects.minX(first.labelBounds), ...lines.map((line) => Rects.minX(line.bounds))) - 6;
   const right = Math.max(
@@ -463,7 +481,8 @@ function withPagePreamble(found: ExamQuestion[], page: PageText): ExamQuestion[]
     ...own.map((question) => Rects.maxX(question.bounds)),
   );
   const top = Math.max(...lines.map((line) => Rects.maxY(line.bounds))) + 4;
-  const bottom = firstTop + 2;
+  // Down to the sentence itself: the sheet's «Name:» line may stand between it and the question.
+  const bottom = onlyValues ? Math.min(...lines.map((line) => Rects.minY(line.bounds))) - 3 : firstTop + 2;
   if (top - bottom <= 4) return found;
   const bounds: Rect = { x: left, y: bottom, width: right + 6 - left, height: top - bottom };
   return found.map((question) =>

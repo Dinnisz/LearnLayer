@@ -19,6 +19,10 @@ const macros: Record<string, string> = {
   "\\arcsen": "\\operatorname{arcsen}",
   "\\arctg": "\\operatorname{arctg}",
   "\\cosec": "\\operatorname{cosec}",
+  // The euro sign's packages («P = 160\\text{ \\euro}» was set as plain «Q_d(P) = Qₛ», 2027-01-01).
+  "\\euro": "\\text{€}",
+  "\\EUR": "\\text{€}",
+  "\\texteuro": "\\text{€}",
 };
 
 /**
