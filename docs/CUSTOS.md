@@ -48,4 +48,6 @@ Geografia 1.3 (0,0144 USD) e a alínea b) do problema 5 de circuitos (0,0129 USD
 
 Uma resolução com o Gemini (0,0107 USD) e uma leitura rápida que não regista o custo.
 
+Dois exercícios de uma folha em inglês («Solve the equation.»), resolvidos com o Haiku (0,0023 e 0,0010 USD): as duas respostas vieram em inglês.
+
 **Total estimado do projeto: ~1,90 USD**, dentro do limite de 3 USD.
