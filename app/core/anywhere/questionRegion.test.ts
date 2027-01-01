@@ -183,6 +183,24 @@ describe("a worksheet whose question ends in a table of numbers (ticket price, 2
     );
   });
 
+  it("leaves out the window's dark frame around the page", () => {
+    const framed = pixels.slice();
+    for (let y = 0; y < size.height; y += 1)
+      for (let x = 0; x < size.width; x += 1) if (x < 14 || x >= 886 || y >= 750) framed[y * size.width + x] = 37;
+    const found = QuestionLocator.locate({
+      image: { ...size, pixels: framed },
+      window: { x: 0, y: 0, ...size },
+      point: { x: 120, y: 354 },
+      lines,
+    })!;
+    const last = found.crops[found.crops.length - 1]!;
+    expect(last.x).toBeGreaterThanOrEqual(14);
+    expect(last.x + last.width).toBeLessThanOrEqual(886);
+    // Down to the table, whole, and not to the window's edge.
+    expect(last.y + last.height).toBeGreaterThan(428 + 52 * rows.length);
+    expect(last.y + last.height).toBeLessThan(740);
+  });
+
   it("takes the sentence with the data, never the title nor the name's line", () => {
     expect(region.given).toBe("The venue has 10 seats.");
     expect(region.text.startsWith("The venue has 10 seats.\n1. The table")).toBe(true);

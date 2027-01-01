@@ -140,11 +140,11 @@ export class InkMap {
 
   /** The page runs on past the picture's bottom edge: text or a drawing in its last `rows` rows across `x`, not a
    * canvas or a bar that inks the whole row. */
-  reachesBottom(x: [number, number], rows: number): boolean {
+  reachesBottom(x: [number, number], rows: number, end = this.height): boolean {
     const from = Math.max(0, Math.floor(x[0]));
     const to = Math.min(this.width - 1, Math.floor(x[1]));
     if (from >= to) return false;
-    for (let y = Math.max(0, this.height - Math.ceil(rows)); y < this.height; y += 1) {
+    for (let y = Math.max(0, end - Math.ceil(rows)); y < end; y += 1) {
       let inked = 0;
       for (let column = from; column <= to; column += 1) if (this.isInk(column, y)) inked += 1;
       if (inked > 0 && inked < 0.9 * (to - from + 1)) return true;
@@ -231,6 +231,14 @@ export class InkMap {
       if (this.isInk(column, y)) inked += 1;
     }
     return total > 0 && inked / total >= 0.97;
+  }
+
+  /** Where the page ends above the window's own edge under it (Preview's dark frame): the map's height when none shows.
+   * That edge was lifted with the question as a white frame around it (the ticket question, live test 2027-01-01). */
+  pageBottom(page: [number, number]): number {
+    let y = this.height;
+    while (y > this.height * 0.8 && this.isBar(y - 1, page)) y -= 1;
+    return y < this.height && y > this.height * 0.8 ? y - 2 : this.height;
   }
 
   /** Walks up from `y` through ink until a blank strip `gap` high, or the window's bar over the `page`: a question near
@@ -428,6 +436,7 @@ export const QuestionLocator = {
     // whole crop one "figure".
     const edges = ink.pageEdges(p.x);
     const page: [number, number] = [(edges.left ?? 0) + 2, (edges.right ?? size.width - 1) - 2];
+    const pageBottom = ink.pageBottom(page);
     const nearLeftEdge = near.length ? Math.min(...near.map((line) => minX(line.rect))) : null;
     const left = Math.max(
       edges.left ?? 0,
@@ -464,7 +473,7 @@ export const QuestionLocator = {
     // A labelled question whose page runs on past the window's bottom edge, with no next label nor footer in sight: it
     // goes on out of sight, and is taken down to the edge (a Windows reading; see DECISOES).
     const runsOffWindow =
-      band !== null && band.end === null && band.footer === null && ink.reachesBottom(span, 2 * lineHeight);
+      band !== null && band.end === null && band.footer === null && ink.reachesBottom(span, 2 * lineHeight, pageBottom);
     if (band?.end !== null && band?.end !== undefined) {
       bottom = band.end - lineHeight * 0.3;
     } else if (band && band.footer !== null) {
@@ -472,7 +481,7 @@ export const QuestionLocator = {
       // leave (its own crop shrinks to its last ink below). A Windows reading; see DECISOES.
       bottom = band.footer - lineHeight * 0.3;
     } else if (runsOffWindow) {
-      bottom = size.height;
+      bottom = pageBottom;
     } else {
       const from = Math.max(p.y, knownLocal ? maxY(knownLocal) : p.y);
       // The last question of a page runs to its last ink: a wide gap (a figure's rows) does not end it.
@@ -517,6 +526,7 @@ export const QuestionLocator = {
         top = Math.min(top, ink.blockTop(midY(above.rect), gap, span, page));
       }
     }
+    bottom = Math.min(bottom, pageBottom);
     if (footerTop !== null && footerTop > p.y) bottom = Math.min(bottom, footerTop - lineHeight * 0.3);
     // Never into the header or the footer that run across both columns.
     if (sideColumn && sideColumn.top < p.y && sideColumn.bottom > p.y) {
@@ -660,7 +670,9 @@ export const QuestionLocator = {
       width: region.width + 16,
       height: Math.max(inkBottom, Math.min(bottom, p.y + lineHeight)) - top,
     };
-    const clipped = grown.height > 0 ? Rects.intersection(grown, bounds) : null;
+    // Never past the page, into the window around it.
+    const onPage = { x: page[0] - 1, y: 0, width: page[1] - page[0] + 2, height: pageBottom };
+    const clipped = grown.height > 0 ? Rects.intersection(grown, edges.left === null ? bounds : onPage) : null;
     if (!clipped || clipped.width <= 20 || clipped.height <= 10) return null;
     region = clipped;
 

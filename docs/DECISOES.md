@@ -899,4 +899,6 @@ As caixas encaixadas representam apenas a primeira figura AAA. A métrica segue 
 - **Causas:** a frase não tem nenhuma das palavras que marcam dados («considera», «=», «a figura»). Nas linhas da tabela só com números, «40 | 40» passava por número de página e a pergunta acabava ali. `\euro` não existe no KaTeX e a fórmula saía em texto simples.
 - **Escolha:** uma frase com um verbo e um valor por cima da primeira pergunta é enunciado (`isDataSentence`), sem o título nem a linha do nome. Ficam de fora as frases sobre a própria prova (páginas, pontos, minutos, grupos). Vale para o texto do PDF e para a imagem. Um número com outro número ao lado, na mesma linha, é célula de tabela, não número de página. O KaTeX conhece `\euro`, `\EUR` e `\texteuro`.
 - **Porquê também na imagem:** um PDF gravado de novo pelo macOS pode perder do texto as letras a negrito («1.», o título), e a app lê então a imagem.
-- **Comparado antes e depois em 21 provas:** 796 perguntas e 2220 cliques na imagem, nenhum mudou.
+- **Comparado antes e depois em 21 provas:** 796 perguntas e 2220 cliques na imagem, nenhum texto mudou (16 recortes mudaram um ponto na altura).
+- **Visto na app aberta (2027-01-01):** enunciado completo e resposta 160. O recorte trazia a moldura escura da janela do Pré-visualização, branca no ecrã da pergunta: o recorte fica agora dentro da página (`pageBottom`). «160 euro» na caixa da resposta passa a «160 €».
+- **Safari verdadeiro:** 65 de 65 leituras certas nas 21 páginas de teste, num separador, sem cliques.
