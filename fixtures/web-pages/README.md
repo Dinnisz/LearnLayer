@@ -15,3 +15,6 @@ swiftc -O probe/main.swift $N/AccessibilityReader.swift $N/WebPageReader.swift $
 mkdir -p /tmp/web && /tmp/webhost /tmp/web clicks.json pages/*.html &   # prints «ready»
 /tmp/webprobe $! /tmp/web                                              # writes /tmp/web/readings.json
 ```
+
+`readings-chrome.json` holds the pieces Chrome itself gave for the pages it gives differently, read on 2027-01-01 in a
+window of its own, in the same shape.

@@ -70,6 +70,10 @@ function script(text: string, which: "sup" | "sub"): string {
 
 /** Invisible operators: «apply function», «times», «separator», «plus». */
 const invisible = /[\u2061-\u2064\u200B-\u200D\uFEFF]/gu;
+/** Chrome gives a formula's letters in the mathematical alphabet («𝑦», «ℎ»): the plain ones, which are searched, checked
+ * and lowered to an index like any other. */
+const plainLetters = (text: string) =>
+  text.replace(/[\u{1D400}-\u{1D7FF}]/gu, (letter) => letter.normalize("NFKC")).replace(/\u210E/gu, "h");
 const spaced = /^[+\-−±∓=≠<>≤≥≈≡∼→←⇒⇔⟹⟺×·⋅÷∈∉⊂⊆∪∩∧∨]$/u;
 
 /** One factor, which needs no brackets over or under a fraction's bar: «x», «12», «x²», «(x+1)». */
@@ -99,7 +103,7 @@ const accents = new Set(["‾", "¯", "^", "ˆ", "~", "˜", "→", "\u20D7", "˙
 
 function write(node: MathNode | undefined): string {
   if (!node) return "";
-  if (node.text !== undefined) return node.text.replace(invisible, "");
+  if (node.text !== undefined) return plainLetters(node.text.replace(invisible, ""));
   const part = (name: string) => write(node.parts?.[name]).trim();
   switch (node.kind) {
     case "Fraction":
@@ -195,6 +199,26 @@ const union = (a: Rect, b: Rect): Rect => {
   };
 };
 const isSeen = (frame: Rect) => frame.width > 1 && frame.height > 1;
+/** Scrolled out of the window: Chrome flattens its box on the window's edge, with its real width. Words hidden for
+ * screen readers are a point wide. */
+const isScrolledOut = (frame: Rect) => frame.width > 1 && frame.height === 0;
+/** A formula and the words on its row, whatever boxes the page puts around it. */
+const isBeside = (previous: PagePiece, piece: PagePiece): boolean => {
+  // An option's letter in a box of its own beside its words («b.», «2,0 A»).
+  const isLetter = previous.kind === "text" && /^\s*\(?[A-Ha-h][.)]\s*$/u.test(previous.text);
+  if ((previous.kind === "math") === (piece.kind === "math") && !isLetter) return false;
+  if ([previous, piece].some((each) => (each.kind !== "math" && each.kind !== "text") || !isSeen(each.frame)))
+    return false;
+  const gap = piece.frame.x - previous.frame.x - previous.frame.width;
+  const middle = piece.frame.y + piece.frame.height / 2;
+  const inside = Math.min(previous.path.length, piece.path.length);
+  return (
+    gap > -4 &&
+    gap < 10 &&
+    Math.abs(middle - previous.frame.y - previous.frame.height / 2) < previous.frame.height / 2 &&
+    shared(previous.path, piece.path) === inside
+  );
+};
 
 /** The page's pieces as the lines and paragraphs a reader sees, in order. */
 function linesOf(pieces: readonly PagePiece[]): Line[] {
@@ -213,6 +237,8 @@ function linesOf(pieces: readonly PagePiece[]): Line[] {
       .replace(/(?<=[?.:]) \*$/u, "")
       .trim();
     if (kept.text === "" && !kept.image && !kept.button) return;
+    // The same star in a box of its own.
+    if (kept.text === "*") return;
     // A list's number on a line of its own is the next line's.
     const marker = lines[lines.length - 1];
     if (marker && marker.marker !== null && marker.text === "" && !kept.button) {
@@ -223,14 +249,19 @@ function linesOf(pieces: readonly PagePiece[]): Line[] {
   };
   for (const piece of pieces) {
     // Put aside for screen readers only, or hidden: not on the page the student sees. A formula's tree often is.
-    if (piece.kind === "text" && !isSeen(piece.frame)) continue;
+    if (piece.kind === "text" && !isSeen(piece.frame) && !isScrolledOut(piece.frame)) continue;
     if (piece.kind === "field") continue;
-    let text = piece.kind === "math" ? mathLine(piece.math ?? {}) : piece.text.replace(invisible, "");
+    let text = piece.kind === "math" ? mathLine(piece.math ?? {}) : plainLetters(piece.text.replace(invisible, ""));
     if (piece.kind === "image") text = describes(text) ? text : "";
     if (piece.kind === "marker") text = "";
     if (piece.script) text = script(text, piece.script);
     const previous: PagePiece | undefined = line?.last;
-    const below = previous && piece.frame.y >= previous.frame.y + previous.frame.height - 2;
+    const below =
+      previous &&
+      isSeen(previous.frame) &&
+      isSeen(piece.frame) &&
+      piece.frame.y >= previous.frame.y + previous.frame.height - 2;
+    if (line && previous && line.block !== piece.block && isBeside(previous, piece)) line.block = piece.block;
     // A line break inside a paragraph: the next words start lower with no space between them, which a line that only
     // wraps has.
     const breaks =
@@ -345,7 +376,8 @@ function markOptions(lines: Line[]): void {
       if (characterCount(next.text) > 60 || /[?:]$/u.test(next.text)) break;
       run.push(next);
     }
-    const even = run.every((each) => Math.abs(each.frame.height - run[0]!.frame.height) < 6);
+    const inView = run.filter((each) => isSeen(each.frame));
+    const even = inView.every((each) => Math.abs(each.frame.height - inView[0]!.frame.height) < 6);
     if (run.length >= 2 && run.length <= 8 && even) for (const each of run) each.option = true;
   });
 }

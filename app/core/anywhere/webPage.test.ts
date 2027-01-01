@@ -15,6 +15,31 @@ const recorded = JSON.parse(
   readFileSync(new URL("../../../fixtures/web-pages/readings.json", import.meta.url), "utf8"),
 ) as Record<string, Recorded>;
 
+// The same pages in Chrome, where it gives them differently: a formula's letters in the mathematical alphabet, what is
+// scrolled out of the window flattened on its edge, a compulsory question's star in a box of its own (2027-01-01).
+const inChrome = JSON.parse(
+  readFileSync(new URL("../../../fixtures/web-pages/readings-chrome.json", import.meta.url), "utf8"),
+) as Record<string, Recorded>;
+
+describe("a web page's question in Chrome", () => {
+  for (const [name, { page, clicks }] of Object.entries(inChrome))
+    for (const click of clicks)
+      it(`${name}: a click on ${click.on} reads that question, whole and alone`, () => {
+        const text = questionInPage(page, click.point)?.text ?? "";
+        for (const words of click.has) expect(text).toContain(words);
+        for (const words of click.hasNot) expect(text).not.toContain(words);
+      });
+
+  it("keeps a formula in its sentence, and an option's letter with its words", () => {
+    const { page, clicks } = inChrome.quiz!;
+    expect(questionInPage(page, clicks[0]!.point)?.text).toBe(
+      "Pergunta 1\nDetermine uma solução particular não nula da equação y‴ + 2y″ + 10y′ = 0.",
+    );
+    const moodle = inChrome["h-moodle"]!;
+    expect(questionInPage(moodle.page, moodle.clicks[0]!.point)?.text).toContain("a. 1,0 A\nb. 2,0 A\nc. 2,4 A");
+  });
+});
+
 describe("a web page's question", () => {
   for (const [name, { page, clicks }] of Object.entries(recorded))
     for (const click of clicks)
