@@ -65,6 +65,9 @@ const sectionPattern =
 const footerPattern =
   /^\s*(?:prova(?:\s+\d{3}\b.*)?|[-–—]?\s*\d{1,3}\s*[-–—]?|\d{1,3}\s*\/\s*\d{1,3}|p[áa]g(?:ina)?\.?\s*\d+.*|.*\bp[áa]gina\s+\d+\s*(?:[/,'’|]+|de|of)?\s*\d+.*|page\s+\d+.*|[-–—]?\s*fim\s*[-–—]?)\s*$/iu;
 
+/** A number and nothing else: a page's, or a table's cell. */
+const loneNumber = /^\s*\d{1,3}\s*$/u;
+
 const optionPattern = /^\s*\(?[A-Ea-e][.)](?:\s*\S|$)/u;
 
 /** Swift's `String.count`, near enough: code points, not UTF-16 units. */
@@ -119,6 +122,20 @@ export const QuestionBand = {
   isOption: (text: string) => optionPattern.test(text),
   isSection: (text: string) => sectionPattern.test(text),
   isFooter: (text: string) => footerPattern.test(text),
+  /**
+   * A footer where it stands: a number with another number beside it on its row is a table's cell, not the page's. A
+   * question ending in a table of numbers was cut under the table's header, at the first «40 | 40» (2027-01-01).
+   */
+  isFooterLine(line: BandLine, lines: readonly BandLine[]): boolean {
+    if (!QuestionBand.isFooter(line.text)) return false;
+    if (!loneNumber.test(line.text)) return true;
+    return !lines.some(
+      (other) =>
+        other !== line &&
+        loneNumber.test(other.text) &&
+        Math.abs(midY(other.rect) - midY(line.rect)) < 0.6 * Math.max(other.rect.height, line.rect.height),
+    );
+  },
   /**
    * A line that ends announcing a formula set apart under it: «…é dado, em função de j, por», «definida por:», «is
    * given by», «the following:». The question goes on past that formula (Mac report 2026-11-23, C3).
@@ -472,10 +489,10 @@ function selectWith(
     const r = rect(index);
     return midY(r) > maxY(startRect) && (end === null || midY(r) < end);
   });
-  const contentBottoms = below.filter((i) => !QuestionBand.isFooter(lines[i]!.text)).map((i) => maxY(rect(i)));
+  const contentBottoms = below.filter((i) => !QuestionBand.isFooterLine(lines[i]!, lines)).map((i) => maxY(rect(i)));
   const contentBottom = contentBottoms.length ? Math.max(...contentBottoms) : maxY(startRect);
   const footers = below.filter(
-    (index) => QuestionBand.isFooter(lines[index]!.text) && minY(rect(index)) >= contentBottom - h * 0.2,
+    (index) => QuestionBand.isFooterLine(lines[index]!, lines) && minY(rect(index)) >= contentBottom - h * 0.2,
   );
   const footer = footers.length ? Math.min(...footers.map((index) => minY(rect(index)))) : null;
 

@@ -143,10 +143,21 @@ export function readClick(read: ClickRead): ClickOutcome {
     // whose headings the locator doesn't know): the picture where UI Automation says the text is, for the model to
     // read, rather than stray symbols on the stage.
     if (!region && found && isGarbled(found.text)) region = regionAround(found.frame, read.window);
-    if (region) {
+    if (found?.method === "page") {
+      // A web page gives the question's own words, exponents and fractions: they are the question, and the picture is
+      // only for a drawing, or for maths a line of text cannot hold.
+      const page = pageRegion(found, region, read.window);
+      region = page.region;
+      hasFigure = page.hasFigure;
+      found = { ...found, method: region ? "page+region" : "page", hasImage: found.hasImage || hasFigure };
+      sendsPicture = region !== null && (hasFigure || needsTypesetting(found.text));
+    } else if (region) {
       hasFigure = region.hasFigure;
       if (found) {
-        const trimmed = ScreenQuestions.trimmed(found, region);
+        let trimmed = ScreenQuestions.trimmed(found, region);
+        // The app's own block is the question alone: the worksheet's data goes with it.
+        if (region.given && !trimmed.text.includes(region.given))
+          trimmed = { ...trimmed, text: region.given + "\n" + trimmed.text };
         found = trimmed;
         // A figure, or text the app didn't expose (options drawn apart, a formula as a picture): the region too.
         const missesText =
@@ -182,6 +193,57 @@ export function readClick(read: ClickRead): ClickOutcome {
   const transcribes = sendsPicture && region !== null;
   return { kind: "screen", found, region, sendsPicture, transcribes, isPicture: hasFigure && sendsPicture };
 }
+
+/** Maths a line of plain text holds only awkwardly, though exact: a sum, an integral, a matrix, a long exponent. */
+const needsTypesetting = (text: string) => /[∑∏∫∮]|[_^]\(|\([^()]*; [^()]*\)/u.test(text);
+
+/**
+ * The picture of a question a web page gave as text: the area found on the picture when it holds the same question, else
+ * the page's own place for it. A drawing in it is an image the page names, or ink well over a line's height that stands
+ * where the page has no text: a table's rules, an exponent or a round button the computer could not read are not one.
+ */
+export function pageRegion(
+  found: ScreenQuestion,
+  region: QuestionRegion | null,
+  window: { frame: Rect; lines: readonly LocatorLine[] },
+): { region: QuestionRegion | null; hasFigure: boolean } {
+  const texts = found.textFrames ?? [found.frame];
+  // Ink around the page's own words is the card or the table they stand in; a drawing holds at most short labels.
+  const holdsText = (box: Rect) =>
+    texts.some((text) => {
+      const both = Rects.intersection(box, text);
+      return both !== null && both.height > 0.5 * text.height && both.width > 0.5 * text.width;
+    });
+  // A figure's place is a share of the picture, which is the region's (one crop) or its crops stacked.
+  const drawn =
+    region !== null &&
+    region.crops.length === 1 &&
+    region.figureBoxes.some((share) => {
+      const box = {
+        x: region.frame.x + share.x * region.frame.width,
+        y: region.frame.y + share.y * region.frame.height,
+        width: share.width * region.frame.width,
+        height: share.height * region.frame.height,
+      };
+      return box.width >= 60 && box.height >= 45 && !holdsText(box);
+    });
+  // A drawing inside a card is one piece of ink with its border: the words name the figure then.
+  const named = (region?.hasFigure ?? false) && ScreenQuestions.mentionsFigure(found.text);
+  const hasFigure = found.hasImage || drawn || named;
+  const beyond = (line: LayoutLine) => {
+    const middle = line.rect.y + line.rect.height / 2;
+    return middle < found.frame.y - 4 || middle > found.frame.y + found.frame.height + 4;
+  };
+  const holds =
+    region !== null &&
+    region.frame.y <= found.frame.y + 8 &&
+    region.frame.y + region.frame.height >= Math.min(found.frame.y + found.frame.height, maxYOf(window.frame)) - 8 &&
+    // A figure's own words («12 cm», an axis) stand outside the page's text; without one, such a line is a neighbour's.
+    (drawn || named || !region.lines.some(beyond));
+  return { region: holds ? region : regionAround(found.frame, window), hasFigure };
+}
+
+const maxYOf = (rect: Rect) => rect.y + rect.height;
 
 /** The window's part under `frame` (global points), padded a little, as a region; null for nothing or the whole window. */
 export function regionAround(

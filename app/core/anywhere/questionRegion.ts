@@ -8,6 +8,7 @@
 // native side), and the picture comes as grey levels at the window's size in points. What the Mac returns as a JPEG
 // is returned as the crops to stack (`stackedPicture` lays them out; the interface draws and encodes them).
 
+import { isDataSentence } from "../problems/questionDetector";
 import { Rects, type Rect } from "../pdf/page";
 import { characterCount, QuestionBand, type BandLine } from "./questionBand";
 
@@ -36,6 +37,8 @@ export interface QuestionRegion {
   crops: Rect[];
   /** Where its figures are in the picture, as shares of its width and height (top-left origin). */
   figureBoxes: Rect[];
+  /** The worksheet's data over its first question («The venue has 10 seats.»), when it has any. */
+  given?: string | null;
   /** The text lines inside the region, in global points: fixed points to find the same lines in the PDF. */
   lines: LocatorLine[];
 }
@@ -137,11 +140,11 @@ export class InkMap {
 
   /** The page runs on past the picture's bottom edge: text or a drawing in its last `rows` rows across `x`, not a
    * canvas or a bar that inks the whole row. */
-  reachesBottom(x: [number, number], rows: number): boolean {
+  reachesBottom(x: [number, number], rows: number, end = this.height): boolean {
     const from = Math.max(0, Math.floor(x[0]));
     const to = Math.min(this.width - 1, Math.floor(x[1]));
     if (from >= to) return false;
-    for (let y = Math.max(0, this.height - Math.ceil(rows)); y < this.height; y += 1) {
+    for (let y = Math.max(0, end - Math.ceil(rows)); y < end; y += 1) {
       let inked = 0;
       for (let column = from; column <= to; column += 1) if (this.isInk(column, y)) inked += 1;
       if (inked > 0 && inked < 0.9 * (to - from + 1)) return true;
@@ -228,6 +231,14 @@ export class InkMap {
       if (this.isInk(column, y)) inked += 1;
     }
     return total > 0 && inked / total >= 0.97;
+  }
+
+  /** Where the page ends above the window's own edge under it (Preview's dark frame): the map's height when none shows.
+   * That edge was lifted with the question as a white frame around it (the ticket question, live test 2027-01-01). */
+  pageBottom(page: [number, number]): number {
+    let y = this.height;
+    while (y > this.height * 0.8 && this.isBar(y - 1, page)) y -= 1;
+    return y < this.height && y > this.height * 0.8 ? y - 2 : this.height;
   }
 
   /** Walks up from `y` through ink until a blank strip `gap` high, or the window's bar over the `page`: a question near
@@ -425,6 +436,7 @@ export const QuestionLocator = {
     // whole crop one "figure".
     const edges = ink.pageEdges(p.x);
     const page: [number, number] = [(edges.left ?? 0) + 2, (edges.right ?? size.width - 1) - 2];
+    const pageBottom = ink.pageBottom(page);
     const nearLeftEdge = near.length ? Math.min(...near.map((line) => minX(line.rect))) : null;
     const left = Math.max(
       edges.left ?? 0,
@@ -443,10 +455,10 @@ export const QuestionLocator = {
     // Looked for in the whole column: a last option's table has nothing under it in the question alone.
     const footerLines = columnLines.filter(
       (line) =>
-        QuestionBand.isFooter(line.text) &&
+        QuestionBand.isFooterLine(line, columnLines) &&
         minY(line.rect) > p.y &&
         !columnLines.some(
-          (other) => !QuestionBand.isFooter(other.text) && minY(other.rect) > maxY(line.rect) + lineHeight,
+          (other) => !QuestionBand.isFooterLine(other, columnLines) && minY(other.rect) > maxY(line.rect) + lineHeight,
         ),
     );
     const footerTop =
@@ -461,7 +473,7 @@ export const QuestionLocator = {
     // A labelled question whose page runs on past the window's bottom edge, with no next label nor footer in sight: it
     // goes on out of sight, and is taken down to the edge (a Windows reading; see DECISOES).
     const runsOffWindow =
-      band !== null && band.end === null && band.footer === null && ink.reachesBottom(span, 2 * lineHeight);
+      band !== null && band.end === null && band.footer === null && ink.reachesBottom(span, 2 * lineHeight, pageBottom);
     if (band?.end !== null && band?.end !== undefined) {
       bottom = band.end - lineHeight * 0.3;
     } else if (band && band.footer !== null) {
@@ -469,7 +481,7 @@ export const QuestionLocator = {
       // leave (its own crop shrinks to its last ink below). A Windows reading; see DECISOES.
       bottom = band.footer - lineHeight * 0.3;
     } else if (runsOffWindow) {
-      bottom = size.height;
+      bottom = pageBottom;
     } else {
       const from = Math.max(p.y, knownLocal ? maxY(knownLocal) : p.y);
       // The last question of a page runs to its last ink: a wide gap (a figure's rows) does not end it.
@@ -514,6 +526,7 @@ export const QuestionLocator = {
         top = Math.min(top, ink.blockTop(midY(above.rect), gap, span, page));
       }
     }
+    bottom = Math.min(bottom, pageBottom);
     if (footerTop !== null && footerTop > p.y) bottom = Math.min(bottom, footerTop - lineHeight * 0.3);
     // Never into the header or the footer that run across both columns.
     if (sideColumn && sideColumn.top < p.y && sideColumn.bottom > p.y) {
@@ -657,7 +670,9 @@ export const QuestionLocator = {
       width: region.width + 16,
       height: Math.max(inkBottom, Math.min(bottom, p.y + lineHeight)) - top,
     };
-    const clipped = grown.height > 0 ? Rects.intersection(grown, bounds) : null;
+    // Never past the page, into the window around it.
+    const onPage = { x: page[0] - 1, y: 0, width: page[1] - page[0] + 2, height: pageBottom };
+    const clipped = grown.height > 0 ? Rects.intersection(grown, edges.left === null ? bounds : onPage) : null;
     if (!clipped || clipped.width <= 20 || clipped.height <= 10) return null;
     region = clipped;
 
@@ -676,6 +691,7 @@ export const QuestionLocator = {
         !drawn.some((figure) => intersects(figure, line.rect) && characterCount(line.text) <= 14),
     );
     const crops = [region];
+    let given: string | null = null;
     const figuresPerCrop = [figures];
     let text = readingOrder(prose, lineHeight);
     let hasFigure = figures.length > 0;
@@ -711,6 +727,26 @@ export const QuestionLocator = {
         }
       }
     }
+    // A worksheet's data over its first question («The venue has 10 seats.», then «Name:»): the same statement the page's
+    // text gives (`withPagePreamble`), from the picture when the file's text has no numbers to find it by.
+    if (band && crops.length === 1 && !sideColumn) {
+      const isLabelled = (line: LocatorLine) =>
+        QuestionBand.label(line.text) !== null || QuestionBand.anyPart(line.text) !== null;
+      const over = lines.filter((line) => maxY(line.rect) < minY(region) + 0.5 * lineHeight);
+      const data = over.filter(
+        (line) => isDataSentence(line.text) && minX(line.rect) >= page[0] && maxX(line.rect) <= page[1],
+      );
+      if (data.length > 0 && data.length <= 3 && !over.some(isLabelled)) {
+        const box = data.map((line) => line.rect).reduce((all, rect) => Rects.union(all, rect)!);
+        const whole = Rects.intersection(Rects.inset(box, -8, -0.3 * lineHeight), bounds);
+        if (whole && whole.height <= 6 * lineHeight) {
+          crops.unshift(whole);
+          figuresPerCrop.unshift([]);
+          given = readingOrder(data, lineHeight);
+          text = given + "\n" + text;
+        }
+      }
+    }
     return {
       frame: offset(region, window.x, window.y),
       label: band?.label ?? null,
@@ -729,6 +765,7 @@ export const QuestionLocator = {
       text,
       crops,
       figureBoxes: shares(figuresPerCrop, crops),
+      given,
       lines: inside.map((line) => ({ text: line.text, rect: offset(line.rect, window.x, window.y) })),
     };
   },

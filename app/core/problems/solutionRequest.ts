@@ -70,6 +70,14 @@ export const TutorLanguage = {
   },
 };
 
+/**
+ * The answer's language once more, as the last words of the request. The rule opens the system prompt, 21 000 characters
+ * earlier, and the cheaper model lost it: two English equations were solved with «Isolar o termo em x» (live,
+ * 2027-01-01), 14 such answers since 2026-11-26, 13 of them the same model's.
+ */
+export const answerLanguageReminder = (language: string) =>
+  `\n\nWrite the whole answer in ${language}: every title, note, step, hint and the answer itself.`;
+
 const portugueseWords = new Set(
   (
     "de do da dos das que um uma uns umas em no na nos nas ao aos à às o os as é são está estão com para por pelo " +
@@ -107,7 +115,9 @@ export interface SolveOptions {
 function request(options: SolveOptions): CompleteRequest {
   return {
     system: ProblemPrompt.system(options.language),
-    user: ProblemPrompt.user(options.groupText, options.labels, options.figureNote, options.transcribing),
+    user:
+      ProblemPrompt.user(options.groupText, options.labels, options.figureNote, options.transcribing) +
+      answerLanguageReminder(options.language),
     images: options.images,
     // Thinking (for models that require it), cards and checks all come out of this budget; a cut-off answer can't
     // be read at all.

@@ -150,9 +150,13 @@ async function sourceFor(
                 nodes: uia.block.nodes.map((node) => ({ ...node, frame: points(node.frame, scale) })),
               }
             : null,
+          page: uia.page
+            ? { pieces: uia.page.pieces.map((piece) => ({ ...piece, frame: points(piece.frame, scale) })) }
+            : null,
           focus: uia.focus,
         },
         read.appName,
+        point,
       )
     : null;
   // The window's picture and the PDF behind it are fetched at once: neither needs the other.
@@ -288,7 +292,12 @@ async function sourceFor(
         ? partStrips(region.lines, region.frame, question.label)
         : null,
     from: region ? onStage(region.frame) : null,
-    draft: outcome.transcribes ? draftText(region?.text ?? "", region?.lines ?? [], outcome.found.text) : null,
+    // A web page's own words are exact: they are the draft, not the computer's reading of the picture.
+    draft: !outcome.transcribes
+      ? null
+      : outcome.found.method.startsWith("page")
+        ? outcome.found.text
+        : draftText(region?.text ?? "", region?.lines ?? [], outcome.found.text),
     transcribes: outcome.transcribes && images.length > 0,
     ocrText: region?.text ?? "",
     session: () =>

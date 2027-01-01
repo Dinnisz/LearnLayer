@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 import { PDFQuestionReading } from "../anywhere/pdfQuestionRead";
 import { Rects } from "../pdf/page";
 import { examPath, examsDir } from "../testing/exams";
-import { pdfPages } from "../testing/testPages";
-import { questionsOn } from "./questionDetector";
+import { framedTestPage, pdfPages } from "../testing/testPages";
+import { isDataSentence, questionsOn } from "./questionDetector";
 import { QuestionPages } from "./questionPages";
 
 const fixture = (name: string) => `../fixtures/test-pdfs/teste-noturno/${name}.pdf`;
@@ -76,4 +76,28 @@ describe("a worksheet's data before its first question", () => {
     },
     120000,
   );
+});
+
+describe("a worksheet's data in one plain sentence", () => {
+  it("is every question's statement, without the title or the name's line", () => {
+    const page = framedTestPage(
+      "Supply, Demand and Equilibrium\nThe venue has 10 seats.\nName:\n1. What is the equilibrium price? Explain.\n2. What would it be with 20 seats?",
+    );
+    const found = questionsOn(page);
+    expect(found.map((question) => question.label)).toEqual(["1", "2"]);
+    for (const question of found) expect(question.groupText.startsWith("The venue has 10 seats.\n")).toBe(true);
+    expect(found[0]!.groupText).not.toContain("Supply");
+  });
+
+  it("is never what the exam says of itself", () => {
+    for (const line of [
+      "The paper has 12 pages.",
+      "Each question is worth 5 marks.",
+      "A prova tem 16 páginas.",
+      "O teste é constituído por 3 grupos.",
+      "Name: this is 10.",
+    ])
+      expect(isDataSentence(line)).toBe(false);
+    expect(isDataSentence("A turma tem 24 alunos.")).toBe(true);
+  });
 });

@@ -4,6 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import katex from "katex";
 import { describe, expect, it, test } from "vitest";
+import { latexToUnicode } from "@core/math/latexText";
 import { displayCases, fitScale, MathText, readyForKatex, smallestFit, typeset, typesetError } from "./Math";
 
 describe("MathText with code", () => {
@@ -64,5 +65,13 @@ describe("a sign table in a step", () => {
     expect(readyForKatex(table)).toContain(String.raw`\begin{array}{c|ccccc}`);
     expect(readyForKatex(table)).toContain(String.raw`\hline`);
     expect(readyForKatex(String.raw`x \geqslant 1`)).not.toContain("geqslant");
+  });
+});
+
+describe("the euro sign", () => {
+  test("a formula with \\euro in it is typeset, not set as plain text", () => {
+    expect(typesetError("Q_d(P) = Q_s \\implies Q_d(P) = 10 \\implies P = 160\\text{ \\euro}")).toBeNull();
+    expect(typesetError("160\\text{ \\euro}", false)).toBeNull();
+    expect(latexToUnicode("160\\text{ \\euro}")).toBe("160 €");
   });
 });

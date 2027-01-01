@@ -42,9 +42,7 @@ enum AccessibilityReader {
         guard pid != ProcessInfo.processInfo.processIdentifier, !isPassword(element) else { return nil }
         let isNew = lock.withLock { !enabledApps.contains(pid) }
         if isNew { enable(pid) }
-        if let found = read(element, at: point, scale: scale) { return found }
-        // Between two lines: the nearest text under the container.
-        if let near = nearestText(in: element, to: point), let found = read(near, at: point, scale: scale) { return found }
+        if let found = reading(of: element, at: point, scale: scale) { return found }
         // Chrome builds its tree a moment after it is asked: look again then.
         if isNew {
             Thread.sleep(forTimeInterval: 0.8)
@@ -58,12 +56,27 @@ enum AccessibilityReader {
 
     private static func read(_ element: AXUIElement, at point: CGPoint, scale: Double) -> [String: Any]? {
         let focus = string(element, kAXValueAttribute) ?? string(element, kAXTitleAttribute) ?? ""
+        // A web page: its pieces around the click, for the shared app to tell the questions apart.
+        if let page = WebPageReader.page(around: element, at: point, scale: scale) {
+            var found: [String: Any] = ["longText": NSNull(), "block": NSNull(), "page": page, "focus": isTyped(element) ? "" : focus]
+            if let block = block(around: element, scale: scale, onPage: true) { found["block"] = block }
+            return found
+        }
         if let long = longText(element, at: point, scale: scale) {
             return ["longText": long, "block": NSNull(), "focus": focus]
         }
         if let block = block(around: element, scale: scale) {
             return ["longText": NSNull(), "block": block, "focus": focus]
         }
+        return nil
+    }
+
+    /// What `element`, the one under `point`, and what is around it expose. Apart from the look on screen so that the
+    /// probe of `fixtures/web-pages` can read a page shown off screen.
+    static func reading(of element: AXUIElement, at point: CGPoint, scale: Double) -> [String: Any]? {
+        if let found = read(element, at: point, scale: scale) { return found }
+        // Between two lines: the nearest text under the container.
+        if let near = nearestText(in: element, to: point), let found = read(near, at: point, scale: scale) { return found }
         return nil
     }
 
@@ -112,9 +125,12 @@ enum AccessibilityReader {
 
     // MARK: Blocks (web pages)
 
+    private static let typedRoles: Set<String> = ["AXTextArea", "AXTextField", "AXComboBox"]
+    private static func isTyped(_ element: AXUIElement) -> Bool { typedRoles.contains(string(element, kAXRoleAttribute) ?? "") }
+
     /// The smallest block around the element that reads like a whole question (`questionBlock`), with up to 15
     /// siblings either side: what the widening in TypeScript may take.
-    private static func block(around element: AXUIElement, scale: Double) -> [String: Any]? {
+    private static func block(around element: AXUIElement, scale: Double, onPage: Bool = false) -> [String: Any]? {
         let screen = NSScreen.main?.frame.size ?? CGSize(width: 1440, height: 900)
         var current: AXUIElement? = element
         var bestNode: AXUIElement?
@@ -122,7 +138,7 @@ enum AccessibilityReader {
             guard let node = current else { break }
             let role = string(node, kAXRoleAttribute) ?? ""
             if ["AXWindow", "AXApplication", "AXScrollArea"].contains(role) { break }
-            let (text, _) = collectText(node)
+            let (text, _) = collectText(node, onPage: onPage)
             if let frame = frame(of: node), frame.height > screen.height * 0.85 || text.count > 3000 { break }
             if role != "AXWebArea", frame(of: node) != nil, text.count >= 12 {
                 bestNode = node
@@ -134,15 +150,15 @@ enum AccessibilityReader {
         guard let chosen = bestNode else { return nil }
         let siblings = parent(of: chosen).map { children(of: $0) } ?? []
         guard siblings.count > 1, siblings.count < 3000, let index = siblings.firstIndex(where: { CFEqual($0, chosen) }) else {
-            return ["index": 0, "nodes": [node(chosen, scale: scale)]]
+            return ["index": 0, "nodes": [node(chosen, scale: scale, onPage: onPage)]]
         }
         let from = max(0, index - 15)
         let to = min(siblings.count, index + 16)
-        return ["index": index - from, "nodes": siblings[from..<to].map { node($0, scale: scale) }]
+        return ["index": index - from, "nodes": siblings[from..<to].map { node($0, scale: scale, onPage: onPage) }]
     }
 
-    private static func node(_ element: AXUIElement, scale: Double) -> [String: Any] {
-        let (text, hasImage) = collectText(element)
+    private static func node(_ element: AXUIElement, scale: Double, onPage: Bool) -> [String: Any] {
+        let (text, hasImage) = collectText(element, onPage: onPage)
         let role = string(element, kAXRoleAttribute) ?? ""
         let kind: String
         switch role {
@@ -161,7 +177,7 @@ enum AccessibilityReader {
 
     /// The text of an element and what's inside it, in reading order; the spoken or written form of maths
     /// (MathJax), and whether it has pictures.
-    private static func collectText(_ root: AXUIElement) -> (String, Bool) {
+    private static func collectText(_ root: AXUIElement, onPage: Bool) -> (String, Bool) {
         var pieces: [String] = []
         var hasImage = false
         var visited = 0
@@ -169,6 +185,9 @@ enum AccessibilityReader {
             guard visited < 600, depth < 14 else { return }
             visited += 1
             let role = string(node, kAXRoleAttribute) ?? ""
+            // On a web page, what the student typed in an answer's field is theirs, never read. In an app's window the
+            // text area is the document itself.
+            if onPage, typedRoles.contains(role) { return }
             switch role {
             case "AXButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXSecureTextField":
                 // "Ver Resposta", "Check": controls, not the question.
