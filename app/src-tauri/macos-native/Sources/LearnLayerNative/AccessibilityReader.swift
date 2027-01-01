@@ -42,9 +42,7 @@ enum AccessibilityReader {
         guard pid != ProcessInfo.processInfo.processIdentifier, !isPassword(element) else { return nil }
         let isNew = lock.withLock { !enabledApps.contains(pid) }
         if isNew { enable(pid) }
-        if let found = read(element, at: point, scale: scale) { return found }
-        // Between two lines: the nearest text under the container.
-        if let near = nearestText(in: element, to: point), let found = read(near, at: point, scale: scale) { return found }
+        if let found = reading(of: element, at: point, scale: scale) { return found }
         // Chrome builds its tree a moment after it is asked: look again then.
         if isNew {
             Thread.sleep(forTimeInterval: 0.8)
@@ -58,12 +56,27 @@ enum AccessibilityReader {
 
     private static func read(_ element: AXUIElement, at point: CGPoint, scale: Double) -> [String: Any]? {
         let focus = string(element, kAXValueAttribute) ?? string(element, kAXTitleAttribute) ?? ""
+        // A web page: its pieces around the click, for the shared app to tell the questions apart.
+        if let page = WebPageReader.page(around: element, at: point, scale: scale) {
+            var found: [String: Any] = ["longText": NSNull(), "block": NSNull(), "page": page, "focus": focus]
+            if let block = block(around: element, scale: scale) { found["block"] = block }
+            return found
+        }
         if let long = longText(element, at: point, scale: scale) {
             return ["longText": long, "block": NSNull(), "focus": focus]
         }
         if let block = block(around: element, scale: scale) {
             return ["longText": NSNull(), "block": block, "focus": focus]
         }
+        return nil
+    }
+
+    /// What `element`, the one under `point`, and what is around it expose. Apart from the look on screen so that the
+    /// probe of `fixtures/web-pages` can read a page shown off screen.
+    static func reading(of element: AXUIElement, at point: CGPoint, scale: Double) -> [String: Any]? {
+        if let found = read(element, at: point, scale: scale) { return found }
+        // Between two lines: the nearest text under the container.
+        if let near = nearestText(in: element, to: point), let found = read(near, at: point, scale: scale) { return found }
         return nil
     }
 

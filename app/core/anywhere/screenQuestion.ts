@@ -24,6 +24,8 @@ export interface ScreenQuestion {
   focus: string;
   /** The letter of the part clicked ("b", "ii"), seen where the lines stand on the picture; null when it is not known. */
   clickedPart?: string | null;
+  /** A web page's reading: where its sentences, options and table rows stand. Ink around one is a card, not a drawing. */
+  textFrames?: Rect[];
 }
 
 /** What `trimmed` needs of the region found on the picture. */

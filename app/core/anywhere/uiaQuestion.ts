@@ -4,6 +4,7 @@
 
 import type { Rect } from "../pdf/page";
 import { characterCount } from "./questionBand";
+import { questionInPage, type WebPage } from "./webPage";
 import { paragraphRange, ScreenQuestions, topLabel, type ScreenQuestion } from "./screenQuestion";
 
 /** A document's text (a PDF in a viewer that exposes it, Word, a long page) and where the point falls in it. */
@@ -30,6 +31,8 @@ export interface UIABlock {
 export interface UIAReading {
   longText: UIALongText | null;
   block: UIABlock | null;
+  /** A web page's pieces around the point, where the system gives them (the Mac). */
+  page?: WebPage | null;
   /** The text right under the pointer. */
   focus: string;
 }
@@ -90,6 +93,8 @@ export function questionInBlock(block: UIABlock): { text: string; frame: Rect; h
   } else {
     while (last + 1 < siblings.length && last - index < 6 && nearby(siblings[last + 1]!)) {
       const next = siblings[last + 1]!.text;
+      // The next question's number: what follows is not this text's (a sheet's introduction took its two exercises).
+      if (startsQuestion(next)) break;
       if (characterCount(next) > 140 || next.endsWith("?")) break;
       last += 1;
     }
@@ -184,7 +189,15 @@ export function joinedLines(pieces: readonly { text: string; frame: Rect }[]): s
 }
 
 /** UI Automation's question under the point, as `AccessibilityReader.question` returns it; null when nothing reads. */
-export function screenQuestionFromUIA(reading: UIAReading, appName: string): ScreenQuestion | null {
+export function screenQuestionFromUIA(
+  reading: UIAReading,
+  appName: string,
+  point: { x: number; y: number } | null = null,
+): ScreenQuestion | null {
+  if (reading.page && point) {
+    const found = questionInPage(reading.page, point);
+    if (found) return ScreenQuestions.make({ ...found, appName, method: "page" });
+  }
   if (reading.longText) {
     const found = questionInLongText(reading.longText);
     if (found) {

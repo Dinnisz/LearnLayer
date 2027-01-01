@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import mockSolution from "../mocks/MockSolution.json";
 import { ModelClient, ModelError, resetModelClientState, type ModelEnvironment } from "../ai/modelClient";
 import { QuestionSessionRules } from "./questionSession";
-import { solution, streamedSolution, TutorLanguage } from "./solutionRequest";
+import { answerLanguageReminder, solution, streamedSolution, TutorLanguage } from "./solutionRequest";
 
 function api(reply: { body?: string; chunks?: string[] }) {
   const sent: Record<string, unknown>[] = [];
@@ -114,5 +114,18 @@ describe("TutorLanguage", () => {
     const request = group + QuestionSessionRules.onlyPartNote("2(b)");
     expect(TutorLanguage.written(request)).not.toBe("pt");
     expect(TutorLanguage.forQuestion("", ["en-US"], request)).toBe("pt");
+  });
+});
+
+describe("the answer's language", () => {
+  it("is said again as the request's last words", async () => {
+    const { client, sent } = api({
+      body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(mockSolution) } }] }),
+    });
+    await solution(client, options);
+    const messages = sent[0]!["messages"] as { role: string; content: unknown }[];
+    const asked = JSON.stringify(messages.find((message) => message.role === "user")!.content);
+    expect(asked).toContain(JSON.stringify(answerLanguageReminder("English")).slice(1, -1));
+    expect(asked.indexOf("the whole answer in English")).toBeGreaterThan(asked.indexOf("Um disco carregado"));
   });
 });

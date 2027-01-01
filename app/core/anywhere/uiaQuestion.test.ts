@@ -67,6 +67,16 @@ describe("UI Automation's question", () => {
     expect(found.text).not.toContain("parágrafo seguinte");
   });
 
+  it("stops an introduction's text at the first question under it", () => {
+    const nodes = [
+      node("You solve a linear equation by getting the unknown alone on one side.", 0),
+      node("Exercise 1", 30),
+      node("Solve the equation.", 60),
+      node("Exercise 2", 90),
+    ];
+    expect(questionInBlock({ index: 0, nodes })!.text).not.toContain("Exercise 1");
+  });
+
   it("keeps a line cut around an inline element on one line, a raised piece as its exponent", () => {
     // quiz.html, Pergunta 3, as Chrome gives it: «Considere a função f(x) = x² e», the <sup>−x</sup> raised and
     // smaller, then «.» back on the line; the next paragraphs below.

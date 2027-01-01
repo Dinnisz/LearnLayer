@@ -6,6 +6,7 @@ import { SessionUnavailable, type Preferences, type SessionGateway } from "@core
 import { productionBase, productionSite, type Environment } from "@core/ai/aiGateway";
 import type { AuthTokens, Fetch } from "@core/ai/backendClient";
 import type { DataFiles } from "@core/ai/diskCache";
+import type { PagePiece } from "@core/anywhere/webPage";
 import type { StreamingFetch } from "@core/ai/modelClient";
 import { platformNamed, type PlatformName } from "@core/platform";
 import { version as packageVersion } from "../package.json";
@@ -321,6 +322,8 @@ export interface NativeClickRead {
         hasImage: boolean;
       }[];
     } | null;
+    /** A web page's pieces around the point (the Mac; `WebPageReader.swift`). */
+    page?: { pieces: (Omit<PagePiece, "frame"> & { frame: PixelRect })[] } | null;
     focus: string;
   } | null;
   /** The text selected in the app, when the click fell on it. */

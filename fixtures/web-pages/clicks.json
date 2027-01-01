@@ -1,0 +1,776 @@
+{
+ "sheet": [
+  {
+   "css": "h2",
+   "n": 0,
+   "want": [
+    "2x + 6 = 14"
+   ],
+   "no": [
+    "5x",
+    "Exercise 2"
+   ]
+  },
+  {
+   "css": "h2+p",
+   "n": 0,
+   "want": [
+    "Solve the equation",
+    "2x + 6 = 14"
+   ],
+   "no": [
+    "5x",
+    "Exercise 2"
+   ]
+  },
+  {
+   "css": ".e",
+   "n": 0,
+   "want": [
+    "Solve the equation",
+    "2x + 6 = 14"
+   ],
+   "no": [
+    "5x"
+   ]
+  },
+  {
+   "css": "h2+p",
+   "n": 1,
+   "want": [
+    "5x − 3 = 12"
+   ],
+   "no": [
+    "2x"
+   ]
+  },
+  {
+   "css": ".e",
+   "n": 1,
+   "want": [
+    "Solve the equation",
+    "5x − 3 = 12"
+   ],
+   "no": [
+    "2x"
+   ]
+  },
+  {
+   "css": "main>p",
+   "n": 0,
+   "want": [
+    "getting the unknown"
+   ],
+   "no": [
+    "Exercise 2",
+    "2x"
+   ]
+  }
+ ],
+ "quiz": [
+  {
+   "css": ".qtext p",
+   "n": 0,
+   "want": [
+    "Determine uma",
+    "y‴ + 2y″ + 10y′ = 0"
+   ],
+   "no": [
+    "Pergunta 2",
+    "disco"
+   ]
+  },
+  {
+   "css": ".qtext p",
+   "n": 1,
+   "want": [
+    "Um disco"
+   ],
+   "no": [
+    "Pergunta 3",
+    "Determine uma"
+   ]
+  },
+  {
+   "css": ".qtext p",
+   "n": 2,
+   "want": [
+    "f(x) = x² e⁻ˣ.",
+    "b) Calcule"
+   ],
+   "no": [
+    "disco"
+   ]
+  },
+  {
+   "css": ".qtext p",
+   "n": 4,
+   "want": [
+    "Considere a função",
+    "b) Calcule"
+   ],
+   "no": [
+    "disco"
+   ]
+  },
+  {
+   "css": ".info",
+   "n": 1,
+   "want": [
+    "Um disco"
+   ],
+   "no": [
+    "Determine uma",
+    "Pergunta 3"
+   ]
+  }
+ ],
+ "questao": [
+  {
+   "css": "p",
+   "n": 0,
+   "want": [
+    "Resolva",
+    "d) 2x + 8"
+   ],
+   "no": [
+    "Determine",
+    "Ver Resposta"
+   ]
+  },
+  {
+   "css": "p",
+   "n": 2,
+   "want": [
+    "Resolva",
+    "b) 9x"
+   ],
+   "no": [
+    "Determine"
+   ]
+  },
+  {
+   "css": "p",
+   "n": 5,
+   "want": [
+    "3(x − 2)"
+   ],
+   "no": [
+    "4x + 2"
+   ]
+  }
+ ],
+ "quizcard": [
+  {
+   "css": ".card p",
+   "n": 0,
+   "want": [
+    "Cordilheira",
+    "Brasil",
+    "Peru"
+   ],
+   "no": [
+    "arquipélago",
+    "Ensinar"
+   ]
+  },
+  {
+   "css": ".card p",
+   "n": 1,
+   "want": [
+    "arquipélago",
+    "Indonésia"
+   ],
+   "no": [
+    "Andes"
+   ]
+  },
+  {
+   "css": ".opt",
+   "n": 4,
+   "want": [
+    "arquipélago",
+    "Indonésia"
+   ],
+   "no": [
+    "Andes"
+   ]
+  }
+ ],
+ "one-div": [
+  {
+   "css": ".card",
+   "n": 0,
+   "at": [
+    60,
+    70
+   ],
+   "want": [
+    "0 to 20 m/s"
+   ],
+   "no": [
+    "ball",
+    "Newton"
+   ]
+  },
+  {
+   "css": ".card",
+   "n": 0,
+   "at": [
+    60,
+    144
+   ],
+   "want": [
+    "kinetic energy"
+   ],
+   "no": [
+    "0 to 20",
+    "Newton"
+   ]
+  },
+  {
+   "css": ".card",
+   "n": 0,
+   "at": [
+    60,
+    220
+   ],
+   "want": [
+    "second law"
+   ],
+   "no": [
+    "ball"
+   ]
+  }
+ ],
+ "ordered-list": [
+  {
+   "css": "#q1",
+   "n": 0,
+   "want": [
+    "perímetro"
+   ],
+   "no": [
+    "diagonal",
+    "Responde"
+   ]
+  },
+  {
+   "css": "#q2",
+   "n": 0,
+   "want": [
+    "12 cm",
+    "diagonal"
+   ],
+   "no": [
+    "perímetro",
+    "3x"
+   ]
+  },
+  {
+   "css": "#q3",
+   "n": 0,
+   "want": [
+    "3x − 4 = 11"
+   ],
+   "no": [
+    "diagonal"
+   ]
+  }
+ ],
+ "katex": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "Calcule o limite",
+    "justifique"
+   ],
+   "no": [
+    "Resolva",
+    "derivada"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Resolva em"
+   ],
+   "no": [
+    "limite",
+    "derivada"
+   ]
+  },
+  {
+   "css": "#c .katex-html",
+   "n": 0,
+   "want": [
+    "Resolva em"
+   ],
+   "no": [
+    "limite",
+    "derivada"
+   ]
+  },
+  {
+   "css": "#d",
+   "n": 0,
+   "want": [
+    "derivada"
+   ],
+   "no": [
+    "Resolva"
+   ]
+  }
+ ],
+ "choices": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "Austrália",
+    "a. Sydney",
+    "c. Melbourne"
+   ],
+   "no": [
+    "planetas"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "planetas",
+    "a. Marte",
+    "c. Vénus"
+   ],
+   "no": [
+    "Austrália"
+   ]
+  },
+  {
+   "css": "#o",
+   "n": 0,
+   "at": [
+    60,
+    10
+   ],
+   "want": [
+    "planetas",
+    "b. Saturno"
+   ],
+   "no": [
+    "Austrália"
+   ]
+  }
+ ],
+ "google-form": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "photosynthesis",
+    "Oxygen",
+    "Nitrogen"
+   ],
+   "no": [
+    "force"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "unit of force",
+    "Joule",
+    "Watt"
+   ],
+   "no": [
+    "photosynthesis"
+   ]
+  }
+ ],
+ "table": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "equilibrium",
+    "160"
+   ],
+   "no": [
+    "doubles"
+   ]
+  },
+  {
+   "css": "#c",
+   "n": 0,
+   "want": [
+    "equilibrium"
+   ],
+   "no": [
+    "doubles"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "doubles"
+   ],
+   "no": [
+    "equilibrium"
+   ]
+  }
+ ],
+ "no-labels": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "Um bloco de 2 kg",
+    "fim do plano"
+   ],
+   "no": [
+    "mola"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Uma mola"
+   ],
+   "no": [
+    "bloco"
+   ]
+  }
+ ],
+ "wiki": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "differentiate"
+   ],
+   "no": [
+    "Show that",
+    "In calculus"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Show that"
+   ],
+   "no": [
+    "differentiate"
+   ]
+  }
+ ],
+ "inline": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "H₂O",
+    "18 g/mol",
+    "10²³ mol⁻¹"
+   ],
+   "no": [
+    "Acerte"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Acerte",
+    "H₂ + O₂ → H₂O"
+   ],
+   "no": [
+    "massa molar"
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "x³ − 3x",
+    "a) Determine"
+   ],
+   "no": [
+    "área"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "x³ − 3x",
+    "b) Estude"
+   ],
+   "no": [
+    "área"
+   ]
+  },
+  {
+   "css": "#c",
+   "n": 0,
+   "want": [
+    "área entre"
+   ],
+   "no": [
+    "monotonia"
+   ]
+  }
+ ],
+ "h-sidebar": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "s(t) = t³ − 6t² + 9t",
+    "at rest"
+   ],
+   "no": [
+    "tangent",
+    "Introduction",
+    "measures"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "y = √x",
+    "x = 4"
+   ],
+   "no": [
+    "particle",
+    "Related"
+   ]
+  }
+ ],
+ "h-moodle": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "Um gerador",
+    "intensidade",
+    "a. 1,0 A",
+    "c. 2,4 A"
+   ],
+   "no": [
+    "Explique",
+    "Por responder",
+    "Nota"
+   ]
+  },
+  {
+   "css": "#o",
+   "n": 0,
+   "want": [
+    "Um gerador",
+    "b. 2,0 A"
+   ],
+   "no": [
+    "Explique"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Explique"
+   ],
+   "no": [
+    "gerador",
+    "rascunho",
+    "Página seguinte"
+   ]
+  }
+ ],
+ "h-code": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "What does",
+    "\n        return 1"
+   ],
+   "no": [
+    "largest"
+   ]
+  },
+  {
+   "css": "#c",
+   "n": 0,
+   "want": [
+    "What does",
+    "print(f(4))"
+   ],
+   "no": [
+    "largest"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "largest"
+   ],
+   "no": [
+    "def f"
+   ]
+  }
+ ],
+ "h-figure": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "area of the triangle"
+   ],
+   "no": [
+    "perimeter"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "49 cm²"
+   ],
+   "no": [
+    "triangle"
+   ]
+  }
+ ],
+ "h-sums": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "5. Calcule",
+    "∫"
+   ],
+   "no": [
+    "Seja"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Seja",
+    "det A"
+   ],
+   "no": [
+    "Calcule ∫"
+   ]
+  },
+  {
+   "css": "#c",
+   "n": 0,
+   "want": [
+    "∑",
+    "1/n²"
+   ],
+   "no": [
+    "Seja"
+   ]
+  },
+  {
+   "css": "#d",
+   "n": 0,
+   "want": [
+    "log₂ 8"
+   ],
+   "no": [
+    "série"
+   ]
+  }
+ ],
+ "h-reading": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "How many steps"
+   ],
+   "no": [
+    "Why did"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Why did"
+   ],
+   "no": [
+    "How many"
+   ]
+  },
+  {
+   "css": "#c",
+   "n": 0,
+   "want": [
+    "in your own words"
+   ],
+   "no": [
+    "Why did"
+   ]
+  }
+ ],
+ "h-plain": [
+  {
+   "css": "#a",
+   "n": 0,
+   "want": [
+    "A gas expands"
+   ],
+   "no": [
+    "Explain why"
+   ]
+  },
+  {
+   "css": "#b",
+   "n": 0,
+   "want": [
+    "Explain why"
+   ],
+   "no": [
+    "A gas expands"
+   ]
+  },
+  {
+   "css": "#c",
+   "n": 0,
+   "want": [
+    "Carnot",
+    "/Tₕ"
+   ],
+   "no": [
+    "Explain why"
+   ]
+  },
+  {
+   "css": "#d .katex-html",
+   "n": 0,
+   "want": [
+    "Carnot",
+    "/Tₕ"
+   ],
+   "no": [
+    "Explain why"
+   ]
+  }
+ ]
+}
